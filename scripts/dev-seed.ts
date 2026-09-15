@@ -11,12 +11,40 @@ import { config as loadEnv } from "dotenv";
 loadEnv({ path: ".env.local" });
 loadEnv({ path: ".env" });
 
+import { randomBytes } from "node:crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import bcrypt from "bcryptjs";
+import { hashPassword, validatePassword } from "../src/lib/password";
 
 const DOAI_ORG_ID = "doai-org-seed-0000000000001";
 const DOAI_SETTINGS_ID = "doai-settings-seed-00000000001";
+
+/*
+ * The super-admin password.
+ *
+ * This used to be the literal string "dev", hashed inline with bcrypt so it
+ * never went past validatePassword's eight-character minimum. That account
+ * carries role "superAdmin", which reaches every organisation's data, and the
+ * password was published in this repository — invisible only for as long as
+ * DEV_BYPASS_AUTH is left switched on, and the whole point of the bypass is
+ * that it gets switched off before a real client exists.
+ *
+ * Now: supply SEED_ADMIN_PASSWORD and it is used (subject to the same rule as
+ * every other password in the app), or leave it unset and get a random one
+ * printed once. Nothing usable is committed either way.
+ */
+function resolveAdminPassword(): { password: string; generated: boolean } {
+  const supplied = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (supplied) {
+    const problem = validatePassword(supplied);
+    if (problem) {
+      throw new Error(`SEED_ADMIN_PASSWORD rejected: ${problem}`);
+    }
+    return { password: supplied, generated: false };
+  }
+  // base64url of 18 bytes — 24 characters, no shell-hostile punctuation.
+  return { password: randomBytes(18).toString("base64url"), generated: true };
+}
 
 async function main() {
   const adapter = new PrismaPg({
@@ -68,7 +96,8 @@ async function main() {
     console.log("  ✓ OrganizationSettings");
 
     // 3. Super-admin user
-    const hash = await bcrypt.hash("dev", 10);
+    const admin = resolveAdminPassword();
+    const hash = await hashPassword(admin.password);
     await prisma.user.upsert({
       where: { email: "roy.cheung@doaisystems.co.uk" },
       update: {
@@ -84,7 +113,11 @@ async function main() {
         passwordHash: hash,
       },
     });
-    console.log("  ✓ Super-admin user (password: 'dev')");
+    console.log(
+      admin.generated
+        ? "  ✓ Super-admin user (password generated — printed below)"
+        : "  ✓ Super-admin user (password from SEED_ADMIN_PASSWORD)"
+    );
 
     // 4. Demo website config
     await prisma.websiteConfig.upsert({
@@ -222,7 +255,17 @@ async function main() {
     console.log("\n✅ Dev seed complete.");
     console.log("   Sign in at http://localhost:4500/login");
     console.log("   Email: roy.cheung@doaisystems.co.uk");
-    console.log("   Password: dev");
+    if (admin.generated) {
+      console.log(`   Password: ${admin.password}`);
+      console.log(
+        "   ^ generated, shown once. Re-running the seed replaces it with a"
+      );
+      console.log(
+        "     new one, so save it or set SEED_ADMIN_PASSWORD instead."
+      );
+    } else {
+      console.log("   Password: the SEED_ADMIN_PASSWORD you supplied");
+    }
     console.log(
       "   (Or set DEV_BYPASS_AUTH=1 in .env.local to skip login entirely.)"
     );
