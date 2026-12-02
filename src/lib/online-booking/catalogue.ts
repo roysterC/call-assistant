@@ -8,7 +8,7 @@
  * calendar ids, keys) is ever handed to a browser.
  */
 
-import { pluralOf, staffWordFor } from "@/lib/staff-word";
+import { staffWordsOf } from "@/lib/staff-word";
 import type { BusinessHours } from "@/lib/business-hours";
 import {
   isBookable,
@@ -143,9 +143,9 @@ export function buildPublicSalon(input: {
   const bookable = input.stylists.filter(isBookable);
   const services = onlineServices(input.services, bookable, input.hiddenServices);
   const choice = input.stylistChoice && bookable.length > 1;
-  const one = staffWordFor(input.staffWord);
+
   return {
-    staff: { one, many: pluralOf(one) },
+    staff: staffWordsOf(input.staffWord),
     slug: input.slug,
     name: input.name,
     headline: input.headline ?? null,

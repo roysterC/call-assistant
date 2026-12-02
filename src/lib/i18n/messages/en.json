@@ -446,7 +446,8 @@
     "longer": "15 minutes longer",
     "addNote": "+ Add a note for this booking",
     "noteLabel": "Note for this booking",
-    "pickService": "Pick a service"
+    "pickService": "Pick a service",
+    "otherGroup": "Other"
   },
   "new": {
     "whoFor": "{time} with {stylist}: who is it for?",
@@ -1622,7 +1623,7 @@
       "phone": "Contact number",
       "phoneHint": "Printed in confirmation and reminder texts, which clients cannot reply to.",
       "staffWord": "What you call your team",
-      "staffWordHint": "As clients hear it from the receptionist and read it on your website: therapist, stylist, technician. Leave blank for the usual word."
+      "staffWordHint": "As clients hear it from the receptionist and read it on your website, and as these screens say it."
     },
     "hours": {
       "title": "Opening hours",
@@ -1864,6 +1865,7 @@
     "cancelBody": "Your plan carries on until the end of the month you've paid for, and you won't be charged again. After that it's paused: your bookings stay safe and your website keeps taking bookings, but you can't make new bookings from the diary, change your team or setup, or use AI tools. You can add your card again any time.",
     "cancelBodyTrial": "Your free trial carries on until it ends, and you won't be charged. After that it's paused: your bookings stay safe and your website keeps taking bookings, but you can't make new bookings from the diary, change your team or setup, or use AI tools. You can add your card again any time.",
     "cancelConfirm": "Cancel at the end of the month",
+    "cancelConfirmTrial": "Cancel when my trial ends",
     "cancelFailed": "Could not change your plan. Try again in a minute.",
     "cancelled": "Cancelled. Your plan carries on until {date}.",
     "kept": "Your plan carries on as before.",

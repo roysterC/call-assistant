@@ -446,7 +446,8 @@
     "longer": "Thêm 15 phút",
     "addNote": "+ Thêm ghi chú cho lịch hẹn",
     "noteLabel": "Ghi chú cho lịch hẹn",
-    "pickService": "Chọn dịch vụ"
+    "pickService": "Chọn dịch vụ",
+    "otherGroup": "Khác"
   },
   "new": {
     "whoFor": "{time} với {stylist}: đặt cho ai?",
@@ -1622,7 +1623,7 @@
       "phone": "Số liên hệ",
       "phoneHint": "In trong tin nhắn xác nhận và nhắc lịch, khách không trả lời được các tin này.",
       "staffWord": "Cách gọi nhân viên",
-      "staffWordHint": "Từ khách nghe từ lễ tân và đọc trên trang web, bằng tiếng Anh: therapist, stylist, technician. Để trống để dùng từ thông thường."
+      "staffWordHint": "Từ khách nghe từ lễ tân và đọc trên trang web, và từ các màn hình này dùng."
     },
     "hours": {
       "title": "Giờ mở cửa",
@@ -1864,6 +1865,7 @@
     "cancelBody": "Gói của bạn vẫn dùng được đến hết tháng đã trả tiền, và bạn sẽ không bị trừ tiền nữa. Sau đó gói sẽ tạm dừng: lịch hẹn vẫn an toàn và trang web vẫn nhận đặt lịch, nhưng bạn không thể đặt lịch mới từ sổ hẹn, thay đổi nhóm hay cài đặt, hoặc dùng công cụ AI. Bạn có thể thêm thẻ lại bất cứ lúc nào.",
     "cancelBodyTrial": "Bản dùng thử miễn phí vẫn dùng được đến khi hết hạn, và bạn sẽ không bị trừ tiền. Sau đó gói sẽ tạm dừng: lịch hẹn vẫn an toàn và trang web vẫn nhận đặt lịch, nhưng bạn không thể đặt lịch mới từ sổ hẹn, thay đổi nhóm hay cài đặt, hoặc dùng công cụ AI. Bạn có thể thêm thẻ lại bất cứ lúc nào.",
     "cancelConfirm": "Huỷ vào cuối tháng",
+    "cancelConfirmTrial": "Huỷ khi hết dùng thử",
     "cancelFailed": "Không đổi được gói. Hãy thử lại sau một phút.",
     "cancelled": "Đã huỷ. Gói của bạn vẫn dùng được đến {date}.",
     "kept": "Gói của bạn tiếp tục như cũ.",

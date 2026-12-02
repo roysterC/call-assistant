@@ -30,7 +30,7 @@ const menu: SalonMenu = {
       ],
       extras: ["art"],
     },
-    { id: "removals", name: "Removals", kinds: [{ name: "Acrylic take off", durationMinutes: 30, priceMinor: 1000 }], finishes: [], extras: [] },
+    { id: "removals", name: "Removals", colour: "#c47726", kinds: [{ name: "Acrylic take off", durationMinutes: 30, priceMinor: 1000 }], finishes: [], extras: [] },
   ],
   extras: [{ id: "art", name: "Nail art, tier 2", durationMinutes: 20, priceMinor: 1500, photo: true }],
 };
@@ -121,6 +121,7 @@ describe("parseMenu", () => {
     expect(m.treatments[0]).toEqual({
       id: "x",
       name: "Gel",
+      colour: "#3f88d4",
       kinds: [{ name: "Manicure", durationMinutes: 45, priceMinor: 1500 }],
       finishes: [
         { name: "Colour", priceMinor: 0, minutes: 0 },
@@ -269,6 +270,17 @@ describe("a price list read from a photo", () => {
       ["Acne treatment", DEFAULT_COLOURS[1]],
       ["Ear piercing", DEFAULT_COLOURS[2]],
     ]);
+  });
+
+  it("gives a group stored without a colour the next default, never grey", () => {
+    const old = parseMenu({
+      treatments: [
+        { id: "a", name: "Acrylic", colour: "#3f88d4", kinds: [], finishes: [], extras: [] },
+        { id: "b", name: "BIAB", kinds: [], finishes: [], extras: [] },
+      ],
+      extras: [],
+    });
+    expect(old?.treatments.map((t) => t.colour)).toEqual(["#3f88d4", DEFAULT_COLOURS[1]]);
   });
 
   it("reads a colour stored by name, before colours were picked freely, as the colour it was", () => {

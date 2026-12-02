@@ -14,7 +14,6 @@
  * page can run it on what is on screen as it is filled in.
  */
 
-import { pluralOf } from "@/lib/staff-word";
 import { parseBusinessHours } from "@/lib/business-hours";
 import { parseServices, parseStylists } from "@/lib/salon-config";
 
@@ -30,21 +29,21 @@ export function bookingReadiness(input: {
   businessHours: unknown;
   /** "google" when the diary is the salon's Google calendars. */
   diaryProvider?: string | null;
-  /** What one of the team is called (staff-word.ts). */
-  staff?: string;
+  /** What the team are called, one and more than one (staff-word.ts). */
+  staff?: { one: string; many: string };
 }): Readiness {
   const services = parseServices(input.services);
   // Only those who take bookings make a diary that can take them.
   const team = parseStylists(input.teamMembers).filter((s) => s.takesBookings !== false);
   const hours = parseBusinessHours(input.businessHours);
-  const staff = input.staff || "team member";
+  const staff = input.staff ?? { one: "team member", many: "team members" };
 
   const missing: string[] = [];
   if (services.length === 0) missing.push("no services");
   if (input.diaryProvider === "google") {
-    if (!team.some((s) => s.googleCalendarId)) missing.push(`no ${staff} with a Google calendar`);
+    if (!team.some((s) => s.googleCalendarId)) missing.push(`no ${staff.one} with a Google calendar`);
   } else if (team.length === 0) {
-    missing.push(`no ${pluralOf(staff)}`);
+    missing.push(`no ${staff.many}`);
   }
   if (hours.length === 0) missing.push("no opening hours");
   else if (hours.every((h) => h.closed)) missing.push("closed every day");

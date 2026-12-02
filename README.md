@@ -1102,17 +1102,23 @@ longer read.
   diary (`service-colours.ts`); the diary's legend is the groups. A new group
   starts with the next of eight defaults (`DEFAULT_COLOURS` in `colour.ts`,
   checked to be told apart on the white diary). Any colour works: a block's
-  edge is darkened until it shows against white. A group with no colour is
-  grey. Colours saved by name before this (`group`: "manicure", "blue"…)
-  are read as the colour they were.
-- **What the team are called** is the salon's own word (Settings → Salon,
-  `OrganizationSettings.staffWord`, `src/lib/staff-word.ts`): "therapist",
-  "stylist", or "team member" when it has not said. Clients hear it from the
-  receptionist and the chats and read it on the website, and the English
-  screens use it: their phrases carry `{staff}`, `{staffs}`, `{Staff}` and
+  edge is darkened until it shows against white. Colours saved by name before this (`group`: "manicure", "blue"…)
+  are read as the colour they were, and a group saved with none is given the
+  next default when the price list is read. A booking under a service since
+  renamed takes the colour of the group or service sharing its telling word
+  ("Gel manicure" under a "Manicures" group), else grey.
+- **What the team are called** is chosen from a short list (Settings →
+  Salon, `OrganizationSettings.staffWord`, stored as a key,
+  `src/lib/staff-word.ts`): team member (the default), stylist, therapist,
+  technician, beautician, barber or artist. A list rather than free text, so
+  each has a hand-written plural and a Vietnamese word. Clients hear it from
+  the receptionist and the chats and read it on the website, and the screens
+  use it: their phrases carry `{staff}`, `{staffs}`, `{Staff}` and
   `{Staffs}`, filled in once where the phrases load (the language provider,
   from `/api/me`, and the `kikai-staff` cookie so the first render already
-  has it). Vietnamese screens say "nhân viên", whatever the salon typed.
+  has it). The bots' rules say the salon's word in place of their own
+  "stylist", but never touch what the salon wrote: its service names, its
+  team's roles and its FAQ are passed through as they are.
 - **The bots** answer from general knowledge of treatments, ask which one
   when a request fits several listed services, give prices as "from", pass
   health questions to the team, and answer walk-ins only when asked. What

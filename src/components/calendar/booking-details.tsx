@@ -24,7 +24,7 @@ import { combineServices, splitServiceText, type SalonService } from "@/lib/salo
 import { formatMoney } from "@/lib/money";
 import { speakablePhone } from "@/lib/phone";
 import { wallTimeToUtc } from "@/lib/calendar-layout";
-import { minutesTime, type MessageKey } from "@/lib/i18n";
+import { minutesTime } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { DialogTitle } from "@/components/ui/dialog";
 import { ClientAvatar, ClientLink, CloseButton, DuplicateFlag, type ClientRow } from "./client-picker";
@@ -94,6 +94,11 @@ const toMinutes = (hhmm: string) => {
   return h * 60 + m;
 };
 
+/** The service filter's own values, which no group name can be (a group name is trimmed text). */
+const ALL = "\u0000all";
+const OTHER = "\u0000other";
+const EXTRAS = "\u0000extras";
+
 /** The service names a client has booked most often, if all are still on the menu. */
 function usualServices(history: { serviceText: string; status: string }[], services: SalonService[]): string[] {
   const counts = new Map<string, number>();
@@ -147,7 +152,7 @@ export function BookingDetails({
   const [noteOpen, setNoteOpen] = useState(Boolean(initial.notes));
   const [walkInName, setWalkInName] = useState("");
   const [notifyClient, setNotifyClient] = useState(true);
-  const [family, setFamily] = useState<string>("all");
+  const [family, setFamily] = useState<string>(ALL);
   // Chosen from the menu where it has finishes or extras and covers what is booked already.
   const [byMenu] = useState(() => menuCovers(menu, initial.serviceNames ?? []));
   const [serviceQuery, setServiceQuery] = useState("");
@@ -258,13 +263,17 @@ export function BookingDetails({
     setPicked((ps) => (ps.includes(name) ? ps.filter((p) => p !== name) : [...ps, name]));
 
   // The services under the salon's own groups (Facials, Waxing…), in
-  // price-list order; a service from no group is under "Other".
-  const familyOf = (s: SalonService) => s.treatment?.trim() || "";
-  const families = [...new Set(services.map(familyOf))].filter(Boolean);
+  // price-list order, then Other for a service in no group. Extras go on top
+  // of a treatment, so they are under All only. The chips' own values start
+  // with a character no group name has, so a group called "all" or "Other"
+  // is its own chip.
+  const familyOf = (s: SalonService) => (s.extra ? EXTRAS : s.treatment?.trim() || OTHER);
+  const grouped = [...new Set(services.map(familyOf))];
+  const families = [...grouped.filter((f) => f !== OTHER && f !== EXTRAS), ...(grouped.includes(OTHER) ? [OTHER] : [])];
   const query = serviceQuery.trim().toLowerCase();
   const shown = services.filter(
     (s) =>
-      (family === "all" || familyOf(s) === family) &&
+      (family === ALL || familyOf(s) === family) &&
       (!query || s.name.toLowerCase().includes(query))
   );
   const showUsual = usual.length > 0 && !usual.every((n) => picked.includes(n)) && (!byMenu || menuCovers(menu, usual));
@@ -494,7 +503,7 @@ export function BookingDetails({
           {(families.length > 1 || services.length > 10) && (
             <div className="flex flex-wrap items-center gap-1.5">
               {families.length > 1 &&
-                ["all", ...families].map((f) => {
+                [ALL, ...families].map((f) => {
                   const on = family === f;
                   return (
                     <button
@@ -507,7 +516,7 @@ export function BookingDetails({
                         on ? "border-foreground bg-foreground text-background" : "border-tea-green-700 bg-card hover:bg-tea-green-900"
                       )}
                     >
-                      {f === "all" ? t("form.allServices") : f}
+                      {f === ALL ? t("form.allServices") : f === OTHER ? t("form.otherGroup") : f}
                     </button>
                   );
                 })}

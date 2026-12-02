@@ -1,6 +1,6 @@
 "use client";
 
-import { staffWordFor } from "@/lib/staff-word";
+import { staffWordsOf } from "@/lib/staff-word";
 import { hasDiary } from "@/lib/navigation";
 import { bookingReadiness, missingText } from "@/lib/booking/readiness";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -1527,7 +1527,7 @@ function TextsStatusLine({ org }: { org: Org }) {
 function BookingStatus({ org }: { org: Org }) {
   const s = org.settings;
   if (!s || !hasDiary(s)) return null;
-  const staff = staffWordFor((s as { staffWord?: string | null }).staffWord);
+  const staff = staffWordsOf((s as { staffWord?: string | null }).staffWord);
   const r = bookingReadiness({
     services: s.services,
     teamMembers: s.teamMembers,

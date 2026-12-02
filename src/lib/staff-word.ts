@@ -1,62 +1,49 @@
 /**
- * What a salon calls the people on its team: "therapist", "stylist", "nail
- * technician", or "team member" when it has not said. One word (or a few),
- * the salon's own, set in Settings → Salon (OrganizationSettings.staffWord).
+ * What a salon calls the people on its team, chosen from a short list
+ * (Settings → Salon, OrganizationSettings.staffWord, stored as the key):
+ * team member, stylist, therapist, technician, beautician, barber or artist.
+ * A list rather than free text, so every word has a hand-written plural and a
+ * proper Vietnamese word, and the bots' rules can be written for each.
  *
  * It is the word clients hear from the receptionist and the chats and read on
- * the salon's website, and the word the CRM's English screens use. Screens in
- * another language use that language's own word (STAFF_WORDS_VI): a word the
- * salon typed in English is not translated.
+ * the salon's website, and the word the CRM's screens use.
  */
 
-/** The longest word a salon may set. */
-export const STAFF_WORD_MAX = 30;
+export const STAFF_KINDS = ["team", "stylist", "therapist", "technician", "beautician", "barber", "artist"] as const;
+export type StaffKind = (typeof STAFF_KINDS)[number];
 
-/** The word when the salon has not set its own. */
-export const DEFAULT_STAFF_WORD = "team member";
+/** Each word: one, more than one, and the Vietnamese screens' word (Vietnamese has no plural). */
+export const STAFF_WORDS: Record<StaffKind, { one: string; many: string; vi: string }> = {
+  team: { one: "team member", many: "team members", vi: "nhân viên" },
+  stylist: { one: "stylist", many: "stylists", vi: "thợ làm tóc" },
+  therapist: { one: "therapist", many: "therapists", vi: "chuyên viên trị liệu" },
+  technician: { one: "technician", many: "technicians", vi: "kỹ thuật viên" },
+  beautician: { one: "beautician", many: "beauticians", vi: "chuyên viên làm đẹp" },
+  barber: { one: "barber", many: "barbers", vi: "thợ cắt tóc" },
+  artist: { one: "artist", many: "artists", vi: "nghệ nhân" },
+};
 
-/** The Vietnamese screens' word: Vietnamese has no plural. */
-export const STAFF_WORDS_VI = { one: "nhân viên", many: "nhân viên" } as const;
+/** The word when the salon has not chosen. */
+export const DEFAULT_STAFF_KIND: StaffKind = "team";
 
 /**
- * The salon's word, tidied: lower case unless it carries capitals of its own
- * (a brand: "BIAB specialist"), letters, spaces, hyphens and apostrophes only.
- * Null when there is nothing usable, so the trade's word is used.
+ * The salon's choice, from what was stored: a key, or a word as it was typed
+ * before the list ("Therapist", "therapists"). Anything else is "team".
  */
-export function cleanStaffWord(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  const word = v
-    .replace(/[^\p{L}\p{M}' -]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, STAFF_WORD_MAX)
-    .trim();
-  if (!word) return null;
-  // "Therapist" as typed at the start of a box is an ordinary word; only a
-  // capital past the first letter says the salon means it.
-  return /\p{Lu}/u.test(word.slice(1)) ? word : word[0].toLowerCase() + word.slice(1);
+export function staffKindOf(v: unknown): StaffKind {
+  if (typeof v !== "string") return DEFAULT_STAFF_KIND;
+  const s = v.trim().toLowerCase();
+  if ((STAFF_KINDS as readonly string[]).includes(s)) return s as StaffKind;
+  return STAFF_KINDS.find((k) => STAFF_WORDS[k].one === s || STAFF_WORDS[k].many === s) ?? DEFAULT_STAFF_KIND;
 }
 
-/** The salon's word, or "team member". */
-export function staffWordFor(own?: string | null): string {
-  return cleanStaffWord(own) ?? DEFAULT_STAFF_WORD;
+/** The salon's word in English: one and more than one. */
+export function staffWordsOf(v: unknown): { one: string; many: string } {
+  const w = STAFF_WORDS[staffKindOf(v)];
+  return { one: w.one, many: w.many };
 }
 
-/**
- * More than one: "therapists", "team members", "beauticians", "brow
- * technicians". English plurals of the words salons use; the last word takes
- * the ending.
- */
-export function pluralOf(word: string): string {
-  if (!word) return word;
-  // "Tech" is said with a hard ch: techs, never teches.
-  if (/tech$/i.test(word)) return `${word}s`;
-  if (/(?:s|sh|ch|x|z)$/i.test(word)) return `${word}es`;
-  if (/[^aeiou]y$/i.test(word)) return `${word.slice(0, -1)}ies`;
-  return `${word}s`;
-}
-
-export function capitalise(word: string): string {
+function capitalise(word: string): string {
   return word ? word[0].toUpperCase() + word.slice(1) : word;
 }
 
@@ -69,25 +56,19 @@ export interface StaffWords {
 }
 
 /** The forms of a salon's word, in a screen's language. */
-export function staffWords(own: string | null | undefined, lang: string): StaffWords {
-  if (lang === "vi") {
-    const vi = STAFF_WORDS_VI;
-    return { staff: vi.one, staffs: vi.many, Staff: capitalise(vi.one), Staffs: capitalise(vi.many) };
-  }
-  const one = staffWordFor(own);
-  const many = pluralOf(one);
+export function staffWords(v: unknown, lang: string): StaffWords {
+  const w = STAFF_WORDS[staffKindOf(v)];
+  const [one, many] = lang === "vi" ? [w.vi, w.vi] : [w.one, w.many];
   return { staff: one, staffs: many, Staff: capitalise(one), Staffs: capitalise(many) };
 }
 
 /**
  * The phrases with the salon's word written in: every "{staff}", "{staffs}",
  * "{Staff}" and "{Staffs}" in them. Done once, where the phrases are loaded,
- * so no screen has to pass the word to each phrase. The word is quoted for
- * ICU (an apostrophe doubled), so it is shown exactly as written.
+ * so no screen has to pass the word to each phrase.
  */
 export function withStaffWords<T>(messages: T, words: StaffWords): T {
-  const icu = (s: string) => s.replace(/'/g, "''").replace(/([{}])/g, "'$1'");
-  const fill = (s: string) => s.replace(/\{(staffs?|Staffs?)\}/g, (_m, k: keyof StaffWords) => icu(words[k]));
+  const fill = (s: string) => s.replace(/\{(staffs?|Staffs?)\}/g, (_m, k: keyof StaffWords) => words[k]);
   const walk = (node: unknown): unknown => {
     if (typeof node === "string") return node.includes("{") ? fill(node) : node;
     if (node && typeof node === "object") {
@@ -101,22 +82,13 @@ export function withStaffWords<T>(messages: T, words: StaffWords): T {
 }
 
 /**
- * The salon's word, kept on the device (the kikai-staff cookie) so the server
- * renders the screens with it from the first byte; the screens then follow
- * /api/me. Empty for "team member".
+ * The salon's choice, kept on the device (the kikai-staff cookie) so the
+ * server renders the screens with it from the first byte; the screens then
+ * follow /api/me.
  */
 export const STAFF_COOKIE = "kikai-staff";
 
-export function staffCookieValue(word: string | null): string {
-  return encodeURIComponent(word ?? "");
-}
-
-/** What the cookie says: the salon's word, or null for "team member" (or nothing usable). */
-export function readStaffCookie(v: string | undefined | null): string | null {
-  if (!v) return null;
-  try {
-    return cleanStaffWord(decodeURIComponent(v));
-  } catch {
-    return null;
-  }
+/** What the cookie says, or null for nothing usable. */
+export function readStaffCookie(v: string | undefined | null): StaffKind | null {
+  return v && (STAFF_KINDS as readonly string[]).includes(v) ? (v as StaffKind) : null;
 }

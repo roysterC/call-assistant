@@ -218,7 +218,7 @@ const TOOLS: Anthropic.Tool[] = [
 
 export function instructions(business: string, speaker: string, trade: Trade = tradeFor()): string {
   return (
-    inTradeWords(baseInstructions(business, speaker), trade) +
+    inTradeWords(baseInstructions(business, speaker), trade, [business, speaker]) +
     `\n\nUse the salon's own services and words. ` +
     (trade.staff === "stylist" ? "" : `The team are ${trade.staffPlural}; the tools' "stylist" means the same person.`)
   ).trimEnd();

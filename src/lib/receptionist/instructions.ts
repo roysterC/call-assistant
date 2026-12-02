@@ -420,8 +420,19 @@ export function composeVoicePrompt(
   const caps = callbackOnly ? manualProvider.capabilities : provider.capabilities;
   const trade = tradeFor(cfg.staffWord);
 
-  // Written by Kikai, so in the trade's own words ("nail technician", not
-  // "stylist"); the salon's own prompt, below, is left as they wrote it.
+  // Written by Kikai, so in the salon's word for its team ("therapist", not
+  // "stylist"); what the salon wrote (its services, its team, its FAQ, and
+  // its own prompt below) is left as it wrote it.
+  const services = describeServicesForPrompt(cfg.services);
+  const team = describeTeamForPrompt(cfg.stylists, cfg.services);
+  // Only what the salon wrote: the services as listed, its team's names and
+  // roles, and its FAQ. Kikai's own lines among them ("No stylists are
+  // configured.") are still said in the salon's word.
+  const keep = [
+    ...cfg.services.map((s) => s.name),
+    ...cfg.stylists.flatMap((s) => [s.name, s.role ?? ""]),
+    faq ?? "",
+  ];
   const generated = [
     ...(callbackOnly
       ? [chatCallbackRules(opts.contactPhone ?? null)]
@@ -431,12 +442,12 @@ export function composeVoicePrompt(
         ]),
     ...(chat ? [] : [CALL_CLOSING_RULES]),
     `# Opening hours\n\n${describeHoursForPrompt(cfg.hours, cfg.timeZone)}`,
-    `# Services\n\n${notListed(trade)}\n\n${describeServicesForPrompt(cfg.services)}`,
-    `# The team\n\n${describeTeamForPrompt(cfg.stylists, cfg.services)}`,
+    `# Services\n\n${notListed(trade)}\n\n${services}`,
+    `# The team\n\n${team}`,
     salonQuestionsSection(faq, "phone", trade),
   ];
   const sections = generated.map((x) => {
-    const text = inTradeWords(x, trade);
+    const text = inTradeWords(x, trade, keep);
     // Typed, not heard: there are no digits to keep from reading out.
     return chat ? text.replace(PHONE_DIGITS_RULE, "") : text;
   });

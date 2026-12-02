@@ -23,7 +23,7 @@ export interface Me {
   language: string | null;
   /** Their chosen clock ("12h", "24h"), or null to follow the language. */
   clock: string | null;
-  /** What the salon calls one of its team, if it has said (staff-word.ts). */
+  /** What the salon calls its team: a key of STAFF_WORDS (staff-word.ts). */
   staffWord?: string | null;
 }
 

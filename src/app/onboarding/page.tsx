@@ -16,7 +16,6 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { useMe } from "@/components/providers/me-provider";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -62,7 +61,6 @@ const STARTER_WEEK: DayHours[] = [0, 1, 2, 3, 4, 5, 6].map((day) =>
 );
 
 export default function OnboardingPage() {
-  const me = useMe();
   const router = useRouter();
   const { t } = useT();
   const { clock } = useLanguage();

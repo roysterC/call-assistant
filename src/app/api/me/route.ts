@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { isClock, isLang } from "@/lib/i18n";
-import { cleanStaffWord } from "@/lib/staff-word";
+import { staffKindOf } from "@/lib/staff-word";
 
 export async function GET(req: NextRequest) {
   const ctx = await requireTenant(req, { members: true });
@@ -30,8 +30,8 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     role: ctx.role,
-    // What the salon calls its team (staff-word.ts): null for "team member".
-    staffWord: cleanStaffWord(settings?.staffWord),
+    // What the salon calls its team (staff-word.ts): "therapist", "team"…
+    staffWord: staffKindOf(settings?.staffWord),
     name: user?.name ?? null,
     email: user?.email ?? null,
     language: user?.language ?? null,
