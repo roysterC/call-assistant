@@ -10,7 +10,7 @@
 import { bookedByMessage } from "@/lib/booked-by";
 import { isOpenAt, type BusinessHours } from "@/lib/business-hours";
 
-export const BOOKED_CHANNELS = ["phone", "whatsapp", "instagram", "facebook", "website"] as const;
+const BOOKED_CHANNELS = ["phone", "whatsapp", "instagram", "facebook", "website"] as const;
 export type BookedChannel = (typeof BOOKED_CHANNELS)[number];
 
 export interface BookedRow {

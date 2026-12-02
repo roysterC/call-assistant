@@ -24,7 +24,7 @@ export interface Email {
   html: string;
 }
 
-export type SendResult = { ok: true; id: string | null } | { ok: false; error: string };
+type SendResult = { ok: true; id: string | null } | { ok: false; error: string };
 
 export function emailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);

@@ -27,7 +27,7 @@ export {
   handleWhoIsWorking,
 };
 
-export type ActionName =
+type ActionName =
   | "save_customer_details"
   | "book_callback"
   | "check_availability"
@@ -38,7 +38,7 @@ export type ActionName =
   | "take_message"
   | "who_is_working";
 
-export const ACTION_NAMES: ActionName[] = [
+const ACTION_NAMES: ActionName[] = [
   "save_customer_details",
   "book_callback",
   "check_availability",

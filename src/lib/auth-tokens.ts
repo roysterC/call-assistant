@@ -24,7 +24,7 @@ function langOf(language: string | null | undefined): Lang {
   return isLang(language) ? language : DEFAULT_LANG;
 }
 
-export type AuthPurpose = "reset" | "verify";
+type AuthPurpose = "reset" | "verify";
 
 export const LIFETIME_MS: Record<AuthPurpose, number> = {
   reset: 60 * 60 * 1000,
@@ -40,7 +40,7 @@ export function hashAuthToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function looksLikeAuthToken(token: unknown): token is string {
+function looksLikeAuthToken(token: unknown): token is string {
   return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token);
 }
 

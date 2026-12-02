@@ -21,7 +21,7 @@
 
 export type ConversationGroup = "you" | "bot" | "done";
 
-export type ConversationKind =
+type ConversationKind =
   | "quote" // a client is waiting for a price on their designs
   | "callback" // a message Kikai took is waiting for the team
   | "waiting" // the client is waiting for a reply
@@ -47,7 +47,7 @@ export interface ConversationState {
 export const REPLY_GRACE_MS = 2 * 60 * 1000;
 export const OUTCOME_WINDOW_MS = 48 * 60 * 60 * 1000;
 
-export interface StateInput {
+interface StateInput {
   /** Who sent the last message: "user" (the client), "assistant" (Kikai), "agent" (staff). */
   lastRole: string | null;
   lastMessageAt: Date;
@@ -63,7 +63,7 @@ export interface StateInput {
 }
 
 /** Whether something made at `at` belongs to this conversation's latest stretch. */
-export function inOutcomeWindow(at: Date, lastMessageAt: Date): boolean {
+function inOutcomeWindow(at: Date, lastMessageAt: Date): boolean {
   const t = at.getTime();
   const last = lastMessageAt.getTime();
   // A little after the last message too: the booking can be saved a moment

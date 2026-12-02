@@ -9,7 +9,7 @@ import { normalisePhone } from "@/lib/phone";
 /** Booking systems a salon is likely to name; one tap instead of typing. */
 export const KNOWN_SYSTEMS = ["Fresha", "Phorest", "Timely", "Booksy", "Treatwell", "Salon Iris"] as const;
 
-export interface FunnelAnswers {
+interface FunnelAnswers {
   /** Do they already use a system? */
   hasSystem: boolean;
   /** Which one, if they said so. Optional: "skip" is fine. */

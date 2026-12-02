@@ -6,7 +6,7 @@ import {
   shiftPeriod,
   startOfWeek,
 } from "./sales-period";
-import { formatMoney, formatMoneyShort, minorToInput, parseMoney, sumMinor } from "./money";
+import { formatMoney, formatMoneyShort, minorToInput, parseMoney } from "./money";
 
 const TZ = "Europe/London";
 
@@ -167,10 +167,5 @@ describe("money", () => {
   it("round-trips through the editable form", () => {
     expect(parseMoney(minorToInput(4550))).toBe(4550);
     expect(minorToInput(null)).toBe("");
-  });
-
-  it("sums past the nulls a half-finished day is full of", () => {
-    expect(sumMinor([4500, null, 1200, undefined])).toBe(5700);
-    expect(sumMinor([])).toBe(0);
   });
 });

@@ -19,7 +19,8 @@
  * database. What it books is deleted at the end.
  *
  * Usage:
- *   ANTHROPIC_API_KEY=… npx tsx scripts/receptionist-stress.ts            # every scenario
+ *   ORG=<slug or id> ANTHROPIC_API_KEY=… npx tsx scripts/receptionist-stress.ts   # every scenario
+ *   (ORG may be left out when the database has only one organisation)
  *   ANTHROPIC_API_KEY=… npx tsx scripts/receptionist-stress.ts privacy    # names containing "privacy"
  *   (STRESS_ANTHROPIC_API_KEY is read first, if set.)
  *   … --no-judge        skip the grader (cheaper; the diary and rules still run)
@@ -702,10 +703,22 @@ async function main() {
   const { describeTeamForPrompt } = await import("../src/lib/salon-config");
   const fakes = dry ? await import("../src/voice-server/fakes") : null;
 
-  const org =
-    (await prisma.organization.findFirst({ where: { slug: "shogo" }, select: { id: true } })) ??
-    (await prisma.organization.findFirst({ select: { id: true } }));
-  if (!org) throw new Error("No organisation in this database.");
+  // The salon whose diary the test calls book into: named, never guessed.
+  const want = process.env.ORG;
+  const orgs = await prisma.organization.findMany({
+    where: want ? { OR: [{ id: want }, { slug: want }] } : {},
+    select: { id: true, name: true },
+    take: 2,
+  });
+  if (orgs.length !== 1) {
+    throw new Error(
+      orgs.length === 0
+        ? want ? `No organisation "${want}" here.` : "No organisation in this database."
+        : "Name the salon to test against: ORG=<slug or id>."
+    );
+  }
+  const org = orgs[0];
+  console.log(`Booking into ${org.name} (${org.id}).`);
   const cfg = await getSalonConfig(org.id);
   const settings = await prisma.organizationSettings.findUnique({ where: { organizationId: org.id } });
   const ctx: Ctx = {

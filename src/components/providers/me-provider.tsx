@@ -15,7 +15,7 @@ import { useSession } from "next-auth/react";
 import { apiFetch } from "@/lib/api-fetch";
 import { NAV_PAGES, START } from "@/lib/navigation";
 
-export interface Me {
+interface Me {
   role: string;
   name: string | null;
   email: string | null;
@@ -46,7 +46,7 @@ const PUBLIC = ["/login", "/embed", "/privacy-policy", "/terms-of-service", "/da
 /** The owner's pages (websites, insights) and everything under them. */
 const OWNER_PAGES = NAV_PAGES.filter((p) => p.ownerOnly).map((p) => p.href);
 
-export function isOwnerPage(path: string): boolean {
+function isOwnerPage(path: string): boolean {
   return OWNER_PAGES.some((href) => path === href || path.startsWith(`${href}/`));
 }
 

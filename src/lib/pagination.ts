@@ -6,7 +6,7 @@
  * (e.g. `?limit=9999999`) and DOS the database.
  */
 
-export interface Pagination {
+interface Pagination {
   take: number;
   skip: number;
 }
@@ -35,21 +35,4 @@ export function parsePagination(
     : 0;
 
   return { take, skip };
-}
-
-/**
- * Wrap a page of results with pagination metadata. Use this as the envelope
- * for list responses so the client can render "showing 1–50 of 327".
- */
-export function paginated<T>(
-  items: T[],
-  total: number,
-  pagination: Pagination
-): { items: T[]; total: number; limit: number; offset: number } {
-  return {
-    items,
-    total,
-    limit: pagination.take,
-    offset: pagination.skip,
-  };
 }

@@ -13,7 +13,7 @@
  */
 
 /** Default region for bare national numbers. The salon is in the UK. */
-export const DEFAULT_REGION = "GB";
+const DEFAULT_REGION = "GB";
 
 const UK_COUNTRY_CODE = "44";
 
@@ -23,7 +23,7 @@ const UK_COUNTRY_CODE = "44";
 //   8       - freephone / special
 const UK_VALID_FIRST_DIGITS = new Set(["1", "2", "3", "7", "8"]);
 
-export type PhoneResult =
+type PhoneResult =
   | { ok: true; e164: string; national: string; isMobile: boolean }
   | { ok: false; reason: string };
 

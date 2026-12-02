@@ -28,24 +28,24 @@ import { sendTextMessage } from "@/lib/whatsapp";
 import { parseQuoteItems, quoteReady, quoteReply, quotedDesigns, type QuoteItem, type QuotedDesign } from "@/lib/quote-text";
 
 /** The chats a quote can come from: those that take photos. */
-export const QUOTE_CHANNELS = ["whatsapp", "instagram", "facebook"] as const;
-export type QuoteChannel = (typeof QUOTE_CHANNELS)[number];
+const QUOTE_CHANNELS = ["whatsapp", "instagram", "facebook"] as const;
+type QuoteChannel = (typeof QUOTE_CHANNELS)[number];
 
 export function isQuoteChannel(c: unknown): c is QuoteChannel {
   return typeof c === "string" && (QUOTE_CHANNELS as readonly string[]).includes(c);
 }
 
 /** Photos sent this long before the request go with it. */
-export const QUOTE_PHOTO_WINDOW_MS = 24 * 60 * 60_000;
+const QUOTE_PHOTO_WINDOW_MS = 24 * 60 * 60_000;
 
 /** Meta lets a business message someone this long after their last message. */
-export const CHAT_REPLY_WINDOW_MS = 24 * 60 * 60_000;
+const CHAT_REPLY_WINDOW_MS = 24 * 60 * 60_000;
 
 /** A quote answered this long ago is still booked at its prices; after that, at the price list's. */
-export const QUOTE_BOOKABLE_MS = 30 * 24 * 60 * 60_000;
+const QUOTE_BOOKABLE_MS = 30 * 24 * 60 * 60_000;
 
 /** At most this many designs in one quote: a client sending a whole album is asked to pick. */
-export const MAX_DESIGNS = 8;
+const MAX_DESIGNS = 8;
 
 const CHANNEL_LABEL: Record<QuoteChannel, string> = {
   whatsapp: "WhatsApp",
@@ -174,7 +174,7 @@ async function lastClientMessageAt(channel: QuoteChannel, conversationId: string
   return row?.createdAt ?? null;
 }
 
-export type SendQuoteResult =
+type SendQuoteResult =
   | { ok: true; via: "chat" | "sms"; text: string }
   | { ok: false; status: number; error: string };
 

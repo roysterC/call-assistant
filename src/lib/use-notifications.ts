@@ -18,7 +18,7 @@
 
 import { useSyncExternalStore } from "react";
 import { apiFetch } from "@/lib/api-fetch";
-import { onServiceWorkerMessage } from "@/lib/push-client";
+import { polledStore, usePolled } from "@/lib/polled-store";
 import type { Notifications } from "@/lib/notifications";
 
 const CHANGED = "kikai:notifications-changed";
@@ -27,7 +27,7 @@ const ALSO_CHANGED = ["kikai:booking-notices-changed", "kikai:callbacks-changed"
 const EVERY_MS = 30_000;
 const SOUND_KEY = "kikai-notification-sound";
 
-export type NotificationState = Notifications & { loaded: boolean };
+type NotificationState = Notifications & { loaded: boolean };
 
 const EMPTY: NotificationState = {
   counts: { booking: 0, callback: 0, quote: 0 },
@@ -37,74 +37,32 @@ const EMPTY: NotificationState = {
   loaded: false,
 };
 
-let state: NotificationState = EMPTY;
-let timer: ReturnType<typeof setInterval> | null = null;
-let stopSw: (() => void) | null = null;
-const listeners = new Set<() => void>();
 /** Everything already heard (or waiting when the CRM opened): no chime for these. */
 const heard = new Set<string>();
 
-function set(next: NotificationState) {
-  state = next;
-  for (const l of listeners) l();
-}
-
-async function refresh() {
-  try {
+const store = polledStore<NotificationState>(EMPTY, {
+  async load() {
     const res = await apiFetch("/api/notifications");
-    if (!res.ok) return;
+    if (!res.ok) return undefined;
     const data = (await res.json()) as Notifications;
     const fresh = data.items.filter((i) => !heard.has(i.key));
     for (const i of data.items) heard.add(i.key);
-    // The first look only learns what is already there.
-    if (state.loaded && fresh.length > 0 && soundOn()) chime();
-    set({ ...data, loaded: true });
-  } catch {
-    // Offline for a moment: keep what is showing.
-  }
-}
-
-const onShow = () => {
-  if (document.visibilityState === "visible") void refresh();
-};
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (listeners.size === 1) {
-    void refresh();
-    timer = setInterval(refresh, EVERY_MS);
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", onShow);
-    for (const e of [CHANGED, ...ALSO_CHANGED]) window.addEventListener(e, refresh);
-    // Any push: a booking, a quote or a callback.
-    stopSw = onServiceWorkerMessage((msg) => {
-      if (msg.type === "booking-notice") void refresh();
-    });
-    unlockAudioOnGesture();
-  }
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) {
-      if (timer) clearInterval(timer);
-      timer = null;
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", onShow);
-      for (const e of [CHANGED, ...ALSO_CHANGED]) window.removeEventListener(e, refresh);
-      stopSw?.();
-      stopSw = null;
-    }
-  };
-}
-
-const noSubscribe = () => () => {};
+    // The first look only learns what is already there. Read now, after the
+    // fetch: a look that began before the first had answered is not the first.
+    if (store.get().loaded && fresh.length > 0 && soundOn()) chime();
+    return { ...data, loaded: true };
+  },
+  everyMs: EVERY_MS,
+  events: [CHANGED, ...ALSO_CHANGED],
+  // Any push: a booking, a quote or a callback.
+  isPush: (msg) => msg.type === "booking-notice",
+  whenVisible: true,
+  onStart: unlockAudioOnGesture,
+});
 
 /** What is waiting; nothing while `enabled` is false (signed out, a page without the CRM's menu). */
 export function useNotifications(enabled = true): NotificationState {
-  return useSyncExternalStore(
-    enabled ? subscribe : noSubscribe,
-    () => (enabled ? state : EMPTY),
-    () => EMPTY
-  );
+  return usePolled(store, enabled, EMPTY);
 }
 
 /** Something was dealt with here: look again now. */
@@ -171,7 +129,7 @@ function unlockAudioOnGesture() {
 }
 
 /** Two soft rising notes: noticeable across a salon, not alarming. */
-export function chime() {
+function chime() {
   const ctx = context();
   if (!ctx || ctx.state === "suspended") return;
   const now = ctx.currentTime;

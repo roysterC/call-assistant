@@ -256,7 +256,7 @@ async function applyCustomerDetails(
   }
 }
 
-export type MessagingChannel = "whatsapp" | "instagram" | "facebook";
+type MessagingChannel = "whatsapp" | "instagram" | "facebook";
 
 const CHANNEL_LABEL: Record<MessagingChannel, string> = {
   whatsapp: "WhatsApp",

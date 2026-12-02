@@ -1,9 +1,11 @@
 import type { ConversationState } from "@/lib/conversation-state";
 
-export type Channel = "whatsapp" | "website" | "instagram" | "facebook";
+// Types only: nothing of the server module reaches the browser.
+export type { Channel } from "@/lib/channel-flags";
+import type { Channel } from "@/lib/channel-flags";
 
 /** A visit as the conversation API sends it (src/lib/conversation-client.ts), dates as strings. */
-export interface ClientVisit {
+interface ClientVisit {
   id: string;
   bookingNumber: number | null;
   startsAt: string;
@@ -13,7 +15,7 @@ export interface ClientVisit {
   amountMinor: number | null;
 }
 
-export interface ConversationClient {
+interface ConversationClient {
   id: string;
   name: string | null;
   phone: string | null;
@@ -31,7 +33,7 @@ export type ThreadEvent =
   | { kind: "booked"; at: string; id: string; day: string; serviceText: string; startsAt: string; bookingNumber: number | null }
   | { kind: "message"; at: string };
 
-export interface DetailMessage {
+interface DetailMessage {
   id: string;
   /** "user" is the client, "assistant" Kikai, "agent" staff replying from this inbox. */
   role: "user" | "assistant" | "agent";

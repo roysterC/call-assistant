@@ -50,7 +50,7 @@ const textExt = localFont({
 /** Put on the page's root so the variables below resolve. */
 export const salonFontVars = [display, displayExt, displayVietnamese, text, textExt].map((f) => f.variable).join(" ");
 
-export const DISPLAY =
+const DISPLAY =
   "var(--font-salon-display), var(--font-salon-display-ext), var(--font-salon-display-vi), 'Arial Narrow', sans-serif";
 export const TEXT =
   "var(--font-salon-text), var(--font-salon-text-ext), var(--font-sans), var(--font-sans-vi), system-ui, sans-serif";
@@ -70,4 +70,3 @@ export const displayStyle = {
 export const INK = "#16121A";
 export const CREAM = "#FFF4E8";
 export const MUTED = "#5A4F63";
-export const LINE = "#D9CCE3";

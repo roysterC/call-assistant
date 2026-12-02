@@ -10,7 +10,7 @@
 import { prisma } from "@/lib/prisma";
 import { chargeFor } from "./cost";
 
-export interface UsageTotals {
+interface UsageTotals {
   calls: number;
   seconds: number;
   /** Our cost, US dollar micros. */
@@ -19,7 +19,7 @@ export interface UsageTotals {
   receptionistCostMicros: number;
 }
 
-export interface OrgUsage extends UsageTotals {
+interface OrgUsage extends UsageTotals {
   organizationId: string;
   markupPercent: number | null;
   /** What the salon is charged, US dollar micros; null when unpriced. */

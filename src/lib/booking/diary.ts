@@ -35,7 +35,7 @@ import type { BusyBlock } from "./availability";
 import type { BookingWrite, WritableProvider } from "./types";
 
 /** Statuses that hold a chair. Cancelled and no-show time is free again. */
-export const OCCUPYING_STATUSES = ["booked", "completed"];
+const OCCUPYING_STATUSES = ["booked", "completed"];
 
 /** Serialise every check-and-write for one technician at one salon: by her id, so a rename cannot split the lock. */
 async function lockStylist(tx: Tx, organizationId: string, stylistName: string) {
@@ -162,12 +162,12 @@ function blockedReason(stylistName: string, block: BlockOccurrence): string {
 }
 
 /** Everything about an appointment except where the diary put it. */
-export type AppointmentRecord = Omit<
+type AppointmentRecord = Omit<
   NewAppointment,
   "startsAt" | "endsAt" | "googleEventId" | "googleCalendarId"
 >;
 
-export type DiaryResult<T> =
+type DiaryResult<T> =
   | { ok: true; appointment: T }
   | { ok: false; reason: string; conflict?: boolean };
 
@@ -248,7 +248,7 @@ export async function bookAppointment(
 }
 
 /** What is needed of an appointment to move it. */
-export interface MovableAppointment {
+interface MovableAppointment {
   id: string;
   organizationId: string;
   googleEventId: string | null;
@@ -256,7 +256,7 @@ export interface MovableAppointment {
   lead: { id: string; name: string | null; phone: string | null; email?: string | null };
 }
 
-export interface AppointmentMove {
+interface AppointmentMove {
   startsAt: Date;
   durationMinutes: number;
   stylistName: string;

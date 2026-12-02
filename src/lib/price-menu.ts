@@ -39,7 +39,7 @@ export interface MenuKind {
 }
 
 /** A finish the client picks one of. The first is what the price includes. */
-export interface MenuFinish {
+interface MenuFinish {
   name: string;
   /** Added to the kind's price, in pence. Always 0 for the first. */
   priceMinor: number;
@@ -330,7 +330,7 @@ export function menuOf(settings: { menu?: unknown; services?: unknown } | null |
   return parseMenu(settings?.menu) ?? menuFromServices(parseServices(settings?.services));
 }
 
-export function slug(name: string): string {
+function slug(name: string): string {
   return name
     .toLowerCase()
     .normalize("NFKD")

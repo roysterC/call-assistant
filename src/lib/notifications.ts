@@ -21,7 +21,7 @@ import { getSalonConfig } from "@/lib/booking";
 import { zonedDateString } from "@/lib/business-hours";
 
 /** At most this many of each kind are listed; the counts are always whole. */
-export const LISTED = 20;
+const LISTED = 20;
 
 export type NotificationKind = "booking" | "callback" | "quote";
 

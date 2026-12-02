@@ -20,7 +20,7 @@ import { hoursForWeekday, zonedDateString, zonedParts } from "@/lib/business-hou
 import { findClientOnNumber, hasBeenBefore, hasVisited, type NumberProof } from "@/lib/client-link";
 import { matchStylist, stylistDoesService, stylistsForService, type SalonService, type Stylist } from "@/lib/salon-config";
 
-export type ClientType = "new" | "returning" | "unknown";
+type ClientType = "new" | "returning" | "unknown";
 
 const DAY_NAMES_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 

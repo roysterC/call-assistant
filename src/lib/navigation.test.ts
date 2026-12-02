@@ -8,7 +8,6 @@ import {
   splitNav,
   resolveStartPage,
   featureFlags,
-  hasDiary,
   type FeatureFlags,
 } from "./navigation";
 
@@ -36,7 +35,6 @@ describe("the diary", () => {
   const flags = (s: Parameters<typeof featureFlags>[0]) => featureFlags(s);
 
   it("is every salon's: the base plan, never switched off", () => {
-    expect(hasDiary({})).toBe(true);
     expect(featureFlags({ diaryEnabled: false }).diaryEnabled).toBe(true);
   });
 

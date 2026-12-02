@@ -28,9 +28,6 @@ export function notListed(trade: Trade = tradeFor()): string {
   return `The services listed are everything the salon offers. Anything not on the list, the salon does not offer by that name: do not say that it does, even if it sounds like a listed service (${trade.notListedExample}). And a listed service is only what its name says: do not say it includes or covers anything else, such as ${trade.notIncludedExample}, unless the salon's own answers say so.`;
 }
 
-/** A hair salon's: see notListed. */
-export const NOT_LISTED = notListed();
-
 /** Long enough for a proper FAQ; short enough not to swamp the instructions. */
 export const SALON_FAQ_MAX = 6000;
 

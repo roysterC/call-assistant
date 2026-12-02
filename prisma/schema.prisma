@@ -259,10 +259,10 @@ model OrganizationSettings {
   teamMembers             Json         @default("[]")
   whatsappSystemPrompt    String?
   whatsappEnabled         Boolean      @default(false)
-  // The salon's diary, clients, sales and callbacks, on their own: a salon
-  // can run its book on Kikai with no receptionist at all. On whenever the
-  // phone receptionist or booking by message is, which need it (hasDiary in
-  // src/lib/navigation.ts).
+  // Set for every salon: the diary, clients, sales and callbacks are the base
+  // plan (src/lib/plan.ts), so the menu no longer reads it. The chats still
+  // do, to tell a salon from an organisation with no diary, such as Kikai's
+  // own (chatMode in src/lib/chat-booking.ts).
   diaryEnabled            Boolean      @default(false)
   // Clients due back for a service (its rebookWeeks) get a text with a link
   // into the salon's WhatsApp or Instagram chat to book (src/lib/rebook.ts).

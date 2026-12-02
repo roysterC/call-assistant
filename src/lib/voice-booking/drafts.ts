@@ -66,7 +66,7 @@ interface DraftBase {
 }
 
 /** A text to go to the client once the change is saved. */
-export interface TextPlan {
+interface TextPlan {
   to: string;
   /** Whom it greets: the client, or the parent a child is reached through. */
   greet: string | null;
@@ -83,7 +83,7 @@ interface DiaryDraft extends DraftBase {
   text: TextPlan | null;
 }
 
-export interface BookDraft extends DiaryDraft {
+interface BookDraft extends DiaryDraft {
   kind: "book";
   leadId: string | null;
   /** For a client not yet on the books. */
@@ -94,27 +94,27 @@ export interface BookDraft extends DiaryDraft {
   notes: string | null;
 }
 
-export interface MoveDraft extends DiaryDraft {
+interface MoveDraft extends DiaryDraft {
   kind: "move";
   appointmentId: string;
   from: { startsAt: string; stylist: string };
   durationMinutes: number;
 }
 
-export interface CancelDraft extends DiaryDraft {
+interface CancelDraft extends DiaryDraft {
   kind: "cancel";
   appointmentId: string;
 }
 
 /** A line added to a client's notes. */
-export interface NoteDraft extends DraftBase {
+interface NoteDraft extends DraftBase {
   kind: "note";
   leadId: string;
   note: string;
 }
 
 /** A text to a client, word for word as the card shows it. */
-export interface TextDraft extends DraftBase {
+interface TextDraft extends DraftBase {
   kind: "text";
   leadId: string;
   to: string;
@@ -125,7 +125,7 @@ export interface TextDraft extends DraftBase {
 }
 
 /** What can change about a client by voice; the rest is for their page. */
-export type DetailField = "name" | "phone" | "email" | "patchTest";
+type DetailField = "name" | "phone" | "email" | "patchTest";
 
 /** A change to a client's details, old beside new as the card shows them. */
 export interface DetailsDraft extends DraftBase {
@@ -239,7 +239,7 @@ function nameAgrees(clientName: string | null, said: string): boolean {
   return saidWords.length === 1 && plainWords(clientName).includes(saidWords[0]);
 }
 
-export interface FoundClient {
+interface FoundClient {
   clientId: string;
   name: string;
   phoneEnding: string | null;
@@ -426,7 +426,7 @@ async function anyFreeStylist(
 
 // --- Drafting ----------------------------------------------------------------------------
 
-export interface BookingRequest {
+interface BookingRequest {
   clientId?: string;
   clientName?: string;
   clientPhone?: string;
@@ -767,7 +767,7 @@ export async function proposeText(asker: Asker, req: { clientId?: string; messag
   };
 }
 
-export interface DetailsRequest {
+interface DetailsRequest {
   clientId?: string;
   /** The whole name, as it should read. */
   name?: string;
@@ -1062,7 +1062,7 @@ function spokenTime(at: Date, timeZone: string): string {
   return at.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone }).replace(":00", "").replace(" ", "");
 }
 
-export function spokenWhen(at: Date, timeZone: string): string {
+function spokenWhen(at: Date, timeZone: string): string {
   const day = at.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone });
   return `${day} at ${spokenTime(at, timeZone)}`;
 }

@@ -12,7 +12,7 @@ import { DEFAULT_LANG, INTL_LOCALE, isLang, type Lang } from "@/lib/i18n";
 import { translate } from "@/lib/i18n/server";
 import { planState } from "@/lib/plan";
 
-export type TrialStage = "3" | "1";
+type TrialStage = "3" | "1";
 
 /** The date in London, as "2026-12-01". */
 function londonDay(d: Date): string {
@@ -20,7 +20,7 @@ function londonDay(d: Date): string {
 }
 
 /** Whole calendar days in London from today to the trial's last day: 0 on that day. */
-export function daysToTrialEnd(trialEndsAt: Date, now: Date = new Date()): number {
+function daysToTrialEnd(trialEndsAt: Date, now: Date = new Date()): number {
   return Math.round((Date.parse(londonDay(trialEndsAt)) - Date.parse(londonDay(now))) / (24 * 60 * 60 * 1000));
 }
 

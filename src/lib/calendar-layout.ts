@@ -11,8 +11,8 @@ import { addCalendarDays, zonedParts } from "@/lib/business-hours";
 
 /** The span the grid used to show every day, and still the default where no
  *  day's own span is given (dayWindow below works that out). */
-export const WINDOW_START_HOUR = 8;
-export const WINDOW_END_HOUR = 21;
+const WINDOW_START_HOUR = 8;
+const WINDOW_END_HOUR = 21;
 
 /** Row height of the grid, and the step a click on empty space snaps to. */
 export const SLOT_MINUTES = 15;
@@ -50,10 +50,10 @@ export interface DiaryWindow {
   endMin: number;
 }
 
-export const DEFAULT_WINDOW: DiaryWindow = { startMin: WINDOW_START_MIN, endMin: WINDOW_END_MIN };
+const DEFAULT_WINDOW: DiaryWindow = { startMin: WINDOW_START_MIN, endMin: WINDOW_END_MIN };
 
 /** Room either side of opening hours, so opening and closing are not on the edge. */
-export const WINDOW_MARGIN_MIN = 30;
+const WINDOW_MARGIN_MIN = 30;
 /** How far "show earlier" and "show later" go: as far as a booking can be made (booking-details.tsx). */
 export const EARLIEST_SHOWN_MIN = 6 * 60;
 export const LATEST_SHOWN_MIN = 22 * 60;
@@ -411,7 +411,7 @@ export function closedBands(
 }
 
 /** The shortest free stretch the diary points out: room for a trim. */
-export const FREE_GAP_MIN = 30;
+const FREE_GAP_MIN = 30;
 
 /**
  * The free stretches between `from` and `to` (minutes past midnight) that

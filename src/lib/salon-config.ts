@@ -290,12 +290,12 @@ export function servicesLike(spoken: string | undefined, services: SalonService[
  * `durationMinutes` or `requiresPatchTest` keeps working unchanged — the
  * combination is just a service whose length is the sum of its parts.
  */
-export interface CombinedService extends SalonService {
+interface CombinedService extends SalonService {
   parts: SalonService[];
 }
 
 /** How a combined service reads in the diary, and how it is split back up. */
-export const SERVICE_JOINER = " + ";
+const SERVICE_JOINER = " + ";
 
 /**
  * Words that turn up around a service name and are not themselves a service.
@@ -722,8 +722,8 @@ export function stylistDoesService(
 }
 
 /** Shortest and longest a quoted length can be, in minutes. */
-export const QUOTED_MINUTES_MIN = 15;
-export const QUOTED_MINUTES_MAX = 480;
+const QUOTED_MINUTES_MIN = 15;
+const QUOTED_MINUTES_MAX = 480;
 
 /**
  * The service as long as a quote said, when the salon quoted a time for a

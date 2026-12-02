@@ -56,7 +56,7 @@ export function normaliseEmail(email: unknown): string | null {
 }
 
 /** Kikai's note in an invitation: plain text, short enough to read at a glance. */
-export const NOTE_MAX = 600;
+const NOTE_MAX = 600;
 function cleanNote(note: unknown): string | null {
   const n = typeof note === "string" ? note.trim().slice(0, NOTE_MAX) : "";
   return n || null;
@@ -76,10 +76,10 @@ export const INVITATION_FIELDS = {
   createdAt: true,
 } as const;
 
-export type InviteDelivery = "email" | "link";
+type InviteDelivery = "email" | "link";
 
 /** Why a link cannot be used, for the page to say in the reader's language. */
-export type InviteCode = "invalid" | "used" | "replaced" | "expired" | "inactive" | "taken" | "name" | "weak" | "email" | "role" | "notFound" | "send" | "paused";
+type InviteCode = "invalid" | "used" | "replaced" | "expired" | "inactive" | "taken" | "name" | "weak" | "email" | "role" | "notFound" | "send" | "paused";
 
 type Fail = { ok: false; status: number; error: string; code: InviteCode };
 

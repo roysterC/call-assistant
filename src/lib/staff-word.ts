@@ -48,7 +48,7 @@ function capitalise(word: string): string {
 }
 
 /** The forms the screens fill in: {staff}, {staffs}, {Staff}, {Staffs}. */
-export interface StaffWords {
+interface StaffWords {
   staff: string;
   staffs: string;
   Staff: string;

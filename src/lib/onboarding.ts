@@ -34,7 +34,7 @@ export interface OnboardingDraft {
 }
 
 /** Why a step cannot be left yet: the page says it in the reader's language (onb.err.*). */
-export type StepProblem = "name" | "openDay" | "service" | "duration" | "team" | "notReady";
+type StepProblem = "name" | "openDay" | "service" | "duration" | "team" | "notReady";
 
 /** What stops the step being left, or null. */
 export function stepProblem(step: OnboardingStep, d: OnboardingDraft): StepProblem | null {

@@ -13,9 +13,9 @@
 import { prisma } from "@/lib/prisma";
 import { pushToUsers, type PushMessage } from "@/lib/push";
 
-export type CallbackKind = "message" | "callback" | "not_booked";
+type CallbackKind = "message" | "callback" | "not_booked";
 
-export interface NoticeCallback {
+interface NoticeCallback {
   id: string;
   kind: CallbackKind;
   clientName: string | null;

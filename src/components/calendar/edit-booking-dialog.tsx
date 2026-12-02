@@ -44,7 +44,7 @@ function describe(at: Date, timeZone: string, locale: string, clock: Clock): str
 }
 
 /** Whether the booking can still be moved: booked and not yet started. */
-export function isMovable(a: CalendarAppointment): boolean {
+function isMovable(a: CalendarAppointment): boolean {
   return a.status === "booked" && new Date(a.startsAt) >= new Date();
 }
 

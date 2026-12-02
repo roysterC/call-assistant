@@ -14,7 +14,7 @@ export type TenantContext = {
   isSuperAdmin: boolean;
 };
 
-export interface TenantOptions {
+interface TenantOptions {
   /**
    * Let members (the salon's staff) through. Every route is for the owner
    * (admin) unless it says otherwise, so a route added later is owner-only
@@ -141,7 +141,7 @@ const lastNoted = new Map<string, number>();
  * never holding up the request. Using it again also withdraws a warning that
  * it is about to be wiped.
  */
-export function noteActivity(organizationId: string, now: number = Date.now()): void {
+function noteActivity(organizationId: string, now: number = Date.now()): void {
   if (now - (lastNoted.get(organizationId) ?? 0) < ACTIVITY_EVERY_MS) return;
   lastNoted.set(organizationId, now);
   try {

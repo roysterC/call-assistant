@@ -49,7 +49,7 @@ export const CHAT_SESSION_IDLE_MS = 12 * 60 * 60_000;
 const KEEP_MESSAGES = 60;
 
 /** Starting afresh, at most this many of the conversation's own messages are carried over. */
-export const CARRY_MESSAGES = 10;
+const CARRY_MESSAGES = 10;
 
 /**
  * A design quoted in this chat, as the booking takes it: put on the
@@ -96,7 +96,7 @@ export function withDesignParam(tools: ToolDefinition[]): ToolDefinition[] {
  * `minutes` (the service's own when the salon gave none) and its price,
  * for check_availability and prepare_booking. Anything else is as it was.
  */
-export function applyQuotedDesign(
+function applyQuotedDesign(
   name: string,
   input: Record<string, unknown>,
   designs: QuotedDesign[]
@@ -139,7 +139,7 @@ interface SavedState {
 const FRESH: SavedState = { readBack: null, clientTypes: {}, turns: 0 };
 
 /** Whether this salon's chats book: switched on, and a diary that takes bookings. */
-export async function chatBookingOn(organizationId: string): Promise<boolean> {
+async function chatBookingOn(organizationId: string): Promise<boolean> {
   const settings = await prisma.organizationSettings.findUnique({
     where: { organizationId },
     select: { chatBookingEnabled: true },
@@ -157,9 +157,9 @@ export async function chatBookingOn(organizationId: string): Promise<boolean> {
  * for any other salon using the diary; null for the plain chat, for a
  * business that does not use the diary at all (Kikai's own chats).
  */
-export type ChatMode = "book" | "messages";
+type ChatMode = "book" | "messages";
 
-export async function chatMode(organizationId: string): Promise<ChatMode | null> {
+async function chatMode(organizationId: string): Promise<ChatMode | null> {
   const settings = await prisma.organizationSettings.findUnique({
     where: { organizationId },
     select: { chatBookingEnabled: true, diaryEnabled: true, voiceEnabled: true },
@@ -179,13 +179,13 @@ function runsSalonDiary(s: { diaryEnabled?: boolean | null; voiceEnabled?: boole
 }
 
 /** One of the conversation's stored messages: theirs ("user"), the bot's, or the salon's staff ("agent"). */
-export interface ChatRow {
+interface ChatRow {
   role: string;
   content: string;
   createdAt?: Date;
 }
 
-export interface ChatTurn {
+interface ChatTurn {
   organizationId: string;
   channel: ChatChannel;
   /** The channel's conversation row. */
@@ -217,7 +217,7 @@ export interface ChatTurn {
   onContact?: (contact: { phone: string; name: string | null; leadId?: string }) => void;
 }
 
-export interface ChatOutcome {
+interface ChatOutcome {
   booked?: { service: string; stylist: string; startsAt: string; textSent: boolean; timeZone: string };
 }
 
@@ -491,7 +491,7 @@ async function reply(turn: ChatTurn): Promise<string> {
 }
 
 /** The booking's notes, saying where it was booked: the diary otherwise shows "booked by phone". */
-export function withChannelNote(notes: unknown, channel: ChatChannel): string {
+function withChannelNote(notes: unknown, channel: ChatChannel): string {
   const own = typeof notes === "string" ? notes.trim() : "";
   return [own, bookedByMessageNote(channel)].filter(Boolean).join(" ");
 }

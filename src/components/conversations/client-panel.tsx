@@ -50,13 +50,13 @@ function samePhone(a: string, b: string): boolean {
   return x.ok && y.ok ? x.e164 === y.e164 : a.replace(/\D/g, "") === b.replace(/\D/g, "");
 }
 
-export function displayPhone(phone: string): string {
+function displayPhone(phone: string): string {
   const uk = /^\+44(\d{4})(\d{6})$/.exec(phone.replace(/\s+/g, ""));
   return uk ? `0${uk[1]} ${uk[2]}` : phone;
 }
 
 /** How to reach them, from the channel they wrote on: a number, an @username or an email. */
-export function contactLine(c: ConversationDetail, t: Translate): { value: string | null; channel: string } {
+function contactLine(c: ConversationDetail, t: Translate): { value: string | null; channel: string } {
   const label = channelLabel(c.channel, t);
   const phone = c.client?.phone || c.lead?.phone || null;
   switch (c.channel) {

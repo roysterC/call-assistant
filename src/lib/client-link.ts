@@ -200,7 +200,7 @@ function longerName(current: string | null, next: string): boolean {
 }
 
 /** The parts of a client record the texts need. */
-export interface Textable {
+interface Textable {
   name: string | null;
   phone: string | null;
   contactLead?: { name: string | null; phone: string | null } | null;

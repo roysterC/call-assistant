@@ -24,7 +24,7 @@ export interface UsageCounts {
   telephonySeconds?: number;
 }
 
-export interface CostBreakdown {
+interface CostBreakdown {
   llm: number;
   stt: number;
   tts: number;

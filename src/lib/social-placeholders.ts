@@ -146,7 +146,7 @@ async function realClientFor(db: PlaceholderDb, placeholder: { id: string; organ
   return null;
 }
 
-export interface PlaceholderReport {
+interface PlaceholderReport {
   /** Folded into the real client. */
   merged: number;
   /** Never became anything: deleted, their chats kept with no client. */

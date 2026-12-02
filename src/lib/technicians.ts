@@ -39,7 +39,7 @@ export class DuplicateTechnicianName extends Error {
 }
 
 /** A rename, for the caller to report. */
-export interface Renamed {
+interface Renamed {
   id: string;
   from: string;
   to: string;

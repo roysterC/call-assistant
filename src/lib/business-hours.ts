@@ -91,7 +91,7 @@ export function zonedWallTimeToUtc(
   return new Date(ts);
 }
 
-export interface ZonedParts {
+interface ZonedParts {
   year: number;
   month: number;
   day: number;
@@ -196,12 +196,6 @@ export function toMinutes(hhmm: string): number {
   const m = HHMM.exec(hhmm);
   if (!m) throw new Error(`Invalid time: ${hhmm}`);
   return Number(m[1]) * 60 + Number(m[2]);
-}
-
-export function fromMinutes(mins: number): string {
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
 /**

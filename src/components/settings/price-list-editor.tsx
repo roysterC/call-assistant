@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 type T = ReturnType<typeof useT>["t"];
 
 /** "45 min", "1h 15". */
-export function serviceLength(min: number): string {
+function serviceLength(min: number): string {
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
   return min % 60 ? `${h}h ${min % 60}` : `${h}h`;

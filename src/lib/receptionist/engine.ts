@@ -69,7 +69,7 @@ export interface TurnHooks {
   onToolResult?: (name: string, result: unknown, isError: boolean) => void;
 }
 
-export interface EngineConfig {
+interface EngineConfig {
   client: StreamingClient;
   model: string;
   /** Whatever this model needs sent with it: see receptionistRequestOptions. */

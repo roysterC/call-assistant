@@ -40,7 +40,7 @@ import { groupSlotsByDay, nearestSlots, slotWindow, type DaySlots, type PublicSl
 export * from "./catalogue";
 export * from "./slots";
 
-export interface OnlineSalon {
+interface OnlineSalon {
   organizationId: string;
   salon: PublicSalon;
   cfg: SalonConfig;
@@ -50,7 +50,7 @@ export interface OnlineSalon {
 }
 
 /** Slugs are lower-case letters, digits and hyphens. */
-export function isSlug(raw: unknown): raw is string {
+function isSlug(raw: unknown): raw is string {
   return typeof raw === "string" && /^[a-z0-9][a-z0-9-]{0,62}$/.test(raw);
 }
 
@@ -138,7 +138,7 @@ function chosenStylist(salon: PublicSalon, service: PublicService, raw: unknown)
   return service.stylists.find((s) => s.toLowerCase() === n) ?? null;
 }
 
-export type AvailabilityResult =
+type AvailabilityResult =
   | { ok: true; days: DaySlots[]; from: string; next: string | null; lastDate: string }
   | { ok: false; status: number; error: string };
 
@@ -190,7 +190,7 @@ export async function onlineAvailability(
   return { ok: true, days, from: window.from, next, lastDate: window.lastDate };
 }
 
-export interface OnlineBookingRequest {
+interface OnlineBookingRequest {
   service: unknown;
   /** ISO instant of the slot chosen. */
   start: unknown;
@@ -202,7 +202,7 @@ export interface OnlineBookingRequest {
   notes?: unknown;
 }
 
-export type OnlineBookingResult =
+type OnlineBookingResult =
   | {
       ok: true;
       bookingNumber: number | null;

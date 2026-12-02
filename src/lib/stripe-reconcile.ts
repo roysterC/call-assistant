@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { applySubscription, stripe, syncSubscription } from "@/lib/stripe-billing";
 import { recordInvoicesOf } from "@/lib/stripe-invoices";
 
-export interface ReconcileReport {
+interface ReconcileReport {
   checked: number;
   /** Salons put right, and what was wrong. */
   fixed: Array<{ organizationId: string; name: string; what: string[] }>;

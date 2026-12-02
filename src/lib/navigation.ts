@@ -12,25 +12,19 @@
 import type { MessageKey } from "@/lib/i18n";
 import type { Addon } from "@/lib/plan";
 
-export type FeatureKey = "voice" | "diary" | "chatbot" | "whatsapp" | "instagram" | "facebook";
+type FeatureKey = "voice" | "diary" | "chatbot" | "whatsapp" | "instagram" | "facebook";
 
 export interface FeatureFlags {
   chatbotEnabled: boolean;
   whatsappEnabled: boolean;
   voiceEnabled: boolean;
-  /** The diary, clients, sales and callbacks: see hasDiary. */
+  /**
+   * The diary, clients, sales and callbacks: always on, the base plan every
+   * salon has (src/lib/plan.ts), whatever the stored diaryEnabled says.
+   */
   diaryEnabled: boolean;
   instagramEnabled: boolean;
   facebookEnabled: boolean;
-}
-
-/**
- * Whether the salon has the diary. Always: the diary, clients, sales and
- * online booking are the base plan every salon has (src/lib/plan.ts), and
- * nothing switches them off. The old diaryEnabled switch is no longer read.
- */
-export function hasDiary(_s?: unknown): boolean {
-  return true;
 }
 
 /**
@@ -146,7 +140,7 @@ export function resolveStartPage(input: { flags: FeatureFlags; diaryTakesBooking
  * What a salon owner opens all day: always at the top of the menu, full size.
  * Everything else is one tap further, under More.
  */
-export const PRIMARY_PAGES = [DIARY, CONVERSATIONS];
+const PRIMARY_PAGES = [DIARY, CONVERSATIONS];
 
 /**
  * The menu in three parts: the pages up front (Diary, then Conversations),

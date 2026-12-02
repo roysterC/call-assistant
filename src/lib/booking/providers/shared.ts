@@ -38,7 +38,7 @@ export type LoadBusy = (
 ) => Promise<StylistAvailability[]>;
 
 /** Blocked time (lunch, holidays, closures) between `from` and `to`. */
-export type LoadBlocks = (from: Date, to: Date) => Promise<BlockOccurrence[]>;
+type LoadBlocks = (from: Date, to: Date) => Promise<BlockOccurrence[]>;
 
 const noBlocks: LoadBlocks = async () => [];
 

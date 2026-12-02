@@ -446,7 +446,7 @@ async function processMessageEvent(
  * Reply to whatever in a conversation is still unanswered: the receptionist
  * for a salon using the diary (chat-booking.ts), the plain chat otherwise.
  */
-export async function answerSocial(
+async function answerSocial(
   ctx: OrgContext,
   channel: SocialChannel,
   conversationId: string,

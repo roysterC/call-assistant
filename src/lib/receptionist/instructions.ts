@@ -71,7 +71,7 @@ const NO_COLOUR_RULE = `- **Do not ask whether they have been before.** The tool
  *
  * Three cases, and they must match the tools exactly.
  */
-export function buildAvailabilityStance(
+function buildAvailabilityStance(
   caps: BookingCapabilities,
   // Whether the salon lists any service that needs a skin test. Without one,
   // the colour rules are left out: told them anyway, the receptionist said a
@@ -206,7 +206,7 @@ Plenty of people ring after hours to cancel or move something, not to book.
  * so nothing is read back digit by digit, but a name and a number are still
  * needed before anything is booked, and never invented.
  */
-export const CHAT_IDENTITY_RULES = `# Getting their details
+const CHAT_IDENTITY_RULES = `# Getting their details
 
 The tools call the person you are messaging "the caller", and the number
 their messages come from (on WhatsApp) their caller ID.
@@ -236,7 +236,7 @@ salon is shut): ask, rather than guess.`;
  * the salon's number to ring, or the salon ringing them. Replaces the
  * booking stance and CHAT_IDENTITY_RULES, which are about booking.
  */
-export function chatCallbackRules(contactPhone: string | null): string {
+function chatCallbackRules(contactPhone: string | null): string {
   const offer = contactPhone
     ? `When they want to book, offer both ways in one message: ringing the salon
 on ${contactPhone}, or the salon ringing them. *"You can ring us on
@@ -266,7 +266,7 @@ detail that does not make sense (a day that does not exist, a time the salon
 is shut): ask, rather than guess.`;
 }
 
-export const CALLER_IDENTITY_RULES = `# Getting the caller's details
+const CALLER_IDENTITY_RULES = `# Getting the caller's details
 
 ## Their name
 
@@ -348,7 +348,7 @@ stylist. If you did not hear it, say so. Guessing is worse than asking twice.
  * A caller who answers a question and hears silence assumes the call dropped,
  * and rings back.
  */
-export const CALL_CLOSING_RULES = `# Ending the call
+const CALL_CLOSING_RULES = `# Ending the call
 
 **Always ask before you let them go.** Before any goodbye, ask *"Is there
 anything else I can help you with?"* and wait for the answer. Ask it even
@@ -367,7 +367,7 @@ the booking confirmed, the time right, any number they read out read back.
 Answering someone's last question and cutting the line is how a caller
 decides something went wrong and rings the salon back.`;
 
-export interface ComposedPrompt {
+interface ComposedPrompt {
   prompt: string;
   toolNames: string[];
   providerId: string;

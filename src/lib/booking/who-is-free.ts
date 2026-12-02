@@ -12,7 +12,7 @@ import { zonedDateString, zonedDayBounds } from "@/lib/business-hours";
 import { resolveBookedService } from "@/lib/salon-config";
 import { blockApplies } from "@/lib/time-blocks";
 
-export type WhoIsFreeResult =
+type WhoIsFreeResult =
   | (WhoIsFree & { timeZone: string; service: { name: string; durationMinutes: number } | null; warning?: string })
   | { error: string };
 

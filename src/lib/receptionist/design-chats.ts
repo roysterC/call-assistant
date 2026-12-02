@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { VOICE_CHANNEL, WHATSAPP_CHANNEL } from "@/lib/phone-channels";
 import { orList } from "@/lib/trade";
 
-export interface DesignChats {
+interface DesignChats {
   /** The WhatsApp number, and whether it is the number they rang. */
   whatsapp: { number: string; sameAsLine: boolean } | null;
   /** The Instagram @username, without the @. */

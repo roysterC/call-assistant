@@ -9,7 +9,7 @@ import { contrastRatio, parseHex, readableTextOn, relativeLuminance } from "@/li
 import { zonedDateString } from "@/lib/business-hours";
 
 export const PERIODS = ["Morning", "Afternoon", "Evening"] as const;
-export type Period = (typeof PERIODS)[number];
+type Period = (typeof PERIODS)[number];
 
 /**
  * The brand colour as CSS variables: --brand for fills, --brand-fg for text

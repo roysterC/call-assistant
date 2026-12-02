@@ -20,14 +20,6 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import type { SalonService } from "@/lib/salon-config";
 import { useT } from "@/components/providers/language-provider";
 
-/** "Everything", "Root Tint", "Root Tint and Balayage", "Root Tint and 4 more". */
-export function servicesSummary(selected: string[]): string {
-  if (selected.length === 0) return "Everything";
-  if (selected.length === 1) return selected[0];
-  if (selected.length === 2) return `${selected[0]} and ${selected[1]}`;
-  return `${selected[0]} and ${selected.length - 1} more`;
-}
-
 export function ServicePicker({
   stylistName,
   services,

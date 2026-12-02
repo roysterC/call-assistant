@@ -17,7 +17,7 @@ export function replyWhenQuiet(organizationId: string, conversationId: string, s
   afterQuiet(`whatsapp:${conversationId}`, () => answerWhatsApp(organizationId, conversationId, sender));
 }
 
-export async function answerWhatsApp(
+async function answerWhatsApp(
   organizationId: string,
   conversationId: string,
   sender: WhatsAppSender

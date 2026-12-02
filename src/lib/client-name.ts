@@ -7,7 +7,7 @@
  * split here — once, in one place — rather than by each screen that shows it.
  */
 
-export interface NameParts {
+interface NameParts {
   firstName: string | null;
   lastName: string | null;
 }
@@ -51,7 +51,7 @@ export function joinName(
  *   "sio kel" means a first name starting "sio" and a last name starting
  *   "kel".
  */
-export type ClientQuery =
+type ClientQuery =
   | { kind: "all" }
   | { kind: "phone"; digits: string }
   | { kind: "email"; text: string }

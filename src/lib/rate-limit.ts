@@ -18,12 +18,12 @@
 
 import { clientIp } from "@/lib/client-ip";
 
-export interface RateLimitResult {
+interface RateLimitResult {
   allowed: boolean;
   retryAfterMs?: number;
 }
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   /** Max tokens in the bucket (burst size). Default 10. */
   tokens?: number;
   /** Tokens added per second as the bucket refills. Default 1. */
@@ -109,13 +109,4 @@ export function rateLimit(
  */
 export function clientIpFromHeaders(headers: Headers): string {
   return clientIp(headers) ?? "unknown";
-}
-
-// Test-only escape hatch; not exported from the public barrel (src/lib).
-export function __resetRateLimitForTests(): void {
-  buckets.clear();
-  if (sweepTimer) {
-    clearInterval(sweepTimer);
-    sweepTimer = null;
-  }
 }

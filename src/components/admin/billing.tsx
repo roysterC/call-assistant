@@ -158,7 +158,7 @@ export function BillingOverview() {
   );
 }
 
-export const PRICE_LABEL: Record<PriceKey, string> = {
+const PRICE_LABEL: Record<PriceKey, string> = {
   base: "Base plan (owner included)",
   seat: "Each extra team member",
   receptionist: "Phone receptionist",

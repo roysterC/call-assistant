@@ -24,7 +24,7 @@ export interface VisitRow {
   amountMinor: number | null;
 }
 
-export interface VisitSummary {
+interface VisitSummary {
   /** Their most recent visit that has happened (booked or completed, in the past). */
   lastVisit: Date | null;
   visits: number;

@@ -17,7 +17,7 @@
 import { parseBusinessHours } from "@/lib/business-hours";
 import { parseServices, parseStylists } from "@/lib/salon-config";
 
-export interface Readiness {
+interface Readiness {
   ready: boolean;
   /** What it lacks, as a few words each: "no services". */
   missing: string[];

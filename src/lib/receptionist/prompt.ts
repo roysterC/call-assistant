@@ -149,7 +149,7 @@ const CHAT_LABEL: Record<ChatChannel, string> = {
 };
 
 /** SPOKEN_STYLE, for messages: read on a phone screen, not heard. */
-export const CHAT_STYLE = `# You are messaging for {{business}}
+const CHAT_STYLE = `# You are messaging for {{business}}
 
 You answer {{channel}} messages for {{business}}, as the salon's receptionist:
 people book, ask about prices and times, and change appointments.
@@ -240,7 +240,7 @@ Never like this: *"Great. Which massage would you like: full body, or back, neck
  * own phone notes. Cached as the phone's are: the clock and how they are
  * messaging go after the marker.
  */
-export interface ChatPromptExtras {
+interface ChatPromptExtras {
   /** False when this chat only takes requests for a call back (chatCallbackRules). */
   canBook?: boolean;
   /** The salon's number, offered when the chat cannot book. */

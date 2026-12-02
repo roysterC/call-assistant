@@ -12,7 +12,7 @@ import { normalisePhone } from "@/lib/phone";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** 400 for a value that cannot be one, 409 for one another client has. */
-export type DetailCheck<T> = { ok: true; value: T } | { ok: false; message: string; status: 400 | 409 };
+type DetailCheck<T> = { ok: true; value: T } | { ok: false; message: string; status: 400 | 409 };
 
 /** A new email for client `leadId`, lower-cased as stored; null takes it away. */
 export async function checkClientEmail(

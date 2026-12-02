@@ -77,9 +77,8 @@ function wordmarkSize(name: string): string {
 const BUTTON = `${styles.press} inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-6 text-base font-semibold hover:-translate-y-0.5`;
 /** A round outline button on cream (call), filled in ink while pressed. */
 const ROUND = `${styles.press} flex shrink-0 items-center justify-center rounded-full border-[1.5px] active:bg-[#16121A] active:text-[#FFF4E8]`;
-/** Light focus rings on the salon's colour and on ink (salon.module.css). */
+/** A light focus ring on the salon's colour (salon.module.css). */
 const ON_BRAND = "[--ring:var(--brand-fg)]";
-const ON_INK = "[--ring:#FFF4E8]";
 const SECTION_H2 = "m-0 text-[48px] md:text-[clamp(56px,6vw,88px)]";
 const WRAP = "mx-auto w-full max-w-[1280px] px-4 md:px-[clamp(24px,4vw,56px)]";
 

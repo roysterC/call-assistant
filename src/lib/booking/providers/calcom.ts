@@ -28,7 +28,7 @@ import type {
 
 const CAL_API_BASE = "https://api.cal.com/v2";
 
-export interface CalComProviderConfig {
+interface CalComProviderConfig {
   apiKey: string;
   eventTypeId: string;
   timeZone: string;

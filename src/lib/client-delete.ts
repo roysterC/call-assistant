@@ -22,7 +22,7 @@
 
 import { prisma } from "@/lib/prisma";
 
-export type DeleteClientResult =
+type DeleteClientResult =
   | { ok: true; bookingsKept: number; callbacks: number }
   | { ok: false; status: number; message: string };
 

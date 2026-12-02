@@ -42,7 +42,7 @@ export interface DaySlots {
   slots: PublicSlot[];
 }
 
-export interface SlotWindow {
+interface SlotWindow {
   /** The first day shown, after clamping. */
   from: string;
   /** How many days to search from `from`: never past the last bookable day. */
