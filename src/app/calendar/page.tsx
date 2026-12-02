@@ -17,8 +17,7 @@ import { WeekStrip, weekOf } from "@/components/calendar/week-strip";
 import { WeekView } from "@/components/calendar/week-view";
 import { usePendingCallbacks } from "@/lib/use-pending-callbacks";
 import { openQuote } from "@/components/notifications/quote-alerts";
-import { INTL_LOCALE, type MessageKey } from "@/lib/i18n";
-import { useMe } from "@/components/providers/me-provider";
+import { INTL_LOCALE } from "@/lib/i18n";
 import { DIARY_CHANGED } from "@/components/voice-booking/assistant";
 import { OPEN_BOOKING } from "@/components/notifications/booking-alerts";
 import { noticesChanged, useBookingNotices } from "@/lib/use-booking-notices";
@@ -68,7 +67,7 @@ import {
   splitServiceText,
   type SalonService,
 } from "@/lib/salon-config";
-import type { SalonMenu } from "@/lib/price-menu";
+import { flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { addCalendarDays } from "@/lib/business-hours";
 
 interface Stylist {
@@ -277,7 +276,9 @@ export default function CalendarPage() {
   // the whole list (a service's step is its position within its family), so
   // it cannot be worked out one appointment at a time.
   // Coloured by the salon's own groups, in the colours it chose (service-colours.ts).
-  const tones = useMemo(() => buildServiceTones(services), [services]);
+  // From the price list where there is one, so the blocks and the legend are
+  // the same colours even before a price list stored without them is saved.
+  const tones = useMemo(() => buildServiceTones(menu ? flattenMenu(menu) : services), [menu, services]);
   const legend = useMemo(() => groupLegend(menu), [menu]);
 
   useEffect(() => {
@@ -896,8 +897,8 @@ export default function CalendarPage() {
                 <>
                   <span aria-hidden="true" className="h-px w-5 bg-border" />
                   <ul aria-label={t("diary.services")} className="flex flex-col items-center gap-2.5">
-                    {legend.map((g) => (
-                      <li key={g.name} title={g.name}>
+                    {legend.map((g, i) => (
+                      <li key={i} title={g.name}>
                         <span
                           aria-hidden="true"
                           className="block h-3 w-3 rounded-[4px] border"
@@ -929,8 +930,8 @@ export default function CalendarPage() {
           />
           {legend.length > 0 && (
             <ul aria-label={t("diary.services")} className="hidden lg:flex flex-wrap gap-x-3 gap-y-1.5 px-1">
-              {legend.map((g) => (
-                <li key={g.name} className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              {legend.map((g, i) => (
+                <li key={i} className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
                   <span
                     aria-hidden="true"
                     className="h-2 w-2 rounded-[3px] shrink-0 border"

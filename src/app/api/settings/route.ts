@@ -26,7 +26,7 @@ import { parseSalonFaq } from "@/lib/salon-knowledge";
 import { checkSiteChat } from "@/lib/salon-chat";
 import { bookingOrigin, salonDomain, salonOrigin } from "@/lib/booking-host";
 import { afterTeamChange } from "@/lib/stripe-billing";
-import { cleanStaffWord } from "@/lib/staff-word";
+import { DEFAULT_STAFF_KIND, staffKindOf } from "@/lib/staff-word";
 import {
   parseBrandColor,
   parseDaysAhead,
@@ -140,7 +140,11 @@ function sanitiseSettingsPayload(
   // through the same treatment rather than being stored as arbitrary JSON.
   if ("teamMembers" in out) out.teamMembers = parseStylists(out.teamMembers);
   if ("salonFaq" in out) out.salonFaq = parseSalonFaq(out.salonFaq);
-  if ("staffWord" in out) out.staffWord = cleanStaffWord(out.staffWord);
+  // One of the list (staff-word.ts); "team member", the default, is stored as nothing.
+  if ("staffWord" in out) {
+    const kind = staffKindOf(out.staffWord);
+    out.staffWord = kind === DEFAULT_STAFF_KIND ? null : kind;
+  }
   if ("rebookTextsEnabled" in out) out.rebookTextsEnabled = out.rebookTextsEnabled === true;
   if ("onlineBookingEnabled" in out) out.onlineBookingEnabled = out.onlineBookingEnabled === true;
   if ("onlineStylistChoice" in out) out.onlineStylistChoice = out.onlineStylistChoice !== false;

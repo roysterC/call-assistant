@@ -28,7 +28,6 @@ import {
   type MenuTreatment,
   type SalonMenu,
 } from "@/lib/price-menu";
-import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type T = ReturnType<typeof useT>["t"];
@@ -97,7 +96,6 @@ export function PriceListEditor({
         {
           id,
           name: "",
-          // A new group takes the next colour no group has yet.
           // A new group starts with the next colour no group has yet.
           colour: nextGroupColour(value.treatments.map((x) => x.colour)),
           kinds: [{ name: "", durationMinutes: 45, priceMinor: null }],
@@ -355,7 +353,6 @@ function TreatmentFields({
   treatment: MenuTreatment;
   extras: MenuExtra[];
   rebook: boolean;
-
   onChange: (next: MenuTreatment) => void;
   onDelete: () => void;
   onClose: () => void;

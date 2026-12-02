@@ -104,7 +104,7 @@ export function buildSystem(
   // Our own line: bookings are read back before they are made, and no email.
   const composed = composeVoicePrompt(cfg, body, faq);
   const stable = [
-    inTradeWords(SPOKEN_STYLE.replace("{{business}}", businessName || "the salon"), tradeFor(cfg.staffWord)),
+    inTradeWords(SPOKEN_STYLE.replace("{{business}}", businessName || "the salon"), tradeFor(cfg.staffWord), [businessName]),
     composed.prompt,
     ...(designs ? [designs] : []),
   ].join("\n\n---\n\n");
@@ -273,7 +273,7 @@ export function buildChatSystem(
     CHAT_LABEL[channel]
   );
   const trade = tradeFor(cfg.staffWord);
-  const stable = [inTradeWords(style, trade), composed.prompt].join("\n\n---\n\n");
+  const stable = [inTradeWords(style, trade, [businessName]), composed.prompt].join("\n\n---\n\n");
 
   const clock = new Intl.DateTimeFormat("en-GB", {
     timeZone: cfg.timeZone,

@@ -96,7 +96,7 @@ export function PlanBilling() {
       const ok = await confirm({
         title: t("plan.cancelTitle"),
         body: t(plan.status === "trialing" ? "plan.cancelBodyTrial" : "plan.cancelBody"),
-        confirmLabel: t("plan.cancelConfirm"),
+        confirmLabel: t(plan.status === "trialing" ? "plan.cancelConfirmTrial" : "plan.cancelConfirm"),
         destructive: true,
       });
       if (!ok) return;

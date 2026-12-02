@@ -14,7 +14,7 @@ describe("whether the diary can take bookings", () => {
   });
 
   it("says everything it lacks, in the salon's own word for the team", () => {
-    const r = bookingReadiness({ services: [], teamMembers: [], businessHours: [], staff: "nail technician" });
+    const r = bookingReadiness({ services: [], teamMembers: [], businessHours: [], staff: { one: "nail technician", many: "nail technicians" } });
     expect(r.ready).toBe(false);
     expect(missingText(r)).toBe("no services, no nail technicians and no opening hours");
   });
@@ -30,7 +30,7 @@ describe("whether the diary can take bookings", () => {
   });
 
   it("names the team in the salon's own word", () => {
-    const r = bookingReadiness({ services, teamMembers: [], businessHours: hours, staff: "therapist" });
+    const r = bookingReadiness({ services, teamMembers: [], businessHours: hours, staff: { one: "therapist", many: "therapists" } });
     expect(r.missing).toEqual(["no therapists"]);
   });
 

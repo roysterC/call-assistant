@@ -66,13 +66,40 @@ describe("the team, in the salon's own word", () => {
   it("is a team member when the salon has not said", () => {
     expect(tradeFor().staff).toBe("team member");
     expect(tradeFor().staffPlural).toBe("team members");
-    expect(tradeFor("BIAB specialist").staffPlural).toBe("BIAB specialists");
+    expect(tradeFor("barber").staffPlural).toBe("barbers");
+  });
+
+  it("never rewrites the salon's own service names, team or FAQ", () => {
+    const hair = {
+      ...salon,
+      staffWord: null,
+      services: [{ name: "Senior stylist cut & finish", durationMinutes: 60, requiresPatchTest: false, priceMinor: 4500 }],
+      stylists: [{ name: "Ana", role: "Senior stylist", workingDays: [2], services: [], bookable: true }],
+    } as unknown as SalonConfig;
+    const p = composeVoicePrompt(hair, null, "Ask for a stylist consultation first.").prompt;
+    expect(p).toContain("Senior stylist cut & finish");
+    expect(p).toContain("Ask for a stylist consultation first.");
+    expect(p).not.toContain("Senior team member cut");
   });
 
   it("rewords only the prompts' own 'stylist', keeping capitals and plurals", () => {
-    const t = { staff: "therapist" };
+    const t = { staff: "therapist", staffPlural: "therapists" };
     expect(inTradeWords("Stylists and a stylist; stylistic", t)).toBe("Therapists and a therapist; stylistic");
-    expect(inTradeWords("a stylist", { staff: "stylist" })).toBe("a stylist");
+    expect(inTradeWords("a stylist", { staff: "stylist", staffPlural: "stylists" })).toBe("a stylist");
+    // What the salon wrote, quoted inside Kikai's text, is left as it wrote it.
+    expect(inTradeWords("Ask the stylist about: Senior stylist cut.", t, ["Senior stylist cut"])).toBe(
+      "Ask the therapist about: Senior stylist cut."
+    );
+    // A short name inside a longer passage does not split it.
+    expect(inTradeWords("FAQ: Ann is our top stylist. A stylist will help.", t, ["Ann", "Ann is our top stylist."])).toBe(
+      "FAQ: Ann is our top stylist. A therapist will help."
+    );
+    // A role that is only the word does not keep Kikai's own uses of it.
+    expect(inTradeWords("Ann (Stylist). Ask a stylist.", t, ["Stylist"])).toBe("Ann (Therapist). Ask a therapist.");
+    // Kept as whole words only, so a short name never splits Kikai's word.
+    expect(inTradeWords("Ask a stylist about List (a $5 add-on).", t, ["list", "List (a $5 add-on)"])).toBe(
+      "Ask a therapist about List (a $5 add-on)."
+    );
   });
 });
 

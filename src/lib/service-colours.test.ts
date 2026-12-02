@@ -81,3 +81,21 @@ describe("the diary's colours", () => {
     expect(DEFAULT_COLOURS).not.toContain(NEW_BOOKING.border);
   });
 });
+
+describe("a booking under a name since changed", () => {
+  const tones = buildServiceTones([
+    { name: "Gel polish, hands", colour: "#3f88d4", treatment: "Manicures" },
+    { name: "Hot stone massage", colour: "#c47726", treatment: "Massage" },
+  ]);
+
+  it("takes the colour of the group or service sharing its telling word", () => {
+    expect(toneFor("Gel manicure", tones).family).toBe("#3f88d4");
+    expect(toneFor("Swedish massage", tones).family).toBe("#c47726");
+    expect(toneFor("Full body massages", tones).family).toBe("#c47726");
+  });
+
+  it("is grey when nothing it says is on the price list", () => {
+    expect(toneFor("Ear piercing", tones).family).toBe("other");
+    expect(toneFor("Full luxury", tones).family).toBe("other");
+  });
+});

@@ -178,7 +178,21 @@ export function parseMenu(raw: unknown): SalonMenu | null {
     });
   }
 
-  return { treatments, extras };
+  return { treatments: withColours(treatments), extras };
+}
+
+/**
+ * Every group with a colour: one that never had one (added before colours
+ * were stored) takes the next default that no group, before or after it, has.
+ */
+function withColours(treatments: MenuTreatment[]): MenuTreatment[] {
+  const taken = treatments.map((t) => t.colour);
+  return treatments.map((t) => {
+    if (t.colour) return t;
+    const colour = nextGroupColour(taken);
+    taken.push(colour);
+    return { ...t, colour };
+  });
 }
 
 /**
@@ -302,13 +316,13 @@ export function menuFromServices(services: SalonService[]): SalonMenu {
     treatments.push({
       id: uniqueId(name, treatments.map((t) => t.id)),
       name,
-      colour: g.colour ?? nextGroupColour(treatments.map((t) => t.colour)),
+      ...(g.colour ? { colour: g.colour } : {}),
       kinds: g.kinds,
       finishes: [],
       extras: [],
     });
   }
-  return { treatments, extras };
+  return { treatments: withColours(treatments), extras };
 }
 
 /** The salon's menu: the one it saved, else one made from its services. */

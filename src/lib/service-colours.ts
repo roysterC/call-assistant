@@ -110,7 +110,26 @@ export interface ServiceLike {
   name: string;
   /** Its group's colour, "#rrggbb", if it has one. */
   colour?: string;
+  /** Its group's name ("Facials"), to colour bookings under a name since changed. */
+  treatment?: string;
 }
+
+/** Words too common in service names to say which service a booking was. */
+const COMMON = new Set(
+  "with and the for from full half mini express deluxe luxury standard basic short medium long new colour removal treatment treatments session".split(" ")
+);
+
+/** The distinctive words of a name: four letters or more, not common, singular. */
+function keyWords(name: string): string[] {
+  return name
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((w) => w.length >= 4 && !COMMON.has(w))
+    .map((w) => w.replace(/(sh|ch|x|z|ss)es$/, "$1").replace(/(?<!s)s$/, ""));
+}
+
+/** For each tone map, its services' and groups' words, for bookings under names since changed. */
+const WORDS = new WeakMap<Map<string, ServiceTone>, Map<string, ServiceTone>>();
 
 /**
  * Build the service -> colour map for one salon.
@@ -122,6 +141,7 @@ export interface ServiceLike {
 export function buildServiceTones(services: ServiceLike[]): Map<string, ServiceTone> {
   const seen = new Map<string, number>();
   const out = new Map<string, ServiceTone>();
+  const words = new Map<string, ServiceTone>();
   for (const s of services) {
     const name = String(s?.name ?? "").trim();
     if (!name) continue;
@@ -136,7 +156,10 @@ export function buildServiceTones(services: ServiceLike[]): Map<string, ServiceT
     seen.set(colour, index + 1);
     const steps = stepsOf(colour);
     out.set(key, tone(colour, steps[index % steps.length]));
+    // A word first seen in a group's name or a service's stands for its colour.
+    for (const w of [...keyWords(s.treatment ?? ""), ...keyWords(name)]) if (!words.has(w)) words.set(w, tone(colour, colour));
   }
+  WORDS.set(out, words);
   return out;
 }
 
@@ -151,6 +174,17 @@ export function toneFor(serviceText: string, tones: Map<string, ServiceTone>): S
   if (parts.length > 1) {
     const lead = tones.get(parts[0].toLowerCase());
     if (lead) return lead;
+  }
+  // A service since renamed or deleted still has bookings in the diary; grey
+  // for all of them turned a diary grey at once after a new price list. So a
+  // booking takes the colour of the group or service that shares its most
+  // telling word ("Gel manicure" → a "Manicures" group), longest word first.
+  const words = WORDS.get(tones);
+  if (words) {
+    for (const w of keyWords(parts[0] ?? text).sort((a, b) => b.length - a.length)) {
+      const hit = words.get(w);
+      if (hit) return hit;
+    }
   }
   return GREY;
 }

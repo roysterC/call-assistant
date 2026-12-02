@@ -14,7 +14,7 @@
  * - extra phone rules (walk-ins).
  */
 
-import { pluralOf, staffWordFor } from "@/lib/staff-word";
+import { staffWordsOf } from "@/lib/staff-word";
 
 /** Walk-ins: answered when asked about, never suggested (Roy, Nov 2026). */
 const WALK_INS =
@@ -23,7 +23,7 @@ const WALK_INS =
 
 /** The trade, with the salon's own word for its team: what the prompts and the recogniser are given. */
 export interface Trade {
-  /** The salon's word for one of its team: "therapist", else "team member". */
+  /** The salon's word for one of its team: "therapist", or "team member". */
   staff: string;
   /** More than one of them: "therapists". */
   staffPlural: string;
@@ -59,12 +59,12 @@ const EVERYDAY = (
   "toe toes toenail toenails extension extensions take off redo tier without normal change"
 ).split(" ");
 
-/** The trade, with `staffWord` the salon's own word for its team, if it has set one. */
+/** The trade, with `staffWord` the salon's choice of word for its team (staff-word.ts). */
 export function tradeFor(staffWord?: string | null): Trade {
-  const staff = staffWordFor(staffWord);
+  const words = staffWordsOf(staffWord);
   return {
-    staff,
-    staffPlural: pluralOf(staff),
+    staff: words.one,
+    staffPlural: words.many,
     generalQuestions:
       "questions about the treatments themselves, such as what a treatment involves, how long it takes or how long its results usually last",
     notListedExample: "a salon that lists one kind of facial has not said it does every kind",
@@ -87,13 +87,27 @@ export function orList(items: string[]): string {
 /**
  * The prompts' own word "stylist" in the salon's word, keeping its capital
  * and plural. Only for text Kikai wrote: a salon's own words are left as
- * they wrote them.
+ * they wrote them, so the passages in `keep` (its services, its team, its
+ * FAQ, quoted inside Kikai's text) come out exactly as they went in.
  */
-export function inTradeWords(text: string, trade: Pick<Trade, "staff"> & Partial<Pick<Trade, "staffPlural">>): string {
+export function inTradeWords(text: string, trade: Pick<Trade, "staff" | "staffPlural">, keep: readonly string[] = []): string {
   if (trade.staff === "stylist") return text;
-  const plural = trade.staffPlural ?? pluralOf(trade.staff);
-  return text.replace(/\b([Ss])tylist(s?)\b/g, (_m, s: string, many: string) => {
-    const word = many ? plural : trade.staff;
+  const kept: string[] = [];
+  let out = text;
+  // Longest first, so a name inside the FAQ does not split it; a passage that
+  // is only the word itself (a role of "Stylist") would keep every "stylist"
+  // in Kikai's text, so it is said in the salon's word like the rest.
+  for (const k of [...keep].sort((x, y) => y.length - x.length)) {
+    if (!k.trim() || /^\s*stylists?\s*$/i.test(k) || !out.includes(k)) continue;
+    // Whole words only: a name such as "List" is not inside "stylist".
+    const at = new RegExp(`(?<![\\p{L}\\p{N}])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu");
+    const index = kept.length;
+    out = out.replace(at, () => `\u0000${index}\u0000`);
+    kept.push(k);
+  }
+  out = out.replace(/\b([Ss])tylist(s?)\b/g, (_m, s: string, many: string) => {
+    const word = many ? trade.staffPlural : trade.staff;
     return s === "S" ? word[0].toUpperCase() + word.slice(1) : word;
   });
+  return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => kept[Number(i)]);
 }
