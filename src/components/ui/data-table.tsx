@@ -412,48 +412,6 @@ export function Pill({ children, className }: { children: React.ReactNode; class
   );
 }
 
-/** A second line under a cell's main value. */
-export function SubText({ children }: { children: React.ReactNode }) {
-  return <span className="block text-xs text-muted-foreground/80">{children}</span>;
-}
-
-/** Quick filters above a table: All / Booked in / … */
-export function TableTabs<V extends string>({
-  value,
-  onChange,
-  items,
-  label,
-}: {
-  value: V;
-  onChange: (value: V) => void;
-  items: Array<{ value: V; label: string; count?: number }>;
-  label: string;
-}) {
-  return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-0.5 rounded-[9px] bg-muted p-[3px]">
-      {items.map((item) => {
-        const on = item.value === value;
-        return (
-          <button
-            key={item.value}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            onClick={() => onChange(item.value)}
-            className={cn(
-              "h-[30px] rounded-[7px] px-3 text-[13px] font-medium transition-colors",
-              on ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {item.label}
-            {item.count !== undefined && <span className="ml-1.5 text-muted-foreground">{item.count}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** The search box above a table. */
 export function TableSearch({
   value,

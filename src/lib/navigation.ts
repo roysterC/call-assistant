@@ -18,19 +18,13 @@ export interface FeatureFlags {
   chatbotEnabled: boolean;
   whatsappEnabled: boolean;
   voiceEnabled: boolean;
-  /** The diary, clients, sales and callbacks: see hasDiary. */
+  /**
+   * The diary, clients, sales and callbacks: always on, the base plan every
+   * salon has (src/lib/plan.ts). The old diaryEnabled switch is no longer read.
+   */
   diaryEnabled: boolean;
   instagramEnabled: boolean;
   facebookEnabled: boolean;
-}
-
-/**
- * Whether the salon has the diary. Always: the diary, clients, sales and
- * online booking are the base plan every salon has (src/lib/plan.ts), and
- * nothing switches them off. The old diaryEnabled switch is no longer read.
- */
-export function hasDiary(_s?: unknown): boolean {
-  return true;
 }
 
 /**

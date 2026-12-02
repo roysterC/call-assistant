@@ -110,12 +110,3 @@ export function rateLimit(
 export function clientIpFromHeaders(headers: Headers): string {
   return clientIp(headers) ?? "unknown";
 }
-
-// Test-only escape hatch; not exported from the public barrel (src/lib).
-export function __resetRateLimitForTests(): void {
-  buckets.clear();
-  if (sweepTimer) {
-    clearInterval(sweepTimer);
-    sweepTimer = null;
-  }
-}

@@ -10,6 +10,10 @@
  * review, and OAuth would add refresh-token storage, rotation and revocation
  * handling. A service account needs none of that and works with personal
  * Gmail calendars as well as Workspace.
+ *
+ * A calendar shared read-only, or no longer shared, still answers
+ * availability: it fails only when a booking is written to it, so a share
+ * must be "Make changes to events".
  */
 
 import { google, type calendar_v3 } from "googleapis";
@@ -57,11 +61,6 @@ function calendarClient(): calendar_v3.Calendar {
   const auth = new google.auth.JWT({ email, key, scopes: SCOPES });
   cachedClient = google.calendar({ version: "v3", auth });
   return cachedClient;
-}
-
-/** Exposed for the health check on the admin sync button. */
-export function resetGoogleClientCache(): void {
-  cachedClient = null;
 }
 
 // -------------------------------------------------------------------------
@@ -268,61 +267,4 @@ export function createGoogleProvider(
       await calendarClient().events.delete({ calendarId, eventId: ref });
     },
   };
-}
-
-/**
- * Confirm every configured calendar is readable AND writable.
- *
- * Surfaced on the admin "Sync voice agent" button. A revoked share or a
- * deleted calendar otherwise fails silently at 11pm, when nobody is looking.
- */
-export async function checkGoogleCalendarAccess(
-  stylists: Stylist[]
-): Promise<Array<{ stylist: string; calendarId: string; ok: boolean; error?: string }>> {
-  const client = calendarClient();
-  const results: Array<{
-    stylist: string;
-    calendarId: string;
-    ok: boolean;
-    error?: string;
-  }> = [];
-
-  for (const s of stylists) {
-    if (!s.googleCalendarId) {
-      results.push({
-        stylist: s.name,
-        calendarId: "",
-        ok: false,
-        error: "No calendar id configured",
-      });
-      continue;
-    }
-    try {
-      const meta = await client.calendars.get({
-        calendarId: s.googleCalendarId,
-      });
-      // `calendars.get` succeeds with read access, so check the access role
-      // explicitly — a read-only share would fail only at booking time.
-      const entry = await client.calendarList
-        .get({ calendarId: s.googleCalendarId })
-        .catch(() => null);
-      const role = entry?.data.accessRole ?? null;
-      const writable = role === null || role === "writer" || role === "owner";
-      results.push({
-        stylist: s.name,
-        calendarId: s.googleCalendarId,
-        ok: Boolean(meta.data.id) && writable,
-        error: writable ? undefined : `Access role is "${role}", needs writer`,
-      });
-    } catch (err) {
-      results.push({
-        stylist: s.name,
-        calendarId: s.googleCalendarId,
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
-
-  return results;
 }

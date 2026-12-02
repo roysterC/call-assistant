@@ -70,4 +70,3 @@ export const displayStyle = {
 export const INK = "#16121A";
 export const CREAM = "#FFF4E8";
 export const MUTED = "#5A4F63";
-export const LINE = "#D9CCE3";

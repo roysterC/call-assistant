@@ -1,5 +1,4 @@
 import { hasOwnSubdomain, RESERVED_SUBDOMAINS } from "@/lib/booking-host";
-import type { Prisma } from "@/generated/prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, isErrorResponse } from "@/lib/tenant";

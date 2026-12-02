@@ -9,15 +9,6 @@
 
 export type SettingsTab = "salon" | "services" | "team" | "online" | "chats" | "plan";
 
-export const TAB_LABELS: Record<SettingsTab, string> = {
-  salon: "Salon",
-  services: "Services",
-  team: "Team",
-  online: "Online booking",
-  chats: "Chats & texts",
-  plan: "Plan & billing",
-};
-
 /**
  * The tabs a salon has, in order. Services and online booking only with a
  * diary, which is what they feed; Team also for an owner without one, for

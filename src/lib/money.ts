@@ -73,12 +73,3 @@ export function minorToInput(minor: number | null | undefined): string {
   if (minor === null || minor === undefined || !Number.isFinite(minor)) return "";
   return (minor / 100).toFixed(2);
 }
-
-/** Sum that tolerates the nulls a half-finished day is full of. */
-export function sumMinor(values: Array<number | null | undefined>): number {
-  let total = 0;
-  for (const v of values) {
-    if (typeof v === "number" && Number.isFinite(v)) total += v;
-  }
-  return total;
-}

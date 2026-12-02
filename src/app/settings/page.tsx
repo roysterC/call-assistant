@@ -1,6 +1,5 @@
 "use client";
 
-import { hasDiary } from "@/lib/navigation";
 import { PlanBilling } from "@/components/settings/plan-billing";
 import { bookingReadiness } from "@/lib/booking/readiness";
 import { useEffect, useState } from "react";
@@ -50,7 +49,11 @@ interface Settings {
   chatbotEnabled: boolean;
   whatsappEnabled: boolean;
   voiceEnabled: boolean;
-  /** The diary, by itself or by what books into it (hasDiary). */
+  /**
+   * Whether the salon's settings loaded. The diary is every salon's (the base
+   * plan), so this is false only when there are no settings to show the
+   * diary's tabs and checklist for.
+   */
   hasDiary: boolean;
   /** WhatsApp, Instagram and Messenger book into the diary (chat-booking.ts). */
   chatBookingEnabled: boolean;
@@ -174,7 +177,7 @@ export default function SettingsPage() {
           chatbotEnabled: !!data.settings?.chatbotEnabled,
           whatsappEnabled: !!data.settings?.whatsappEnabled,
           voiceEnabled: !!data.settings?.voiceEnabled,
-          hasDiary: data.settings ? hasDiary(data.settings) : false,
+          hasDiary: Boolean(data.settings),
           diaryProvider: data.settings?.diaryProvider ?? "native",
           chatBookingEnabled: !!data.settings?.chatBookingEnabled,
           instagramEnabled: !!data.settings?.instagramEnabled,

@@ -320,31 +320,6 @@ export function summariseSlotsForSpeech(
   return picked.length > 0 ? picked : [unique[0]];
 }
 
-/**
- * Roughly what proportion of the day is still open.
- *
- * A wide-open day offered as three specific times is three arbitrary times.
- * Knowing the day is largely free lets the agent ask what suits instead of
- * reading options at someone, which is both a better call and a shorter one.
- */
-export function opennessRatio(
-  slots: TimeSlot[],
-  openWindow: { start: Date; end: Date } | null,
-  serviceDurationMinutes: number,
-  granularityMinutes = DEFAULT_GRANULARITY_MINUTES
-): number {
-  if (!openWindow || slots.length === 0) return 0;
-  const usableMs =
-    openWindow.end.getTime() -
-    openWindow.start.getTime() -
-    serviceDurationMinutes * MINUTE;
-  if (usableMs <= 0) return 0;
-
-  const possible = Math.floor(usableMs / (granularityMinutes * MINUTE)) + 1;
-  const distinct = new Set(slots.map((s) => s.start)).size;
-  return Math.min(1, distinct / possible);
-}
-
 // -------------------------------------------------------------------------
 // Caller preferences
 // -------------------------------------------------------------------------
