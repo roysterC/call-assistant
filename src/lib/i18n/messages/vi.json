@@ -1884,13 +1884,14 @@
       "remove": "Xóa ảnh",
       "removeTitle": "Xóa ảnh này?",
       "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay.",
-      "help": "Kéo để đổi thứ tự, hoặc chạm vào ảnh để gắn nhóm, di chuyển hay xóa. Ảnh được thu nhỏ cho web khi tải lên.",
+      "help": "Kéo để đổi thứ tự, hoặc chạm vào ảnh để gắn nhóm, di chuyển hay xóa. Ảnh lên website ngay khi tải xong; giới thiệu và chi tiết dịch vụ cần bấm Lưu.",
       "empty": "Chưa có ảnh. Thêm vài ảnh đẹp nhất: khách xem ảnh trước khi đặt lịch.",
       "uploading": "Đang thêm {name}",
       "failed": "Không thêm được {name}",
       "tooBig": "Ảnh lớn hơn 20 MB. Hãy thử bản nhỏ hơn hoặc chụp màn hình ảnh đó.",
       "dismiss": "Đóng",
-      "saveFailed": "Không lưu được thay đổi. Hãy thử lại."
+      "saveFailed": "Không lưu được thay đổi. Hãy thử lại.",
+      "notOnMenu": "không có trên bảng giá"
     },
     "team": {
       "title": "Nhân viên trên website",
@@ -1902,7 +1903,9 @@
       "removePhoto": "Xóa ảnh",
       "unsaved": "Lưu trước rồi mới thêm ảnh",
       "empty": "Thêm nhân viên ở mục Nhân viên, rồi quay lại để thêm ảnh.",
-      "photoOf": "Ảnh của {name}"
+      "photoOf": "Ảnh của {name}",
+      "removeTitle": "Xóa ảnh này?",
+      "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay."
     },
     "details": {
       "title": "Chi tiết từng dịch vụ",

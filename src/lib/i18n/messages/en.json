@@ -1884,13 +1884,14 @@
       "remove": "Remove photo",
       "removeTitle": "Remove this photo?",
       "removeBody": "It comes off your website straight away.",
-      "help": "Drag to change the order, or tap a photo to tag it, move it or remove it. Photos are made smaller for the web as they upload.",
+      "help": "Drag to change the order, or tap a photo to tag it, move it or remove it. Photos go on your website as soon as they upload; bios and treatment details need Save.",
       "empty": "No photos yet. Add a few of your best: they're what clients look at before booking.",
       "uploading": "Adding {name}",
       "failed": "Couldn't add {name}",
       "tooBig": "That photo is over 20 MB. Try a smaller copy, or a screenshot of it.",
       "dismiss": "Dismiss",
-      "saveFailed": "Couldn't save that change. Try again."
+      "saveFailed": "Couldn't save that change. Try again.",
+      "notOnMenu": "not on your menu"
     },
     "team": {
       "title": "Your team on the website",
@@ -1902,7 +1903,9 @@
       "removePhoto": "Remove photo",
       "unsaved": "Save first to add a photo",
       "empty": "Add your team on the Team tab, then come back for their photos.",
-      "photoOf": "{name}'s photo"
+      "photoOf": "{name}'s photo",
+      "removeTitle": "Remove this photo?",
+      "removeBody": "It comes off your website straight away."
     },
     "details": {
       "title": "What each treatment includes",

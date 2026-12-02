@@ -243,7 +243,15 @@ export function WebsiteTab({
         uploads={uploads.filter((u) => u.kind === "team")}
         onUpload={(f, id) => upload(f, "team", id)}
         onDismiss={dropUpload}
-        onRemove={remove}
+        onRemove={async (p) => {
+          const ok = await confirm({
+            title: t("website.team.removeTitle"),
+            body: t("website.team.removeBody"),
+            confirmLabel: t("website.team.removePhoto"),
+            destructive: true,
+          });
+          return ok ? remove(p) : false;
+        }}
       />
 
       <DetailsSection menu={menu} onChange={onMenuChange} />
@@ -413,6 +421,21 @@ function WorkSection({
   const picker = usePicker((files) => onUpload(files.slice(0, Math.max(0, room))), true);
   const [selected, setSelected] = useState<string | null>(null);
   const picked = work.find((w) => w.id === selected) ?? null;
+  // The panel opens below the whole grid: on a phone with a long gallery,
+  // off screen. It is brought into view and focus goes into it; closing it
+  // puts focus back on the photo.
+  const panel = useRef<HTMLDivElement>(null);
+  const tiles = useRef(new Map<string, HTMLButtonElement>());
+  const open = (id: string | null) => {
+    const was = selected;
+    setSelected(id);
+    if (id) {
+      requestAnimationFrame(() => {
+        panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        panel.current?.focus({ preventScroll: true });
+      });
+    } else if (was) requestAnimationFrame(() => tiles.current.get(was)?.focus());
+  };
   const pickedAt = picked ? work.indexOf(picked) : -1;
 
   // Dragging: the order as it is while a photo is dragged, saved on drop.
@@ -453,6 +476,7 @@ function WorkSection({
   };
 
   // A tag naming a group since renamed or removed still shows, so it can be changed.
+  const stale = (w: SitePhoto) => Boolean(w.serviceGroup && !groups.includes(w.serviceGroup));
   const choices = picked?.serviceGroup && !groups.includes(picked.serviceGroup) ? [...groups, picked.serviceGroup] : groups;
 
   return (
@@ -493,12 +517,20 @@ function WorkSection({
                     setDragging(w.id);
                     e.dataTransfer.effectAllowed = "move";
                   }}
-                  onDragEnd={() => {
+                  onDragEnd={(e) => {
                     setDragging(null);
-                    if (before.current) void saveOrder(work, before.current);
+                    const was = before.current;
                     before.current = null;
+                    if (!was) return;
+                    // Dropped nowhere, or Escape: back as it was.
+                    if (e.dataTransfer.dropEffect === "none") setPhotos((p) => (p ? { ...p, work: was } : p));
+                    else void saveOrder(work, was);
                   }}
-                  onClick={() => setSelected(on ? null : w.id)}
+                  ref={(el) => {
+                    if (el) tiles.current.set(w.id, el);
+                    else tiles.current.delete(w.id);
+                  }}
+                  onClick={() => open(on ? null : w.id)}
                   aria-pressed={on}
                   aria-label={on ? t("website.work.selected", { n: i + 1 }) : t("website.work.photo", { n: i + 1 })}
                   className={cn(
@@ -516,11 +548,17 @@ function WorkSection({
                   </span>
                   <span
                     className={cn(
-                      "absolute bottom-1.5 left-1.5 max-w-[calc(100%-12px)] truncate rounded-full px-2 py-0.5 text-[11.5px] font-semibold",
-                      w.serviceGroup ? "bg-card/95 text-foreground" : "bg-foreground text-background"
+                      "absolute bottom-1.5 left-1.5 inline-flex max-w-[calc(100%-12px)] items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold",
+                      !w.serviceGroup
+                        ? "bg-foreground text-background"
+                        : stale(w)
+                          ? "bg-papaya-whip-700 text-papaya-whip-100 ring-1 ring-papaya-whip-400"
+                          : "bg-card/95 text-foreground"
                     )}
                   >
-                    {w.serviceGroup ?? t("website.work.noGroup")}
+                    {stale(w) && <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />}
+                    <span className="truncate">{w.serviceGroup ?? t("website.work.noGroup")}</span>
+                    {stale(w) && <span className="sr-only">{t("website.work.notOnMenu")}</span>}
                   </span>
                 </button>
               </li>
@@ -558,7 +596,16 @@ function WorkSection({
 
         {/* The photo tapped: its group, its place, and removing it. */}
         {picked && (
-          <div className="space-y-3 rounded-2xl bg-background p-3.5 ring-1 ring-border">
+          <div
+            ref={panel}
+            tabIndex={-1}
+            role="group"
+            aria-labelledby="work-which"
+            className="space-y-3 rounded-2xl bg-background p-3.5 outline-none animate-in fade-in-0 slide-in-from-top-1 duration-200 motion-reduce:animate-none"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") open(null);
+            }}
+          >
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={picked.src} srcSet={picked.srcSet} sizes="48px" alt="" className="size-12 shrink-0 rounded-lg object-cover" />
@@ -583,6 +630,7 @@ function WorkSection({
                     )}
                   >
                     {g ?? t("website.work.none")}
+                    {g && !groups.includes(g) && <span className={on ? "opacity-80" : "text-papaya-whip-100"}> · {t("website.work.notOnMenu")}</span>}
                   </button>
                 );
               })}
@@ -607,7 +655,7 @@ function WorkSection({
                 size="lg"
                 className="ml-auto min-h-11 rounded-xl text-destructive hover:text-destructive md:min-h-9"
                 onClick={async () => {
-                  if (await onRemove(picked)) setSelected(null);
+                  if (await onRemove(picked)) open(null);
                 }}
               >
                 <Trash2 aria-hidden="true" />
