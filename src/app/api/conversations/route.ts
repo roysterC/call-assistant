@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { websiteVisitorLabel } from "@/lib/visitor-label";
+import { enabledChannels, type Channel } from "@/lib/channel-flags";
 import { conversationState, OUTCOME_WINDOW_MS, type ConversationState } from "@/lib/conversation-state";
 
 type NormalizedConversation = {
   id: string;
-  channel: "whatsapp" | "website" | "instagram" | "facebook";
+  channel: Channel;
   contactName: string | null;
   identifier: string; // phone, siteId+sessionId, IG scoped id, or Messenger PSID
   lastMessage: string | null;
@@ -35,6 +36,42 @@ type NormalizedConversation = {
   handoffState?: string | null;
 };
 
+/** What every channel's row is listed with: its lead, how many messages, and the last one. */
+const LIST_INCLUDE = {
+  lead: { select: { id: true, name: true, company: true } },
+  _count: { select: { messages: true } },
+  messages: { orderBy: { createdAt: "desc" }, take: 1, select: { content: true, role: true } },
+} as const;
+
+/** The fields every channel's row has, from any of the three tables. */
+function listed(c: {
+  id: string;
+  lastMessageAt: Date;
+  createdAt: Date;
+  isRead: boolean;
+  starred: boolean;
+  status: string;
+  lead: NormalizedConversation["lead"];
+  _count: { messages: number };
+  messages: Array<{ content: string; role: string }>;
+}) {
+  return {
+    id: c.id,
+    lastMessage: c.messages[0]?.content || null,
+    lastRole: c.messages[0]?.role ?? null,
+    lastMessageAt: c.lastMessageAt.toISOString(),
+    isRead: c.isRead,
+    starred: c.starred,
+    status: c.status,
+    createdAt: c.createdAt.toISOString(),
+    messageCount: c._count.messages,
+    lead: c.lead,
+  };
+}
+
+/** Case-insensitive "contains", as Prisma writes it. */
+const like = (search: string) => ({ contains: search, mode: "insensitive" as const });
+
 export async function GET(req: NextRequest) {
   const ctx = await requireTenant(req, { members: true });
   if (isErrorResponse(ctx)) return ctx;
@@ -47,25 +84,10 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get("search");
     const channel = searchParams.get("channel") || "all";
 
-    // Honour per-org channel feature flags. A disabled channel returns no
-    // rows even if data exists (legacy or pre-disable conversations stay in
-    // the DB but become invisible until the channel is re-enabled). Mirrors
-    // the sidebar's nav-visibility logic in components/dashboard/sidebar.tsx.
-    const settings = await prisma.organizationSettings.findUnique({
-      where: { organizationId: ctx.organizationId },
-      select: {
-        whatsappEnabled: true,
-        chatbotEnabled: true,
-        instagramEnabled: true,
-        facebookEnabled: true,
-      },
-    });
-    const enabled = {
-      whatsapp: settings?.whatsappEnabled ?? false,
-      website: settings?.chatbotEnabled ?? false,
-      instagram: settings?.instagramEnabled ?? false,
-      facebook: settings?.facebookEnabled ?? false,
-    };
+    // A switched-off channel lists nothing, though its conversations stay in
+    // the database until it is switched back on (channel-flags.ts).
+    const enabled = await enabledChannels(ctx.organizationId);
+    const wanted = (c: Channel) => enabled[c] && (channel === "all" || channel === c);
 
     // Clamp untrusted inputs. Max limit 100; max page 500 (hard stop on
     // runaway deep-paging — a tenant hitting page 501 has bigger problems).
@@ -75,202 +97,106 @@ export async function GET(req: NextRequest) {
     // Window each channel query to `limit * page` rows so the merge-sort
     // across channels remains correct up to the requested page without
     // fetching the entire dataset. Capped at 1000 per channel.
-    const perChannelTake = Math.min(limit * page, 1000);
+    const take = Math.min(limit * page, 1000);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const baseWhere: any = { organizationId: ctx.organizationId };
-    if (filter === "unread") baseWhere.isRead = false;
-    else if (filter === "starred") baseWhere.starred = true;
-    else if (filter === "recent") {
-      baseWhere.lastMessageAt = {
-        gte: new Date(Date.now() - 24 * 60 * 60 * 1000),
-      };
-    }
+    const base = {
+      organizationId: ctx.organizationId,
+      ...(filter === "unread"
+        ? { isRead: false }
+        : filter === "starred"
+          ? { starred: true }
+          : filter === "recent"
+            ? { lastMessageAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }
+            : {}),
+    };
+    const leadNamed = search ? { lead: { name: like(search) } } : null;
+    const orderBy = { lastMessageAt: "desc" } as const;
 
-    const results: NormalizedConversation[] = [];
-    let waTotal = 0;
-    let webTotal = 0;
-    let socialTotal = 0;
-
-    // WhatsApp conversations
-    if (enabled.whatsapp && (channel === "all" || channel === "whatsapp")) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const waWhere: any = { ...baseWhere };
-      if (search) {
-        waWhere.OR = [
-          { contactName: { contains: search, mode: "insensitive" } },
-          { phoneNumber: { contains: search } },
-          { lead: { name: { contains: search, mode: "insensitive" } } },
-        ];
-      }
-
-      const [waConvs, waCount] = await Promise.all([
-        prisma.whatsAppConversation.findMany({
-          where: waWhere,
-          include: {
-            lead: { select: { id: true, name: true, company: true } },
-            _count: { select: { messages: true } },
-            messages: {
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              select: { content: true, role: true },
-            },
-          },
-          orderBy: { lastMessageAt: "desc" },
-          take: perChannelTake,
-        }),
-        prisma.whatsAppConversation.count({ where: waWhere }),
+    const whatsapp = async (): Promise<[NormalizedConversation[], number]> => {
+      const where = search
+        ? { ...base, OR: [{ contactName: like(search) }, { phoneNumber: { contains: search } }, leadNamed!] }
+        : base;
+      const [rows, total] = await Promise.all([
+        prisma.whatsAppConversation.findMany({ where, include: LIST_INCLUDE, orderBy, take }),
+        prisma.whatsAppConversation.count({ where }),
       ]);
-      waTotal = waCount;
-
-      for (const c of waConvs) {
-        results.push({
-          id: c.id,
+      return [
+        rows.map((c) => ({
+          ...listed(c),
           channel: "whatsapp",
           contactName: c.contactName || c.lead?.name || null,
           identifier: c.phoneNumber,
-          lastMessage: c.messages[0]?.content || null,
-          lastRole: c.messages[0]?.role ?? null,
-          lastMessageAt: c.lastMessageAt.toISOString(),
-          isRead: c.isRead,
-          starred: c.starred,
-          status: c.status,
-          createdAt: c.createdAt.toISOString(),
-          messageCount: c._count.messages,
-          lead: c.lead,
-        });
-      }
-    }
+        })),
+        total,
+      ];
+    };
 
-    // Website conversations
-    if (enabled.website && (channel === "all" || channel === "website")) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const webWhere: any = { ...baseWhere };
-      if (search) {
-        webWhere.OR = [
-          { visitorName: { contains: search, mode: "insensitive" } },
-          { visitorEmail: { contains: search, mode: "insensitive" } },
-          { lead: { name: { contains: search, mode: "insensitive" } } },
-        ];
-      }
-
-      const [webConvs, webCount] = await Promise.all([
+    const website = async (): Promise<[NormalizedConversation[], number]> => {
+      const where = search
+        ? { ...base, OR: [{ visitorName: like(search) }, { visitorEmail: like(search) }, leadNamed!] }
+        : base;
+      const [rows, total] = await Promise.all([
         prisma.websiteConversation.findMany({
-          where: webWhere,
-          include: {
-            lead: { select: { id: true, name: true, company: true } },
-            site: { select: { name: true, siteId: true } },
-            _count: { select: { messages: true } },
-            messages: {
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              select: { content: true, role: true },
-            },
-          },
-          orderBy: { lastMessageAt: "desc" },
-          take: perChannelTake,
+          where,
+          include: { ...LIST_INCLUDE, site: { select: { name: true, siteId: true } } },
+          orderBy,
+          take,
         }),
-        prisma.websiteConversation.count({ where: webWhere }),
+        prisma.websiteConversation.count({ where }),
       ]);
-      webTotal = webCount;
-
-      for (const c of webConvs) {
-        results.push({
-          id: c.id,
+      return [
+        rows.map((c) => ({
+          ...listed(c),
           channel: "website",
           contactName: c.visitorName || c.lead?.name || null,
           identifier: c.visitorEmail || websiteVisitorLabel(c.sessionId),
-          lastMessage: c.messages[0]?.content || null,
-          lastRole: c.messages[0]?.role ?? null,
-          lastMessageAt: c.lastMessageAt.toISOString(),
-          isRead: c.isRead,
-          starred: c.starred,
-          status: c.status,
-          createdAt: c.createdAt.toISOString(),
-          messageCount: c._count.messages,
-          lead: c.lead,
           siteName: c.site.name,
           handoffState: c.handoffState,
-        });
-      }
-    }
+        })),
+        total,
+      ];
+    };
 
-    // Social conversations (Instagram + Facebook Messenger)
-    const wantInstagram =
-      enabled.instagram && (channel === "all" || channel === "instagram");
-    const wantFacebook =
-      enabled.facebook && (channel === "all" || channel === "facebook");
-    if (wantInstagram || wantFacebook) {
-      const channelFilter =
-        wantInstagram && wantFacebook
-          ? { in: ["instagram", "facebook"] as string[] }
-          : wantInstagram
-          ? "instagram"
-          : "facebook";
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const socialWhere: any = { ...baseWhere, channel: channelFilter };
-      if (search) {
-        socialWhere.OR = [
-          { contactName: { contains: search, mode: "insensitive" } },
-          { externalUserId: { contains: search } },
-          { lead: { name: { contains: search, mode: "insensitive" } } },
-        ];
-      }
-
-      const [socialConvs, socialCount] = await Promise.all([
-        prisma.socialConversation.findMany({
-          where: socialWhere,
-          include: {
-            lead: { select: { id: true, name: true, company: true } },
-            _count: { select: { messages: true } },
-            messages: {
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              select: { content: true, role: true },
-            },
-          },
-          orderBy: { lastMessageAt: "desc" },
-          take: perChannelTake,
-        }),
-        prisma.socialConversation.count({ where: socialWhere }),
+    // Instagram and Messenger share one table.
+    const social = async (): Promise<[NormalizedConversation[], number]> => {
+      const channels = (["instagram", "facebook"] as const).filter(wanted);
+      const where = {
+        ...base,
+        channel: { in: [...channels] },
+        ...(search ? { OR: [{ contactName: like(search) }, { externalUserId: { contains: search } }, leadNamed!] } : {}),
+      };
+      const [rows, total] = await Promise.all([
+        prisma.socialConversation.findMany({ where, include: LIST_INCLUDE, orderBy, take }),
+        prisma.socialConversation.count({ where }),
       ]);
-      socialTotal = socialCount;
-
-      for (const c of socialConvs) {
-        results.push({
-          id: c.id,
+      return [
+        rows.map((c) => ({
+          ...listed(c),
           channel: c.channel as "instagram" | "facebook",
           contactName: c.contactName || c.lead?.name || null,
-          // Don't surface the Meta-internal sender id as the row's
-          // identifier — it looks like a 16-digit "phone number" in the
-          // UI. The handle is already on its own field and the
-          // list-item component falls back through contactName → handle
-          // → channel-specific placeholder.
+          // Not Meta's own sender id, which reads like a 16-digit phone
+          // number: the list falls back through the name, the @handle and
+          // the channel's name.
           identifier: "",
-          lastMessage: c.messages[0]?.content || null,
-          lastRole: c.messages[0]?.role ?? null,
-          lastMessageAt: c.lastMessageAt.toISOString(),
-          isRead: c.isRead,
-          starred: c.starred,
-          status: c.status,
-          createdAt: c.createdAt.toISOString(),
-          messageCount: c._count.messages,
-          lead: c.lead,
           profilePicUrl: c.profilePicUrl,
           handle: c.contactHandle,
-        });
-      }
-    }
+        })),
+        total,
+      ];
+    };
 
-    // Sort merged results by lastMessageAt desc
-    results.sort(
-      (a, b) =>
-        new Date(b.lastMessageAt).getTime() -
-        new Date(a.lastMessageAt).getTime()
-    );
+    // One channel at a time (each its rows and its count together), so one
+    // inbox holds at most two database connections, as the polling allows for.
+    const parts: Array<[NormalizedConversation[], number]> = [];
+    if (wanted("whatsapp")) parts.push(await whatsapp());
+    if (wanted("website")) parts.push(await website());
+    if (wanted("instagram") || wanted("facebook")) parts.push(await social());
 
-    const total = waTotal + webTotal + socialTotal;
+    // Newest last message first, across the channels.
+    const results = parts
+      .flatMap(([rows]) => rows)
+      .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
+    const total = parts.reduce((n, [, count]) => n + count, 0);
     const start = (page - 1) * limit;
     const conversations = results.slice(start, start + limit);
     await addStates(ctx.organizationId, conversations);

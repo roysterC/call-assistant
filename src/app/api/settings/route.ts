@@ -42,6 +42,38 @@ const DEFAULT_SETTINGS = {
   teamMembers: [],
 };
 
+// Fields only super-admins can change. Non-super-admins attempting to set
+// these have them silently stripped from the update payload.
+const SUPER_ADMIN_ONLY_FIELDS = [
+  "whatsappSystemPrompt",
+  "whatsappEnabled",
+  "chatBookingEnabled",
+  "diaryEnabled",
+  "chatbotEnabled",
+  "voiceEnabled",
+  "calComApiKey",
+  "calComEventTypeId",
+  // Social channels — per-org tokens and system prompts stay behind the
+  // super-admin gate, never mutable by regular tenants, and the
+  // salon's own Meta app (meta-credentials.ts).
+  "instagramEnabled",
+  "instagramSystemPrompt",
+  "instagramBusinessId",
+  "instagramUsername",
+  "instagramAccessToken",
+  "facebookEnabled",
+  "facebookSystemPrompt",
+  "facebookPageId",
+  "facebookPageAccessToken",
+  "metaAppSecret",
+  "instagramAppSecret",
+  "metaVerifyToken",
+  "whatsappAccessToken",
+  // Who the salon's texts come from (src/lib/sms-sender.ts). Set by Kikai: a
+  // sender name has to be one the text service accepts.
+  "smsSender",
+] as const;
+
 // Every column a tenant may write, by name.
 //
 // This route used to spread the request body straight into a Prisma update
@@ -68,30 +100,6 @@ const WRITABLE_FIELDS = [
   "salonFaq",
   // Rebooking texts: the salon's own choice (src/lib/rebook.ts).
   "rebookTextsEnabled",
-  "whatsappSystemPrompt",
-  "whatsappEnabled",
-  "chatBookingEnabled",
-  "diaryEnabled",
-  "chatbotEnabled",
-  "voiceEnabled",
-  "calComApiKey",
-  "calComEventTypeId",
-  "instagramEnabled",
-  "instagramSystemPrompt",
-  "instagramBusinessId",
-  "instagramUsername",
-  "instagramAccessToken",
-  "facebookEnabled",
-  "facebookSystemPrompt",
-  "facebookPageId",
-  "facebookPageAccessToken",
-  // The salon's own Meta app (meta-credentials.ts).
-  "metaAppSecret",
-  "instagramAppSecret",
-  "metaVerifyToken",
-  "whatsappAccessToken",
-  // Who the salon's texts come from (src/lib/sms-sender.ts).
-  "smsSender",
   // Online booking and the salon's own website (src/lib/online-booking):
   // the salon's own choice, like rebooking texts.
   "onlineBookingEnabled",
@@ -104,6 +112,8 @@ const WRITABLE_FIELDS = [
   "onlineHiddenServices",
   // The salon's chat on its page (src/lib/salon-chat.ts): checked in PUT.
   "siteChatSiteId",
+  // And the ones only a super-admin may set, above.
+  ...SUPER_ADMIN_ONLY_FIELDS,
 ] as const;
 
 /**
@@ -162,36 +172,6 @@ function sanitiseSettingsPayload(
 
   return out;
 }
-
-// Fields only super-admins can change. Non-super-admins attempting to set
-// these have them silently stripped from the update payload.
-const SUPER_ADMIN_ONLY_FIELDS = [
-  "whatsappSystemPrompt",
-  "whatsappEnabled",
-  "chatBookingEnabled",
-  "diaryEnabled",
-  "chatbotEnabled",
-  "voiceEnabled",
-  "calComApiKey",
-  "calComEventTypeId",
-  // Social channels — per-org tokens and system prompts stay behind the
-  // super-admin gate, never mutable by regular tenants.
-  "instagramEnabled",
-  "instagramSystemPrompt",
-  "instagramBusinessId",
-  "instagramUsername",
-  "instagramAccessToken",
-  "facebookEnabled",
-  "facebookSystemPrompt",
-  "facebookPageId",
-  "facebookPageAccessToken",
-  "metaAppSecret",
-  "instagramAppSecret",
-  "metaVerifyToken",
-  "whatsappAccessToken",
-  // Set by Kikai: a sender name has to be one the text service accepts.
-  "smsSender",
-];
 
 /**
  * The salon's keys and tokens are set by a super-admin and read only by the

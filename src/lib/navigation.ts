@@ -20,7 +20,7 @@ export interface FeatureFlags {
   voiceEnabled: boolean;
   /**
    * The diary, clients, sales and callbacks: always on, the base plan every
-   * salon has (src/lib/plan.ts). The old diaryEnabled switch is no longer read.
+   * salon has (src/lib/plan.ts), whatever the stored diaryEnabled says.
    */
   diaryEnabled: boolean;
   instagramEnabled: boolean;

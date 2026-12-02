@@ -10,7 +10,8 @@
  * anything but a local database. Everything it books is cancelled at the end.
  *
  * Usage:
- *   ANTHROPIC_API_KEY=… npx tsx scripts/receptionist-calls.ts            # every scenario
+ *   ORG=<slug or id> ANTHROPIC_API_KEY=… npx tsx scripts/receptionist-calls.ts   # every scenario
+ *   (ORG may be left out when the database has only one organisation)
  *   ANTHROPIC_API_KEY=… npx tsx scripts/receptionist-calls.ts cancel     # names containing "cancel"
  *   RECEPTIONIST_MODEL=claude-sonnet-5 npx tsx scripts/receptionist-calls.ts
  *
@@ -190,10 +191,22 @@ async function main() {
   const { prisma } = await import("../src/lib/prisma");
   const { startReceptionist, receptionistModel } = await import("../src/lib/receptionist/session");
 
-  const org =
-    (await prisma.organization.findFirst({ where: { slug: "shogo" }, select: { id: true } })) ??
-    (await prisma.organization.findFirst({ select: { id: true } }));
-  if (!org) throw new Error("No organisation in this database.");
+  // The salon whose diary the test calls book into: named, never guessed.
+  const want = process.env.ORG;
+  const orgs = await prisma.organization.findMany({
+    where: want ? { OR: [{ id: want }, { slug: want }] } : {},
+    select: { id: true, name: true },
+    take: 2,
+  });
+  if (orgs.length !== 1) {
+    throw new Error(
+      orgs.length === 0
+        ? want ? `No organisation "${want}" here.` : "No organisation in this database."
+        : "Name the salon to test against: ORG=<slug or id>."
+    );
+  }
+  const org = orgs[0];
+  console.log(`Booking into ${org.name} (${org.id}).`);
   const ctx: Ctx = { organizationId: org.id, prisma };
 
   const filter = process.argv.slice(2).find((a) => !a.startsWith("--"));

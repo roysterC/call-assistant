@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextResponse } from "next/server";
+
+const findUnique = vi.fn();
+const queryRaw = vi.fn();
+const updateMany = { website: vi.fn(), whatsapp: vi.fn(), social: vi.fn() };
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    organizationSettings: { findUnique },
+    $queryRaw: queryRaw,
+    websiteConversation: { updateMany: updateMany.website },
+    whatsAppConversation: { updateMany: updateMany.whatsapp },
+    socialConversation: { updateMany: updateMany.social },
+  },
+}));
+
+const { markRead, requestedChannel, resetPersona, toggleStar } = await import("./conversation-store");
+const { enabledChannels } = await import("./channel-flags");
+
+const on = { whatsappEnabled: true, chatbotEnabled: true, instagramEnabled: true, facebookEnabled: false };
+const req = (q = "") => new Request(`http://x/api/conversations/c1${q}`);
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("the channel a request is about", () => {
+  it("is WhatsApp when none is named, and the named one when it is on", async () => {
+    findUnique.mockResolvedValue(on);
+    expect(await requestedChannel(req(), "org")).toBe("whatsapp");
+    expect(await requestedChannel(req("?channel=instagram"), "org")).toBe("instagram");
+  });
+
+  it("is refused when it does not exist (400) or is switched off (404)", async () => {
+    findUnique.mockResolvedValue(on);
+    const bad = await requestedChannel(req("?channel=sms"), "org");
+    expect(bad).toBeInstanceOf(NextResponse);
+    expect((bad as NextResponse).status).toBe(400);
+    const off = await requestedChannel(req("?channel=facebook"), "org");
+    expect((off as NextResponse).status).toBe(404);
+  });
+
+  it("is never on for a salon with no settings", async () => {
+    findUnique.mockResolvedValue(null);
+    expect(await enabledChannels("org")).toEqual({ whatsapp: false, website: false, instagram: false, facebook: false });
+    expect(((await requestedChannel(req(), "org")) as NextResponse).status).toBe(404);
+  });
+});
+
+describe("the changes", () => {
+  it("star and reset in one statement on the channel's own table, scoped to the salon", async () => {
+    queryRaw.mockResolvedValueOnce([{ starred: true }]);
+    expect(await toggleStar("facebook", "c1", "org")).toBe(true);
+    const sql = queryRaw.mock.calls[0][0];
+    expect(sql.sql).toContain('UPDATE "ca_social_conversations"');
+    expect(sql.sql).toContain("starred = NOT starred");
+    // Instagram and Messenger share the table: only a Messenger row is reached.
+    expect(sql.sql).toContain("AND channel = ");
+    expect(sql.values).toEqual(["c1", "org", "facebook"]);
+
+    const at = new Date();
+    queryRaw.mockResolvedValueOnce([{ personaResetAt: at }]);
+    expect(await resetPersona("website", "c1", "org")).toBe(at);
+    expect(queryRaw.mock.calls[1][0].sql).toContain('UPDATE "ca_website_conversations"');
+    expect(queryRaw.mock.calls[1][0].values).toEqual(["c1", "org"]);
+  });
+
+  it("say so when the conversation is not the salon's", async () => {
+    queryRaw.mockResolvedValue([]);
+    expect(await toggleStar("whatsapp", "c1", "other")).toBeNull();
+    expect(await resetPersona("whatsapp", "c1", "other")).toBeNull();
+    updateMany.whatsapp.mockResolvedValue({ count: 0 });
+    expect(await markRead("whatsapp", "c1", "other")).toBe(false);
+  });
+
+  it("mark read on the right table", async () => {
+    updateMany.social.mockResolvedValue({ count: 1 });
+    expect(await markRead("instagram", "c1", "org")).toBe(true);
+    expect(updateMany.social).toHaveBeenCalledWith({ where: { id: "c1", organizationId: "org", channel: "instagram" }, data: { isRead: true } });
+    expect(updateMany.website).not.toHaveBeenCalled();
+  });
+});

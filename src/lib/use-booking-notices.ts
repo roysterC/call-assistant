@@ -9,9 +9,8 @@
  * a notice is closed or a booking opened here (noticesChanged).
  */
 
-import { useSyncExternalStore } from "react";
 import { apiFetch } from "@/lib/api-fetch";
-import { onServiceWorkerMessage } from "@/lib/push-client";
+import { polledStore, usePolled } from "@/lib/polled-store";
 
 export interface BookingNotice {
   id: string;
@@ -33,29 +32,19 @@ export interface NoticeState {
 }
 
 const CHANGED = "kikai:booking-notices-changed";
-const EVERY_MS = 30_000;
 const EMPTY: NoticeState = { notices: [], total: 0, timeZone: "Europe/London" };
 
-let state: NoticeState = EMPTY;
-let timer: ReturnType<typeof setInterval> | null = null;
-let stopSw: (() => void) | null = null;
-const listeners = new Set<() => void>();
-
-function set(next: NoticeState) {
-  state = next;
-  for (const l of listeners) l();
-}
-
-async function refresh() {
-  try {
+const store = polledStore<NoticeState>(EMPTY, {
+  async load() {
     const res = await apiFetch("/api/booking-notices");
-    if (!res.ok) return set(EMPTY);
+    if (!res.ok) return EMPTY;
     const data = await res.json();
-    set({ notices: data.notices ?? [], total: Number(data.total) || 0, timeZone: data.timeZone ?? EMPTY.timeZone });
-  } catch {
-    // Offline for a moment: keep what is showing.
-  }
-}
+    return { notices: data.notices ?? [], total: Number(data.total) || 0, timeZone: data.timeZone ?? EMPTY.timeZone };
+  },
+  everyMs: 30_000,
+  events: [CHANGED],
+  isPush: (msg) => msg.type === "booking-notice",
+});
 
 /** Something here closed a notice or opened a booking: look again. */
 export function noticesChanged() {
@@ -64,41 +53,12 @@ export function noticesChanged() {
 
 /** Take a notice off the screen now, before the server has answered. */
 export function hideNotice(id: string | "all") {
-  if (id === "all") return set({ ...state, notices: [], total: 0 });
-  set({ ...state, notices: state.notices.filter((n) => n.id !== id), total: Math.max(0, state.total - 1) });
+  const state = store.get();
+  if (id === "all") return store.set({ ...state, notices: [], total: 0 });
+  store.set({ ...state, notices: state.notices.filter((n) => n.id !== id), total: Math.max(0, state.total - 1) });
 }
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (listeners.size === 1) {
-    void refresh();
-    timer = setInterval(refresh, EVERY_MS);
-    window.addEventListener("focus", refresh);
-    window.addEventListener(CHANGED, refresh);
-    stopSw = onServiceWorkerMessage((msg) => {
-      if (msg.type === "booking-notice") void refresh();
-    });
-  }
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) {
-      if (timer) clearInterval(timer);
-      timer = null;
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener(CHANGED, refresh);
-      stopSw?.();
-      stopSw = null;
-    }
-  };
-}
-
-const noSubscribe = () => () => {};
 
 /** The open notices; nothing while `enabled` is false (signed out, the widget's page). */
 export function useBookingNotices(enabled: boolean): NoticeState {
-  return useSyncExternalStore(
-    enabled ? subscribe : noSubscribe,
-    () => (enabled ? state : EMPTY),
-    () => EMPTY
-  );
+  return usePolled(store, enabled, EMPTY);
 }

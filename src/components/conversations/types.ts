@@ -1,6 +1,8 @@
 import type { ConversationState } from "@/lib/conversation-state";
 
-export type Channel = "whatsapp" | "website" | "instagram" | "facebook";
+// Types only: nothing of the server module reaches the browser.
+export type { Channel } from "@/lib/channel-flags";
+import type { Channel } from "@/lib/channel-flags";
 
 /** A visit as the conversation API sends it (src/lib/conversation-client.ts), dates as strings. */
 export interface ClientVisit {
