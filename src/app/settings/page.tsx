@@ -20,7 +20,8 @@ import { ServicesImport } from "@/components/settings/services-import";
 import type { DayHours } from "@/lib/business-hours";
 import type { SalonService, Stylist } from "@/lib/salon-config";
 import { SALON_FAQ_MAX } from "@/lib/salon-knowledge";
-import { useMe } from "@/components/providers/me-provider";
+import { useMe, ME_CHANGED } from "@/components/providers/me-provider";
+import { DEFAULT_STAFF_WORD, pluralOf, STAFF_WORD_MAX, staffWordFor } from "@/lib/staff-word";
 import { useT } from "@/components/providers/language-provider";
 import type { Translate } from "@/lib/i18n";
 import { useDialogs } from "@/components/providers/dialogs-provider";
@@ -38,6 +39,8 @@ import {
 interface Settings {
   businessName: string;
   contactPhone: string | null;
+  /** What the salon calls its team ("therapist"); "" for its trade's word (staff-word.ts). */
+  staffWord: string;
   timezone: string;
   businessHours: DayHours[];
   services: SalonService[];
@@ -72,6 +75,7 @@ type Editable = Pick<
   Settings,
   | "businessName"
   | "contactPhone"
+  | "staffWord"
   | "timezone"
   | "businessHours"
   | "services"
@@ -86,6 +90,7 @@ function editable(s: Settings): Editable {
   return {
     businessName: s.businessName,
     contactPhone: s.contactPhone,
+    staffWord: s.staffWord,
     timezone: s.timezone,
     businessHours: s.businessHours,
     services: s.services,
@@ -159,6 +164,7 @@ export default function SettingsPage() {
         const s: Settings = {
           businessName: data.settings?.businessName || "",
           contactPhone: data.settings?.contactPhone ?? null,
+          staffWord: data.settings?.staffWord ?? "",
           timezone: data.settings?.timezone || "Europe/London",
           businessHours: data.settings?.businessHours || [],
           services: data.settings?.services || [],
@@ -231,6 +237,7 @@ export default function SettingsPage() {
         body: JSON.stringify({
           businessName: settings.businessName,
           contactPhone: settings.contactPhone,
+          staffWord: settings.staffWord,
           timezone: settings.timezone,
           businessHours: settings.businessHours,
           // The menu: the server makes the services from it.
@@ -250,6 +257,7 @@ export default function SettingsPage() {
       const stored = {
         ...settings,
         contactPhone: data.settings?.contactPhone ?? null,
+        staffWord: data.settings?.staffWord ?? "",
         salonFaq: data.settings?.salonFaq ?? "",
         // As stored: rows left without a name dropped.
         menu: data.settings?.menu ?? settings.menu,
@@ -259,6 +267,8 @@ export default function SettingsPage() {
       };
       setSettings(stored);
       setSaved(editable(stored));
+      // The word for the team shows on every screen: have them read it again.
+      if (stored.staffWord !== (me?.staffWord ?? "")) window.dispatchEvent(new Event(ME_CHANGED));
       notify(t("settings.saved"), "success");
       return true;
     } catch (error) {
@@ -299,7 +309,7 @@ export default function SettingsPage() {
     teamMembers: settings.teamMembers,
     businessHours: settings.businessHours,
     diaryProvider: settings.diaryProvider,
-    staff: "nail technician",
+    staff: staffWordFor(me?.businessType ?? "nails", me?.staffWord),
   });
   const usesGoogle = settings.diaryProvider === "google";
 
@@ -318,7 +328,7 @@ export default function SettingsPage() {
     serviceCount: settings.services.length,
     teamReady: usesGoogle ? settings.teamMembers.some((s) => s.googleCalendarId) : settings.teamMembers.length > 0,
     hoursOpen: settings.businessHours.some((d) => !d.closed),
-    staffPlural: "nail technicians",
+    staffPlural: pluralOf(staffWordFor(me?.businessType ?? "nails", me?.staffWord)),
   });
   const todo = settings.hasDiary && !readiness.ready ? steps.filter((s) => !s.done) : [];
   const needs = (tb: SettingsTab) => todo.some((s) => s.tab === tb);
@@ -527,6 +537,16 @@ export default function SettingsPage() {
                       {t("settings.details.phoneHint")}
                     </span>
                   </label>
+                  <label className="block space-y-1.5">
+                    <span className="text-sm font-medium">{t("settings.details.staffWord")}</span>
+                    <Input
+                      value={settings.staffWord}
+                      maxLength={STAFF_WORD_MAX}
+                      placeholder={DEFAULT_STAFF_WORD[me?.businessType ?? "nails"]}
+                      onChange={(e) => setSettings({ ...settings, staffWord: e.target.value })}
+                    />
+                    <span className="block text-xs text-muted-foreground">{t("settings.details.staffWordHint")}</span>
+                  </label>
                 </div>
               </SettingsSection>
 
@@ -567,7 +587,7 @@ export default function SettingsPage() {
                     short
                     services={settings.services}
                     onApply={(services) => {
-                      const menu = addServicesToMenu(settings.menu, services);
+                      const menu = addServicesToMenu(settings.menu, services, { general: me?.businessType === "general" });
                       setSettings({ ...settings, menu, services: flattenMenu(menu) });
                     }}
                     className="h-11 w-full rounded-xl text-sm font-semibold"

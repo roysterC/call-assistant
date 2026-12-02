@@ -4,7 +4,8 @@ import { notifyKikai } from "@/lib/notify";
 import { linkOrigin } from "@/lib/app-origin";
 import { prisma } from "@/lib/prisma";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
-import { PROFILES } from "@/lib/business-types";
+import { businessTypesOf } from "@/lib/business-types";
+import { staffWordFor } from "@/lib/staff-word";
 import { bookingReadiness, missingText } from "@/lib/booking/readiness";
 import { ONBOARDING_STEPS, type OnboardingStep } from "@/lib/onboarding";
 
@@ -17,7 +18,13 @@ import { ONBOARDING_STEPS, type OnboardingStep } from "@/lib/onboarding";
 async function readOrg(organizationId: string) {
   return prisma.organization.findUnique({
     where: { id: organizationId },
-    select: { name: true, needsOnboarding: true, onboardingStep: true },
+    select: {
+      name: true,
+      needsOnboarding: true,
+      onboardingStep: true,
+      businessType: true,
+      settings: { select: { staffWord: true } },
+    },
   });
 }
 
@@ -43,7 +50,7 @@ export async function GET(req: NextRequest) {
     /** Whether the phone receptionist is already on, for "what's next". */
     voiceEnabled: Boolean(settings?.voiceEnabled),
     name: org.name,
-    staff: PROFILES.nails.staff,
+    staff: staffWordFor(businessTypesOf(org.businessType)[0], org.settings?.staffWord),
   });
 }
 
@@ -97,7 +104,7 @@ export async function POST(req: NextRequest) {
     }),
   ]);
   if (!org) return NextResponse.json({ error: "Organisation not found" }, { status: 404 });
-  const staff = PROFILES.nails.staff;
+  const staff = staffWordFor(businessTypesOf(org.businessType)[0], org.settings?.staffWord);
   const readiness = bookingReadiness({
     services: settings?.services,
     teamMembers: settings?.teamMembers,

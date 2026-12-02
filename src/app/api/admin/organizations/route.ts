@@ -45,8 +45,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { name, slug } = body;
-    // Every salon is a nail salon (business-types.ts).
-    const types = businessTypesOf("nails");
+    // A nail salon, or any other salon or clinic (business-types.ts).
+    const types = businessTypesOf(body.trade === "nails" ? "nails" : "general");
 
     if (!name || !slug) {
       return NextResponse.json(

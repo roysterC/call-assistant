@@ -26,6 +26,7 @@ import { parseSalonFaq } from "@/lib/salon-knowledge";
 import { checkSiteChat } from "@/lib/salon-chat";
 import { bookingOrigin, salonDomain, salonOrigin } from "@/lib/booking-host";
 import { afterTeamChange } from "@/lib/stripe-billing";
+import { cleanStaffWord } from "@/lib/staff-word";
 import {
   parseBrandColor,
   parseDaysAhead,
@@ -54,6 +55,8 @@ const WRITABLE_FIELDS = [
   // for months, so the Settings field looked saved and was silently dropped,
   // and every text went out without a number to call.
   "contactPhone",
+  // What the salon calls its team (src/lib/staff-word.ts).
+  "staffWord",
   "teamMembers",
   "businessHours",
   "timezone",
@@ -137,6 +140,7 @@ function sanitiseSettingsPayload(
   // through the same treatment rather than being stored as arbitrary JSON.
   if ("teamMembers" in out) out.teamMembers = parseStylists(out.teamMembers);
   if ("salonFaq" in out) out.salonFaq = parseSalonFaq(out.salonFaq);
+  if ("staffWord" in out) out.staffWord = cleanStaffWord(out.staffWord);
   if ("rebookTextsEnabled" in out) out.rebookTextsEnabled = out.rebookTextsEnabled === true;
   if ("onlineBookingEnabled" in out) out.onlineBookingEnabled = out.onlineBookingEnabled === true;
   if ("onlineStylistChoice" in out) out.onlineStylistChoice = out.onlineStylistChoice !== false;
@@ -315,7 +319,7 @@ export async function PUT(req: NextRequest) {
     const sameName = duplicateTechnicianName((raw as Record<string, unknown>).teamMembers);
     if (sameName) {
       return NextResponse.json(
-        { error: `Two nail technicians are called "${sameName}". Give one of them a different name.` },
+        { error: `Two people on the team are called "${sameName}". Give one of them a different name.` },
         { status: 400 }
       );
     }

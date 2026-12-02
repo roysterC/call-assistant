@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { useMe } from "@/components/providers/me-provider";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -61,6 +62,7 @@ const STARTER_WEEK: DayHours[] = [0, 1, 2, 3, 4, 5, 6].map((day) =>
 );
 
 export default function OnboardingPage() {
+  const me = useMe();
   const router = useRouter();
   const { t } = useT();
   const { clock } = useLanguage();
@@ -328,7 +330,7 @@ export default function OnboardingPage() {
                     <ServicesImport
                       services={d.services}
                       onApply={(services) => {
-                        const menu = addServicesToMenu(d.menu, services);
+                        const menu = addServicesToMenu(d.menu, services, { general: me?.businessType === "general" });
                         set({ menu, services: flattenMenu(menu) });
                       }}
                     />
@@ -336,7 +338,7 @@ export default function OnboardingPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <p className="text-sm font-medium">{t("onb.orTypical")}</p>
+                <p className="text-sm font-medium">{me?.businessType === "general" ? t("onb.orOwn") : t("onb.orTypical")}</p>
                 <p className="text-xs text-muted-foreground">{t("onb.checkTimes")}</p>
               </div>
               <PriceListEditor value={d.menu} onChange={(menu) => set({ menu, services: flattenMenu(menu) })} />
@@ -398,7 +400,7 @@ export default function OnboardingPage() {
                   [
                     "salon",
                     d.businessName,
-                    t("type.nails"),
+                    me?.businessType === "general" ? t("type.general") : t("type.nails"),
                   ],
                   [
                     "hours",

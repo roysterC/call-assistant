@@ -34,6 +34,7 @@ describe("reading what the model said", () => {
         durationSuggested: false,
         unclear: false,
         note: "",
+        heading: "",
         existing: null,
         mightNeedSkinTest: false,
       },

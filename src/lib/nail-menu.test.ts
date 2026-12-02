@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseServices } from "@/lib/salon-config";
 import {
+  addServicesToMenu,
   bookedName,
   clashingNames,
   flattenMenu,
@@ -257,5 +258,41 @@ describe("addServicesToMenu", async () => {
       ["Manicures", ["Gel manicure", "Shellac manicure"]],
     ]);
     expect(menu.treatments).toHaveLength(2);
+  });
+});
+
+describe("a general salon's price list read from a photo", () => {
+  const empty = { treatments: [], extras: [] };
+
+  it("keeps the price list's own headings as its groups, each in the next colour", () => {
+    const menu = addServicesToMenu(
+      empty,
+      [
+        { name: "Luxury manicure", durationMinutes: 45, requiresPatchTest: false, priceMinor: 1800, treatment: "Hand care" },
+        { name: "Prescription facial", durationMinutes: 60, requiresPatchTest: false, priceMinor: 3000, treatment: "Facials" },
+        { name: "Acne treatment", durationMinutes: 60, requiresPatchTest: false, priceMinor: 3000, treatment: "facials" },
+        { name: "Ear piercing", durationMinutes: 15, requiresPatchTest: false, priceMinor: 1000 },
+      ],
+      { general: true }
+    );
+    expect(menu.treatments.map((t) => [t.name, t.group, t.kinds.map((k) => k.name)])).toEqual([
+      ["Hand care", "blue", ["Luxury manicure"]],
+      ["Facials", "orange", ["Prescription facial", "Acne treatment"]],
+      ["Other", "green", ["Ear piercing"]],
+    ]);
+    // Booked under the names it was read with, in its group's colour.
+    expect(flattenMenu(menu).map((s) => [s.name, s.group])).toEqual([
+      ["Luxury manicure", "blue"],
+      ["Prescription facial", "orange"],
+      ["Acne treatment", "orange"],
+      ["Ear piercing", "green"],
+    ]);
+  });
+
+  it("puts a nail salon's under its nail families, as before", () => {
+    const menu = addServicesToMenu(empty, [
+      { name: "Gel pedicure", durationMinutes: 45, requiresPatchTest: false, priceMinor: 2500, treatment: "Feet" },
+    ]);
+    expect(menu.treatments.map((t) => t.name)).toEqual(["Pedicures"]);
   });
 });

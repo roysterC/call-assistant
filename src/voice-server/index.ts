@@ -221,7 +221,7 @@ async function main() {
         flux: { ...fluxSettings(), eotThreshold: fluxSettings().eotThreshold ?? 0.85, eagerEotThreshold: null },
         language: process.env.DEEPGRAM_LANGUAGE || undefined,
         endpointingMs: Number(process.env.DICTATION_ENDPOINTING_MS) || 700,
-        keyterms: salonKeyterms({ businessName: settings?.businessName, stylists: cfg.stylists, services: cfg.services, trade: tradeFor(cfg.businessTypes) }),
+        keyterms: salonKeyterms({ businessName: settings?.businessName, stylists: cfg.stylists, services: cfg.services, trade: tradeFor(cfg.businessTypes, cfg.staffWord) }),
       });
     if (ws.readyState !== ws.OPEN) return;
 

@@ -328,6 +328,9 @@ model OrganizationSettings {
   // Instagram Direct Messages (Meta Graph API). When enabled, inbound
   // messages land in /conversations and Claude auto-replies via the
   // per-org instagramSystemPrompt (fallback: generic prompt).
+  // What the salon calls one of its team ("therapist"), for clients and the
+  // English screens; null for its trade's word (src/lib/staff-word.ts).
+  staffWord               String?
   instagramEnabled        Boolean      @default(false)
   instagramSystemPrompt   String?
   instagramBusinessId     String?

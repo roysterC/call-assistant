@@ -6,7 +6,16 @@
 
 import { createTranslator } from "next-intl";
 import { blanks, type Lang, type MessageKey, type Vars } from ".";
-import { messagesFor } from "./load";
+import { messagesFor as rawMessagesFor } from "./load";
+import { staffWords, withStaffWords } from "@/lib/staff-word";
+
+/** Emails are not written for one salon: a phrase naming the team names it generally. */
+const staffed = new Map<Lang, ReturnType<typeof rawMessagesFor>>();
+function messagesFor(lang: Lang) {
+  let m = staffed.get(lang);
+  if (!m) staffed.set(lang, (m = withStaffWords(rawMessagesFor(lang), staffWords("general", null, lang))));
+  return m;
+}
 
 type Translator = { (key: string, values?: Vars): string; raw: (key: string) => unknown };
 const translators = new Map<Lang, Translator>();

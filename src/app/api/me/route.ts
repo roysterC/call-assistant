@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { isClock, isLang } from "@/lib/i18n";
+import { cleanStaffWord } from "@/lib/staff-word";
 
 export async function GET(req: NextRequest) {
   const ctx = await requireTenant(req, { members: true });
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
   // The salon's trade, for the diary's colours and the services editor.
   const org = await prisma.organization.findUnique({
     where: { id: ctx.organizationId },
-    select: { businessType: true, alsoOffers: true },
+    select: { businessType: true, alsoOffers: true, settings: { select: { staffWord: true } } },
   });
   const types = businessTypesOf(org?.businessType, org?.alsoOffers);
 
@@ -34,6 +35,8 @@ export async function GET(req: NextRequest) {
     businessType: types[0],
     businessTypes: types,
     skinTests: types.some((t) => PROFILES[t].skinTestFor.length > 0),
+    // What the salon calls its team (staff-word.ts): null for its trade's word.
+    staffWord: cleanStaffWord(org?.settings?.staffWord),
     name: user?.name ?? null,
     email: user?.email ?? null,
     language: user?.language ?? null,

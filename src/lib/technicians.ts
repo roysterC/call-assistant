@@ -34,7 +34,7 @@ function key(name: string): string {
 /** Two technicians on the team with one name: the diary could not tell them apart. */
 export class DuplicateTechnicianName extends Error {
   constructor(readonly name: string) {
-    super(`Two nail technicians are called "${name}". Give one of them a different name.`);
+    super(`Two people on the team are called "${name}". Give one of them a different name.`);
   }
 }
 

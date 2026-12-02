@@ -169,6 +169,6 @@ export async function startReceptionist(
     model: receptionistModel(),
     toolNames: [...allowed, END_CALL_TOOL.name],
     keySource: key?.source ?? "shared",
-    keyterms: salonKeyterms({ businessName, stylists: cfg.stylists, services: cfg.services, trade: tradeFor(cfg.businessTypes) }),
+    keyterms: salonKeyterms({ businessName, stylists: cfg.stylists, services: cfg.services, trade: tradeFor(cfg.businessTypes, cfg.staffWord) }),
   };
 }

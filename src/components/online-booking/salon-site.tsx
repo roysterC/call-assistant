@@ -116,7 +116,10 @@ export function SalonSite({
   const hasHours = week.some((d) => !d.closed);
   const tiles = treatmentTiles(salon.services);
   const groups = menuGroups(salon.services);
-  const goals = nailGoals(salon.services);
+  // A nail salon's page has the nail chooser and the shared nail photos; any
+  // other salon's has neither (they would be someone else's trade).
+  const nails = salon.trade === "nails";
+  const goals = nails ? nailGoals(salon.services) : [];
   const lowest = lowestPrice(salon.services);
   const days = openDaysText(salon.hours);
   const anyPriced = salon.services.some((s) => s.priceMinor !== null);
@@ -131,7 +134,7 @@ export function SalonSite({
   const facts = [
     lowest && { title: `From ${formatMoneyShort(lowest.minor)}`, detail: lowest.service },
     days && { title: days.title, detail: days.detail },
-    salon.stylists.length > 1 && { title: `${salon.stylists.length} nail techs`, detail: "Choose who you see, or anyone" },
+    salon.stylists.length > 1 && { title: `${salon.stylists.length} ${salon.staff.many}`, detail: "Choose who you see, or anyone" },
     takesBookings && { title: "Book any time", detail: "Online, day or night" },
   ].filter((f): f is { title: string; detail: string } => Boolean(f));
   const brandButton = { background: "var(--brand-fg)", color: "var(--brand)" };
@@ -250,16 +253,23 @@ export function SalonSite({
                 )}
               </div>
               <div className="relative min-w-0 self-stretch">
-                <div className="relative h-[340px] w-full overflow-hidden md:h-full md:min-h-[520px]" style={{ borderRadius: "999px 999px 0 0" }}>
-                  <Image
-                    src={HERO_PHOTO.src}
-                    alt={HERO_PHOTO.alt}
-                    fill
-                    preload
-                    placeholder="blur"
-                    sizes="(min-width: 768px) 520px, 100vw"
-                    className="object-cover"
-                  />
+                <div
+                  className="relative h-[340px] w-full overflow-hidden md:h-full md:min-h-[520px]"
+                  style={{ borderRadius: "999px 999px 0 0", ...(nails ? {} : { background: "color-mix(in srgb, var(--pop) 55%, var(--brand))" }) }}
+                >
+                  {nails ? (
+                    <Image
+                      src={HERO_PHOTO.src}
+                      alt={HERO_PHOTO.alt}
+                      fill
+                      preload
+                      placeholder="blur"
+                      sizes="(min-width: 768px) 520px, 100vw"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <Sparkle size={120} fill="none" stroke={CREAM} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-80" />
+                  )}
                 </div>
                 {takesBookings && (
                   <div
@@ -315,10 +325,12 @@ export function SalonSite({
                       ? `Ring us on ${salon.phone} to book any of these.`
                       : "Get in touch to book any of these."}
                 </p>
-                <div aria-hidden="true" className="hidden grid-cols-2 gap-4 md:grid">
-                  <Arch art={sideArts[0]} sizes="240px" className="aspect-[3/4]" />
-                  <Arch art={sideArts[1]} sizes="240px" className="mt-12 aspect-[3/4]" />
-                </div>
+                {nails && (
+                  <div aria-hidden="true" className="hidden grid-cols-2 gap-4 md:grid">
+                    <Arch art={sideArts[0]} sizes="240px" className="aspect-[3/4]" />
+                    <Arch art={sideArts[1]} sizes="240px" className="mt-12 aspect-[3/4]" />
+                  </div>
+                )}
               </div>
               <div className="flex min-w-0 flex-col gap-12">
                 {groups.map((g) => (
@@ -356,7 +368,9 @@ export function SalonSite({
                 ))}
                 {anyPriced && (
                   <p className="m-0 text-sm" style={{ color: MUTED }}>
-                    Prices are a guide: nail art and designs are priced individually.
+                    {nails
+                      ? "Prices are a guide: nail art and designs are priced individually."
+                      : "Prices are a guide: some treatments are priced after a consultation."}
                   </p>
                 )}
               </div>
@@ -446,11 +460,13 @@ export function SalonSite({
             <div className={`${WRAP} flex flex-col gap-10 py-16 md:gap-12 md:py-28`}>
               <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
                 <h2 className={SECTION_H2} style={displayStyle}>
-                  Got a design in mind?
+                  {nails ? "Got a design in mind?" : "Got a question?"}
                 </h2>
                 <div className="flex max-w-[42ch] flex-col gap-4">
                   <p className="m-0 text-[17px] leading-relaxed">
-                    Send us a photo of anything you love and we&rsquo;ll reply with a price and how long it takes.
+                    {nails
+                      ? "Send us a photo of anything you love and we’ll reply with a price and how long it takes."
+                      : "Send us a message about any treatment and we’ll get back to you."}
                   </p>
                   <a
                     href={messageUs.href}
@@ -464,6 +480,7 @@ export function SalonSite({
                   </a>
                 </div>
               </div>
+              {nails && (
               <figure className="m-0 flex flex-col gap-4">
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
                   {IDEA_PHOTOS.map((p, i) => (
@@ -478,6 +495,7 @@ export function SalonSite({
                 </div>
                 <figcaption className="text-sm">Ideas to bring along. Example photos, not our own work.</figcaption>
               </figure>
+              )}
             </div>
           </section>
         )}

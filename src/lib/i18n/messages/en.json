@@ -280,8 +280,8 @@
     "closed": "closed",
     "loading": "loading…",
     "loadingDiary": "Loading the diary…",
-    "noStylists": "No nail technicians configured yet — add your team in Settings.",
-    "stylist": "Nail technician",
+    "noStylists": "No {staffs} configured yet — add your team in Settings.",
+    "stylist": "{Staff}",
     "services": "Services"
   },
   "grid": {
@@ -338,7 +338,7 @@
     "when": "When",
     "minutes": "({n} min)",
     "service": "Service",
-    "stylist": "Nail technician",
+    "stylist": "{Staff}",
     "phone": "Phone",
     "taken": "Taken",
     "listPrice": "list {price}",
@@ -397,10 +397,10 @@
     "returningOne": "Returning · {n} visit",
     "returningMany": "Returning · {n} visits",
     "change": "Change",
-    "locked": "This booking is finished or in the past, so its time and nail technician stay as they were. Services, notes and client can still change.",
+    "locked": "This booking is finished or in the past, so its time and {staff} stay as they were. Services, notes and client can still change.",
     "date": "Date",
     "time": "Time",
-    "stylist": "Nail technician",
+    "stylist": "{Staff}",
     "choose": "Choose",
     "services": "Services",
     "treatment": "Treatment",
@@ -458,7 +458,7 @@
     "bookingNumber": "Booking number",
     "client": "Client",
     "when": "When",
-    "stylist": "Nail technician",
+    "stylist": "{Staff}",
     "services": "Services",
     "cost": "Cost",
     "done": "Done",
@@ -589,7 +589,7 @@
     "titleNew": "Block time",
     "whatFor": "What’s it for?",
     "kickerEditWeekly": "Blocked time · every week",
-    "who": "Nail technician",
+    "who": "{Staff}",
     "everyone": "Everyone (salon closed)",
     "everyoneShort": "Everyone · salon closed",
     "ownLabel": "Or type your own: Dentist, Stock take…",
@@ -639,7 +639,15 @@
     "manicure": "Manicures",
     "pedicure": "Pedicures",
     "enhancement": "Sets & infills",
-    "nailart": "Nail art & removals"
+    "nailart": "Nail art & removals",
+    "blue": "Blue",
+    "orange": "Orange",
+    "green": "Green",
+    "violet": "Violet",
+    "brown": "Brown",
+    "navy": "Navy",
+    "forest": "Dark green",
+    "plum": "Plum"
   },
   "clients": {
     "title": "Clients",
@@ -924,7 +932,8 @@
     "current": "Language: {name}"
   },
   "type": {
-    "nails": "Nail salon"
+    "nails": "Nail salon",
+    "general": "Salon or clinic"
   },
   "day": {
     "0": "Sunday",
@@ -971,6 +980,7 @@
     "priceFrom": "Price, from",
     "colour": "Colour in the diary",
     "colourAuto": "Automatic: {group}",
+    "colourNone": "No colour (grey)",
     "off": "Off",
     "weeksN": "{n} wks",
     "fewerWeeks": "Fewer weeks",
@@ -1026,7 +1036,17 @@
     "minutes": "minutes",
     "photoSwitch": "Priced from a photo",
     "photoHelp": "The receptionist asks for a photo of the design and says the price starts here.",
-    "deleteExtra": "Delete this extra"
+    "deleteExtra": "Delete this extra",
+    "addGroup": "Add group",
+    "newGroup": "New group",
+    "editGroup": "Edit {name}",
+    "groupName": "Group",
+    "emptyGroups": "No groups yet. Add one (Facials, Waxing, Massage…) and list its treatments in it, or fill the list from a photo of your price list.",
+    "deleteGroup": "Delete this group",
+    "kindsTitleGroup": "Treatments, each with its own length and price",
+    "addKindGroup": "Add a treatment",
+    "noExtrasGeneral": "No extras yet: anything added on top of a treatment.",
+    "notePlaceholderGeneral": "What it covers"
   },
   "pick": {
     "all": "All services",
@@ -1035,7 +1055,7 @@
     "everything": "None ticked, so they do everything.",
     "choose": "Choose services for {name}",
     "title": "Services {name} does",
-    "thisStylist": "this nail technician",
+    "thisStylist": "this {staff}",
     "search": "Search services",
     "ticked": "{n} ticked",
     "tickAll": "Tick all",
@@ -1048,17 +1068,18 @@
   "sty": {
     "empty": "No one added yet.",
     "name": "Name",
-    "nameLabel": "Nail technician name",
+    "nameLabel": "Name",
     "role": "Role, e.g. {example}",
     "roleLabel": "Role",
     "roleExample": {
       "hair": "colour specialist",
       "nails": "nail art",
       "beauty": "lash technician",
-      "barber": "senior barber"
+      "barber": "senior barber",
+      "general": "lashes and brows"
     },
     "remove": "Remove {name}",
-    "stylist": "nail technician",
+    "stylist": "{staff}",
     "upcomingOne": "{name} has 1 booking still to come.",
     "upcomingMany": "{name} has {n} bookings still to come.",
     "cantCheck": "Couldn't check {name}'s bookings.",
@@ -1072,7 +1093,7 @@
     "anyDay": "None selected: available any day the salon is open.",
     "services": "Services they do",
     "struck": "Struck-through days are ones the salon is closed. Change them under Opening hours.",
-    "add": "Add nail technician",
+    "add": "Add {staff}",
     "takesBookings": "Takes bookings",
     "takesBookingsOn": "Kikai and online booking can book her, and she has a column in the diary.",
     "takesBookingsOff": "On the team, but never booked: no column in the diary, and Kikai will not offer her.",
@@ -1179,6 +1200,7 @@
     "photoTitle": "Got a price list?",
     "photoIntro": "Take a photo of it, or add a PDF, and we'll fill in your services for you to check.",
     "orTypical": "Or start from a typical list, and change it to suit you:",
+    "orOwn": "Or add your own groups and treatments:",
     "checkTimes": "Check how long each takes: it decides how much of the diary a booking fills. Times marked \"typical\" are our guess.",
     "addMeQ": "Do you take bookings yourself?",
     "addMe": "Add me ({name})",
@@ -1191,8 +1213,8 @@
     "closedAll": "Closed every day",
     "servicesCount": "{n} services",
     "servicesCount1": "1 service",
-    "teamCount": "{n} nail technicians",
-    "teamCount1": "1 nail technician",
+    "teamCount": "{n} {staffs}",
+    "teamCount1": "1 {staff}",
     "lines": "{n} lines",
     "nothingYet": "Nothing yet",
     "err": {
@@ -1200,7 +1222,7 @@
       "openDay": "Open at least one day.",
       "service": "Add at least one service.",
       "duration": "Give every service how long it takes.",
-      "team": "Add at least one nail technician.",
+      "team": "Add at least one {staff}.",
       "notReady": "Your diary can't take bookings yet. Check your hours, services and team.",
       "save": "Couldn't save. Try again."
     },
@@ -1318,7 +1340,7 @@
     "nothingYet": "{when}, nothing booked yet",
     "tellAnother": "Tell me another",
     "joke": {
-      "favourite": "Enough for {count} rounds of {service}. Kikai can't paint a nail, but it can book one.",
+      "favourite": "Enough for {count} rounds of {service}. Kikai can't do a single treatment, but it can book every one.",
       "afterHours": "{value} of that came in after closing, while you had your feet up.",
       "noBreaks": "{n} bookings. No tea breaks, no sick days, no “can I leave early on Friday”.",
       "coffees": "Enough for {n} flat whites. We don't recommend drinking them all at once.",
@@ -1399,7 +1421,9 @@
   },
   "price": {
     "exampleTreatment": "Acrylic",
-    "exampleExtra": "Nail art, tier 1"
+    "exampleExtra": "Nail art, tier 1",
+    "exampleGroup": "Facials",
+    "exampleExtraGeneral": "Extra 15 minutes"
   },
   "channel": {
     "website": "Website chat",
@@ -1577,7 +1601,7 @@
     "client": "Client",
     "walkIn": "Walk-in",
     "date": "Date",
-    "stylist": "Nail technician",
+    "stylist": "{Staff}",
     "status": "Status",
     "amount": "Amount",
     "previous": "Previous period",
@@ -1592,9 +1616,9 @@
     "perFinished": "per finished appointment",
     "noShows": "No shows",
     "neitherTotal": "counted in neither total",
-    "byStylist": "By nail technician",
+    "byStylist": "By {staff}",
     "byService": "By service",
-    "stylists": "{n, plural, one {# nail technician} other {# nail technicians}}",
+    "stylists": "{n, plural, one {# {staff}} other {# {staffs}}}",
     "services": "{n, plural, one {# service} other {# services}}",
     "top": " · top: {name} {amount}",
     "noun": "appointments",
@@ -1618,7 +1642,7 @@
     "offline": "Could not reach the server. Your changes are not saved.",
     "step": {
       "services": "Add your services",
-      "team": "Add your nail technicians",
+      "team": "Add your {staffs}",
       "hours": "Set your opening hours"
     },
     "setup": {
@@ -1632,7 +1656,9 @@
       "description": "How the salon is named to clients: on the phone, in chats and in every text.",
       "name": "Salon name",
       "phone": "Contact number",
-      "phoneHint": "Printed in confirmation and reminder texts, which clients cannot reply to."
+      "phoneHint": "Printed in confirmation and reminder texts, which clients cannot reply to.",
+      "staffWord": "What you call your team",
+      "staffWordHint": "As clients hear it from the receptionist and read it on your website: therapist, stylist, technician. Leave blank for the usual word."
     },
     "hours": {
       "title": "Opening hours",
@@ -1643,11 +1669,11 @@
       "description": "Each treatment has its prices and lengths, the finishes it comes in, and the extras that can go on it. Prices are quoted as “from”."
     },
     "team": {
-      "title": "Your nail technicians",
+      "title": "Your {staffs}",
       "descriptionGoogle": "Each needs a Google calendar shared with the service account before they can be booked.",
       "description": "Who can be booked, on which days, and for what.",
       "empty": "No one added yet",
-      "emptyHint": "Add a nail technician so the receptionist has someone to book with."
+      "emptyHint": "Add your {staffs} so the receptionist has someone to book with."
     },
     "yourSalon": "your salon",
     "channels": {
@@ -1675,7 +1701,7 @@
       "title": "Rebooking texts",
       "description": "A text to clients when they are due back, offering a free time.",
       "label": "Text clients when they are due back",
-      "how": "Sent in the morning, a few days before, to clients with nothing booked. It offers a free time with the same nail technician where there is one, and a link that opens your {chat} chat with the booking written for them. Each text has a link to stop them.",
+      "how": "Sent in the morning, a few days before, to clients with nothing booked. It offers a free time with the same {staff} where there is one, and a link that opens your {chat} chat with the booking written for them. Each text has a link to stop them.",
       "eitherChat": "WhatsApp or Instagram",
       "notSending": "Not sending yet: {reasons}.",
       "needChat": "a WhatsApp number or your Instagram username, which Kikai sets up",
@@ -1754,7 +1780,7 @@
     "page": "Your page",
     "pageFrom": "Services, prices, the team, opening hours and your phone number come from the rest of Settings, so your page never disagrees with the diary.",
     "headline": "Headline",
-    "headlineExample": "Nails you'll love, at a time that suits you.",
+    "headlineExample": "Treatments you'll love, at a time that suits you.",
     "about": "About the salon",
     "aboutExample": "A sentence or two about you.",
     "address": "Address",
@@ -1769,10 +1795,10 @@
     "weeksAhead": "{n, plural, one {# week ahead} other {# weeks ahead}}",
     "monthsAhead": "{n, plural, one {# month ahead} other {# months ahead}}",
     "daysAhead": "{n, plural, one {# day ahead} other {# days ahead}}",
-    "chooseStylist": "Let clients choose their nail technician",
+    "chooseStylist": "Let clients choose their {staff}",
     "chooseStylistHint": "Otherwise they are booked with whoever is free, as by phone.",
     "services": "Services clients can book online",
-    "servicesHint": "Untick anything that needs a chat first, like a consultation or custom nail art. New services are bookable online until you untick them."
+    "servicesHint": "Untick anything that needs a chat first, like a consultation or a custom design. New services are bookable online until you untick them."
   },
   "plan": {
     "cardAdded": "Card added. Thank you!",
@@ -1888,6 +1914,11 @@
     "title": "Start your free trial",
     "intro": "14 days free, no card needed. Your diary, online booking and your own website, ready in a few minutes.",
     "salon": "Your salon's name",
+    "kind": "What kind of salon is it?",
+    "kindNails": "Nail salon",
+    "kindNailsHint": "Starts with a nail price list to edit",
+    "kindGeneral": "Any other salon or clinic",
+    "kindGeneralHint": "Beauty, spa, hair, brows and lashes: your own treatments",
     "name": "Your name",
     "email": "Your email",
     "password": "Choose a password",

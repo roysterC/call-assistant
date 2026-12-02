@@ -60,6 +60,7 @@ import {
   buildServiceTones,
   familiesInUse,
   familyHue,
+  groupNames,
 } from "@/lib/service-colours";
 import {
   NewBookingDialog,
@@ -280,11 +281,14 @@ export default function CalendarPage() {
   // Built once per service list rather than per block: the mapping depends on
   // the whole list (a service's step is its position within its family), so
   // it cannot be worked out one appointment at a time.
-  // Coloured by the salon's own trade's families: manicures and sets at a
-  // nail salon, cutting and colour at a hairdresser's (service-colours.ts).
+  // Coloured by the salon's families: manicures and sets at a nail salon,
+  // its own groups in the colours it chose anywhere else (service-colours.ts).
   const businessTypes = useMe()?.businessTypes;
   const tones = useMemo(() => buildServiceTones(services, businessTypes), [services, businessTypes]);
   const legend = useMemo(() => familiesInUse(services, businessTypes), [services, businessTypes]);
+  // A general salon's colours are named after its own groups (Facials, Waxing).
+  const ownGroups = useMemo(() => groupNames(menu), [menu]);
+  const familyName = (f: string) => ownGroups.get(f) ?? t(`family.${f}` as MessageKey);
 
   useEffect(() => {
     (async () => {
@@ -903,7 +907,7 @@ export default function CalendarPage() {
                   <span aria-hidden="true" className="h-px w-5 bg-border" />
                   <ul aria-label={t("diary.services")} className="flex flex-col items-center gap-2.5">
                     {legend.map((f) => (
-                      <li key={f} title={t(`family.${f}` as MessageKey)}>
+                      <li key={f} title={familyName(f)}>
                         <span
                           aria-hidden="true"
                           className="block h-3 w-3 rounded-[4px] border"
@@ -912,7 +916,7 @@ export default function CalendarPage() {
                             borderColor: `${familyHue(f, businessTypes)}b3`,
                           }}
                         />
-                        <span className="sr-only">{t(`family.${f}` as MessageKey)}</span>
+                        <span className="sr-only">{familyName(f)}</span>
                       </li>
                     ))}
                   </ul>
@@ -948,7 +952,7 @@ export default function CalendarPage() {
                       borderColor: `${familyHue(f, businessTypes)}b3`,
                     }}
                   />
-                  {t(`family.${f}` as MessageKey)}
+                  {familyName(f)}
                 </li>
               ))}
             </ul>

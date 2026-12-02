@@ -21,7 +21,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, Minus, Plus, Search, StickyNote, TriangleAlert } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
 import { combineServices, splitServiceText, type SalonService } from "@/lib/salon-config";
-import { classifyService, familyChoices, type ServiceFamily } from "@/lib/service-colours";
+import { classifyService, familyChoices, groupNames, type ServiceFamily } from "@/lib/service-colours";
 import { formatMoney } from "@/lib/money";
 import { speakablePhone } from "@/lib/phone";
 import { wallTimeToUtc } from "@/lib/calendar-layout";
@@ -33,6 +33,7 @@ import type { CalendarAppointment, DiaryBlock } from "./day-grid";
 import { useT } from "@/components/providers/language-provider";
 import type { SalonMenu } from "@/lib/nail-menu";
 import { MenuPicker, menuCovers } from "./menu-picker";
+import { useMe } from "@/components/providers/me-provider";
 
 export interface BookingDraft {
   date: string;
@@ -260,8 +261,10 @@ export function BookingDetails({
 
   // The services under their diary colours (Manicures, Sets & infills…),
   // in the salon's own groupings where it chose one.
-  const familyOf = (s: SalonService) => classifyService(s.name, s.requiresPatchTest, undefined, s.group);
-  const families = familyChoices().filter((f) => services.some((s) => familyOf(s) === f));
+  const types = useMe()?.businessTypes;
+  const familyOf = (s: SalonService) => classifyService(s.name, s.requiresPatchTest, types, s.group);
+  const families = familyChoices(types).filter((f) => services.some((s) => familyOf(s) === f));
+  const ownGroups = groupNames(menu);
   const query = serviceQuery.trim().toLowerCase();
   const shown = services.filter(
     (s) =>
@@ -508,7 +511,7 @@ export function BookingDetails({
                         on ? "border-foreground bg-foreground text-background" : "border-tea-green-700 bg-card hover:bg-tea-green-900"
                       )}
                     >
-                      {f === "all" ? t("form.allServices") : t(`family.${f}` as MessageKey)}
+                      {f === "all" ? t("form.allServices") : (ownGroups.get(f) ?? t(`family.${f}` as MessageKey))}
                     </button>
                   );
                 })}

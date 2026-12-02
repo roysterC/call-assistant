@@ -24,12 +24,14 @@ export interface Me {
   language: string | null;
   /** Their chosen clock ("12h", "24h"), or null to follow the language. */
   clock: string | null;
-  /** The salon's trade: always "nails" (business-types.ts). */
-  businessType?: string;
+  /** The salon's trade: "general" or "nails" (business-types.ts). */
+  businessType?: BusinessType;
   /** All its types, main first: what the diary colours services by (service-colours.ts). */
   businessTypes?: BusinessType[];
   /** Whether any of its types books skin (patch) tests: hair colour, lash tints. */
   skinTests?: boolean;
+  /** What the salon calls one of its team, if it has said (staff-word.ts). */
+  staffWord?: string | null;
 }
 
 const MeContext = createContext<Me | null>(null);

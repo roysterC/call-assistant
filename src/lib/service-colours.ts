@@ -18,10 +18,19 @@
  * The tint is solid: the hue mixed with white, not laid over the grid at 18%
  * alpha. See-through, the quarter-hour lines ran across every booking.
  *
- * The families are a nail salon's (GROUPS): manicures, pedicures, sets and
- * infills, and nail art and removals, each in one of the four validated hues.
- * A salon can also choose a service's family itself in Settings
- * (SalonService.group), over the guess.
+ * A nail salon's families are its trade's (GROUPS): manicures, pedicures,
+ * sets and infills, and nail art and removals, each in one of the four
+ * validated hues, and a service is put in one by its name unless the salon
+ * chose (SalonService.group).
+ *
+ * Any other salon's families are its own treatment groups (the headings of
+ * its price list), each in a colour it picks from GENERAL_COLOURS: eight
+ * hues checked with the dataviz validator against the white diary card, all
+ * pairs at ΔE >= 15 for normal vision and >= 3:1 against white. Eight cannot
+ * all stay apart under colour blindness (a few pairs drop to ΔE 1-5), which
+ * is why every block also says its service in words. Its services carry their
+ * group's colour (SalonService.group); nothing is guessed from names, since
+ * the treatments are the salon's own. A group with no colour is grey.
  *
  * Emitted as inline styles rather than Tailwind classes on purpose: the
  * service list comes from settings at runtime, and as the note in
@@ -32,8 +41,8 @@
 import { splitServiceText } from "@/lib/salon-config";
 import type { BusinessType } from "@/lib/business-types";
 
-/** The four validated hues, by what they are, and grey for Other. */
-type Hue = "blue" | "orange" | "purple" | "green" | "grey";
+/** The hues, by what they are: the nail families' four, a general salon's eight, and grey for Other. */
+type Hue = "blue" | "orange" | "purple" | "green" | "violet" | "brown" | "navy" | "forest" | "plum" | "grey";
 
 /** A family's id: one of the groups ("manicure"), or "other". Its label is the i18n message `family.<id>`. */
 export type ServiceFamily = string;
@@ -57,6 +66,11 @@ export const FAMILY_STEPS: Record<Hue, string[]> = {
   orange: ["#c47726", "#db9445", "#a3611a", "#e8ad6b"],
   purple: ["#8a6fd4", "#a78fe2", "#6d53b0", "#c0aeea"],
   green: ["#2f9455", "#4cb071", "#227340", "#77c795"],
+  violet: ["#b27ae8", "#cf96ff", "#965eca", "#e6adff"],
+  brown: ["#7c4003", "#985a27", "#612700", "#af6e3c"],
+  navy: ["#035787", "#2a71a3", "#003e6c", "#4186ba"],
+  forest: ["#256201", "#407d27", "#054800", "#54923d"],
+  plum: ["#81237c", "#9e4098", "#650061", "#b556ae"],
   grey: ["#7a8a86", "#95a3a0", "#61706c", "#b0bbb8"],
 };
 
@@ -84,9 +98,26 @@ export const NEW_BOOKING = {
   chip: "#b02a6b",
 } as const;
 
-/** One of the four validated hues, by position; "other" is grey. */
+/** One of the nail families' four validated hues, by position; "other" is grey. */
 type Slot = 0 | 1 | 2 | 3;
 const SLOT_HUES: Hue[] = ["blue", "orange", "purple", "green"];
+
+/**
+ * The colours a general salon's groups are given, in the order a new group
+ * takes the next one: an adjacent pair in this order is never one of the
+ * worst for colour blindness. Each is its own family id (SalonService.group).
+ */
+export const GENERAL_COLOURS = ["blue", "orange", "green", "violet", "brown", "navy", "forest", "plum"] as const;
+export type GeneralColour = (typeof GENERAL_COLOURS)[number];
+
+export function isGeneralColour(v: unknown): v is GeneralColour {
+  return typeof v === "string" && (GENERAL_COLOURS as readonly string[]).includes(v);
+}
+
+/** The next colour for a new group: the first no group has yet, else round again from the first. */
+export function nextGroupColour(taken: readonly (string | undefined)[]): GeneralColour {
+  return GENERAL_COLOURS.find((c) => !taken.includes(c)) ?? GENERAL_COLOURS[taken.length % GENERAL_COLOURS.length];
+}
 
 interface Group {
   id: ServiceFamily;
@@ -101,6 +132,8 @@ interface Group {
  * removal before it is gel).
  */
 export const GROUPS: Record<BusinessType, Group[]> = {
+  // A general salon's groups are its own (GENERAL_COLOURS): nothing to guess from.
+  general: [],
   nails: [
     {
       id: "nailart",
@@ -117,16 +150,20 @@ export const GROUPS: Record<BusinessType, Group[]> = {
   ],
 };
 
-/** What a salon's diary is coloured by: its trade's families. */
+/** What a salon's diary is coloured by: its trade's families, or a general salon's colours. */
 export interface FamilyScheme {
   types: BusinessType[];
-  /** In slot order, which is the legend's. */
-  families: Array<{ id: ServiceFamily; slot: Slot }>;
+  /** In the legend's order, each with its hue. */
+  families: Array<{ id: ServiceFamily; hue: Hue }>;
 }
 
 export function familyScheme(types?: readonly BusinessType[] | null): FamilyScheme {
   const trade: BusinessType = types?.find((t) => t in GROUPS) ?? "nails";
-  const families = GROUPS[trade].map((g) => ({ id: g.id, slot: g.slot })).sort((a, b) => a.slot - b.slot);
+  if (trade === "general") return { types: [trade], families: GENERAL_COLOURS.map((c) => ({ id: c, hue: c })) };
+  const families = GROUPS[trade]
+    .map((g) => ({ id: g.id, slot: g.slot }))
+    .sort((a, b) => a.slot - b.slot)
+    .map((g) => ({ id: g.id, hue: SLOT_HUES[g.slot] }));
   return { types: [trade], families };
 }
 
@@ -182,10 +219,10 @@ export function classifyService(
   return classifyIn(familyScheme(types), name, group);
 }
 
-/** A family's hue steps: its slot's, or grey for Other. */
+/** A family's hue steps, or grey for Other. */
 function stepsFor(scheme: FamilyScheme, family: ServiceFamily): string[] {
   const f = scheme.families.find((x) => x.id === family);
-  return f ? FAMILY_STEPS[SLOT_HUES[f.slot]] : FAMILY_STEPS.grey;
+  return f ? FAMILY_STEPS[f.hue] : FAMILY_STEPS.grey;
 }
 
 /** The hue a family is known by, for the legend and Settings. */
@@ -284,4 +321,19 @@ export function familiesInUse(services: ServiceLike[], types?: readonly Business
       .map((s) => classifyIn(scheme, s.name, s.group))
   );
   return [...scheme.families.map((f) => f.id), "other"].filter((f) => present.has(f));
+}
+
+/**
+ * A general salon's colours by the groups that wear them, for the legend and
+ * filters: "Facials", or "Facials, Peels" for two groups in one colour. A
+ * colour no group has is missing, and the screen falls back to its name.
+ */
+export function groupNames(menu: { treatments: Array<{ name: string; group?: string }> } | null | undefined): Map<string, string> {
+  const out = new Map<string, string[]>();
+  for (const t of menu?.treatments ?? []) {
+    const name = t.name.trim();
+    if (!name || !isGeneralColour(t.group)) continue;
+    out.set(t.group, [...(out.get(t.group) ?? []), name]);
+  }
+  return new Map([...out].map(([k, v]) => [k, v.join(", ")]));
 }

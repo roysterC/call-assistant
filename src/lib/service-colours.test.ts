@@ -5,7 +5,11 @@ import {
   familiesInUse,
   familyChoices,
   FAMILY_STEPS,
+  GENERAL_COLOURS,
+  groupNames,
+  isGeneralColour,
   NEW_BOOKING,
+  nextGroupColour,
   solidTint,
   toneFor,
 } from "./service-colours";
@@ -186,5 +190,59 @@ describe("the salon's own choice", () => {
     expect(kept.group).toBe("manicure");
     expect(dropped).not.toHaveProperty("group");
     expect(none).not.toHaveProperty("group");
+  });
+});
+
+describe("a general salon's own groups", () => {
+  const general = ["general"] as const;
+
+  it("are coloured only as the salon chose, never guessed from a name", () => {
+    expect(classifyService("Gel manicure", false, general)).toBe("other");
+    expect(classifyService("Prescription facial", false, general, "violet")).toBe("violet");
+    // A nail family is not one of its colours.
+    expect(classifyService("Facial", false, general, "manicure")).toBe("other");
+  });
+
+  it("offers eight colours, each its own family, and gives a new group the next free one", () => {
+    expect(familyChoices(general)).toEqual([...GENERAL_COLOURS, "other"]);
+    expect(nextGroupColour([])).toBe("blue");
+    expect(nextGroupColour(["blue", undefined, "orange"])).toBe("green");
+    expect(nextGroupColour([...GENERAL_COLOURS])).toBe("blue");
+    expect(isGeneralColour("plum")).toBe(true);
+    expect(isGeneralColour("manicure")).toBe(false);
+  });
+
+  it("colour the diary in their own hue, steps apart within a group", () => {
+    const tones = buildServiceTones(
+      [
+        { name: "Prescription facial", group: "violet" },
+        { name: "Acne treatment", group: "violet" },
+        { name: "Hot stone massage", group: "brown" },
+        { name: "Ear piercing" },
+      ],
+      general
+    );
+    expect(tones.get("prescription facial")?.border).toBe(`${FAMILY_STEPS.violet[0]}b3`);
+    expect(tones.get("acne treatment")?.border).toBe(`${FAMILY_STEPS.violet[1]}b3`);
+    expect(tones.get("hot stone massage")?.family).toBe("brown");
+    expect(tones.get("ear piercing")?.family).toBe("other");
+    expect(familiesInUse([{ name: "Facial", group: "violet" }, { name: "Wax", group: "blue" }], general)).toEqual(["blue", "violet"]);
+  });
+
+  it("are named after the groups that wear them", () => {
+    const names = groupNames({
+      treatments: [
+        { name: "Facials", group: "violet" },
+        { name: "Peels", group: "violet" },
+        { name: "Waxing", group: "blue" },
+        { name: "Untitled", group: undefined },
+        { name: " ", group: "green" },
+      ],
+    });
+    expect(Object.fromEntries(names)).toEqual({ violet: "Facials, Peels", blue: "Waxing" });
+  });
+
+  it("never take the magenta kept for new bookings", () => {
+    for (const c of GENERAL_COLOURS) expect(FAMILY_STEPS[c][0]).not.toBe(NEW_BOOKING.border);
   });
 });

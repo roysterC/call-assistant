@@ -18,7 +18,7 @@
  * colour, with the same names, so saving it changes nothing that books.
  */
 
-import { classifyService, familyChoices } from "@/lib/service-colours";
+import { classifyService, familyChoices, nextGroupColour } from "@/lib/service-colours";
 import { parseServices, REBOOK_WEEKS_MAX, REBOOK_WEEKS_MIN, type SalonService } from "@/lib/salon-config";
 
 /** One kind of a treatment, with its own length and price: "Full set", "Infill". */
@@ -437,7 +437,7 @@ export const STARTER_MENU: SalonMenu = {
  * length and price; anything else becomes a service of its own under the
  * treatment for its diary colour, made if there is none.
  */
-export function addServicesToMenu(menu: SalonMenu, services: SalonService[]): SalonMenu {
+export function addServicesToMenu(menu: SalonMenu, services: SalonService[], opts: { general?: boolean } = {}): SalonMenu {
   const next = structuredClone(menu);
   const { places } = flattenMenuWithPlaces(next);
   for (const s of services) {
@@ -449,6 +449,26 @@ export function addServicesToMenu(menu: SalonMenu, services: SalonService[]): Sa
       continue;
     }
     if (place) continue;
+    if (opts.general) {
+      // A general salon's groups are its own: the heading the service was
+      // under on its price list (Facials), made with the next colour if new.
+      const heading = s.treatment?.trim() || "Other";
+      let g = next.treatments.find((x) => x.name.trim().toLowerCase() === heading.toLowerCase() && x.finishes.length === 0);
+      if (!g) {
+        g = {
+          id: uniqueId(slug(heading) || "group", next.treatments.map((x) => x.id)),
+          name: heading,
+          group: nextGroupColour(next.treatments.map((x) => x.group)),
+          kinds: [],
+          finishes: [],
+          extras: [],
+        };
+        next.treatments.push(g);
+      }
+      g.kinds.push({ name: s.name, durationMinutes: s.durationMinutes, priceMinor: s.priceMinor });
+      places.set(s.name.toLowerCase(), { type: "treatment", treatmentId: g.id, kind: g.kinds.length - 1, finish: -1 });
+      continue;
+    }
     const family = classifyService(s.name, s.requiresPatchTest, undefined, s.group);
     let t = next.treatments.find((x) => (x.group ?? "other") === family && x.finishes.length === 0);
     if (!t) {

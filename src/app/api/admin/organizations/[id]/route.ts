@@ -1,3 +1,4 @@
+import { isBusinessType } from "@/lib/business-types";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, isErrorResponse } from "@/lib/tenant";
@@ -57,6 +58,14 @@ export async function PUT(
     const data: Record<string, unknown> = {};
     for (const key of allowed) {
       if (key in body) data[key] = body[key];
+    }
+    // A nail salon, or any other (business-types.ts).
+    if ("businessType" in body) {
+      if (!isBusinessType(body.businessType)) {
+        return NextResponse.json({ error: "Unknown kind of salon." }, { status: 400 });
+      }
+      data.businessType = body.businessType;
+      data.alsoOffers = [];
     }
     // A whole-number percentage, or null to hide charges from the salon.
     if ("usageMarkupPercent" in body) {

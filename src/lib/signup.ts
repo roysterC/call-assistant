@@ -13,7 +13,7 @@
 
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { businessTypesOf, starterMenu, starterServices } from "@/lib/business-types";
+import { businessTypesOf, starterMenu, starterServices, type BusinessType } from "@/lib/business-types";
 import { hasOwnSubdomain } from "@/lib/booking-host";
 import { isLeftoverLogin, normaliseEmail } from "@/lib/invitations";
 import { hashPassword, validatePassword } from "@/lib/password";
@@ -49,9 +49,13 @@ export async function freeSlug(name: string, db: Pick<typeof prisma, "organizati
   return `${base}-${Date.now().toString(36)}`;
 }
 
-/** The salon's settings to start with: a nail salon, with the starter price list to edit. */
-export function starterSettings(businessName: string) {
-  const types = businessTypesOf("nails");
+/**
+ * The salon's settings to start with: a nail salon with the starter price
+ * list to edit, or any other salon with an empty one, to fill from a photo of
+ * its own or add to group by group.
+ */
+export function starterSettings(businessName: string, trade: BusinessType = "nails") {
+  const types = businessTypesOf(trade);
   return {
     types,
     settings: {
@@ -71,6 +75,8 @@ export interface SignUpInput {
   email: unknown;
   password: unknown;
   language?: unknown;
+  /** "nails" or "general" (business-types.ts); anything else is a general salon. */
+  trade?: unknown;
   now?: Date;
 }
 
@@ -117,7 +123,7 @@ export async function signUpSalon(
       const taken = await tx.user.findUnique({ where: { email }, select: { id: true, organizationId: true, role: true } });
       if (taken && !isLeftoverLogin(taken)) return TAKEN;
       if (taken) await tx.user.delete({ where: { id: taken.id } });
-      const { types, settings } = starterSettings(salon);
+      const { types, settings } = starterSettings(salon, input.trade === "nails" ? "nails" : "general");
       const org = await tx.organization.create({
         data: {
           name: salon,

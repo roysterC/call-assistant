@@ -114,8 +114,8 @@ export function serviceNotResolvedMessage(
   if (options.length > 1) {
     return (
       `${have}"${vague}" could be any of: ${options.map(name).join("; ")}. ` +
-      "Ask the caller which one, in plain words (for nails, which treatment and " +
-      "which finish), then use that exact service name. Do not pick one for them."
+      "Ask the caller which one, in plain words (which treatment, and which " +
+      "finish, area or length where those differ), then use that exact service name. Do not pick one for them."
     );
   }
   if (options.length === 1) {

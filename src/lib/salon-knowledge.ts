@@ -94,14 +94,14 @@ function describeTeamForChat(stylists: Stylist[]): string {
  * no FAQ), so a business that is not a salon keeps its prompt unchanged.
  */
 export function salonFactsForChat(opts: {
-  cfg: Pick<SalonConfig, "hours" | "timeZone" | "services" | "stylists" | "businessTypes">;
+  cfg: Pick<SalonConfig, "hours" | "timeZone" | "services" | "stylists" | "businessTypes" | "staffWord">;
   faq: string | null;
   businessName: string;
   contactPhone: string | null;
 }): string | null {
   const { cfg, faq, businessName, contactPhone } = opts;
   if (cfg.services.length === 0 && !faq) return null;
-  const trade = tradeFor(cfg.businessTypes);
+  const trade = tradeFor(cfg.businessTypes, cfg.staffWord);
 
   const parts = [`# About ${businessName || "the salon"}`];
   if (cfg.hours.length > 0) parts.push(`## Opening hours\n\n${describeHoursForPrompt(cfg.hours, cfg.timeZone)}`);

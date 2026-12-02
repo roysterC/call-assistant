@@ -58,6 +58,18 @@ describe("signing up", () => {
     expect(db.users[0]).toMatchObject({ email: "mai@example.com", role: "admin", organizationId: "org1", language: "vi" });
   });
 
+  it("starts a nail salon with the nail price list, and any other with its own", async () => {
+    await signUpSalon({ ...good, trade: "nails" });
+    expect(db.orgs[0]).toMatchObject({ businessType: "nails" });
+    const nailList = (db.orgs[0].settings as { create: { services: unknown[] } }).create.services;
+    expect(nailList.length).toBeGreaterThan(0);
+    db.orgs.length = 0;
+    db.users.length = 0;
+    await signUpSalon({ ...good, trade: "general" });
+    expect(db.orgs[0]).toMatchObject({ businessType: "general" });
+    expect((db.orgs[0].settings as { create: { services: unknown[] } }).create.services).toEqual([]);
+  });
+
   it("refuses an email that already has a login", async () => {
     db.users.push({ id: "x", email: "mai@example.com", organizationId: "other", role: "admin" });
     expect(await signUpSalon(good)).toMatchObject({ ok: false, status: 409, code: "taken" });

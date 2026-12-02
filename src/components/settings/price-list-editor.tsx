@@ -18,7 +18,8 @@ import { Dialog, DialogContent, DialogTitle, PHONE_SHEET } from "@/components/ui
 import { useT } from "@/components/providers/language-provider";
 import { formatMoneyShort, minorToInput, parseMoney } from "@/lib/money";
 import { REBOOK_WEEKS_MAX } from "@/lib/salon-config";
-import { classifyService, familyChoices, familyHue } from "@/lib/service-colours";
+import { classifyService, familyChoices, familyHue, GENERAL_COLOURS, isGeneralColour, nextGroupColour } from "@/lib/service-colours";
+import { useMe } from "@/components/providers/me-provider";
 import {
   bookedName,
   clashingNames,
@@ -46,9 +47,18 @@ const label = "text-[12.5px] font-bold text-muted-foreground";
 const box =
   "h-10 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-[15px] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
-/** The treatment's diary colour: the one chosen, else its first service's. */
-function treatmentFamily(t: MenuTreatment): string {
+/**
+ * The treatment's diary colour: the one chosen, else its first service's. A
+ * general salon's groups are only ever the colour chosen (grey without one).
+ */
+function treatmentFamily(t: MenuTreatment, general: boolean): string {
+  if (general) return isGeneralColour(t.group) ? t.group : "other";
   return t.group ?? classifyService(t.kinds[0]?.name ?? t.name);
+}
+
+/** The diary colour of a family, in the salon's scheme. */
+function hueOf(family: string, general: boolean): string {
+  return familyHue(family, general ? ["general"] : ["nails"]);
 }
 
 /** "Nail art, tier 1", "Nail art, tier 2" as "tier 1, tier 2": a lead-in two or more share is said once by the heading. */
@@ -82,6 +92,9 @@ export function PriceListEditor({
   importer?: ReactNode;
 }) {
   const { t } = useT();
+  // A general salon's headings are its own groups, each in a colour it picks;
+  // a nail salon's are treatments, coloured by their nail family.
+  const general = useMe()?.businessType === "general";
   const [open, setOpen] = useState<{ type: "treatment" | "extra"; id: string } | null>(null);
 
   const setTreatment = (id: string, next: MenuTreatment) =>
@@ -92,7 +105,18 @@ export function PriceListEditor({
     const id = uniqueId("treatment", value.treatments.map((x) => x.id));
     onChange({
       ...value,
-      treatments: [...value.treatments, { id, name: "", kinds: [{ name: "", durationMinutes: 45, priceMinor: null }], finishes: [], extras: [] }],
+      treatments: [
+        ...value.treatments,
+        {
+          id,
+          name: "",
+          // A new group takes the next colour no group has yet.
+          ...(general ? { group: nextGroupColour(value.treatments.map((x) => x.group)) } : {}),
+          kinds: [{ name: "", durationMinutes: 45, priceMinor: null }],
+          finishes: [],
+          extras: [],
+        },
+      ],
     });
     setOpen({ type: "treatment", id });
   }
@@ -118,11 +142,11 @@ export function PriceListEditor({
           className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          {t("menu.addTreatment")}
+          {general ? t("menu.addGroup") : t("menu.addTreatment")}
         </button>
       </div>
 
-      {value.treatments.length === 0 && <p className="text-sm text-muted-foreground">{t("menu.empty")}</p>}
+      {value.treatments.length === 0 && <p className="text-sm text-muted-foreground">{general ? t("menu.emptyGroups") : t("menu.empty")}</p>}
 
       {value.treatments.map((tr) => {
         const on = shortNames(tr.extras.map(extraName).filter(Boolean) as string[]);
@@ -136,13 +160,13 @@ export function PriceListEditor({
             <button
               type="button"
               onClick={() => setOpen({ type: "treatment", id: tr.id })}
-              aria-label={t("menu.editTreatment", { name: tr.name || t("menu.newTreatment") })}
+              aria-label={t("menu.editTreatment", { name: tr.name || (general ? t("menu.newGroup") : t("menu.newTreatment")) })}
               className="flex w-full items-center gap-2.5 bg-tea-green-900/60 px-4 py-3 text-left transition-colors hover:bg-tea-green-900"
             >
-              <span className="h-[11px] w-[11px] shrink-0 rounded-[3px]" style={{ background: familyHue(treatmentFamily(tr)) }} aria-hidden="true" />
+              <span className="h-[11px] w-[11px] shrink-0 rounded-[3px]" style={{ background: hueOf(treatmentFamily(tr, general), general) }} aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className={cn("block truncate text-[15.5px] font-extrabold", !tr.name && "text-muted-foreground")}>
-                  {tr.name || t("menu.newTreatment")}
+                  {tr.name || (general ? t("menu.newGroup") : t("menu.newTreatment"))}
                 </span>
                 <span className="block truncate text-[12.5px] text-muted-foreground">{counts}</span>
               </span>
@@ -199,7 +223,7 @@ export function PriceListEditor({
           </button>
         </div>
         {value.extras.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">{t("menu.noExtras")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{general ? t("menu.noExtrasGeneral") : t("menu.noExtras")}</p>
         ) : (
           <ul className="mt-2 overflow-hidden rounded-2xl border border-border bg-card">
             {value.extras.map((x) => (
@@ -251,6 +275,7 @@ export function PriceListEditor({
               treatment={openTreatment}
               extras={value.extras}
               rebook={rebook}
+              general={general}
               onChange={(next) => setTreatment(openTreatment.id, next)}
               onDelete={() => {
                 onChange({ ...value, treatments: value.treatments.filter((x) => x.id !== openTreatment.id) });
@@ -268,6 +293,7 @@ export function PriceListEditor({
           {openExtra && (
             <ExtraFields
               extra={openExtra}
+              general={general}
               onChange={(next) => setExtra(openExtra.id, next)}
               onDelete={() => {
                 onChange({
@@ -339,10 +365,13 @@ function TreatmentFields({
   onDelete,
   onClose,
   t,
+  general,
 }: {
   treatment: MenuTreatment;
   extras: MenuExtra[];
   rebook: boolean;
+  /** A general salon: a group of treatments, in a colour it picks. */
+  general: boolean;
   onChange: (next: MenuTreatment) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -350,7 +379,7 @@ function TreatmentFields({
 }) {
   const setKind = (i: number, patch: Partial<MenuKind>) =>
     onChange({ ...tr, kinds: tr.kinds.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
-  const family = treatmentFamily(tr);
+  const family = treatmentFamily(tr, general);
   const familyLabel = (id: string) => t(`family.${id}` as MessageKey);
   const named = tr.kinds.filter((k) => k.name.trim());
   // What the phone and the diary will book, as it is typed.
@@ -360,18 +389,25 @@ function TreatmentFields({
     <div className="flex min-h-full flex-col gap-5 px-[18px] pb-5 pt-3 md:px-6 md:pt-5">
       <div className="mx-auto h-1.5 w-10 rounded-full bg-tea-green-700 md:hidden" aria-hidden="true" />
       <div className="flex items-center gap-2.5 pr-8">
-        <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: familyHue(family) }} aria-hidden="true" />
-        <DialogTitle className="min-w-0 truncate font-heading text-xl font-extrabold">{tr.name || t("menu.newTreatment")}</DialogTitle>
+        <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: hueOf(family, general) }} aria-hidden="true" />
+        <DialogTitle className="min-w-0 truncate font-heading text-xl font-extrabold">
+          {tr.name || (general ? t("menu.newGroup") : t("menu.newTreatment"))}
+        </DialogTitle>
       </div>
 
       <label className="flex flex-col gap-1.5">
-        <span className={label}>{t("menu.treatmentName")}</span>
-        <input value={tr.name} onChange={(e) => onChange({ ...tr, name: e.target.value })} placeholder={t("price.exampleTreatment")} className={cn(box, "h-11")} />
+        <span className={label}>{general ? t("menu.groupName") : t("menu.treatmentName")}</span>
+        <input
+          value={tr.name}
+          onChange={(e) => onChange({ ...tr, name: e.target.value })}
+          placeholder={general ? t("price.exampleGroup") : t("price.exampleTreatment")}
+          className={cn(box, "h-11")}
+        />
       </label>
 
       {/* The services, each a row: name, minutes, from-price. */}
       <div>
-        <p className={cn(label, "mb-2")}>{t("menu.kindsTitle")}</p>
+        <p className={cn(label, "mb-2")}>{general ? t("menu.kindsTitleGroup") : t("menu.kindsTitle")}</p>
         <div className="grid grid-cols-[minmax(0,1fr)_64px_76px_28px] items-center gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground">{t("menu.colName")}</span>
           <span className="text-right text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground">{t("menu.colLength")}</span>
@@ -393,7 +429,7 @@ function TreatmentFields({
           className="mt-1.5 flex h-8 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-tea-green-200 hover:underline"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("menu.addKind")}
+          {general ? t("menu.addKindGroup") : t("menu.addKind")}
         </button>
       </div>
 
@@ -465,28 +501,52 @@ function TreatmentFields({
 
       <div className="flex flex-col gap-2">
         <span className={label}>{t("svc.colour")}</span>
-        <div className="grid grid-cols-2 gap-1.5">
-          {[undefined, ...familyChoices()].map((id) => {
-            const on = tr.group === id;
-            const auto = classifyService(tr.kinds[0]?.name ?? tr.name);
-            return (
-              <button
-                key={id ?? "auto"}
-                type="button"
-                aria-pressed={on}
-                onClick={() => onChange({ ...tr, group: id })}
-                className={cn(
-                  "flex h-10 items-center gap-2 rounded-xl border-[1.5px] px-2.5 text-left text-[13px] font-semibold",
-                  id === undefined && "col-span-2",
-                  on ? "border-primary bg-tea-green-900" : "border-tea-green-700 bg-card hover:border-tea-green-400"
-                )}
-              >
-                <span className="h-3 w-3 shrink-0 rounded-[4px]" style={{ background: familyHue(id ?? auto) }} aria-hidden="true" />
-                <span className="min-w-0 truncate">{id === undefined ? t("svc.colourAuto", { group: familyLabel(auto) }) : familyLabel(id)}</span>
-              </button>
-            );
-          })}
-        </div>
+        {general ? (
+          <div className="grid grid-cols-2 gap-1.5">
+            {[...GENERAL_COLOURS, undefined].map((id) => {
+              const on = (isGeneralColour(tr.group) ? tr.group : undefined) === id;
+              return (
+                <button
+                  key={id ?? "none"}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onChange({ ...tr, group: id })}
+                  className={cn(
+                    "flex h-10 items-center gap-2 rounded-xl border-[1.5px] px-2.5 text-left text-[13px] font-semibold",
+                    id === undefined && "col-span-2",
+                    on ? "border-primary bg-tea-green-900" : "border-tea-green-700 bg-card hover:border-tea-green-400"
+                  )}
+                >
+                  <span className="h-3 w-3 shrink-0 rounded-[4px]" style={{ background: hueOf(id ?? "other", true) }} aria-hidden="true" />
+                  <span className="min-w-0 truncate">{id === undefined ? t("svc.colourNone") : familyLabel(id)}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-1.5">
+            {[undefined, ...familyChoices()].map((id) => {
+              const on = tr.group === id;
+              const auto = classifyService(tr.kinds[0]?.name ?? tr.name);
+              return (
+                <button
+                  key={id ?? "auto"}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onChange({ ...tr, group: id })}
+                  className={cn(
+                    "flex h-10 items-center gap-2 rounded-xl border-[1.5px] px-2.5 text-left text-[13px] font-semibold",
+                    id === undefined && "col-span-2",
+                    on ? "border-primary bg-tea-green-900" : "border-tea-green-700 bg-card hover:border-tea-green-400"
+                  )}
+                >
+                  <span className="h-3 w-3 shrink-0 rounded-[4px]" style={{ background: hueOf(id ?? auto, false) }} aria-hidden="true" />
+                  <span className="min-w-0 truncate">{id === undefined ? t("svc.colourAuto", { group: familyLabel(auto) }) : familyLabel(id)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {rebook && named.length > 0 && (
@@ -517,7 +577,7 @@ function TreatmentFields({
           {t("svc.done")}
         </button>
         <button type="button" onClick={onDelete} className="h-10 text-sm font-semibold text-red-700">
-          {t("menu.deleteTreatment")}
+          {general ? t("menu.deleteGroup") : t("menu.deleteTreatment")}
         </button>
       </div>
     </div>
@@ -670,8 +730,10 @@ function ExtraFields({
   onDelete,
   onClose,
   t,
+  general,
 }: {
   extra: MenuExtra;
+  general: boolean;
   onChange: (next: MenuExtra) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -683,14 +745,14 @@ function ExtraFields({
       <DialogTitle className="truncate pr-8 font-heading text-xl font-extrabold">{x.name || t("menu.newExtra")}</DialogTitle>
       <label className="flex flex-col gap-1.5">
         <span className={label}>{t("svc.name")}</span>
-        <input value={x.name} onChange={(e) => onChange({ ...x, name: e.target.value })} placeholder={t("price.exampleExtra")} className={cn(box, "h-11")} />
+        <input value={x.name} onChange={(e) => onChange({ ...x, name: e.target.value })} placeholder={general ? t("price.exampleExtraGeneral") : t("price.exampleExtra")} className={cn(box, "h-11")} />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className={label}>{t("menu.note")}</span>
         <input
           value={x.note ?? ""}
           onChange={(e) => onChange({ ...x, note: e.target.value || undefined })}
-          placeholder={t("menu.notePlaceholder")}
+          placeholder={general ? t("menu.notePlaceholderGeneral") : t("menu.notePlaceholder")}
           className={cn(box, "h-11")}
         />
       </label>

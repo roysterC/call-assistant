@@ -21,7 +21,7 @@ import {
   type SalonConfig,
 } from "@/lib/booking";
 import { notListed, salonQuestionsSection } from "@/lib/salon-knowledge";
-import { inTradeWords, tradeFor, type Trade } from "@/lib/business-types";
+import { inTradeExample, inTradeWords, tradeFor, type Trade } from "@/lib/business-types";
 import { buildVoiceTools } from "./tool-definitions";
 
 /** Before booking: the read-back, enforced by the tools (receptionist/read-back.ts). */
@@ -384,7 +384,7 @@ function tradeSection(trade: Trade): string | null {
     ...(trade.staff === "stylist"
       ? []
       : [
-          `- The team are ${trade.staff}s: call them that, never stylists. The tools' "stylist" means the same person.`,
+          `- The team are ${trade.staffPlural}: call them that, never stylists. The tools' "stylist" means the same person.`,
         ]),
     ...trade.phoneRules,
   ];
@@ -418,7 +418,7 @@ export function composeVoicePrompt(
   const provider = selectProvider(cfg);
   const callbackOnly = chat && opts.canBook === false;
   const caps = callbackOnly ? manualProvider.capabilities : provider.capabilities;
-  const trade = tradeFor(cfg.businessTypes);
+  const trade = tradeFor(cfg.businessTypes, cfg.staffWord);
 
   // Written by Kikai, so in the trade's own words ("nail technician", not
   // "stylist"); the salon's own prompt, below, is left as they wrote it.
@@ -436,7 +436,7 @@ export function composeVoicePrompt(
     salonQuestionsSection(faq, "phone", trade),
   ];
   const sections = generated.map((x) => {
-    const text = inTradeWords(x, trade);
+    const text = inTradeWords(inTradeExample(x, trade), trade);
     // Typed, not heard: there are no digits to keep from reading out.
     return chat ? text.replace(PHONE_DIGITS_RULE, "") : text;
   });

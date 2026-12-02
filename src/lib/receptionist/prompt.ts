@@ -16,7 +16,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { SalonConfig } from "@/lib/booking";
 import { composeVoicePrompt } from "@/lib/receptionist/instructions";
 import { hoursForWeekday, zonedParts } from "@/lib/business-hours";
-import { inTradeWords, tradeFor } from "@/lib/business-types";
+import { inTradeExample, inTradeWords, tradeFor } from "@/lib/business-types";
 
 export const SPOKEN_STYLE = `# You are on the phone
 
@@ -104,7 +104,10 @@ export function buildSystem(
   // Our own line: bookings are read back before they are made, and no email.
   const composed = composeVoicePrompt(cfg, body, faq);
   const stable = [
-    inTradeWords(SPOKEN_STYLE.replace("{{business}}", businessName || "the salon"), tradeFor(cfg.businessTypes)),
+    inTradeWords(
+      inTradeExample(SPOKEN_STYLE.replace("{{business}}", businessName || "the salon"), tradeFor(cfg.businessTypes, cfg.staffWord)),
+      tradeFor(cfg.businessTypes, cfg.staffWord)
+    ),
     composed.prompt,
     ...(designs ? [designs] : []),
   ].join("\n\n---\n\n");
@@ -272,8 +275,8 @@ export function buildChatSystem(
     "{{channel}}",
     CHAT_LABEL[channel]
   );
-  const trade = tradeFor(cfg.businessTypes);
-  const stable = [inTradeWords(style, trade), composed.prompt].join("\n\n---\n\n");
+  const trade = tradeFor(cfg.businessTypes, cfg.staffWord);
+  const stable = [inTradeWords(inTradeExample(style, trade), trade), composed.prompt].join("\n\n---\n\n");
 
   const clock = new Intl.DateTimeFormat("en-GB", {
     timeZone: cfg.timeZone,
@@ -345,3 +348,4 @@ export function greetingFor(businessName: string): string {
   const name = businessName?.trim() || "the salon";
   return `Hi, thanks for calling ${name}. How can I help you today?`;
 }
+

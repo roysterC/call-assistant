@@ -8,6 +8,8 @@
  * calendar ids, keys) is ever handed to a browser.
  */
 
+import type { BusinessType } from "@/lib/business-types";
+import { pluralOf, staffWordFor } from "@/lib/staff-word";
 import type { BusinessHours } from "@/lib/business-hours";
 import {
   isBookable,
@@ -62,6 +64,10 @@ export interface PublicSalon {
   services: PublicService[];
   /** Empty when clients may not choose. */
   stylists: PublicStylist[];
+  /** "nails" shows the nail chooser and nail photos; "general" a plain page (business-types.ts). */
+  trade: BusinessType;
+  /** What the salon calls one of its team, and more than one: "therapist", "therapists". */
+  staff: { one: string; many: string };
 }
 
 /** "#RRGGBB" lower-cased, or null for anything else. */
@@ -134,11 +140,19 @@ export function buildPublicSalon(input: {
   hiddenServices: string[];
   stylistChoice: boolean;
   maxDaysAhead: number;
+  /** The salon's trade; nails when not given. */
+  trade?: BusinessType;
+  /** The salon's own word for its team, if set. */
+  staffWord?: string | null;
 }): PublicSalon {
   const bookable = input.stylists.filter(isBookable);
   const services = onlineServices(input.services, bookable, input.hiddenServices);
   const choice = input.stylistChoice && bookable.length > 1;
+  const trade = input.trade ?? "nails";
+  const one = staffWordFor(trade, input.staffWord);
   return {
+    trade,
+    staff: { one, many: pluralOf(one) },
     slug: input.slug,
     name: input.name,
     headline: input.headline ?? null,

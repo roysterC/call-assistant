@@ -309,7 +309,7 @@ export async function POST(req: NextRequest) {
     const stylist = matchStylist(stylistName, cfg.stylists);
     if (!stylist) {
       return NextResponse.json(
-        { error: `No nail technician matching "${stylistName}"` },
+        { error: `No one on the team matches "${stylistName}"` },
         { status: 400 }
       );
     }

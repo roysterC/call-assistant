@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SalonConfig } from "@/lib/booking";
 import { composeVoicePrompt } from "@/lib/receptionist/instructions";
-import { buildSystem } from "@/lib/receptionist/prompt";
+import { buildChatSystem, buildSystem } from "@/lib/receptionist/prompt";
 import { salonFactsForChat } from "@/lib/salon-knowledge";
 import { salonKeyterms } from "@/lib/receptionist/voice/keyterms";
 import { instructions } from "@/lib/voice-booking/assistant";
@@ -118,5 +118,54 @@ describe("the types themselves", () => {
     const names = new Set(list.map((s) => s.name));
     expect(names.size).toBe(list.length);
     for (const s of list.filter((x) => x.rebookAs)) expect(names.has(s.rebookAs!)).toBe(true);
+  });
+});
+
+// Any other salon or clinic, calling its team what it likes.
+const spa = {
+  ...salon,
+  businessTypes: ["general"],
+  staffWord: "therapist",
+  services: [
+    { name: "Prescription facial", durationMinutes: 60, requiresPatchTest: false, priceMinor: 3000 },
+    { name: "Dermalogica microdermabrasion", durationMinutes: 45, requiresPatchTest: false, priceMinor: 3500 },
+    { name: "Full body massage", durationMinutes: 60, requiresPatchTest: false, priceMinor: 3000 },
+  ],
+} as unknown as SalonConfig;
+
+describe("a general salon's words", () => {
+  const prompt = composeVoicePrompt(spa, null, null).prompt;
+
+  it("calls the team by the salon's own word, plural and all", () => {
+    expect(prompt).toContain("The team are therapists: call them that, never stylists.");
+    expect(prompt).toContain('Say "from", and that the therapist confirms the final price, since some treatments are priced after a consultation or on the day.');
+    expect(instructions("Spa", "Ann", tradeFor(["general"], "therapist"))).toContain(
+      'The team are therapists; the tools\' "stylist" means the same person.'
+    );
+  });
+
+  it("asks nothing about nails, and gives no nail examples", () => {
+    expect(prompt).not.toMatch(/\bnail|BIAB|acrylic\b/i);
+    const chat = buildChatSystem(spa, "Spa", "whatsapp", null, new Date("2026-11-09T10:00:00Z"), null)[0].text;
+    expect(chat).not.toMatch(/BIAB/);
+    expect(chat).toContain("Can I book a massage?");
+  });
+
+  it("is a team member when the salon has not said", () => {
+    expect(tradeFor(["general"]).staff).toBe("team member");
+    expect(tradeFor(["general"]).staffPlural).toBe("team members");
+    expect(tradeFor(["nails"], "BIAB specialist").staffPlural).toBe("BIAB specialists");
+  });
+
+  it("listens for the salon's own unusual words, and not for everyday beauty ones", () => {
+    const terms = salonKeyterms({ businessName: "Spa", services: spa.services, trade: tradeFor(["general"]) });
+    expect(terms).toEqual(expect.arrayContaining(["Prescription", "Dermalogica", "microdermabrasion"]));
+    expect(terms).not.toContain("massage");
+    expect(terms).not.toContain("BIAB");
+  });
+
+  it("starts with an empty price list, and is kept as general", () => {
+    expect(starterServices(["general"])).toEqual([]);
+    expect(businessTypesOf("general")).toEqual(["general"]);
   });
 });
