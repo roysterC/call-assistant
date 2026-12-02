@@ -1547,6 +1547,7 @@
       "services": "Dịch vụ",
       "team": "Nhân viên",
       "online": "Đặt lịch online",
+      "website": "Trang web",
       "chats": "Tin nhắn & SMS",
       "plan": "Gói và thanh toán"
     },
@@ -1851,5 +1852,68 @@
       "taken": "Email này đã có tài khoản.",
       "tooMany": "Thử quá nhiều lần. Hãy đợi một lúc rồi thử lại."
     }
+  },
+  "website": {
+    "view": "Xem website của tiệm",
+    "notReady": "Chưa thể thêm ảnh. Giới thiệu và chi tiết dịch vụ đã dùng được; ảnh sẽ có sau.",
+    "loadFailed": "Không tải được ảnh. Tải lại trang để thử lại.",
+    "cover": {
+      "title": "Ảnh bìa",
+      "description": "Ảnh lớn ở đầu website: tiệm của bạn, nhân viên đang làm, hoặc tác phẩm đẹp nhất. Ảnh hiển thị theo khung này, nên kiểm tra để không bị cắt mất phần quan trọng.",
+      "alt": "Ảnh bìa của tiệm",
+      "add": "Thêm ảnh bìa",
+      "replace": "Đổi ảnh",
+      "remove": "Xóa",
+      "none": "Nếu không có ảnh, đầu trang sẽ dùng màu của tiệm.",
+      "removeTitle": "Xóa ảnh bìa?",
+      "removeBody": "Đầu website sẽ trở lại màu của tiệm. Bạn có thể thêm ảnh khác bất cứ lúc nào."
+    },
+    "work": {
+      "title": "Ảnh tác phẩm",
+      "description": "Hiển thị ở mục \"Tác phẩm\" trên website, theo thứ tự này. Gắn ảnh với một nhóm dịch vụ thì nhóm đó trên bảng giá sẽ dẫn tới ảnh. Chỉ dùng ảnh của chính tiệm: khách đặt lịch dựa vào những gì họ thấy.",
+      "count": "{n} / {max}",
+      "add": "Thêm ảnh",
+      "full": "Đã đủ số ảnh tối đa. Xóa một ảnh để thêm ảnh khác.",
+      "noGroup": "+ Nhóm",
+      "photo": "Ảnh {n}",
+      "selected": "Ảnh {n}, đang chọn",
+      "which": "Ảnh này thuộc nhóm nào?",
+      "none": "Không nhóm",
+      "earlier": "Lên trước",
+      "later": "Xuống sau",
+      "remove": "Xóa ảnh",
+      "removeTitle": "Xóa ảnh này?",
+      "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay.",
+      "help": "Kéo để đổi thứ tự, hoặc chạm vào ảnh để gắn nhóm, di chuyển hay xóa. Ảnh được thu nhỏ cho web khi tải lên.",
+      "empty": "Chưa có ảnh. Thêm vài ảnh đẹp nhất: khách xem ảnh trước khi đặt lịch.",
+      "uploading": "Đang thêm {name}",
+      "failed": "Không thêm được {name}",
+      "tooBig": "Ảnh lớn hơn 20 MB. Hãy thử bản nhỏ hơn hoặc chụp màn hình ảnh đó.",
+      "dismiss": "Đóng",
+      "saveFailed": "Không lưu được thay đổi. Hãy thử lại."
+    },
+    "team": {
+      "title": "Nhân viên trên website",
+      "description": "Một ảnh và một hai câu giới thiệu mỗi người. Tên và vai trò lấy từ mục Nhân viên.",
+      "about": "Giới thiệu {name}",
+      "placeholder": "Họ nổi tiếng về gì, trong một hai câu",
+      "addPhoto": "Thêm ảnh",
+      "changePhoto": "Đổi ảnh",
+      "removePhoto": "Xóa ảnh",
+      "unsaved": "Lưu trước rồi mới thêm ảnh",
+      "empty": "Thêm nhân viên ở mục Nhân viên, rồi quay lại để thêm ảnh.",
+      "photoOf": "Ảnh của {name}"
+    },
+    "details": {
+      "title": "Chi tiết từng dịch vụ",
+      "description": "Hiện ở mục \"Chi tiết\" của mỗi dịch vụ trên website. Nói rõ dịch vụ gồm những gì và điều cần biết trước khi đặt; giá và thời gian đã hiển thị sẵn.",
+      "placeholder": "Dịch vụ gồm những gì, và điều cần biết trước khi đặt",
+      "label": "Chi tiết cho {name}",
+      "showAll": "Xem tất cả {n} dịch vụ",
+      "showFewer": "Thu gọn",
+      "written": "Đã viết {done} / {total}",
+      "empty": "Thêm dịch vụ ở mục Dịch vụ trước."
+    },
+    "chars": "{n}/{max} ký tự"
   }
 }
