@@ -12,6 +12,7 @@ import { cookies, headers } from "next/headers";
 import { requestHostname, servesOnlySalonPages } from "@/lib/booking-host";
 import { CLOCK_COOKIE, DEFAULT_LANG, LANG_COOKIE, isClock, isLang } from "@/lib/i18n";
 import { messagesFor } from "@/lib/i18n/load";
+import { readStaffCookie, STAFF_COOKIE, staffWords, withStaffWords } from "@/lib/staff-word";
 import { PSEUDO, pseudoMessages } from "@/lib/i18n/pseudo";
 
 // The fonts ship with the app (the @fontsource-variable packages, OFL) rather
@@ -97,6 +98,8 @@ export default async function RootLayout({
   // And their clock, 12- or 24-hour, likewise.
   const chosenClock = jar.get(CLOCK_COOKIE)?.value;
   const clock = isClock(chosenClock) ? chosenClock : null;
+  // And what the salon calls its team, as this device last knew it.
+  const staff = readStaffCookie(jar.get(STAFF_COOKIE)?.value);
   const fonts = `${inter.variable} ${interVietnamese.variable} ${jakarta.variable} ${jakartaVietnamese.variable} ${jetbrainsMono.variable} h-full antialiased`;
 
   // The booking address and salons' own addresses (src/lib/booking-host.ts)
@@ -107,7 +110,7 @@ export default async function RootLayout({
     return (
       <html lang="en" className={fonts}>
         <body className="h-full bg-white text-stone-900 overflow-hidden">
-          <IntlOnly messages={messagesFor("en")}>{children}</IntlOnly>
+          <IntlOnly messages={withStaffWords(messagesFor("en"), staffWords(null, "en"))}>{children}</IntlOnly>
         </body>
       </html>
     );
@@ -121,7 +124,7 @@ export default async function RootLayout({
       <body className="h-full bg-background text-foreground overflow-hidden">
         <SessionProvider>
           <MeProvider>
-            <LanguageProvider initial={lang} messages={messages} initialClock={clock}>
+            <LanguageProvider initial={lang} messages={messages} initialClock={clock} initialStaff={staff}>
               <MotionProvider>
                 <DialogsProvider>
                   <MainWrapper>{children}</MainWrapper>

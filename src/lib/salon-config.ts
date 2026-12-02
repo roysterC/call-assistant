@@ -12,6 +12,7 @@
  * from the language model.
  */
 
+import { parseColour } from "@/lib/colour";
 import { formatMoneyShort } from "@/lib/money";
 
 export interface SalonService {
@@ -35,13 +36,10 @@ export interface SalonService {
   rebookWeeks?: number;
   /** What they are due for instead, when not this again: a new set's infill. */
   rebookAs?: string;
+  /** Its group's diary colour, "#rrggbb" (service-colours.ts). Unset: grey. */
+  colour?: string;
   /**
-   * The diary colour family the salon chose for it ("manicure", "colour"…,
-   * service-colours.ts). Unset: worked out from its name.
-   */
-  group?: string;
-  /**
-   * An extra from the salon's menu (src/lib/nail-menu.ts): nail art, a
+   * An extra from the salon's menu (src/lib/price-menu.ts): nail art, a
    * removal. Booked only on top of a treatment, never on its own.
    */
   extra?: boolean;
@@ -139,8 +137,8 @@ export function parseServices(raw: unknown): SalonService[] {
     const rebookWeeks =
       Number.isInteger(weeks) && weeks >= REBOOK_WEEKS_MIN && weeks <= REBOOK_WEEKS_MAX ? weeks : undefined;
     const rebookAs = typeof e.rebookAs === "string" && e.rebookAs.trim() ? e.rebookAs.trim().slice(0, 120) : undefined;
-    // The diary colour the salon chose (service-colours.ts); unset means worked out from the name.
-    const group = typeof e.group === "string" && /^[a-z]{2,20}$/.test(e.group) ? e.group : undefined;
+    // Its group's diary colour (service-colours.ts); stored as `group`, a name, before colours were picked freely.
+    const colour = parseColour(e.colour ?? e.group) ?? undefined;
     const treatment = typeof e.treatment === "string" && e.treatment.trim() ? e.treatment.trim().slice(0, 80) : undefined;
 
     seen.add(key);
@@ -151,7 +149,7 @@ export function parseServices(raw: unknown): SalonService[] {
       priceMinor,
       ...(rebookWeeks ? { rebookWeeks } : {}),
       ...(rebookWeeks && rebookAs ? { rebookAs } : {}),
-      ...(group ? { group } : {}),
+      ...(colour ? { colour } : {}),
       ...(e.extra === true ? { extra: true } : {}),
       ...(e.photoQuote === true ? { photoQuote: true } : {}),
       ...(treatment ? { treatment } : {}),
@@ -635,7 +633,7 @@ export function describeServicesForPrompt(services: SalonService[]): string {
   const main = services.filter((s) => !s.extra).map(line);
   const extras = services.filter((s) => s.extra).map(line);
   if (extras.length === 0) return main.join("\n");
-  // Extras (nail-menu.ts) add their time and price to the treatment they go on.
+  // Extras (price-menu.ts) add their time and price to the treatment they go on.
   return [
     ...main,
     "",

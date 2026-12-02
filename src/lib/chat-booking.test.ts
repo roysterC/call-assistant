@@ -614,7 +614,7 @@ describe("the instructions for a chat", () => {
     const [stable, context] = buildChatSystem(cfg, "Polished", "whatsapp", null, now, "+447700900123");
     expect(stable.text).toContain("You answer WhatsApp messages for Polished");
     expect(stable.text).toContain("Read it back before you book");
-    expect(stable.text).toContain("Do not name the nail technician");
+    expect(stable.text).toContain("Do not name the team member");
     expect(stable.text).not.toContain("# Ending the call");
     expect(stable.text).not.toContain("read it out, digit by digit");
     expect(stable.cache_control).toEqual({ type: "ephemeral" });

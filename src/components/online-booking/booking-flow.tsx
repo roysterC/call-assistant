@@ -404,7 +404,7 @@ function ServiceStep({
           />
         </label>
       )}
-      {/* Under the salon's treatments where it has a menu (nail-menu.ts), as one list otherwise. */}
+      {/* Under the salon's treatments where it has a menu (price-menu.ts), as one list otherwise. */}
       {groups.map((g) => (
         <section key={g.heading ?? "all"} className="space-y-2">
           {g.heading && <h2 className="pt-1 text-sm font-bold uppercase tracking-wide text-[#5A4F63]">{g.heading}</h2>}
@@ -419,7 +419,7 @@ function ServiceStep({
       ))}
       {shown.length === 0 && <p className="text-[#5A4F63]">Nothing matches &ldquo;{q}&rdquo;.</p>}
       {salon.services.some((s) => s.priceMinor !== null) && (
-        <p className="text-xs text-[#5A4F63]">Prices are a guide: nail art and designs are priced individually.</p>
+        <p className="text-xs text-[#5A4F63]">Prices are a guide: some treatments are priced after a consultation.</p>
       )}
     </div>
   );

@@ -57,7 +57,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const stylist = matchStylist(data.stylistName, cfg.stylists);
       if (!stylist) {
         return NextResponse.json(
-          { error: `No nail technician called "${data.stylistName}".` },
+          { error: `No one on the team is called "${data.stylistName}".` },
           { status: 400 }
         );
       }

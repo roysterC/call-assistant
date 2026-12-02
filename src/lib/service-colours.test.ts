@@ -1,190 +1,83 @@
 import { describe, expect, it } from "vitest";
 import {
   buildServiceTones,
-  classifyService,
-  familiesInUse,
-  familyChoices,
-  FAMILY_STEPS,
+  contrastOnWhite,
+  DEFAULT_COLOURS,
+  groupLegend,
   NEW_BOOKING,
+  nextGroupColour,
+  OTHER_COLOUR,
+  parseColour,
   solidTint,
+  stepsOf,
   toneFor,
+  visibleEdge,
 } from "./service-colours";
 
-/** A nail salon's price list, as the families have to cope with it. */
-const MENU = [
-  { name: "Gel manicure" },
-  { name: "Manicure no colour" },
-  { name: "Full pedicure gel colour" },
-  { name: "Toenail colour change" },
-  { name: "Acrylic full set gel colour" },
-  { name: "Acrylic infill French tip" },
-  { name: "BIAB full set colour" },
-  { name: "BIAB infill colour" },
-  { name: "Nail art tier 1" },
-  { name: "Gel removal" },
-];
-
-describe("classifyService", () => {
-  it("reads a nail salon's price list", () => {
-    expect(classifyService("Gel manicure")).toBe("manicure");
-    expect(classifyService("Gel pedicure")).toBe("pedicure");
-    expect(classifyService("BIAB new set")).toBe("enhancement");
-    expect(classifyService("BIAB infill")).toBe("enhancement");
-    expect(classifyService("Acrylic full set")).toBe("enhancement");
-    expect(classifyService("Cuticle care")).toBe("manicure");
-    expect(classifyService("Nail art, per nail")).toBe("nailart");
+describe("a group's colour", () => {
+  it("is any colour the salon picks, read as #rrggbb", () => {
+    expect(parseColour("#FF8800")).toBe("#ff8800");
+    expect(parseColour("#f80")).toBe("#ff8800");
+    expect(parseColour("red")).toBeNull();
+    expect(parseColour("#12345")).toBeNull();
+    expect(parseColour(undefined)).toBeNull();
   });
 
-  it("puts the more particular word first", () => {
-    // A removal before it is gel; toes before the BIAB or extension on them.
-    expect(classifyService("Gel removal")).toBe("nailart");
-    expect(classifyService("BIAB on toes")).toBe("pedicure");
-    expect(classifyService("Toenail extension")).toBe("pedicure");
-    expect(classifyService("Toenail designs")).toBe("nailart");
+  it("keeps the colour a group was stored with by name, before colours were picked freely", () => {
+    expect(parseColour("manicure")).toBe("#3f88d4");
+    expect(parseColour("enhancement")).toBe("#8a6fd4");
+    expect(parseColour("violet")).toBe("#b27ae8");
   });
 
-  it("treats a French tip as a finish, not as nail art", () => {
-    expect(classifyService("Acrylic infill French tip")).toBe("enhancement");
-    expect(classifyService("Full pedicure French tip")).toBe("pedicure");
-  });
-
-  it("matches whole words only", () => {
-    expect(classifyService("Angel art")).toBe("nailart");
-    expect(classifyService("Angel glow")).toBe("other");
-    expect(classifyService("Settle in")).toBe("other");
-  });
-
-  it("falls to neutral rather than borrowing a family's meaning", () => {
-    expect(classifyService("Consultation")).toBe("other");
-    expect(classifyService("")).toBe("other");
-  });
-
-  it("reads a salon saved as another trade as a nail salon", () => {
-    expect(classifyService("Gel manicure", false, ["hair" as never])).toBe("manicure");
+  it("starts a new group on the next default no group has yet", () => {
+    expect(nextGroupColour([])).toBe(DEFAULT_COLOURS[0]);
+    expect(nextGroupColour([DEFAULT_COLOURS[0], undefined, "#123456"])).toBe(DEFAULT_COLOURS[1]);
+    expect(nextGroupColour([...DEFAULT_COLOURS])).toBe(DEFAULT_COLOURS[0]);
+    expect(nextGroupColour(["blue"])).toBe(DEFAULT_COLOURS[1]);
   });
 });
 
-describe("buildServiceTones", () => {
-  const tones = buildServiceTones(MENU);
-
-  it("gives every configured service a tone", () => {
-    expect(tones.size).toBe(MENU.length);
-  });
-
-  it("keeps services within a family visually distinct", () => {
-    const enh = MENU.filter((s) => /acrylic|biab/i.test(s.name)).map((s) => tones.get(s.name.toLowerCase())!.border);
-    expect(enh).toHaveLength(4);
-    expect(new Set(enh).size).toBe(enh.length);
-  });
-
-  it("is stable — same input, same colours", () => {
-    const again = buildServiceTones(MENU);
-    for (const s of MENU) {
-      const k = s.name.toLowerCase();
-      expect(again.get(k)).toEqual(tones.get(k));
-    }
-  });
-
-  it("is case-insensitive on lookup, as the stored text is free-form", () => {
-    expect(tones.get("gel manicure")).toBeDefined();
-    expect(toneFor("GEL MANICURE", tones).family).toBe("manicure");
-    expect(toneFor("  Gel manicure  ", tones).family).toBe("manicure");
-  });
-
-  it("ignores blank and duplicate entries", () => {
-    const t = buildServiceTones([{ name: "Gel manicure" }, { name: "  " }, { name: "gel manicure" }]);
-    expect(t.size).toBe(1);
-  });
-
-  it("cycles steps rather than inventing a hue past the last one", () => {
-    const many = Array.from({ length: 9 }, (_, i) => ({ name: `Manicure ${i}` }));
-    const t = buildServiceTones(many);
-    const used = new Set([...t.values()].map((v) => v.border));
-    expect(used.size).toBe(FAMILY_STEPS.blue.length);
-  });
-
-  it("gives each family its own validated hue, and Other grey", () => {
-    const t = buildServiceTones([{ name: "Gel manicure" }, { name: "Gel pedicure" }, { name: "Consultation" }]);
-    expect(t.get("gel manicure")!.border).toBe(`${FAMILY_STEPS.blue[0]}b3`);
-    expect(t.get("gel pedicure")!.border).toBe(`${FAMILY_STEPS.orange[0]}b3`);
-    expect(t.get("consultation")!.border).toBe(`${FAMILY_STEPS.grey[0]}b3`);
-  });
-});
-
-describe("toneFor", () => {
-  it("greys a service that is no longer configured and says nothing", () => {
-    const tones = buildServiceTones(MENU);
-    expect(toneFor("Hot stone ritual", tones).family).toBe("other");
-  });
-
-  it("colours a booking under an old service name by what the name says", () => {
-    // Booked before a new price list replaced these names.
-    const tones = buildServiceTones([{ name: "Gel manicure" }]);
-    expect(toneFor("Acrylic infill", tones).family).toBe("enhancement");
-    expect(toneFor("Shellac pedicure", tones).family).toBe("pedicure");
-    // Several old services: by the first, the longest, as for current ones.
-    expect(toneFor("Acrylic full set + Nail art", tones).family).toBe("enhancement");
-  });
-});
-
-describe("familiesInUse", () => {
-  it("lists only the families the salon actually offers, in hue order", () => {
-    const list = [{ name: "Gel manicure" }, { name: "Acrylic full set" }, { name: "Gel removal" }, { name: "Consultation" }];
-    expect(familiesInUse(list)).toEqual(["manicure", "enhancement", "nailart", "other"]);
-  });
-
-  it("is empty for a salon with nothing configured", () => {
-    expect(familiesInUse([])).toEqual([]);
-  });
-});
-
-describe("solidTint", () => {
-  it("mixes the hue with white rather than leaving it see-through", () => {
-    expect(solidTint("#000000", 0.18)).toBe("#d1d1d1");
+describe("the diary's colours", () => {
+  it("are a light fill under dark text, and an edge that shows on white whatever was picked", () => {
+    expect(solidTint("#000000")).toBe("#d1d1d1");
     expect(solidTint("#ffffff")).toBe("#ffffff");
-    expect(solidTint("#3f88d4", 1)).toBe("#3f88d4");
+    for (const picked of ["#ffff00", "#f0f0f0", "#00ff00", "#3f88d4"]) {
+      expect(contrastOnWhite(visibleEdge(picked))).toBeGreaterThanOrEqual(3);
+    }
+    // A colour that shows already is left as picked.
+    expect(visibleEdge("#035787")).toBe("#035787");
   });
 
-  it("gives every booking fill a solid six-digit colour, new ones included", () => {
-    const tones = buildServiceTones(MENU);
-    const fills = [...tones.values()].map((t) => t.fill).concat(NEW_BOOKING.fill, toneFor("Gone service", tones).fill);
-    for (const f of fills) expect(f).toMatch(/^#[0-9a-f]{6}$/);
-  });
-});
-
-describe("the starter price list", () => {
-  it("gives every starter service a colour, none grey", async () => {
-    const { starterServices } = await import("@/lib/business-types");
-    const grey = starterServices(["nails"]).filter((s) => classifyService(s.name) === "other");
-    expect(grey.map((s) => s.name)).toEqual([]);
-  });
-});
-
-describe("the salon's own choice", () => {
-  it("wins over the name", () => {
-    expect(classifyService("Signature glow", false, ["nails"], "manicure")).toBe("manicure");
-    expect(classifyService("Gel manicure", false, ["nails"], "other")).toBe("other");
-  });
-
-  it("is ignored where it is not one of the salon's families", () => {
-    // Chosen when the salon was set up as a hair salon.
-    expect(classifyService("Gel manicure", false, ["nails"], "cutting")).toBe("manicure");
-  });
-
-  it("is offered from the salon's own families, then Other", () => {
-    expect(familyChoices(["nails"])).toEqual(["manicure", "pedicure", "enhancement", "nailart", "other"]);
-    expect(familyChoices()).toEqual(familyChoices(["nails"]));
-  });
-
-  it("is kept when services are saved, and only if it looks like one", async () => {
-    const { parseServices } = await import("@/lib/salon-config");
-    const [kept, dropped, none] = parseServices([
-      { name: "A", durationMinutes: 30, group: "manicure" },
-      { name: "B", durationMinutes: 30, group: "<script>" },
-      { name: "C", durationMinutes: 30 },
+  it("give a group's services its colour, stepping lighter and darker so they stay apart", () => {
+    const tones = buildServiceTones([
+      { name: "Prescription facial", colour: "#7c4dff" },
+      { name: "Acne treatment", colour: "#7c4dff" },
+      { name: "Hot stone massage", colour: "#c47726" },
+      { name: "Ear piercing" },
     ]);
-    expect(kept.group).toBe("manicure");
-    expect(dropped).not.toHaveProperty("group");
-    expect(none).not.toHaveProperty("group");
+    const steps = stepsOf("#7c4dff");
+    expect(tones.get("prescription facial")).toEqual({ family: "#7c4dff", fill: solidTint(steps[0]), border: `${visibleEdge(steps[0])}b3` });
+    expect(tones.get("acne treatment")?.fill).toBe(solidTint(steps[1]));
+    expect(tones.get("hot stone massage")?.family).toBe("#c47726");
+    expect(tones.get("ear piercing")).toMatchObject({ family: "other", fill: solidTint(OTHER_COLOUR) });
+  });
+
+  it("colour a booking of several services by its first, and anything unknown grey", () => {
+    const tones = buildServiceTones([{ name: "Facial", colour: "#3f88d4" }]);
+    expect(toneFor("Facial + Brow tint", tones).family).toBe("#3f88d4");
+    expect(toneFor("Something since deleted", tones).family).toBe("other");
+  });
+
+  it("are named in the legend by the salon's groups, in its order", () => {
+    expect(
+      groupLegend({ treatments: [{ name: "Facials", colour: "#7c4dff" }, { name: " ", colour: "#000000" }, { name: "Waxing" }] })
+    ).toEqual([
+      { name: "Facials", colour: "#7c4dff" },
+      { name: "Waxing", colour: OTHER_COLOUR },
+    ]);
+  });
+
+  it("never start a group on the magenta kept for new bookings", () => {
+    expect(DEFAULT_COLOURS).not.toContain(NEW_BOOKING.border);
   });
 });

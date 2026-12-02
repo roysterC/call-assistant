@@ -1,7 +1,6 @@
 "use client";
 
 import { useT } from "@/components/providers/language-provider";
-import type { BusinessType } from "@/lib/business-types";
 import type { MessageKey } from "@/lib/i18n";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -66,7 +65,6 @@ export function StylistsEditor({
   services,
   businessHours,
   usesGoogle = false,
-  trade,
   logins,
   onInvite,
   onChange,
@@ -80,8 +78,6 @@ export function StylistsEditor({
    * field is not shown.
    */
   usesGoogle?: boolean;
-  /** The salon's main type, for the role example; defaults to the signed-in salon's. */
-  trade?: BusinessType;
   /**
    * The salon's logins, for "Signs in as" (the owner, in Settings). Not
    * given, the choice is not shown.
@@ -92,7 +88,6 @@ export function StylistsEditor({
   onChange: (next: Stylist[]) => void;
 }) {
   const { t } = useT();
-  const kind: BusinessType = trade ?? "nails";
   // Nobody works a day the salon is shut. With hours unconfigured every day
   // stays selectable — the alternative is an editor that silently refuses
   // every button before opening hours have been filled in.
@@ -164,7 +159,7 @@ export function StylistsEditor({
               />
               <Input
                 value={stylist.role ?? ""}
-                placeholder={t("sty.role", { example: t(`sty.roleExample.${kind}` as MessageKey) })}
+                placeholder={t("sty.role", { example: t("sty.roleExample") })}
                 onChange={(e) => update(i, { role: e.target.value })}
                 className="h-8 flex-1 min-w-[12rem]"
                 aria-label={t("sty.roleLabel")}

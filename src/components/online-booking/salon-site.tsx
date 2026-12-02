@@ -5,33 +5,28 @@
  * Settings, and the site and the diary can never disagree.
  *
  * The look: the salon's colour as a poster-like ground, big narrow capitals
- * for headings, cream between, nail-tip arches around the photos. The photos
- * are the same for every salon (./photos.ts) and never stand in for its work.
+ * for headings, cream between, an arch and sparkles. No photos: there are
+ * none of the salon's own work, and stock ones would stand in for it.
  *
  * Built for someone on a phone who wants to book: the price list says how
- * long and how much on every row, each with its own Book; "Not sure what to
- * book?" turns treatment names into plain wants; open-now, address and hours
- * are one scroll away; Book and Call stay at the bottom of the screen.
+ * long and how much on every row, each with its own Book; open-now, address
+ * and hours are one scroll away; Book and Call stay at the bottom of the
+ * screen.
  */
 
-import Image from "next/image";
 import { ArrowDown, ArrowUpRight, MapPin, MessageCircle, Phone } from "lucide-react";
 import { BookLink } from "./book-link";
-import { NailChooser } from "./nail-chooser";
 import { CREAM, INK, MUTED, TEXT, displayStyle, salonFontVars } from "./fonts";
-import { HERO_PHOTO, IDEA_PHOTOS, PHOTOS } from "./photos";
 import { formatMoneyShort } from "@/lib/money";
 import type { PublicSalon } from "@/lib/online-booking";
 import {
   accentFor,
   lowestPrice,
   menuGroups,
-  nailGoals,
   openDaysText,
   openStatus,
   treatmentTiles,
   weekHours,
-  type TileArt,
 } from "@/lib/online-booking/salon-page";
 import { brandStyle, durationText } from "./format";
 import styles from "./salon.module.css";
@@ -58,15 +53,6 @@ function Sparkle({ size, fill = "currentColor", stroke, className }: { size: num
   );
 }
 
-/** A photo in a nail-tip arch. */
-function Arch({ art, className, sizes }: { art: TileArt | "hero"; className?: string; sizes: string }) {
-  const photo = art === "hero" ? HERO_PHOTO : PHOTOS[art];
-  return (
-    <div className={`relative overflow-hidden ${className ?? ""}`} style={{ borderRadius: "999px 999px 24px 24px" }}>
-      <Image src={photo.src} alt={photo.alt} fill sizes={sizes} placeholder="blur" className="object-cover" />
-    </div>
-  );
-}
 
 /** How big the hero's heading can be for how long it is. */
 function heroSize(text: string): string {
@@ -116,7 +102,6 @@ export function SalonSite({
   const hasHours = week.some((d) => !d.closed);
   const tiles = treatmentTiles(salon.services);
   const groups = menuGroups(salon.services);
-  const goals = nailGoals(salon.services);
   const lowest = lowestPrice(salon.services);
   const days = openDaysText(salon.hours);
   const anyPriced = salon.services.some((s) => s.priceMinor !== null);
@@ -126,12 +111,10 @@ export function SalonSite({
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${salon.name}, ${salon.address}`)}`
     : null;
   const heading = salon.headline || salon.name;
-  const menuArts: TileArt[] = [...new Set(tiles.map((t) => t.art).filter((a) => a !== "other"))];
-  const sideArts: TileArt[] = [...menuArts, "gel" as const, "pedicure" as const].filter((a, i, all) => all.indexOf(a) === i).slice(0, 2);
   const facts = [
     lowest && { title: `From ${formatMoneyShort(lowest.minor)}`, detail: lowest.service },
     days && { title: days.title, detail: days.detail },
-    salon.stylists.length > 1 && { title: `${salon.stylists.length} nail techs`, detail: "Choose who you see, or anyone" },
+    salon.stylists.length > 1 && { title: `${salon.stylists.length} ${salon.staff.many}`, detail: "Choose who you see, or anyone" },
     takesBookings && { title: "Book any time", detail: "Online, day or night" },
   ].filter((f): f is { title: string; detail: string } => Boolean(f));
   const brandButton = { background: "var(--brand-fg)", color: "var(--brand)" };
@@ -250,16 +233,11 @@ export function SalonSite({
                 )}
               </div>
               <div className="relative min-w-0 self-stretch">
-                <div className="relative h-[340px] w-full overflow-hidden md:h-full md:min-h-[520px]" style={{ borderRadius: "999px 999px 0 0" }}>
-                  <Image
-                    src={HERO_PHOTO.src}
-                    alt={HERO_PHOTO.alt}
-                    fill
-                    preload
-                    placeholder="blur"
-                    sizes="(min-width: 768px) 520px, 100vw"
-                    className="object-cover"
-                  />
+                <div
+                  className="relative h-[340px] w-full overflow-hidden md:h-full md:min-h-[520px]"
+                  style={{ borderRadius: "999px 999px 0 0", background: "color-mix(in srgb, var(--pop) 55%, var(--brand))" }}
+                >
+                  <Sparkle size={120} fill="none" stroke={CREAM} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-80" />
                 </div>
                 {takesBookings && (
                   <div
@@ -315,10 +293,6 @@ export function SalonSite({
                       ? `Ring us on ${salon.phone} to book any of these.`
                       : "Get in touch to book any of these."}
                 </p>
-                <div aria-hidden="true" className="hidden grid-cols-2 gap-4 md:grid">
-                  <Arch art={sideArts[0]} sizes="240px" className="aspect-[3/4]" />
-                  <Arch art={sideArts[1]} sizes="240px" className="mt-12 aspect-[3/4]" />
-                </div>
               </div>
               <div className="flex min-w-0 flex-col gap-12">
                 {groups.map((g) => (
@@ -356,7 +330,7 @@ export function SalonSite({
                 ))}
                 {anyPriced && (
                   <p className="m-0 text-sm" style={{ color: MUTED }}>
-                    Prices are a guide: nail art and designs are priced individually.
+                    Prices are a guide: some treatments are priced after a consultation.
                   </p>
                 )}
               </div>
@@ -364,19 +338,6 @@ export function SalonSite({
           </section>
         )}
 
-        {goals.length > 0 && (
-          <section className={ON_INK} style={{ background: INK, color: CREAM }}>
-            <div className={`${WRAP} py-16 md:py-28`}>
-              <NailChooser
-                goals={goals}
-                takesBookings={takesBookings}
-                bookHrefs={goals.map((g) => withQuery(bookPath, g.query))}
-                priceTexts={goals.map((g) => (g.fromMinor !== null ? `From ${formatMoneyShort(g.fromMinor)}` : null))}
-                minutesTexts={goals.map((g) => `From ${durationText(g.minutes)}`)}
-              />
-            </div>
-          </section>
-        )}
 
         {salon.stylists.length > 0 && (
           <section id="team" className="scroll-mt-20 border-t-[1.5px]" style={{ borderColor: INK }}>
@@ -446,11 +407,11 @@ export function SalonSite({
             <div className={`${WRAP} flex flex-col gap-10 py-16 md:gap-12 md:py-28`}>
               <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
                 <h2 className={SECTION_H2} style={displayStyle}>
-                  Got a design in mind?
+                  Got a question?
                 </h2>
                 <div className="flex max-w-[42ch] flex-col gap-4">
                   <p className="m-0 text-[17px] leading-relaxed">
-                    Send us a photo of anything you love and we&rsquo;ll reply with a price and how long it takes.
+                    Send us a photo or a question about any treatment and we&rsquo;ll get back to you.
                   </p>
                   <a
                     href={messageUs.href}
@@ -464,20 +425,6 @@ export function SalonSite({
                   </a>
                 </div>
               </div>
-              <figure className="m-0 flex flex-col gap-4">
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
-                  {IDEA_PHOTOS.map((p, i) => (
-                    <div
-                      key={i}
-                      className={`relative aspect-[3/4] overflow-hidden ${i % 2 === 1 ? "mt-10 md:mt-14" : ""}`}
-                      style={{ borderRadius: "999px 999px 20px 20px" }}
-                    >
-                      <Image src={p.src} alt={p.alt} fill sizes="(min-width: 768px) 300px, 50vw" placeholder="blur" className="object-cover" />
-                    </div>
-                  ))}
-                </div>
-                <figcaption className="text-sm">Ideas to bring along. Example photos, not our own work.</figcaption>
-              </figure>
             </div>
           </section>
         )}

@@ -378,11 +378,12 @@ To switch it on (once, in the Stripe dashboard, then on the server):
    end of the billing period** (never immediately). Leave "switch plans"
    off; the plan follows the app.
 4. **Failed payments**: Settings → Billing → Subscriptions and emails →
-   retry for about two weeks, then **mark the subscription as unpaid**.
-   The app then ends that subscription and writes off what it owed, so a
-   salon is never charged for months it spends paused; the salon is
-   restricted, and adding a card again starts a fresh month. Turn on the
-   emails for failed payments and for trials ending.
+   retry for about two weeks, then **mark the subscription as unpaid**
+   (cancelling it works too). Either way the app ends that subscription and
+   writes off what it owed, so a salon is never charged for months it
+   spends paused; the salon is restricted, and adding a card again starts
+   a fresh month. The same happens to a subscription cancelled by hand in
+   Stripe. Turn on the emails for failed payments and for trials ending.
 5. **VAT**: none; Kikai is not VAT registered. If it registers, turn on
    Stripe Tax and add the VAT wording back to the screens.
 
@@ -875,7 +876,7 @@ Vietnamese and Cyrillic only.
 
 The Vietnamese was written for this, not by a native speaker: have one read
 `messages/vi.json` over before relying on it, especially the salon words
-(thợ for nail technician, thử dị ứng for patch test, chặn giờ for blocked
+(nhân viên for team member, thử dị ứng for patch test, chặn giờ for blocked
 time).
 
 ### Booking alerts
@@ -1084,37 +1085,56 @@ Not built yet: clients changing or cancelling online (they ring the salon,
 whose number is on the confirmation), a photo on the website, deposits, and
 booking several services at once.
 
-### Nail salons only
+### Any salon or clinic
 
-Kikai is for nail salons (November 2026). The trade's profile is in
-`src/lib/business-types.ts`, kept as a list of one type (`nails`) so the
-bots' trade knowledge stays in one place. `Organization.businessType` and
-`alsoOffers` are still stored, but anything other than `nails` (older salons
-saved as `hair`) is read as a nail salon. The profile gives:
+Kikai is for any salon or clinic: beauty, spa, hair, nails, brows and lashes,
+barbers (December 2026). There is one set of rules for all of them
+(`src/lib/trade.ts`); nothing in the code knows one trade from another.
+`Organization.businessType` and `alsoOffers` are still in the schema but no
+longer read.
 
-- what the team are called: nail technicians, on screen and in our own
-  instructions (a salon's own prompt is left as written);
-- the examples in the rules above (what to ask about, what "not on the list"
-  looks like), why a price is a "from" price, and which health questions go
-  to the team;
-- the trade's words the phone listens for (`keyterms.ts`), and the ordinary
-  words in nail service names it need not;
-- the phone rule for walk-ins: "can I come in now?" is answered from today's
-  diary, and walking in is never suggested otherwise;
-- the starter menu a new salon is created with: the demo salon's own,
-  priced only for nail art;
-- the diary's colour families: manicures, pedicures, sets & infills, nail
-  art & removals (`service-colours.ts`).
+- **The price list** is the salon's own groups (Facials, Waxing), each with
+  its treatments. A new salon starts with an empty list, filled from a photo
+  of its own menu (which keeps the menu's own headings as groups) or group by
+  group.
+- **Colours**: each group has a colour the salon picks with a colour picker
+  (`MenuTreatment.colour`, `#rrggbb`), and its treatments wear it in the
+  diary (`service-colours.ts`); the diary's legend is the groups. A new group
+  starts with the next of eight defaults (`DEFAULT_COLOURS` in `colour.ts`,
+  checked to be told apart on the white diary). Any colour works: a block's
+  edge is darkened until it shows against white. A group with no colour is
+  grey. Colours saved by name before this (`group`: "manicure", "blue"…)
+  are read as the colour they were.
+- **What the team are called** is the salon's own word (Settings → Salon,
+  `OrganizationSettings.staffWord`, `src/lib/staff-word.ts`): "therapist",
+  "stylist", or "team member" when it has not said. Clients hear it from the
+  receptionist and the chats and read it on the website, and the English
+  screens use it: their phrases carry `{staff}`, `{staffs}`, `{Staff}` and
+  `{Staffs}`, filled in once where the phrases load (the language provider,
+  from `/api/me`, and the `kikai-staff` cookie so the first render already
+  has it). Vietnamese screens say "nhân viên", whatever the salon typed.
+- **The bots** answer from general knowledge of treatments, ask which one
+  when a request fits several listed services, give prices as "from", pass
+  health questions to the team, and answer walk-ins only when asked. What
+  the phone listens for comes from the salon's own name, team and service
+  names (`keyterms.ts`).
+- **The website** has no photos (there are none of the salon's own work) and
+  no treatment chooser.
 
-The nail salon's prompts are held as snapshots (`business-types.test.ts`).
+The prompts are held as snapshots (`trade.test.ts`).
+
+Not built yet, for spas and clinics: rooms and equipment that two people
+cannot use at once, treatment descriptions on the website, booking several
+treatments in one go, gift cards and deposits.
 
 ### The price list: treatments, finishes and extras
 
 A salon's price list is a menu (`OrganizationSettings.menu`,
-`src/lib/nail-menu.ts`): treatments (Acrylic, BIAB, Pedicure), each with its
-services and their lengths and from-prices, the finishes they come in (the
+`src/lib/price-menu.ts`): groups (Facials, Acrylic), each with its
+treatments and their lengths and from-prices, the finishes they come in (the
 first included, the others adding price and minutes) and the extras that can
-go on them (nail art, a removal: never booked alone).
+go on them (a removal, hot stones: never booked alone). In the code a group
+is a "treatment" and its treatments are "kinds", from when it was nails only.
 
 Everything that books still reads the flat `services` list, which the
 settings API makes from the menu on every save: one service per service and

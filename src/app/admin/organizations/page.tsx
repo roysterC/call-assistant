@@ -258,7 +258,7 @@ export default function OrganizationsPage() {
               </p>
             </div>
             <p className="text-xs text-muted-foreground">
-              It starts with a nail salon&apos;s price list, without prices, to edit in Settings.
+              It starts with an empty price list: its own groups and treatments, added in Settings or filled from a photo.
             </p>
             <div>
               <label htmlFor="owner-email" className="text-xs font-medium">Owner&apos;s email (optional)</label>

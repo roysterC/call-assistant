@@ -24,7 +24,7 @@ import { dateClockTime, minutesTime, type Clock } from "@/lib/i18n";
 import { wallTimeToUtc } from "@/lib/calendar-layout";
 import { formatMoney } from "@/lib/money";
 import { combineServices, type SalonService } from "@/lib/salon-config";
-import type { SalonMenu } from "@/lib/nail-menu";
+import type { SalonMenu } from "@/lib/price-menu";
 import { ClientPicker, CloseButton, type ClientRow } from "./client-picker";
 import { BookingDetails, type BookingDraft } from "./booking-details";
 import type { CalendarAppointment, DiaryBlock } from "./day-grid";
@@ -71,7 +71,7 @@ type Step =
 interface NewBookingDialogProps {
   slot: BookingSlot | null;
   services: SalonService[];
-  /** The salon\'s menu, to choose by treatment, finish and extras (nail-menu.ts). */
+  /** The salon\'s menu, to choose by treatment, finish and extras (price-menu.ts). */
   menu?: SalonMenu | null;
   stylists: string[];
   /** Salon zone, so the chosen wall-clock time is sent as the right instant. */

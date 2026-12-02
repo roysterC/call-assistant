@@ -58,6 +58,11 @@ describe("signing up", () => {
     expect(db.users[0]).toMatchObject({ email: "mai@example.com", role: "admin", organizationId: "org1", language: "vi" });
   });
 
+  it("starts the salon with an empty price list, its own to fill", async () => {
+    await signUpSalon(good);
+    expect((db.orgs[0].settings as { create: { services: unknown[] } }).create.services).toEqual([]);
+  });
+
   it("refuses an email that already has a login", async () => {
     db.users.push({ id: "x", email: "mai@example.com", organizationId: "other", role: "admin" });
     expect(await signUpSalon(good)).toMatchObject({ ok: false, status: 409, code: "taken" });

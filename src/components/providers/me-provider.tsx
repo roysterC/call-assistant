@@ -14,7 +14,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { apiFetch } from "@/lib/api-fetch";
 import { NAV_PAGES, START } from "@/lib/navigation";
-import type { BusinessType } from "@/lib/business-types";
 
 export interface Me {
   role: string;
@@ -24,12 +23,8 @@ export interface Me {
   language: string | null;
   /** Their chosen clock ("12h", "24h"), or null to follow the language. */
   clock: string | null;
-  /** The salon's trade: always "nails" (business-types.ts). */
-  businessType?: string;
-  /** All its types, main first: what the diary colours services by (service-colours.ts). */
-  businessTypes?: BusinessType[];
-  /** Whether any of its types books skin (patch) tests: hair colour, lash tints. */
-  skinTests?: boolean;
+  /** What the salon calls one of its team, if it has said (staff-word.ts). */
+  staffWord?: string | null;
 }
 
 const MeContext = createContext<Me | null>(null);

@@ -6,7 +6,6 @@
  * itself, so adding a provider does not mean auditing call sites.
  */
 
-import { businessTypesOf, type BusinessType } from "@/lib/business-types";
 import { prisma } from "@/lib/prisma";
 import { loadTeam } from "@/lib/technicians";
 import {
@@ -43,8 +42,8 @@ export interface SalonConfig {
   stylists: Stylist[];
   calComApiKey: string | null;
   calComEventTypeId: string | null;
-  /** Main type first (business-types.ts). Unset reads as hair. */
-  businessTypes?: BusinessType[];
+  /** The salon's own word for one of its team (staff-word.ts); null for its trade's. */
+  staffWord?: string | null;
 }
 
 /**
@@ -67,7 +66,7 @@ export async function getSalonConfig(
       calComApiKey: true,
       calComEventTypeId: true,
       diaryProvider: true,
-      organization: { select: { businessType: true, alsoOffers: true } },
+      staffWord: true,
     },
   });
 
@@ -92,7 +91,7 @@ export async function getSalonConfig(
       })),
     calComApiKey: settings?.calComApiKey ?? null,
     calComEventTypeId: settings?.calComEventTypeId ?? null,
-    businessTypes: businessTypesOf(settings?.organization.businessType, settings?.organization.alsoOffers),
+    staffWord: settings?.staffWord ?? null,
   };
 }
 

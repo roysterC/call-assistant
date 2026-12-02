@@ -115,6 +115,7 @@ export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null
     hiddenServices: parseHiddenServices(s.onlineHiddenServices),
     stylistChoice: s.onlineStylistChoice,
     maxDaysAhead: s.onlineMaxDaysAhead,
+    staffWord: cfg.staffWord,
   });
   // The website is the base plan: it keeps taking bookings even while the
   // salon's plan is paused (src/lib/plan.ts), so its clients can still book.

@@ -280,8 +280,8 @@
     "closed": "nghỉ",
     "loading": "đang tải…",
     "loadingDiary": "Đang tải lịch hẹn…",
-    "noStylists": "Chưa có thợ nào — hãy thêm nhân viên trong Cài đặt.",
-    "stylist": "Thợ",
+    "noStylists": "Chưa có {staffs} nào — hãy thêm nhân viên trong Cài đặt.",
+    "stylist": "{Staff}",
     "services": "Dịch vụ"
   },
   "grid": {
@@ -338,7 +338,7 @@
     "when": "Thời gian",
     "minutes": "({n} phút)",
     "service": "Dịch vụ",
-    "stylist": "Thợ",
+    "stylist": "{Staff}",
     "phone": "Điện thoại",
     "taken": "Đã thu",
     "listPrice": "giá niêm yết {price}",
@@ -397,10 +397,10 @@
     "returningOne": "Khách quen · {n} lần đến",
     "returningMany": "Khách quen · {n} lần đến",
     "change": "Đổi",
-    "locked": "Lịch hẹn này đã xong hoặc đã qua, nên thời gian và thợ được giữ nguyên. Vẫn có thể đổi dịch vụ, ghi chú và khách.",
+    "locked": "Lịch hẹn này đã xong hoặc đã qua, nên thời gian và {staff} được giữ nguyên. Vẫn có thể đổi dịch vụ, ghi chú và khách.",
     "date": "Ngày",
     "time": "Giờ",
-    "stylist": "Thợ",
+    "stylist": "{Staff}",
     "choose": "Chọn",
     "services": "Dịch vụ",
     "treatment": "Nhóm dịch vụ",
@@ -458,7 +458,7 @@
     "bookingNumber": "Số lịch hẹn",
     "client": "Khách",
     "when": "Thời gian",
-    "stylist": "Thợ",
+    "stylist": "{Staff}",
     "services": "Dịch vụ",
     "cost": "Chi phí",
     "done": "Xong",
@@ -589,7 +589,7 @@
     "titleNew": "Chặn giờ",
     "whatFor": "Chặn để làm gì?",
     "kickerEditWeekly": "Giờ đã chặn · hằng tuần",
-    "who": "Thợ",
+    "who": "{Staff}",
     "everyone": "Mọi người (tiệm nghỉ)",
     "everyoneShort": "Mọi người · tiệm nghỉ",
     "ownLabel": "Hoặc tự nhập: Đi nha sĩ, Kiểm kho…",
@@ -633,13 +633,6 @@
     "fri": "T6",
     "sat": "T7",
     "sun": "CN"
-  },
-  "family": {
-    "other": "Khác",
-    "manicure": "Làm móng tay",
-    "pedicure": "Làm móng chân",
-    "enhancement": "Đắp & dặm móng",
-    "nailart": "Vẽ móng & tháo móng"
   },
   "clients": {
     "title": "Khách hàng",
@@ -924,7 +917,7 @@
     "current": "Ngôn ngữ: {name}"
   },
   "type": {
-    "nails": "Tiệm nail"
+    "general": "Tiệm hoặc phòng khám"
   },
   "day": {
     "0": "Chủ nhật",
@@ -970,17 +963,15 @@
     "setPrice": "Đặt giá",
     "priceFrom": "Giá, từ",
     "colour": "Màu trên sổ hẹn",
-    "colourAuto": "Tự động: {group}",
     "off": "Tắt",
     "weeksN": "{n} tuần",
     "fewerWeeks": "Ít tuần hơn",
     "moreWeeks": "Nhiều tuần hơn",
     "rebookHelp": "Kikai nhắn khách sau khoảng thời gian này nếu họ chưa đặt lại.",
-    "done": "Xong"
+    "done": "Xong",
+    "colourPick": "Chọn màu"
   },
   "menu": {
-    "addTreatment": "Thêm nhóm dịch vụ",
-    "newTreatment": "Nhóm dịch vụ mới",
     "newService": "Dịch vụ mới",
     "edit": "Sửa",
     "editTreatment": "Sửa {name}",
@@ -996,18 +987,13 @@
     "addExtra": "Thêm dịch vụ phụ",
     "newExtra": "Dịch vụ phụ mới",
     "editExtra": "Sửa {name}",
-    "noExtras": "Chưa có dịch vụ phụ: vẽ móng, tháo móng, bất cứ gì làm kèm.",
     "photoQuote": "Báo giá qua ảnh",
-    "empty": "Chưa có nhóm dịch vụ nào. Thêm một nhóm, hoặc điền từ ảnh bảng giá.",
     "clash": "Trùng tên khi đặt: {names}. Đổi tên một cái để đặt được cả hai.",
     "help": "Thời gian quyết định giữ bao lâu trong lịch; kiểu hoàn thiện và dịch vụ phụ cộng thêm thời gian. Giá được báo là “từ”.",
-    "treatmentName": "Tên nhóm dịch vụ",
-    "kindsTitle": "Các dịch vụ, mỗi dịch vụ có thời gian và giá riêng",
     "colName": "Tên",
     "colLength": "Phút",
     "colPrice": "Giá từ",
     "colAdds": "Cộng thêm",
-    "addKind": "Thêm dịch vụ",
     "remove": "Xoá {name}",
     "finishesTitle": "Kiểu hoàn thiện: khách chọn một",
     "finishesHelp": "Kiểu đầu tiên đã gồm trong giá; các kiểu khác cộng thêm giá và phút.",
@@ -1019,14 +1005,21 @@
     "bookedAs": "Được đặt là",
     "rebookTitle": "Nhắn khi khách đến hạn quay lại",
     "sameKind": "Làm lại như cũ",
-    "deleteTreatment": "Xoá nhóm dịch vụ này",
     "note": "Gồm những gì",
-    "notePlaceholder": "Vân đá, tráng gương, charm",
     "adds": "Cộng thêm",
     "minutes": "phút",
     "photoSwitch": "Báo giá qua ảnh",
     "photoHelp": "Lễ tân xin ảnh mẫu và báo giá bắt đầu từ mức này.",
-    "deleteExtra": "Xoá dịch vụ phụ này"
+    "deleteExtra": "Xoá dịch vụ phụ này",
+    "addGroup": "Thêm nhóm",
+    "newGroup": "Nhóm mới",
+    "groupName": "Nhóm",
+    "emptyGroups": "Chưa có nhóm nào. Thêm một nhóm (Chăm sóc da, Tẩy lông, Massage…) rồi liệt kê dịch vụ trong đó, hoặc điền từ ảnh bảng giá.",
+    "deleteGroup": "Xóa nhóm này",
+    "kindsTitleGroup": "Dịch vụ, mỗi dịch vụ có thời gian và giá riêng",
+    "addKindGroup": "Thêm dịch vụ",
+    "noExtrasGeneral": "Chưa có dịch vụ phụ: bất cứ gì làm thêm cho một dịch vụ.",
+    "notePlaceholderGeneral": "Gồm những gì"
   },
   "pick": {
     "all": "Tất cả dịch vụ",
@@ -1035,7 +1028,7 @@
     "everything": "Không chọn gì nghĩa là làm tất cả.",
     "choose": "Chọn dịch vụ cho {name}",
     "title": "Dịch vụ {name} làm",
-    "thisStylist": "thợ này",
+    "thisStylist": "{staff} này",
     "search": "Tìm dịch vụ",
     "ticked": "Đã chọn {n}",
     "tickAll": "Chọn hết",
@@ -1048,17 +1041,12 @@
   "sty": {
     "empty": "Chưa có ai.",
     "name": "Tên",
-    "nameLabel": "Tên thợ",
+    "nameLabel": "Tên",
     "role": "Vai trò, ví dụ: {example}",
     "roleLabel": "Vai trò",
-    "roleExample": {
-      "hair": "chuyên nhuộm",
-      "nails": "vẽ móng",
-      "beauty": "nối mi",
-      "barber": "thợ chính"
-    },
+    "roleExample": "nối mi và chân mày",
     "remove": "Xoá {name}",
-    "stylist": "thợ",
+    "stylist": "{staff}",
     "upcomingOne": "{name} còn 1 lịch hẹn sắp tới.",
     "upcomingMany": "{name} còn {n} lịch hẹn sắp tới.",
     "cantCheck": "Không kiểm tra được lịch hẹn của {name}.",
@@ -1072,7 +1060,7 @@
     "anyDay": "Chưa chọn: làm mọi ngày tiệm mở cửa.",
     "services": "Dịch vụ người này làm",
     "struck": "Ngày bị gạch là ngày tiệm đóng cửa. Đổi trong Giờ mở cửa.",
-    "add": "Thêm thợ",
+    "add": "Thêm {staff}",
     "takesBookings": "Nhận lịch hẹn",
     "takesBookingsOn": "Kikai và đặt lịch online có thể đặt cho người này, và người này có cột trong lịch.",
     "takesBookingsOff": "Trong nhóm nhưng không nhận lịch: không có cột trong lịch, Kikai sẽ không đề xuất người này.",
@@ -1178,7 +1166,7 @@
     "phoneHint": "In trong tin nhắn đặt lịch. Khách không trả lời được tin nhắn đó, nên đây là cách họ liên lạc với tiệm.",
     "photoTitle": "Bạn có bảng giá không?",
     "photoIntro": "Chụp ảnh hoặc thêm tệp PDF, chúng tôi sẽ điền dịch vụ để bạn kiểm tra.",
-    "orTypical": "Hoặc bắt đầu từ danh sách thông thường rồi sửa cho phù hợp:",
+    "orOwn": "Hoặc tự thêm nhóm và dịch vụ:",
     "checkTimes": "Hãy kiểm tra thời lượng từng dịch vụ: nó quyết định một lịch hẹn chiếm bao nhiêu thời gian trong sổ hẹn. Thời gian đánh dấu \"thông thường\" là ước tính của chúng tôi.",
     "addMeQ": "Bạn có tự nhận khách không?",
     "addMe": "Thêm tôi ({name})",
@@ -1191,8 +1179,8 @@
     "closedAll": "Đóng cửa cả tuần",
     "servicesCount": "{n} dịch vụ",
     "servicesCount1": "1 dịch vụ",
-    "teamCount": "{n} thợ",
-    "teamCount1": "1 thợ",
+    "teamCount": "{n} {staffs}",
+    "teamCount1": "1 {staff}",
     "lines": "{n} dòng",
     "nothingYet": "Chưa có",
     "err": {
@@ -1200,7 +1188,7 @@
       "openDay": "Hãy mở cửa ít nhất một ngày.",
       "service": "Hãy thêm ít nhất một dịch vụ.",
       "duration": "Hãy nhập thời lượng cho mọi dịch vụ.",
-      "team": "Hãy thêm ít nhất một thợ.",
+      "team": "Hãy thêm ít nhất một {staff}.",
       "notReady": "Sổ hẹn chưa nhận lịch được. Hãy kiểm tra giờ mở cửa, dịch vụ và nhân viên.",
       "save": "Không lưu được. Hãy thử lại."
     },
@@ -1318,7 +1306,7 @@
     "nothingYet": "{when}, chưa có lịch hẹn nào",
     "tellAnother": "Kể chuyện khác",
     "joke": {
-      "favourite": "Đủ cho {count} lần {service}. Kikai không biết sơn móng, nhưng biết đặt lịch.",
+      "favourite": "Đủ cho {count} lần {service}. Kikai không tự làm được dịch vụ nào, nhưng đặt lịch được hết.",
       "afterHours": "{value} trong số đó đến sau giờ đóng cửa, lúc bạn đang nghỉ ngơi.",
       "noBreaks": "{n} lịch hẹn. Không nghỉ giải lao, không nghỉ ốm, không xin “về sớm chiều thứ Sáu”.",
       "coffees": "Đủ mua {n} ly cà phê sữa. Đừng uống hết một lúc nhé.",
@@ -1398,8 +1386,8 @@
     }
   },
   "price": {
-    "exampleTreatment": "Móng bột",
-    "exampleExtra": "Vẽ móng, mức 1"
+    "exampleGroup": "Chăm sóc da",
+    "exampleExtraGeneral": "Thêm 15 phút"
   },
   "channel": {
     "website": "Chat trên trang web",
@@ -1577,7 +1565,7 @@
     "client": "Khách",
     "walkIn": "Khách vãng lai",
     "date": "Ngày",
-    "stylist": "Thợ",
+    "stylist": "{Staff}",
     "status": "Trạng thái",
     "amount": "Số tiền",
     "previous": "Kỳ trước",
@@ -1592,9 +1580,9 @@
     "perFinished": "mỗi lịch hẹn đã xong",
     "noShows": "Không đến",
     "neitherTotal": "không tính vào tổng nào",
-    "byStylist": "Theo thợ",
+    "byStylist": "Theo {staff}",
     "byService": "Theo dịch vụ",
-    "stylists": "{n} thợ",
+    "stylists": "{n, plural, one {# {staff}} other {# {staffs}}}",
     "services": "{n} dịch vụ",
     "top": " · cao nhất: {name} {amount}",
     "noun": "lịch hẹn",
@@ -1618,7 +1606,7 @@
     "offline": "Không kết nối được máy chủ. Thay đổi chưa được lưu.",
     "step": {
       "services": "Thêm dịch vụ",
-      "team": "Thêm thợ",
+      "team": "Thêm {staffs}",
       "hours": "Đặt giờ mở cửa"
     },
     "setup": {
@@ -1632,7 +1620,9 @@
       "description": "Tên tiệm như khách thấy: qua điện thoại, trong chat và trong mọi tin nhắn.",
       "name": "Tên tiệm",
       "phone": "Số liên hệ",
-      "phoneHint": "In trong tin nhắn xác nhận và nhắc lịch, khách không trả lời được các tin này."
+      "phoneHint": "In trong tin nhắn xác nhận và nhắc lịch, khách không trả lời được các tin này.",
+      "staffWord": "Cách gọi nhân viên",
+      "staffWordHint": "Từ khách nghe từ lễ tân và đọc trên trang web, bằng tiếng Anh: therapist, stylist, technician. Để trống để dùng từ thông thường."
     },
     "hours": {
       "title": "Giờ mở cửa",
@@ -1643,11 +1633,11 @@
       "description": "Mỗi dịch vụ có giá và thời gian, các kiểu hoàn thiện, và các phần thêm. Giá được báo là “từ”."
     },
     "team": {
-      "title": "Thợ của tiệm",
+      "title": "Danh sách {staffs}",
       "descriptionGoogle": "Mỗi người cần một lịch Google được chia sẻ với tài khoản dịch vụ trước khi có thể đặt lịch.",
       "description": "Ai có thể được đặt lịch, vào ngày nào, và làm dịch vụ gì.",
       "empty": "Chưa thêm ai",
-      "emptyHint": "Thêm thợ để lễ tân có người để đặt lịch."
+      "emptyHint": "Thêm {staffs} để lễ tân có người để đặt lịch."
     },
     "yourSalon": "tiệm của bạn",
     "channels": {
@@ -1675,7 +1665,7 @@
       "title": "Tin mời đặt lại",
       "description": "Tin nhắn gửi khách khi đến hẹn quay lại, đề xuất một giờ trống.",
       "label": "Nhắn tin cho khách khi đến hẹn quay lại",
-      "how": "Gửi vào buổi sáng, vài ngày trước, cho khách chưa đặt lịch. Tin đề xuất một giờ trống với cùng thợ nếu có, và một đường dẫn mở cuộc trò chuyện {chat} với lịch hẹn đã viết sẵn. Mỗi tin có đường dẫn để ngừng nhận.",
+      "how": "Gửi vào buổi sáng, vài ngày trước, cho khách chưa đặt lịch. Tin đề xuất một giờ trống với cùng {staff} nếu có, và một đường dẫn mở cuộc trò chuyện {chat} với lịch hẹn đã viết sẵn. Mỗi tin có đường dẫn để ngừng nhận.",
       "eitherChat": "WhatsApp hoặc Instagram",
       "notSending": "Chưa gửi: {reasons}.",
       "needChat": "cần số WhatsApp hoặc tên Instagram, do Kikai thiết lập",
@@ -1754,7 +1744,7 @@
     "page": "Trang của bạn",
     "pageFrom": "Dịch vụ, giá, nhân viên, giờ mở cửa và số điện thoại lấy từ phần còn lại của Cài đặt, nên trang luôn khớp với sổ hẹn.",
     "headline": "Tiêu đề",
-    "headlineExample": "Bộ móng bạn sẽ thích, vào giờ hợp với bạn.",
+    "headlineExample": "Dịch vụ bạn sẽ thích, vào giờ hợp với bạn.",
     "about": "Giới thiệu tiệm",
     "aboutExample": "Một vài câu về tiệm của bạn.",
     "address": "Địa chỉ",
@@ -1769,10 +1759,10 @@
     "weeksAhead": "{n} tuần tới",
     "monthsAhead": "{n} tháng tới",
     "daysAhead": "{n} ngày tới",
-    "chooseStylist": "Cho khách chọn thợ",
+    "chooseStylist": "Cho khách chọn {staff}",
     "chooseStylistHint": "Nếu không, khách được đặt với người đang rảnh, như qua điện thoại.",
     "services": "Dịch vụ khách đặt online được",
-    "servicesHint": "Bỏ chọn những gì cần trao đổi trước, như tư vấn hay vẽ móng theo yêu cầu. Dịch vụ mới đặt online được cho đến khi bạn bỏ chọn."
+    "servicesHint": "Bỏ chọn những gì cần trao đổi trước, như tư vấn hay thiết kế theo yêu cầu. Dịch vụ mới đặt online được cho đến khi bạn bỏ chọn."
   },
   "plan": {
     "cardAdded": "Đã thêm thẻ. Cảm ơn bạn!",
@@ -1872,6 +1862,7 @@
     "cancelPlan": "Huỷ gói của tôi",
     "cancelTitle": "Huỷ gói của bạn?",
     "cancelBody": "Gói của bạn vẫn dùng được đến hết tháng đã trả tiền, và bạn sẽ không bị trừ tiền nữa. Sau đó gói sẽ tạm dừng: lịch hẹn vẫn an toàn và trang web vẫn nhận đặt lịch, nhưng bạn không thể đặt lịch mới từ sổ hẹn, thay đổi nhóm hay cài đặt, hoặc dùng công cụ AI. Bạn có thể thêm thẻ lại bất cứ lúc nào.",
+    "cancelBodyTrial": "Bản dùng thử miễn phí vẫn dùng được đến khi hết hạn, và bạn sẽ không bị trừ tiền. Sau đó gói sẽ tạm dừng: lịch hẹn vẫn an toàn và trang web vẫn nhận đặt lịch, nhưng bạn không thể đặt lịch mới từ sổ hẹn, thay đổi nhóm hay cài đặt, hoặc dùng công cụ AI. Bạn có thể thêm thẻ lại bất cứ lúc nào.",
     "cancelConfirm": "Huỷ vào cuối tháng",
     "cancelFailed": "Không đổi được gói. Hãy thử lại sau một phút.",
     "cancelled": "Đã huỷ. Gói của bạn vẫn dùng được đến {date}.",

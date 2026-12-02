@@ -1,8 +1,12 @@
 /**
- * A nail salon's price list as the salon thinks of it: treatments (Acrylic,
- * BIAB, Pedicure…), each with its kinds (full set, infill), the finishes they
- * come in (gel colour, French tip) and the extras that can go on them (nail
- * art, a removal). Stored as `OrganizationSettings.menu`.
+ * A salon's price list as the salon thinks of it: its groups (Facials,
+ * Waxing, Acrylic…), each with the treatments in it and their lengths and
+ * prices, the finishes they come in (gel colour, French tip) and the extras
+ * that can go on them (a removal, hot stones). Each group has a colour of the
+ * salon's choosing, which its treatments wear in the diary
+ * (service-colours.ts). Stored as `OrganizationSettings.menu`. (In the code a
+ * group is a "treatment" and its treatments are its "kinds", the names they
+ * had when the price list was nails only.)
  *
  * Everything that books reads the flat list instead (`services`, parsed by
  * parseServices): the phone, the chats, online booking, the diary, rebooking
@@ -14,11 +18,11 @@
  *
  * A salon with no menu saved (one set up before menus, or whose list was
  * last written as a flat list) is shown one made from its services
- * (menuFromServices): each service a kind of its own, grouped by its diary
- * colour, with the same names, so saving it changes nothing that books.
+ * (menuFromServices): each service a kind of its own, under the heading it was
+ * made from, with the same names, so saving it changes nothing that books.
  */
 
-import { classifyService, familyChoices } from "@/lib/service-colours";
+import { nextGroupColour, parseColour } from "@/lib/colour";
 import { parseServices, REBOOK_WEEKS_MAX, REBOOK_WEEKS_MIN, type SalonService } from "@/lib/salon-config";
 
 /** One kind of a treatment, with its own length and price: "Full set", "Infill". */
@@ -47,8 +51,8 @@ export interface MenuTreatment {
   id: string;
   /** A heading: "Acrylic". The kinds carry the names that are booked. */
   name: string;
-  /** Its diary colour (service-colours.ts); unset means worked out from the names. */
-  group?: string;
+  /** Its diary colour, "#rrggbb", chosen by the salon (service-colours.ts); unset is grey. */
+  colour?: string;
   kinds: MenuKind[];
   finishes: MenuFinish[];
   /** Ids of the extras that can go on it. */
@@ -161,12 +165,13 @@ export function parseMenu(raw: unknown): SalonMenu | null {
       });
     }
 
-    const group = typeof x.group === "string" && /^[a-z]{2,20}$/.test(x.group) ? x.group : undefined;
+    // Stored as `group` (a name) before colours were picked freely.
+    const colour = parseColour(x.colour ?? x.group);
     const on = Array.isArray(x.extras) ? x.extras.map(String) : [];
     treatments.push({
       id,
       name,
-      ...(group ? { group } : {}),
+      ...(colour ? { colour } : {}),
       kinds,
       finishes,
       extras: extras.filter((e) => on.includes(e.id)).map((e) => e.id),
@@ -226,7 +231,7 @@ export function flattenMenuWithPlaces(menu: SalonMenu): { services: SalonService
             priceMinor: k.priceMinor === null ? null : k.priceMinor + (f?.priceMinor ?? 0),
             ...(k.rebookWeeks ? { rebookWeeks: k.rebookWeeks } : {}),
             ...(k.rebookWeeks && rebookKind ? { rebookAs: bookedName(rebookKind, f) } : {}),
-            ...(t.group ? { group: t.group } : {}),
+            ...(t.colour ? { colour: t.colour } : {}),
             treatment: t.name,
           },
           { type: "treatment", treatmentId: t.id, kind: ki, finish: f ? fi : -1 }
@@ -257,23 +262,15 @@ export function flattenMenu(menu: SalonMenu): SalonService[] {
   return flattenMenuWithPlaces(menu).services;
 }
 
-/** The diary colours' names, as treatment headings for a menu made from a flat list. */
-const FAMILY_HEADING: Record<string, string> = {
-  manicure: "Manicures",
-  pedicure: "Pedicures",
-  enhancement: "Sets & infills",
-  nailart: "Nail art & removals",
-  other: "Other",
-};
-
 /**
  * A menu made from a flat list (see the header): every service a kind of its
- * own under its diary colour, no finishes, so flattening it gives back the
- * same names, lengths and prices. Services marked as extras stay extras.
+ * own under the heading it was made from (or "Treatments"), no finishes, so
+ * flattening it gives back the same names, lengths and prices. Services
+ * marked as extras stay extras.
  */
 export function menuFromServices(services: SalonService[]): SalonMenu {
   const extras: MenuExtra[] = [];
-  const byFamily = new Map<string, MenuKind[]>();
+  const groups = new Map<string, { kinds: MenuKind[]; colour?: string }>();
   for (const s of services) {
     if (s.extra) {
       extras.push({
@@ -285,9 +282,9 @@ export function menuFromServices(services: SalonService[]): SalonMenu {
       });
       continue;
     }
-    const family = classifyService(s.name, s.requiresPatchTest, undefined, s.group);
-    const list = byFamily.get(family) ?? [];
-    list.push({
+    const heading = s.treatment?.trim() || "Treatments";
+    const g = groups.get(heading) ?? { kinds: [], ...(s.colour ? { colour: s.colour } : {}) };
+    g.kinds.push({
       name: s.name,
       durationMinutes: s.durationMinutes,
       priceMinor: s.priceMinor,
@@ -295,17 +292,22 @@ export function menuFromServices(services: SalonService[]): SalonMenu {
       ...(s.rebookWeeks && s.rebookAs ? { rebookAs: s.rebookAs } : {}),
       ...(s.requiresPatchTest ? { requiresPatchTest: true } : {}),
     });
-    byFamily.set(family, list);
+    groups.set(heading, g);
   }
 
-  const treatments: MenuTreatment[] = familyChoices()
-    .filter((f) => byFamily.has(f))
-    .map((f) => {
-      const kinds = byFamily.get(f)!;
-      // A rebook into another colour's service cannot be said within one treatment.
-      for (const k of kinds) if (k.rebookAs && !kinds.some((o) => o.name === k.rebookAs)) delete k.rebookAs;
-      return { id: f, name: FAMILY_HEADING[f] ?? f, ...(f === "other" ? {} : { group: f }), kinds, finishes: [], extras: [] };
+  const treatments: MenuTreatment[] = [];
+  for (const [name, g] of groups) {
+    // A rebook into another group's service cannot be said within one group.
+    for (const k of g.kinds) if (k.rebookAs && !g.kinds.some((o) => o.name === k.rebookAs)) delete k.rebookAs;
+    treatments.push({
+      id: uniqueId(name, treatments.map((t) => t.id)),
+      name,
+      colour: g.colour ?? nextGroupColour(treatments.map((t) => t.colour)),
+      kinds: g.kinds,
+      finishes: [],
+      extras: [],
     });
+  }
   return { treatments, extras };
 }
 
@@ -345,97 +347,11 @@ export function clashingNames(menu: SalonMenu): string[] {
 }
 
 /**
- * The demo salon's own menu (Nov 2026). Unpriced but for nail art, whose
- * tiers the menu priced; lengths are typical ones the salon changes.
- */
-export const STARTER_MENU: SalonMenu = {
-  treatments: [
-    {
-      id: "acrylic",
-      name: "Acrylic",
-      group: "enhancement",
-      kinds: [
-        { name: "Acrylic full set", durationMinutes: 75, priceMinor: null, rebookWeeks: 3, rebookAs: "Acrylic infill" },
-        { name: "Acrylic infill", durationMinutes: 60, priceMinor: null, rebookWeeks: 3 },
-        { name: "Acrylic take off & redo", durationMinutes: 90, priceMinor: null, rebookWeeks: 3, rebookAs: "Acrylic infill" },
-      ],
-      finishes: [
-        { name: "Gel colour", priceMinor: 0, minutes: 0 },
-        { name: "French tip", priceMinor: 0, minutes: 10 },
-      ],
-      extras: ["art-1", "art-2", "art-3"],
-    },
-    {
-      id: "biab",
-      name: "BIAB",
-      group: "enhancement",
-      kinds: [
-        { name: "BIAB full set", durationMinutes: 60, priceMinor: null, rebookWeeks: 3, rebookAs: "BIAB infill" },
-        { name: "BIAB infill", durationMinutes: 60, priceMinor: null, rebookWeeks: 3 },
-      ],
-      finishes: [
-        { name: "Colour", priceMinor: 0, minutes: 0 },
-        { name: "French tip", priceMinor: 0, minutes: 10 },
-      ],
-      extras: ["art-1", "art-2", "art-3", "gel-removal"],
-    },
-    {
-      id: "gel",
-      name: "Gel nails",
-      group: "manicure",
-      kinds: [{ name: "Manicure", durationMinutes: 45, priceMinor: null, rebookWeeks: 3 }],
-      finishes: [
-        { name: "No colour", priceMinor: 0, minutes: 0 },
-        { name: "Normal colour", priceMinor: 0, minutes: 5 },
-        { name: "Gel", priceMinor: 0, minutes: 10 },
-      ],
-      extras: ["art-1", "art-2", "art-3", "gel-removal"],
-    },
-    {
-      id: "pedicure",
-      name: "Pedicure",
-      group: "pedicure",
-      kinds: [{ name: "Pedicure", durationMinutes: 50, priceMinor: null, rebookWeeks: 4 }],
-      finishes: [
-        { name: "No colour", priceMinor: 0, minutes: 0 },
-        { name: "Normal colour", priceMinor: 0, minutes: 5 },
-        { name: "Gel colour", priceMinor: 0, minutes: 10 },
-        { name: "French tip", priceMinor: 0, minutes: 15 },
-      ],
-      extras: ["gel-removal", "toenail-extension", "toenail-designs"],
-    },
-    {
-      id: "toenails",
-      name: "Toenails",
-      group: "pedicure",
-      kinds: [{ name: "Toenail colour change", durationMinutes: 20, priceMinor: null }],
-      finishes: [],
-      extras: ["toenail-designs"],
-    },
-    {
-      id: "removals",
-      name: "Removals",
-      group: "nailart",
-      kinds: [{ name: "Acrylic take off", durationMinutes: 30, priceMinor: null }],
-      finishes: [],
-      extras: [],
-    },
-  ],
-  extras: [
-    { id: "art-1", name: "Nail art, tier 1", note: "Simple designs on one or two accent nails", durationMinutes: 10, priceMinor: 500 },
-    { id: "art-2", name: "Nail art, tier 2", note: "Marble, glitter inlay, chrome lines and swirls, charms", durationMinutes: 20, priceMinor: 1500, photo: true },
-    { id: "art-3", name: "Nail art, tier 3", note: "Hand-painted on several or all nails, 3D art, rhinestones", durationMinutes: 40, priceMinor: 2500, photo: true },
-    { id: "gel-removal", name: "Gel removal", note: "Soaked off before the treatment", durationMinutes: 15, priceMinor: null },
-    { id: "toenail-extension", name: "Toenail extension", note: "Per toe", durationMinutes: 10, priceMinor: null },
-    { id: "toenail-designs", name: "Toenail designs", durationMinutes: 15, priceMinor: null, photo: true },
-  ],
-};
-
-/**
  * Services read from a photo of a price list (price-import.ts), added to the
  * menu: a name the menu already books as a plain service takes the new
  * length and price; anything else becomes a service of its own under the
- * treatment for its diary colour, made if there is none.
+ * heading it was under on the price list (Facials), a group made for it with
+ * the next colour if there is none.
  */
 export function addServicesToMenu(menu: SalonMenu, services: SalonService[]): SalonMenu {
   const next = structuredClone(menu);
@@ -449,21 +365,21 @@ export function addServicesToMenu(menu: SalonMenu, services: SalonService[]): Sa
       continue;
     }
     if (place) continue;
-    const family = classifyService(s.name, s.requiresPatchTest, undefined, s.group);
-    let t = next.treatments.find((x) => (x.group ?? "other") === family && x.finishes.length === 0);
-    if (!t) {
-      t = {
-        id: uniqueId(FAMILY_HEADING[family] ?? family, next.treatments.map((x) => x.id)),
-        name: FAMILY_HEADING[family] ?? family,
-        ...(family === "other" ? {} : { group: family }),
+    const heading = s.treatment?.trim() || "Other";
+    let g = next.treatments.find((x) => x.name.trim().toLowerCase() === heading.toLowerCase() && x.finishes.length === 0);
+    if (!g) {
+      g = {
+        id: uniqueId(slug(heading) || "group", next.treatments.map((x) => x.id)),
+        name: heading,
+        colour: nextGroupColour(next.treatments.map((x) => x.colour)),
         kinds: [],
         finishes: [],
         extras: [],
       };
-      next.treatments.push(t);
+      next.treatments.push(g);
     }
-    t.kinds.push({ name: s.name, durationMinutes: s.durationMinutes, priceMinor: s.priceMinor });
-    places.set(s.name.toLowerCase(), { type: "treatment", treatmentId: t.id, kind: t.kinds.length - 1, finish: -1 });
+    g.kinds.push({ name: s.name, durationMinutes: s.durationMinutes, priceMinor: s.priceMinor });
+    places.set(s.name.toLowerCase(), { type: "treatment", treatmentId: g.id, kind: g.kinds.length - 1, finish: -1 });
   }
   return next;
 }

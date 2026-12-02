@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   accentFor,
-  artFor,
   clockText,
   designMessageLink,
   lowestPrice,
   menuGroups,
-  nailGoals,
   openDaysText,
   openStatus,
   treatmentTiles,
@@ -81,27 +79,20 @@ describe("treatmentTiles", () => {
       svc("Gel polish, hands", "Gel polish"),
       svc("Pedicure", "Pedicure"),
     ]);
-    expect(tiles.map((t) => [t.name, t.art, t.count])).toEqual([
-      ["BIAB", "biab", 2],
-      ["Gel polish", "gel", 1],
-      ["Pedicure", "pedicure", 1],
+    expect(tiles.map((t) => [t.name, t.count])).toEqual([
+      ["BIAB", 2],
+      ["Gel polish", 1],
+      ["Pedicure", 1],
     ]);
     expect(tiles[0].query).toEqual({ treatment: "BIAB" });
     // One service: straight to its times.
     expect(tiles[1].query).toEqual({ service: "Gel polish, hands" });
   });
   it("gives a flat price list a tile per service", () => {
-    expect(treatmentTiles([svc("Acrylic full set"), svc("Nail art")]).map((t) => [t.name, t.art, t.query])).toEqual([
-      ["Acrylic full set", "acrylic", { service: "Acrylic full set" }],
-      ["Nail art", "art", { service: "Nail art" }],
+    expect(treatmentTiles([svc("Full leg wax"), svc("Facial")]).map((t) => [t.name, t.query])).toEqual([
+      ["Full leg wax", { service: "Full leg wax" }],
+      ["Facial", { service: "Facial" }],
     ]);
-  });
-  it("draws what the name says", () => {
-    expect(artFor("Builder gel")).toBe("biab");
-    expect(artFor("Gel-X extensions")).toBe("acrylic");
-    expect(artFor("Luxury manicure")).toBe("gel");
-    expect(artFor("Toes")).toBe("pedicure");
-    expect(artFor("Waxing")).toBe("other");
   });
 });
 
@@ -133,30 +124,6 @@ describe("accentFor", () => {
   });
   it("falls back to orange for anything that isn't a colour", () => {
     expect(accentFor("pink")).toBe("#ff8748");
-  });
-});
-
-describe("nailGoals", () => {
-  it("offers one goal per kind of treatment, in the salon's words and prices", () => {
-    const goals = nailGoals([
-      { ...svc("BIAB overlay", "Builder gel", 3500), durationMinutes: 75 },
-      { ...svc("BIAB infill", "Builder gel", 3000), durationMinutes: 60 },
-      svc("Gel manicure", "Gel", 2800),
-      svc("Gel pedicure", "Pedicures", 3200),
-    ]);
-    expect(goals.map((g) => g.art)).toEqual(["biab", "gel", "pedicure"]);
-    expect(goals[0]).toMatchObject({ name: "Builder gel", fromMinor: 3000, minutes: 60, query: { treatment: "Builder gel" } });
-    expect(goals[1]).toMatchObject({ name: "Gel", query: { service: "Gel manicure" } });
-  });
-  it("works from service names when there are no treatments", () => {
-    const goals = nailGoals([svc("Acrylic full set", undefined, 4000), svc("Nail art (per nail)")]);
-    expect(goals.map((g) => [g.art, g.name, g.fromMinor])).toEqual([
-      ["acrylic", "Acrylic full set", 4000],
-      ["art", "Nail art (per nail)", null],
-    ]);
-  });
-  it("is empty when there would be only one choice", () => {
-    expect(nailGoals([svc("Gel manicure", "Gel"), svc("Gel removal", "Gel")])).toEqual([]);
   });
 });
 

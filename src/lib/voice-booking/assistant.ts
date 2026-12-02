@@ -16,7 +16,7 @@ import { spokenDay, spokenTime } from "@/lib/receptionist/action-helpers";
 import { zonedDateString } from "@/lib/business-hours";
 import { ReceptionistEngine, type StreamingClient } from "@/lib/receptionist/engine";
 import { upcomingDays } from "@/lib/receptionist/prompt";
-import { inTradeWords, PROFILES, tradeFor, type Trade } from "@/lib/business-types";
+import { inTradeWords, tradeFor, type Trade } from "@/lib/trade";
 import { receptionistApiKey, receptionistModel, receptionistRequestOptions } from "@/lib/receptionist/session";
 import {
   findClients,
@@ -216,12 +216,11 @@ const TOOLS: Anthropic.Tool[] = [
   },
 ];
 
-export function instructions(business: string, speaker: string, trade: Trade = tradeFor(["nails"])): string {
-  const kinds = trade.types.map((t) => PROFILES[t].kind).join(" and ");
+export function instructions(business: string, speaker: string, trade: Trade = tradeFor()): string {
   return (
     inTradeWords(baseInstructions(business, speaker), trade) +
-    `\n\nThe business is a ${kinds}. Use this trade's own services and words. ` +
-    (trade.staff === "stylist" ? "" : `The team are ${trade.staff}s; the tools' "stylist" means the same person.`)
+    `\n\nUse the salon's own services and words. ` +
+    (trade.staff === "stylist" ? "" : `The team are ${trade.staffPlural}; the tools' "stylist" means the same person.`)
   ).trimEnd();
 }
 
@@ -249,7 +248,7 @@ Every second counts:
   cannot tell, and then in one line with the choices: "Sarah Jones, ending
   123, or Sarah Johnson?"
 - A long answer (a full day, a client's history): the count and what matters
-  most, then stop. "Six in, first at nine, Sarah's BIAB infill at eleven."
+  most, then stop. "Six in, first at nine, Sarah's facial at eleven."
   They will ask for more.
 - Not found or not possible: say so in a few words and give the next best
   thing. "No Tom on the books. Book him as new?"
@@ -364,7 +363,7 @@ export async function startVoiceBooking(
       {
         type: "text",
         text: [
-          instructions(settings?.businessName || "the salon", opts.speaker, tradeFor(cfg.businessTypes)),
+          instructions(settings?.businessName || "the salon", opts.speaker, tradeFor(cfg.staffWord)),
           `# The salon\n\nTeam: ${cfg.stylists.map((s) => s.name).join(", ")}.\nServices: ${cfg.services
             .map((s) => `${s.name} (${s.durationMinutes} min${s.requiresPatchTest ? ", skin test for new clients" : ""})`)
             .join("; ")}.`,

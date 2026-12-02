@@ -117,7 +117,7 @@ const CHECK_AVAILABILITY: ToolDefinition = {
           type: "string",
           description:
             "Everything the caller wants done, e.g. 'BIAB infill, colour', " +
-            "'Manicure, gel'. Required — it determines how long is needed. If " +
+            "'Manicure, gel' or 'Full body massage'. Required — it determines how long is needed. If " +
             "they asked for more than one thing, name them all in one " +
             "string: 'Manicure, gel and Pedicure, gel colour'. Checking for only one of them " +
             "offers a time too short for the work.",
@@ -224,7 +224,8 @@ const BOOKING_DETAILS: ToolDefinition = {
           type: "string",
           description:
             "Everything being booked. If the caller asked for more than one " +
-            "thing, name them all in one string — 'Acrylic infill, French tip and Nail art, tier 2' — " +
+            "thing, name them all in one string — 'Acrylic infill, French tip and Nail art, tier 2', or " +
+            "'Full body massage and Eyebrow tint' — " +
             "exactly as you checked availability for. Booking one of two " +
             "services puts half the appointment in the diary.",
         },
@@ -385,11 +386,11 @@ export const REQUEST_QUOTE: ToolDefinition = {
     name: "request_quote",
     description:
       "Send the pictures of designs they sent in this chat to the salon's team for a price. " +
-      "Use it when they ask what a design, nail art or anything shown in a picture would cost: " +
-      "a design is priced by a technician, never by you, and this replaces a call back for it. " +
+      "Use it when they ask what a design, nail art, a hairstyle or anything shown in a picture would cost: " +
+      "a design is priced by the team, never by you, and this replaces a call back for it. " +
       "Every picture they sent in this chat in the last day goes with it, one design each; if they " +
       "sent some for another reason, ask which ones first. Before calling, ask only what changes the " +
-      "price and is not clear yet: the base service (gel, BIAB, acrylic), length and shape. Then tell " +
+      "price and is not clear yet: which of the salon's services it would go on, and, for nails, the length and shape. Then tell " +
       "them the team will reply here with a price shortly.",
     parameters: {
       type: "object",

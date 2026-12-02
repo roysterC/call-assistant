@@ -38,7 +38,9 @@ const english = flat(en);
 
 // Words that are the same in both, or names that stay English on purpose.
 // Brand names stay as they are.
-const SAME_IN_BOTH = new Set(["Email", "OK", "Menu", "AI CRM", "Instagram", "Messenger", "WhatsApp", "Kikai: "]);
+// The salon's own word for its team stands alone in a few labels: filled in
+// per language when the phrases load (src/lib/staff-word.ts).
+const SAME_IN_BOTH = new Set(["Email", "OK", "Menu", "AI CRM", "Instagram", "Messenger", "WhatsApp", "Kikai: ", "{Staff}", "{staff}", "1 {staff}", "{n} {staffs}", "{n, plural, one {# {staff}} other {# {staffs}}}"]);
 
 describe("the CRM's languages", () => {
   it("has a file for every language, and nothing in one that English lacks", () => {

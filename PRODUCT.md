@@ -8,13 +8,13 @@ web
 
 ## Users
 
-Owners and staff of nail salons in the UK. The product is for nail salons specifically; the code can describe hair and beauty businesses (`src/lib/business-types.ts`), but that support is incidental, not a target market.
+Owners and staff of salons and clinics in the UK: beauty, spa, hair, nails, brows and lashes, barbers. One product for all of them, with no trade-specific code: each salon brings its own treatments, groups, colours and word for its team (`src/lib/trade.ts`, December 2026).
 
 A second audience is each salon's own clients, who meet the product only through the salon: its public page and booking flow (`/s/<slug>`, `book.getkikai.com`, `<slug>.getkikai.com`, the embed in a salon's existing site), its phone line and its WhatsApp, Instagram and Facebook messages.
 
 ## Product Purpose
 
-Kikai is the salon's whole front desk in one place, so a small nail salon can take and manage bookings without a receptionist and without a marketplace taking commission. Success is a salon whose calls, messages and online bookings all land in one diary, with nothing missed and no double bookings.
+Kikai is the salon's whole front desk in one place, so a small salon can take and manage bookings without a receptionist and without a marketplace taking commission. Success is a salon whose calls, messages and online bookings all land in one diary, with nothing missed and no double bookings.
 
 ## Positioning
 
@@ -32,7 +32,7 @@ An all-in-one front desk owned by the salon, not a marketplace. Calls, chats, th
 ## Capabilities and Constraints
 
 - **Stack:** Next.js 16, React 19, Prisma 7 on PostgreSQL, Tailwind 4 with shadcn/ui; production on netcup behind Caddy at app.getkikai.com (see README.md).
-- **Languages:** English and Vietnamese are both required. Many nail salons are Vietnamese-run, so staff-facing work must hold up in Vietnamese: longer strings, diacritics in every typeface. Copy stays plain and short in both languages.
+- **Languages:** English and Vietnamese are both required. Many salons, nail salons especially, are Vietnamese-run, so staff-facing work must hold up in Vietnamese: longer strings, diacritics in every typeface. Copy stays plain and short in both languages.
 - **Client-facing language:** UK English.
 - **Undecided:** which devices staff mostly use (phone between clients versus a desk or tablet) has not been confirmed; check before designing around one.
 
@@ -43,7 +43,7 @@ An all-in-one front desk owned by the salon, not a marketplace. Calls, chats, th
 
 ## Evidence on Hand
 
-- Licensed stock nail photos (Unsplash licence), shared by every salon page: `src/components/online-booking/photos/`, listed in `photos.ts`. They are not any salon's work.
+- No photos: salon pages show none, as there are none of any salon's own work.
 - Each salon's own settings are the only source of its content.
 - There are no testimonials, case studies, customer logos, press or usage figures in the repository. Future work must not invent them.
 

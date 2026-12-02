@@ -344,7 +344,7 @@ function Breakdown({
   items,
 }: {
   title: string;
-  /** "4 nail technicians": how many are in it. */
+  /** "4 therapists": how many are in it. */
   count: string;
   items: Array<{ name: string; minor: number; count: number }>;
 }) {

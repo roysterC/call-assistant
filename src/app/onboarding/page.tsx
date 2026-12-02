@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { useMe } from "@/components/providers/me-provider";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -28,7 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { BrandMark } from "@/components/dashboard/sidebar";
 import { OpeningHoursEditor } from "@/components/settings/opening-hours-editor";
 import { PriceListEditor } from "@/components/settings/price-list-editor";
-import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/nail-menu";
+import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { ServicesImport } from "@/components/settings/services-import";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { LanguageFlags } from "@/components/i18n/language-flags";
@@ -49,7 +50,7 @@ interface Draft {
   contactPhone: string;
   businessHours: DayHours[];
   services: SalonService[];
-  /** The price list as treatments (nail-menu.ts); `services` is made from it. */
+  /** The price list as treatments (price-menu.ts); `services` is made from it. */
   menu: SalonMenu;
   teamMembers: Stylist[];
   salonFaq: string;
@@ -61,6 +62,7 @@ const STARTER_WEEK: DayHours[] = [0, 1, 2, 3, 4, 5, 6].map((day) =>
 );
 
 export default function OnboardingPage() {
+  const me = useMe();
   const router = useRouter();
   const { t } = useT();
   const { clock } = useLanguage();
@@ -336,7 +338,7 @@ export default function OnboardingPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <p className="text-sm font-medium">{t("onb.orTypical")}</p>
+                <p className="text-sm font-medium">{t("onb.orOwn")}</p>
                 <p className="text-xs text-muted-foreground">{t("onb.checkTimes")}</p>
               </div>
               <PriceListEditor value={d.menu} onChange={(menu) => set({ menu, services: flattenMenu(menu) })} />
@@ -398,7 +400,7 @@ export default function OnboardingPage() {
                   [
                     "salon",
                     d.businessName,
-                    t("type.nails"),
+                    t("type.general"),
                   ],
                   [
                     "hours",

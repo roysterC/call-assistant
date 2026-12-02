@@ -16,7 +16,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { SalonConfig } from "@/lib/booking";
 import { composeVoicePrompt } from "@/lib/receptionist/instructions";
 import { hoursForWeekday, zonedParts } from "@/lib/business-hours";
-import { inTradeWords, tradeFor } from "@/lib/business-types";
+import { inTradeWords, tradeFor } from "@/lib/trade";
 
 export const SPOKEN_STYLE = `# You are on the phone
 
@@ -104,7 +104,7 @@ export function buildSystem(
   // Our own line: bookings are read back before they are made, and no email.
   const composed = composeVoicePrompt(cfg, body, faq);
   const stable = [
-    inTradeWords(SPOKEN_STYLE.replace("{{business}}", businessName || "the salon"), tradeFor(cfg.businessTypes)),
+    inTradeWords(SPOKEN_STYLE.replace("{{business}}", businessName || "the salon"), tradeFor(cfg.staffWord)),
     composed.prompt,
     ...(designs ? [designs] : []),
   ].join("\n\n---\n\n");
@@ -189,13 +189,13 @@ rest has to be asked again.
 
 How it reads:
 
-- They: *"Can I book a BIAB?"* You: *"Is that a full set or an infill?"*
-- They: *"Infill."* You: *"Which day suits you?"*
+- They: *"Can I book a massage?"* You: *"Is that the full body massage or the back, neck and shoulders?"*
+- They: *"Full body."* You: *"Which day suits you?"*
 - They: *"Thursday."* You: *"Thursday 12 November at 11am or 2:30pm?"*
 - They: *"2:30."* You: *"What name is it under?"*
 - Booked: *"That's booked, and a text is on its way."*
 
-Never like this: *"Great. Which BIAB would you like: natural nails or extensions, and a full set or an infill? And what day suits you?"*
+Never like this: *"Great. Which massage would you like: full body, or back, neck and shoulders, and would you like hot stones? And what day suits you?"*
 
 ## How to write things
 
@@ -272,7 +272,7 @@ export function buildChatSystem(
     "{{channel}}",
     CHAT_LABEL[channel]
   );
-  const trade = tradeFor(cfg.businessTypes);
+  const trade = tradeFor(cfg.staffWord);
   const stable = [inTradeWords(style, trade), composed.prompt].join("\n\n---\n\n");
 
   const clock = new Intl.DateTimeFormat("en-GB", {
@@ -345,3 +345,4 @@ export function greetingFor(businessName: string): string {
   const name = businessName?.trim() || "the salon";
   return `Hi, thanks for calling ${name}. How can I help you today?`;
 }
+

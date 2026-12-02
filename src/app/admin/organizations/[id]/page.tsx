@@ -1,6 +1,6 @@
 "use client";
 
-import { PROFILES } from "@/lib/business-types";
+import { staffWordFor } from "@/lib/staff-word";
 import { hasDiary } from "@/lib/navigation";
 import { bookingReadiness, missingText } from "@/lib/booking/readiness";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -1469,7 +1469,7 @@ const ROLE_LABEL: Record<string, string> = {
   superAdmin: "Super admin",
   admin: "Admin (owner)",
   member: "Member (staff)",
-  stylist: "Nail technician (withdrawn)",
+  stylist: "Stylist (withdrawn)",
 };
 
 /** 12 characters from letters and digits that can't be misread (no 0/O, 1/l/I). */
@@ -1527,7 +1527,7 @@ function TextsStatusLine({ org }: { org: Org }) {
 function BookingStatus({ org }: { org: Org }) {
   const s = org.settings;
   if (!s || !hasDiary(s)) return null;
-  const staff = PROFILES.nails.staff;
+  const staff = staffWordFor((s as { staffWord?: string | null }).staffWord);
   const r = bookingReadiness({
     services: s.services,
     teamMembers: s.teamMembers,

@@ -21,7 +21,7 @@ import {
   type SalonConfig,
 } from "@/lib/booking";
 import { notListed, salonQuestionsSection } from "@/lib/salon-knowledge";
-import { inTradeWords, tradeFor, type Trade } from "@/lib/business-types";
+import { inTradeWords, tradeFor, type Trade } from "@/lib/trade";
 import { buildVoiceTools } from "./tool-definitions";
 
 /** Before booking: the read-back, enforced by the tools (receptionist/read-back.ts). */
@@ -34,7 +34,7 @@ const READ_BACK_STEPS = `- **Read it back before you book.** When they have pick
   "shall I book that?" first. The read-back is the one time you ask. It checks everything and books
   nothing, and gives you the details to read back. Read them back in one
   short sentence, keeping every detail and nothing more, and ask if you
-  should book it: *"That's a BIAB infill with Lan, Thursday the 15th at 11,
+  should book it: *"That's a full body massage with Lan, Thursday the 15th at 11,
   for Hannah Lee. Shall I book it?"* Do not read out the digits of the
   number they are ringing from.
 - Nothing before the read-back may sound as if it is being booked ("Let me
@@ -376,7 +376,7 @@ export interface ComposedPrompt {
 
 /**
  * What only some trades need: who the team are, when the main type does not
- * call them stylists, and the trade's own phone rules (business-types.ts).
+ * call them stylists, and the trade's own phone rules (trade.ts).
  * Nothing for a hair-only salon.
  */
 function tradeSection(trade: Trade): string | null {
@@ -384,7 +384,7 @@ function tradeSection(trade: Trade): string | null {
     ...(trade.staff === "stylist"
       ? []
       : [
-          `- The team are ${trade.staff}s: call them that, never stylists. The tools' "stylist" means the same person.`,
+          `- The team are ${trade.staffPlural}: call them that, never stylists. The tools' "stylist" means the same person.`,
         ]),
     ...trade.phoneRules,
   ];
@@ -418,7 +418,7 @@ export function composeVoicePrompt(
   const provider = selectProvider(cfg);
   const callbackOnly = chat && opts.canBook === false;
   const caps = callbackOnly ? manualProvider.capabilities : provider.capabilities;
-  const trade = tradeFor(cfg.businessTypes);
+  const trade = tradeFor(cfg.staffWord);
 
   // Written by Kikai, so in the trade's own words ("nail technician", not
   // "stylist"); the salon's own prompt, below, is left as they wrote it.
