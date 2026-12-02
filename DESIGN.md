@@ -18,10 +18,15 @@ colors:
   bronze: "#d4a373"
   bronze-deep: "#64411f"
   now-orange: "#e5894b"
-  family-manicure: "#3f88d4"
-  family-sets: "#8a6fd4"
-  family-pedicure: "#c47726"
-  family-art: "#2f9455"
+  group-1: "#3f88d4"
+  group-2: "#c47726"
+  group-3: "#2f9455"
+  group-4: "#b27ae8"
+  group-5: "#7c4003"
+  group-6: "#035787"
+  group-7: "#256201"
+  group-8: "#81237c"
+  group-other: "#7a8a86"
   salon-ink: "#16121A"
   salon-cream: "#FFF4E8"
   salon-muted: "#5A4F63"
@@ -138,22 +143,23 @@ Kikai has two visual worlds, and they never mix.
 
 **Creative North Star: "The Sage Studio"**
 
-A soft, natural workspace that a nail technician can glance at between clients and understand at once. Sage greens on a pale ground, rounded and unshowy: it should feel like the calm back room of a good salon, not a dashboard. The page sits on a raised, rounded panel beside a light sage menu; the page you are on is the one dark thing in the menu, a pill.
+A soft, natural workspace that whoever is on the desk (a therapist between clients, a stylist with wet hands, the owner) can glance at and understand at once. Sage greens on a pale ground, rounded and unshowy: it should feel like the calm back room of a good salon, not a dashboard. The page sits on a raised, rounded panel beside a light sage menu; the page you are on is the one dark thing in the menu, a pill.
 
-Calm is the method, not a mood board. Contrast is spent on what a busy person needs right now (the time a client is due, who is free, what is waiting) and withheld from everything else. Surfaces are separated by tone and hairlines, with the faintest shadows. Colour carries meaning (a treatment family, something waiting, the current time) and is never decoration.
+Calm is the method, not a mood board. Contrast is spent on what a busy person needs right now (the time a client is due, who is free, what is waiting) and withheld from everything else. Surfaces are separated by tone and hairlines, with the faintest shadows. Colour carries meaning (a treatment group, something waiting, the current time) and is never decoration.
 
-Density is moderate: real working screens, not airy marketing layouts. They hold a day of five technicians, a client list, a settings page with many sections. The diary is the heart of the product and is designed to be read from a step back.
+Density is moderate: real working screens, not airy marketing layouts. They hold a day of five team members, a client list, a settings page with many sections. The diary is the heart of the product and is designed to be read from a step back.
 
 **Key Characteristics:**
 - Light sage menu with a dark pill for the current page; content on a raised, rounded panel.
 - Plus Jakarta Sans for titles, Inter for everything read; tabular figures for every time and price.
 - Soft-and-calm components: hairline borders, faint shadows, gentle hovers, rounded corners from one radius token.
-- The diary: one lane per technician, bookings as rounded cards tinted by treatment family.
+- The diary: one lane per team member, bookings as rounded cards in their treatment group's colour.
+- Every kind of salon, in its own words: no trade is built in. The salon names its team from a fixed list (team member, stylist, therapist, technician, beautician, barber, artist; `src/lib/staff-word.ts`) and screens say that word through `{staff}` in the phrases, never a hard-coded "stylist" or "technician".
 - Works in English and Vietnamese; every face carries Vietnamese diacritics.
 
 ## Colors
 
-One sage family from ink to ground, a single warm bronze for "something is waiting", and four treatment-family hues that live only in the diary.
+One sage family from ink to ground, a single warm bronze for "something is waiting", and the salon's own group colours, which live only in the diary.
 
 ### Primary
 - **Sage Deep** (sage-deep): primary buttons, links, muted text on white (6.2:1), chart line one. The working colour of the app.
@@ -164,13 +170,13 @@ One sage family from ink to ground, a single warm bronze for "something is waiti
 
 ### Tertiary
 - **Now Orange** (now-orange, the `--now` token): the current-time line and its pill in the diary, with ink text on the pill (5.0:1). Only that.
-- **Treatment families** (family-manicure, family-sets, family-pedicure, family-art, plus a grey for "other"): a booking's border; its fill is a light solid tint of the same hue (`src/lib/service-colours.ts`, which validates them). Services within a family step through four shades of its hue.
+- **Group colours** (the salon's own): each group on the salon's price list (Facials, Waxing, Colour…) has a colour it picks with a colour picker in Settings → Services. A new group starts with the next of eight defaults (group-1 to group-8, `DEFAULT_COLOURS` in `src/lib/colour.ts`), checked with the dataviz validator against the white diary card: every pair at ΔE 15 or more, each 3:1 or more against white. Any colour can be picked, so the diary makes any colour work (`src/lib/service-colours.ts`): the fill is the colour at 18% over white under dark text, and the edge is darkened until it clears 3:1 against white. Services within a group step lighter and darker. A booking with no group, or whose service has gone, is grey (group-other); one under a renamed service takes the colour of the group sharing its most telling word.
 
 ### Neutral
 - **Paper** (paper): the page panel and the app's canvas.
 - **Sage Ground** (sage-ground): behind the panel, and the menu's own ground: the menu sits on the page's floor, the content is lifted off it.
 - **Surface** (surface): cards, inputs, dialogs, the diary's grid.
-- **Diary Lane** (diary-lane): a free stretch of a technician's column; closed or blocked time shows the diagonal stripes beneath.
+- **Diary Lane** (diary-lane): a free stretch of a team member's column; closed or blocked time shows the diagonal stripes beneath.
 - **Sage Hairline** (sage-hairline): borders and dividers. **Sage Field** (sage-field): input borders, a touch firmer. **Sage Wash** (sage-wash): hover and pressed surfaces.
 - **Sage Mid** (sage-mid): focus rings.
 - **Cornsilk** (cornsilk): text on the dark pill.
@@ -178,7 +184,7 @@ One sage family from ink to ground, a single warm bronze for "something is waiti
 ### Named Rules
 **The One Warm Thing Rule.** Bronze means "a person is waiting". If it isn't a count or dot of things waiting, it isn't bronze.
 
-**The Colour Is Data Rule.** Treatment hues appear only on bookings and their legend. A treatment's colour never decorates a heading, a button or a chart.
+**The Colour Is Data Rule.** Group colours appear only on bookings, their legend and the colour picker that sets them. A group's colour never decorates a heading, a button or a chart.
 
 **The Red Is Stop Rule.** The palette has no colour that reads as "stop", so errors and destructive actions use the one red (`oklch(0.55 0.21 27)`). Waiting-too-long text uses it too, sparingly.
 
@@ -253,13 +259,14 @@ Rounded and soft, from one token: `--radius` is 16px, and the scale steps from i
 - **Filter chips** (clients, callbacks): full pills, white with a hairline; the selected one Sage Ink with white text and its count.
 
 ### The Diary (signature component)
-- **Columns:** one lane per technician, separated by a 6px white gap, on the Diary Lane tint. Closed hours and blocked time show diagonal stripes; a technician's day off is hatched the same way with "Day off" in the lane. A day nobody can be booked says so once across the grid ("Closed", "Nobody's in").
-- **Bookings:** rounded 12px cards, filled with their treatment's light tint and bordered 1.5px in its colour, above the now line. The start time leads in Diary-time type; the end time beside it is dropped, never cut mid-number, when the card is narrow. A booking made by the receptionist and not yet seen has a 2px border and a NEW chip.
-- **Status, in words** (the same in Day and Week): a finished booking takes a "Done" chip and a quieter Sage Ground fill; a no-show a red "No-show" chip and a dashed edge. Never opacity, which takes the text below 4.5:1. Each booking's accessible name carries its technician and status.
+- **Columns:** one lane per team member, separated by a 6px white gap, on the Diary Lane tint. Closed hours and blocked time show diagonal stripes; a team member's day off is hatched the same way with "Day off" in the lane. A day nobody can be booked says so once across the grid ("Closed", "Nobody's in").
+- **Bookings:** rounded 12px cards, filled with their group's light tint and bordered 1.5px in its (darkened) colour, above the now line. The start time leads in Diary-time type; the end time beside it is dropped, never cut mid-number, when the card is narrow. A booking made by the receptionist and not yet seen has a 2px border and a NEW chip.
+- **Status, in words** (the same in Day and Week): a finished booking takes a "Done" chip and a quieter Sage Ground fill; a no-show a red "No-show" chip and a dashed edge. Never opacity, which takes the text below 4.5:1. Each booking's accessible name carries its team member and status.
 - **Double bookings** (an overbook made at the desk, ordinary in a salon) look like any other booking: no flag, colour or mark. They share the column side by side, across its whole width (the overbook strip gives way to them there), and each start time shrinks to the card's width (20, 16, then 13px) rather than being cut; a narrow card's "Done" keeps its tick.
 - **Cancelled bookings** hold no time: a one-line pill at the start time ("4:30 Evie Clarke · Cancelled", name struck through; the word goes first on a narrow lane) that opens it; the time around it books like any free time.
 - **Time:** hours large and bold in the gutter, half hours small; the current time is a Now Orange line with a pill on the clock.
 - **Free time:** "1 h free" labels in Sage Deep under each gap.
+- **Legend:** the salon's named groups, each with its colour, in price-list order.
 
 ## Do's and Don'ts
 
@@ -270,15 +277,16 @@ Rounded and soft, from one token: `--radius` is 16px, and the scale steps from i
 - **Do** check every new string in Vietnamese, which runs longer.
 
 ### Don't:
+- **Don't** write a trade into the staff app (nails, hair, "stylist", "technician"): say the salon's word for its team and its own group names.
 - **Don't** put a coloured stripe down one side of a card, alert or booking.
-- **Don't** use bronze for anything but "waiting", or a treatment hue outside the diary.
+- **Don't** use bronze for anything but "waiting", or a group colour outside the diary.
 - **Don't** use a shadow heavier than Raised, or a grey or black one.
 - **Don't** bring the salon pages' fonts, cream or salon colour into the staff app, or the sage into a salon's pages.
 
 ## The salon's own pages (the second world)
 
-The client-facing pages (`src/components/online-booking/`) belong to the salon, not to Kikai. Their look is a poster: the salon's own colour (`--brand`, with `--brand-fg` and `--brand-ink` worked out for contrast) as the hero ground, cream (salon-cream) between sections, ink (salon-ink) for text, big narrow capitals in Bricolage Grotesque (salon-display) over Instrument Sans (salon-text), nail-tip arches around photos, and an accent for stickers that turns cream when the salon's colour is warm (`accentFor`).
+The client-facing pages (`src/components/online-booking/`) belong to the salon, not to Kikai. Their look is a poster: the salon's own colour (`--brand`, with `--brand-fg` and `--brand-ink` worked out for contrast) as the hero ground, cream (salon-cream) between sections, ink (salon-ink) for text, big narrow capitals in Bricolage Grotesque (salon-display) over Instrument Sans (salon-text), an arch and sparkles, and an accent for stickers that turns cream when the salon's colour is warm (`accentFor`).
 
 - **Buttons** are full pills, 52px tall on the page; every control presses in under a finger and dims instead with reduced motion (`salon.module.css`), with one focus ring in `--ring`, light on the salon's colour and on ink.
-- **Photos** are shared stock, captioned as examples, never presented as the salon's work.
+- **No photos:** there are none of the salon's own work, and stock ones would stand in for it.
 - **Kikai** appears only as "Online booking by Kikai".
