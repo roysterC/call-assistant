@@ -104,6 +104,7 @@ model Organization {
   quotes                Quote[]
   rebookTexts           RebookText[]
   technicians           Technician[]
+  sitePhotos            SitePhoto[]
   usageRecords          UsageRecord[]
   callbacks             Callback[]
   settings              OrganizationSettings?
@@ -1165,6 +1166,10 @@ model Technician {
   name             String
   /// "Owner", "Senior nail technician": shown to staff and told to callers.
   role             String?
+  /// A line or two about them for the salon's website (140 characters).
+  bio              String?
+  /// Their photo on the website: a SitePhoto of kind "team".
+  sitePhotos       SitePhoto[]
   email            String?
   phone            String?
   /// Her Google Calendar, on a salon whose diary is Google's.
@@ -1270,4 +1275,34 @@ model BillingInvoice {
   @@index([organizationId, issuedAt])
   @@index([status])
   @@map("ca_billing_invoices")
+}
+
+/// A photo on a salon's own website (src/lib/photos): its cover, its work,
+/// or a team member. The files are in the R2 bucket under `folder`, one WebP
+/// per width in `widths` ("<folder>/<width>.webp"), never on this box.
+model SitePhoto {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// "cover" (one per salon), "work" (the gallery) or "team" (one per person).
+  kind           String
+  /// For "team": whose photo it is.
+  technicianId   String?
+  technician     Technician?  @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+  /// For "work": the menu group it shows, by name ("Hair"); null for none.
+  serviceGroup   String?
+  /// What it shows, for screen readers.
+  alt            String?
+  folder         String
+  widths         Int[]
+  /// The largest size's pixels.
+  width          Int
+  height         Int
+  /// Its place in the gallery.
+  sortOrder      Int          @default(0)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, kind, sortOrder])
+  @@index([technicianId])
+  @@map("ca_site_photos")
 }
