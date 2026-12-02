@@ -29,9 +29,9 @@ import { translate } from "@/lib/i18n/server";
 import { planState } from "@/lib/plan";
 import { cancelSubscriptionNow, stripeConfigured } from "@/lib/stripe-billing";
 
-export const IDLE_DAYS = 90;
-export const WARN_DAYS = 14;
-export const PER_RUN = 5;
+const IDLE_DAYS = 90;
+const WARN_DAYS = 14;
+const PER_RUN = 5;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The size past which paused salons are wiped, in bytes; null (never) when not set. */
@@ -40,12 +40,12 @@ export function purgeLimitBytes(raw: string | undefined = process.env.PURGE_WHEN
   return raw && Number.isFinite(gb) && gb > 0 ? Math.round(gb * 1024 ** 3) : null;
 }
 
-export async function databaseBytes(): Promise<number> {
+async function databaseBytes(): Promise<number> {
   const rows = await prisma.$queryRaw<Array<{ size: bigint }>>`SELECT pg_database_size(current_database()) AS size`;
   return Number(rows[0]?.size ?? 0);
 }
 
-export interface PurgeReport {
+interface PurgeReport {
   databaseBytes: number;
   limitBytes: number | null;
   over: boolean;

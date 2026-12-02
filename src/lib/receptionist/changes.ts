@@ -78,7 +78,7 @@ const LEAD_FOR_LOOKUP = {
 } as const;
 
 /** Who is on the phone, as far as the line has said. */
-export interface CallerIdentity {
+interface CallerIdentity {
   /** Caller ID (or the WhatsApp number), when there is one: never a number they said. */
   callerNumber?: string;
   /** The name the caller gave for themselves. Kept for messages: it unlocks nothing. */
@@ -86,7 +86,7 @@ export interface CallerIdentity {
 }
 
 /** What a caller can quote to pick out a booking on their own number. */
-export interface BookingLookup extends CallerIdentity {
+interface BookingLookup extends CallerIdentity {
   customerPhone?: string;
   phone?: string;
   /** From the confirmation text: picks one booking out, on the caller's own number only. */
@@ -113,7 +113,7 @@ export function parseBookingNumber(raw: string | undefined): number | null {
  * Instagram, Messenger, a withheld caller ID). Worded the same whether or
  * not there is a booking, so it tells a stranger nothing.
  */
-export const NOT_FROM_ITS_NUMBER = {
+const NOT_FROM_ITS_NUMBER = {
   found: false,
   notFromItsNumber: true,
   message:

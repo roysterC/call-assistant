@@ -12,7 +12,7 @@
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export type PatchTestInput = { ok: true; value: Date | null } | { ok: false; error: string };
+type PatchTestInput = { ok: true; value: Date | null } | { ok: false; error: string };
 
 /** "YYYY-MM-DD" (or null, to clear it) from the client's page. */
 export function parsePatchTestDate(raw: unknown, now: Date = new Date()): PatchTestInput {

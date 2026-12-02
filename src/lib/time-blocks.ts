@@ -16,7 +16,7 @@ import {
   zonedWallTimeToUtc,
 } from "@/lib/business-hours";
 
-export type BlockRepeat = "none" | "weekly";
+type BlockRepeat = "none" | "weekly";
 
 /** A block as stored. Mirrors the TimeBlock model. */
 export interface TimeBlockRecord {

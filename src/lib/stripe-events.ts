@@ -22,7 +22,7 @@ import { isOverdue, recordInvoice } from "@/lib/stripe-invoices";
 
 const STUCK_MS = 5 * 60 * 1000;
 
-export type Outcome = "done" | "duplicate" | "busy";
+type Outcome = "done" | "duplicate" | "busy";
 
 /** What a notice is about: its subscription, invoice or Checkout page. */
 function objectIdOf(event: Stripe.Event): string | null {
@@ -63,7 +63,7 @@ async function claim(event: Stripe.Event, force = false): Promise<"new" | "again
 }
 
 /** Act on one notice. Returns the salon it was for, if any. */
-export async function handleEvent(event: Stripe.Event): Promise<string | null> {
+async function handleEvent(event: Stripe.Event): Promise<string | null> {
   const type = event.type as string;
   if (type === "checkout.session.completed") {
     return checkoutDone(event.data.object as Stripe.Checkout.Session);

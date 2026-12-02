@@ -33,7 +33,7 @@ export function receptionistModel(): string {
   return process.env.RECEPTIONIST_MODEL?.trim() || DEFAULT_RECEPTIONIST_MODEL;
 }
 
-export type ReceptionistRequestOptions = Pick<Anthropic.MessageCreateParams, "thinking" | "output_config">;
+type ReceptionistRequestOptions = Pick<Anthropic.MessageCreateParams, "thinking" | "output_config">;
 
 const EFFORTS = ["low", "medium", "high"] as const;
 

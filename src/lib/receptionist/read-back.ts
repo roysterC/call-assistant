@@ -41,7 +41,7 @@ export interface PreparedBooking {
   quotedPrice?: string;
 }
 
-export interface ReadBackDeps {
+interface ReadBackDeps {
   /** How many times the caller has spoken so far. */
   turn: () => number;
   /** The booking's checks, writing nothing. */

@@ -86,7 +86,7 @@ export function toGsm(text: string): string {
   return swapped.replace(/ {2,}/g, " ").replace(/ +([.,!?])/g, "$1").trim();
 }
 
-export interface SmsSize {
+interface SmsSize {
   encoding: "GSM-7" | "UCS-2";
   /** Characters as the network counts them: extension characters are two. */
   length: number;

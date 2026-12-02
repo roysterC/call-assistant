@@ -19,7 +19,7 @@
  * refuses a blank, and handing the agent back an instruction it can act on.
  */
 
-export type CallerNameResult =
+type CallerNameResult =
   | { ok: true; name: string }
   | { ok: false; reason: string };
 

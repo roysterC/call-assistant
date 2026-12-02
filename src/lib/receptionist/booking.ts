@@ -259,7 +259,7 @@ export async function handleBookAppointment(
 }
 
 /** Appointment.source for a booking made through handleBookAppointment. */
-export type BookingSource = "voice" | "website";
+type BookingSource = "voice" | "website";
 
 /**
  * Every rule a phone booking is held to, in order: a number, a name, a diary

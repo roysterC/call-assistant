@@ -27,7 +27,7 @@ Adding a 5th channel today touches ~10–15 places (Prisma models, three list/de
 2. Cross-channel features move onto the roadmap (e.g., merging a single lead's WA + IG + Website conversations into one view).
 3. Two or more conversation-area cleanup items want to touch the same code at once.
 
-**Cheaper intermediate step, done (December 2026):** `src/lib/conversation-store.ts` holds what the per-conversation endpoints share: which channel a request names and whether it is switched on (`requestedChannel`), and the star, read and persona-reset writes for any channel. The per-table reads are still in the routes: the inbox list (`src/app/api/conversations/route.ts`, one function per table) and one conversation (`loadConversation` in `src/app/api/conversations/[id]/route.ts`). A new channel adds a branch to each of those.
+**Cheaper intermediate step, done (December 2026):** `src/lib/conversation-store.ts` is the inbox endpoints' only way into the three tables: which channel a request names and whether it is switched on (`requestedChannel`), the inbox list (`listConversations`, one function per table) and one conversation (`loadConversation`), and the star, read and persona-reset writes. The routes under `src/app/api/conversations` name no table, except the staff reply and the take-over (`[id]/reply`, `[id]/handoff`), which are website-only by design. A new channel adds a branch to each function in the store; the webhooks and the chat handlers still write to their own tables.
 
 ## Production is netcup, not Hetzner
 

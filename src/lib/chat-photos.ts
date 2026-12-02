@@ -18,9 +18,9 @@ export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 /** Photos sent this long before a booking go with it. */
 const ATTACH_WINDOW_MS = 7 * 24 * 60 * 60_000;
 
-export type PhotoChannel = "whatsapp" | "instagram" | "facebook";
+type PhotoChannel = "whatsapp" | "instagram" | "facebook";
 
-export interface Photo {
+interface Photo {
   mediaType: string;
   data: Buffer;
 }

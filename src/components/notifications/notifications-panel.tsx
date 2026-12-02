@@ -23,7 +23,7 @@ import { useT } from "@/components/providers/language-provider";
 import type { NotificationItem, NotificationKind } from "@/lib/notifications";
 
 /** "99+" past 99. */
-export function countText(n: number): string {
+function countText(n: number): string {
   return n > 99 ? "99+" : String(n);
 }
 

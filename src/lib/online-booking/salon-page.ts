@@ -10,7 +10,7 @@ import type { PublicService } from "./catalogue";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** Monday first, as a week is read in the UK. */
-export const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
 const isOpen = (h: DayHours | null): h is DayHours => Boolean(h && !h.closed && h.open && h.close);
 
@@ -24,7 +24,7 @@ export function clockText(hhmm: string): string {
 }
 
 /** "10am – 7pm", or "Closed". */
-export function dayHoursText(h: DayHours | null): string {
+function dayHoursText(h: DayHours | null): string {
   return isOpen(h) ? `${clockText(h.open)} – ${clockText(h.close)}` : "Closed";
 }
 
@@ -71,7 +71,7 @@ export function weekHours(
   });
 }
 
-export interface TreatmentTile {
+interface TreatmentTile {
   name: string;
   /** How many services it holds, for "3 options". */
   count: number;

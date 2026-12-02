@@ -105,7 +105,7 @@ export function hasOwnSubdomain(slug: string): boolean {
 }
 
 /** The hostnames the app itself answers on (AUTH_URL, NEXTAUTH_URL, BOOKING_URL): never a salon's. */
-export function appHostnames(env: Record<string, string | undefined> = process.env): string[] {
+function appHostnames(env: Record<string, string | undefined> = process.env): string[] {
   return [env.AUTH_URL, env.NEXTAUTH_URL, env.BOOKING_URL].flatMap((u) => {
     try {
       return u ? [new URL(u).hostname.toLowerCase()] : [];

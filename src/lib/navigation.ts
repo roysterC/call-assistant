@@ -12,7 +12,7 @@
 import type { MessageKey } from "@/lib/i18n";
 import type { Addon } from "@/lib/plan";
 
-export type FeatureKey = "voice" | "diary" | "chatbot" | "whatsapp" | "instagram" | "facebook";
+type FeatureKey = "voice" | "diary" | "chatbot" | "whatsapp" | "instagram" | "facebook";
 
 export interface FeatureFlags {
   chatbotEnabled: boolean;
@@ -140,7 +140,7 @@ export function resolveStartPage(input: { flags: FeatureFlags; diaryTakesBooking
  * What a salon owner opens all day: always at the top of the menu, full size.
  * Everything else is one tap further, under More.
  */
-export const PRIMARY_PAGES = [DIARY, CONVERSATIONS];
+const PRIMARY_PAGES = [DIARY, CONVERSATIONS];
 
 /**
  * The menu in three parts: the pages up front (Diary, then Conversations),

@@ -24,7 +24,7 @@ import { originsFromUrl } from "@/lib/prompt-template";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/providers/language-provider";
 
-export interface ChatSite {
+interface ChatSite {
   id: string;
   siteId: string;
   name: string;

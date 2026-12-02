@@ -6,7 +6,7 @@
  * (e.g. `?limit=9999999`) and DOS the database.
  */
 
-export interface Pagination {
+interface Pagination {
   take: number;
   skip: number;
 }

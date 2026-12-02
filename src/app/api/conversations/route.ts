@@ -1,76 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
-import { websiteVisitorLabel } from "@/lib/visitor-label";
 import { enabledChannels, type Channel } from "@/lib/channel-flags";
-import { conversationState, OUTCOME_WINDOW_MS, type ConversationState } from "@/lib/conversation-state";
-
-type NormalizedConversation = {
-  id: string;
-  channel: Channel;
-  contactName: string | null;
-  identifier: string; // phone, siteId+sessionId, IG scoped id, or Messenger PSID
-  lastMessage: string | null;
-  lastMessageAt: string;
-  isRead: boolean;
-  starred: boolean;
-  status: string;
-  createdAt: string;
-  messageCount: number;
-  lead: {
-    id: string;
-    name: string | null;
-    company: string | null;
-  } | null;
-  siteName?: string;
-  // Social-channel profile data, populated for IG/FB only.
-  // Used by the conversation list + contact panel to render avatars
-  // and @handles instead of an opaque externalUserId.
-  profilePicUrl?: string | null;
-  handle?: string | null;
-  /** Whether it needs someone, Kikai has it, or it is done, and what happened (conversation-state.ts). */
-  state?: ConversationState;
-  /** Who sent the last message: "user" (the client), "assistant" (Kikai), "agent" (staff). */
-  lastRole?: string | null;
-  /** Website only, for the state: "human" once staff took over. */
-  handoffState?: string | null;
-};
-
-/** What every channel's row is listed with: its lead, how many messages, and the last one. */
-const LIST_INCLUDE = {
-  lead: { select: { id: true, name: true, company: true } },
-  _count: { select: { messages: true } },
-  messages: { orderBy: { createdAt: "desc" }, take: 1, select: { content: true, role: true } },
-} as const;
-
-/** The fields every channel's row has, from any of the three tables. */
-function listed(c: {
-  id: string;
-  lastMessageAt: Date;
-  createdAt: Date;
-  isRead: boolean;
-  starred: boolean;
-  status: string;
-  lead: NormalizedConversation["lead"];
-  _count: { messages: number };
-  messages: Array<{ content: string; role: string }>;
-}) {
-  return {
-    id: c.id,
-    lastMessage: c.messages[0]?.content || null,
-    lastRole: c.messages[0]?.role ?? null,
-    lastMessageAt: c.lastMessageAt.toISOString(),
-    isRead: c.isRead,
-    starred: c.starred,
-    status: c.status,
-    createdAt: c.createdAt.toISOString(),
-    messageCount: c._count.messages,
-    lead: c.lead,
-  };
-}
-
-/** Case-insensitive "contains", as Prisma writes it. */
-const like = (search: string) => ({ contains: search, mode: "insensitive" as const });
+import { conversationState, OUTCOME_WINDOW_MS } from "@/lib/conversation-state";
+import { CHANNELS, listConversations, type ListedConversation } from "@/lib/conversation-store";
 
 export async function GET(req: NextRequest) {
   const ctx = await requireTenant(req, { members: true });
@@ -99,104 +32,16 @@ export async function GET(req: NextRequest) {
     // fetching the entire dataset. Capped at 1000 per channel.
     const take = Math.min(limit * page, 1000);
 
-    const base = {
+    const { rows, total } = await listConversations({
       organizationId: ctx.organizationId,
-      ...(filter === "unread"
-        ? { isRead: false }
-        : filter === "starred"
-          ? { starred: true }
-          : filter === "recent"
-            ? { lastMessageAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }
-            : {}),
-    };
-    const leadNamed = search ? { lead: { name: like(search) } } : null;
-    const orderBy = { lastMessageAt: "desc" } as const;
-
-    const whatsapp = async (): Promise<[NormalizedConversation[], number]> => {
-      const where = search
-        ? { ...base, OR: [{ contactName: like(search) }, { phoneNumber: { contains: search } }, leadNamed!] }
-        : base;
-      const [rows, total] = await Promise.all([
-        prisma.whatsAppConversation.findMany({ where, include: LIST_INCLUDE, orderBy, take }),
-        prisma.whatsAppConversation.count({ where }),
-      ]);
-      return [
-        rows.map((c) => ({
-          ...listed(c),
-          channel: "whatsapp",
-          contactName: c.contactName || c.lead?.name || null,
-          identifier: c.phoneNumber,
-        })),
-        total,
-      ];
-    };
-
-    const website = async (): Promise<[NormalizedConversation[], number]> => {
-      const where = search
-        ? { ...base, OR: [{ visitorName: like(search) }, { visitorEmail: like(search) }, leadNamed!] }
-        : base;
-      const [rows, total] = await Promise.all([
-        prisma.websiteConversation.findMany({
-          where,
-          include: { ...LIST_INCLUDE, site: { select: { name: true, siteId: true } } },
-          orderBy,
-          take,
-        }),
-        prisma.websiteConversation.count({ where }),
-      ]);
-      return [
-        rows.map((c) => ({
-          ...listed(c),
-          channel: "website",
-          contactName: c.visitorName || c.lead?.name || null,
-          identifier: c.visitorEmail || websiteVisitorLabel(c.sessionId),
-          siteName: c.site.name,
-          handoffState: c.handoffState,
-        })),
-        total,
-      ];
-    };
-
-    // Instagram and Messenger share one table.
-    const social = async (): Promise<[NormalizedConversation[], number]> => {
-      const channels = (["instagram", "facebook"] as const).filter(wanted);
-      const where = {
-        ...base,
-        channel: { in: [...channels] },
-        ...(search ? { OR: [{ contactName: like(search) }, { externalUserId: { contains: search } }, leadNamed!] } : {}),
-      };
-      const [rows, total] = await Promise.all([
-        prisma.socialConversation.findMany({ where, include: LIST_INCLUDE, orderBy, take }),
-        prisma.socialConversation.count({ where }),
-      ]);
-      return [
-        rows.map((c) => ({
-          ...listed(c),
-          channel: c.channel as "instagram" | "facebook",
-          contactName: c.contactName || c.lead?.name || null,
-          // Not Meta's own sender id, which reads like a 16-digit phone
-          // number: the list falls back through the name, the @handle and
-          // the channel's name.
-          identifier: "",
-          profilePicUrl: c.profilePicUrl,
-          handle: c.contactHandle,
-        })),
-        total,
-      ];
-    };
-
-    // One channel at a time (each its rows and its count together), so one
-    // inbox holds at most two database connections, as the polling allows for.
-    const parts: Array<[NormalizedConversation[], number]> = [];
-    if (wanted("whatsapp")) parts.push(await whatsapp());
-    if (wanted("website")) parts.push(await website());
-    if (wanted("instagram") || wanted("facebook")) parts.push(await social());
+      channels: CHANNELS.filter(wanted),
+      filter,
+      search,
+      take,
+    });
 
     // Newest last message first, across the channels.
-    const results = parts
-      .flatMap(([rows]) => rows)
-      .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
-    const total = parts.reduce((n, [, count]) => n + count, 0);
+    const results = rows.sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
     const start = (page - 1) * limit;
     const conversations = results.slice(start, start + limit);
     await addStates(ctx.organizationId, conversations);
@@ -221,7 +66,7 @@ export async function GET(req: NextRequest) {
  * Each conversation's state: what its client's latest booking and callback
  * were, read in two queries for the whole page, then conversation-state.ts.
  */
-async function addStates(organizationId: string, rows: NormalizedConversation[]): Promise<void> {
+async function addStates(organizationId: string, rows: ListedConversation[]): Promise<void> {
   const leadIds = [...new Set(rows.map((r) => r.lead?.id).filter((x): x is string => Boolean(x)))];
   const oldest = rows.reduce((t, r) => Math.min(t, new Date(r.lastMessageAt).getTime()), Date.now());
   const since = new Date(oldest - OUTCOME_WINDOW_MS);

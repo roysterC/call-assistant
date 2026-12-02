@@ -44,7 +44,7 @@ export interface BookingDraft {
   notifyClient: boolean;
 }
 
-export interface EditingBooking {
+interface EditingBooking {
   appointmentId: string;
   lockWhen: boolean;
 }

@@ -20,7 +20,7 @@ export interface BusyStretch {
   allDay?: boolean;
 }
 
-export interface PersonFree {
+interface PersonFree {
   name: string;
   /** Rostered today and not blocked for the whole of it. */
   working: boolean;
@@ -44,7 +44,7 @@ export interface WhoIsFree {
 }
 
 /** A gap shorter than this is not worth offering anyone. */
-export const MIN_FREE_MINUTES = 15;
+const MIN_FREE_MINUTES = 15;
 /** Times are offered on the five minutes: "free from 10:35", never 10:32. */
 const STEP_MS = 5 * 60_000;
 const MINUTE = 60_000;

@@ -16,7 +16,7 @@ import { onServiceWorkerMessage } from "@/lib/push-client";
 
 type PushMessage = Parameters<Parameters<typeof onServiceWorkerMessage>[0]>[0];
 
-export interface PolledStore<T> {
+interface PolledStore<T> {
   get(): T;
   /** Shows `next` now: for a change made here before the server has answered. */
   set(next: T): void;

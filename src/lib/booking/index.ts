@@ -31,7 +31,7 @@ import type { BookingProvider } from "./types";
 export * from "./types";
 export { computeBookableSlots, summariseSlotsForSpeech, earliestBookableStart } from "./availability";
 
-export type DiaryMode = "native" | "google";
+type DiaryMode = "native" | "google";
 
 export interface SalonConfig {
   /** Where the diary lives. See OrganizationSettings.diaryProvider. */

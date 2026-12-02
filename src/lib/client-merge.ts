@@ -17,7 +17,7 @@
 
 import { prisma } from "@/lib/prisma";
 
-export type MergeResult =
+type MergeResult =
   | { ok: true; into: string; moved: { appointments: number; callbacks: number; calls: number; chats: number } }
   | { ok: false; status: 400 | 404; message: string };
 

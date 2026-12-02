@@ -13,7 +13,7 @@ import { invoiceSubscription, orgFor, stripe } from "@/lib/stripe-billing";
 const at = (secs: number | null | undefined) => (secs ? new Date(secs * 1000) : null);
 
 /** The invoice as our row has it. */
-export function invoiceRow(inv: Stripe.Invoice) {
+function invoiceRow(inv: Stripe.Invoice) {
   return {
     number: inv.number ?? null,
     status: inv.status ?? "draft",

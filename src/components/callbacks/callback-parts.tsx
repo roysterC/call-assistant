@@ -44,7 +44,7 @@ export interface CallbackRow {
   client: VisitSummaryJson | null;
 }
 
-export const DONE_OUTCOMES = ["booked", "sorted", "not_needed"] as const;
+const DONE_OUTCOMES = ["booked", "sorted", "not_needed"] as const;
 export type DoneOutcome = (typeof DONE_OUTCOMES)[number];
 
 const OUTCOME_KEYS = ["booked", "sorted", "not_needed", "converted", "no_answer", "not_interested", "follow_up", "other"] as const;
@@ -67,7 +67,7 @@ export function displayName(cb: CallbackRow, t: Translate): string {
 }
 
 /** "waiting 45 min", "waiting 3h", "since yesterday", "waiting 4 days". */
-export function waitText(createdAt: string, now: number, t: Translate): { text: string; tone: "calm" | "warm" | "late" } {
+function waitText(createdAt: string, now: number, t: Translate): { text: string; tone: "calm" | "warm" | "late" } {
   const min = Math.max(1, Math.round((now - new Date(createdAt).getTime()) / 60_000));
   const tone = min >= 24 * 60 ? "late" : min >= 120 ? "warm" : "calm";
   if (min < 60) return { text: t("callbacks.waitingMin", { n: min }), tone };
@@ -79,7 +79,7 @@ export function waitText(createdAt: string, now: number, t: Translate): { text: 
 const TONE = { calm: "text-muted-foreground", warm: "text-amber-700", late: "text-red-700" } as const;
 
 /** "11:02", "Yesterday 3pm", "Thu 13 Nov, 3pm": in the salon's time zone. */
-export function whenText(iso: string, timeZone: string, lang: Lang, clock: Clock, t: Translate): string {
+function whenText(iso: string, timeZone: string, lang: Lang, clock: Clock, t: Translate): string {
   const at = new Date(iso);
   const dayOf = (d: Date) => d.toLocaleDateString("en-CA", { timeZone });
   const today = dayOf(new Date());
@@ -92,7 +92,7 @@ export function whenText(iso: string, timeZone: string, lang: Lang, clock: Clock
 }
 
 /** "3 weeks ago". */
-export function agoText(iso: string, lang: Lang): string {
+function agoText(iso: string, lang: Lang): string {
   return formatDistanceToNowStrict(new Date(iso), { addSuffix: true, locale: DATE_FNS_LOCALE[lang] });
 }
 
@@ -222,7 +222,7 @@ function chatHref(chat: { channel: string; id: string }): string {
 }
 
 /** A booking for them in the diary: on the day they wanted, when known. */
-export function bookHref(cb: CallbackRow, timeZone: string): string {
+function bookHref(cb: CallbackRow, timeZone: string): string {
   const q = new URLSearchParams({ bookFor: cb.lead.id });
   if (cb.couldNotBook?.startsAt) q.set("date", new Date(cb.couldNotBook.startsAt).toLocaleDateString("en-CA", { timeZone }));
   return withAsOrg(`/calendar?${q}`);

@@ -461,7 +461,7 @@ function NewClientForm({
   );
 }
 
-export function Field({
+function Field({
   label,
   id,
   children,
@@ -481,7 +481,7 @@ export function Field({
 }
 
 /** "via Claire Burns · 07700 900 721", for a client with no number of their own. */
-export function reachedThrough(c: Pick<ClientRow, "phone" | "contactLead">, t: Translate): string | null {
+function reachedThrough(c: Pick<ClientRow, "phone" | "contactLead">, t: Translate): string | null {
   if (c.phone || !c.contactLead) return null;
   const via = c.contactLead;
   return [t("picker.via", { name: via.name ?? t("picker.anotherClient") }), via.phone && speakablePhone(via.phone)]

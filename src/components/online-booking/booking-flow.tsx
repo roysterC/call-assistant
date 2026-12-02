@@ -34,7 +34,7 @@ const ICON_BUTTON = `${styles.press} flex h-11 w-11 shrink-0 items-center justif
 const TEXT_BUTTON = `${styles.press} inline-flex min-h-11 items-center px-1 text-sm font-semibold active:opacity-60`;
 
 type Step = "service" | "colour" | "time" | "details" | "done";
-export type FlowMode = "page" | "popup" | "inline";
+type FlowMode = "page" | "popup" | "inline";
 
 interface Booked {
   bookingNumber: number | null;

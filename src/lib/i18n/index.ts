@@ -25,7 +25,7 @@ import { enGB, vi } from "date-fns/locale";
 import type { Locale as DateFnsLocale } from "date-fns";
 
 /** Each language the CRM is offered in, and how it writes dates and times. */
-export const LANGUAGE_INFO = {
+const LANGUAGE_INFO = {
   en: { name: "English", intl: "en-GB", clock: "12h", dateFns: enGB },
   vi: { name: "Tiếng Việt", intl: "vi-VN", clock: "24h", dateFns: vi },
 } as const satisfies Record<string, { name: string; intl: string; clock: "12h" | "24h"; dateFns: DateFnsLocale }>;

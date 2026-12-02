@@ -48,7 +48,7 @@ export function clientsOnNumber(db: Db, organizationId: string, phone: string): 
 }
 
 /** The first client with this email (stored lower-cased), or null. */
-export function emailHolder(db: Db, organizationId: string, email: string): Promise<LeadRow | null> {
+function emailHolder(db: Db, organizationId: string, email: string): Promise<LeadRow | null> {
   return db.lead.findFirst({
     where: { organizationId, email: email.trim().toLowerCase(), anonymisedAt: null },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -90,7 +90,7 @@ export async function clientForNumber(
 }
 
 /** What someone typed about themselves. */
-export interface TypedDetails {
+interface TypedDetails {
   name?: string | null;
   email?: string | null;
   phone?: string | null;

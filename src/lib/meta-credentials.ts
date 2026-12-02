@@ -23,7 +23,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
 
 /** Which webhook: WhatsApp's, or the one Instagram and Messenger share. */
-export type MetaProduct = "whatsapp" | "messenger";
+type MetaProduct = "whatsapp" | "messenger";
 
 const FALLBACK_ENV: Record<MetaProduct, { secret: string; verifyToken: string; accessToken?: string }> = {
   whatsapp: {

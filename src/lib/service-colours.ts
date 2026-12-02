@@ -106,7 +106,7 @@ function tone(family: string, hex: string): ServiceTone {
 
 const GREY: ServiceTone = tone("other", OTHER_COLOUR);
 
-export interface ServiceLike {
+interface ServiceLike {
   name: string;
   /** Its group's colour, "#rrggbb", if it has one. */
   colour?: string;

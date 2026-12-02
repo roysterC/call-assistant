@@ -94,7 +94,7 @@ export async function seatsOf(organizationId: string): Promise<number> {
   return seatsFor(await peopleOf(organizationId));
 }
 
-export interface PriceRow {
+interface PriceRow {
   key: PriceKey;
   pence: number;
   stripePriceId: string | null;

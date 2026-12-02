@@ -7,7 +7,7 @@
 import { stat, readFile } from "fs/promises";
 import { prisma } from "@/lib/prisma";
 
-export interface Check {
+interface Check {
   ok: boolean;
   ms?: number;
   /** Why, when there is something to say: "not configured", "never run". */
@@ -42,11 +42,11 @@ export async function checkVoice(): Promise<Check> {
 }
 
 /** Written by scripts/backup-db.sh after each backup reaches off-site storage. */
-export const BACKUP_STATUS_FILE =
+const BACKUP_STATUS_FILE =
   process.env.BACKUP_STATUS_FILE || "/home/deploy/backups/last-success";
 
 /** A nightly backup older than this means last night's did not happen. */
-export const BACKUP_MAX_AGE_HOURS = 26;
+const BACKUP_MAX_AGE_HOURS = 26;
 
 export async function checkBackup(now = Date.now()): Promise<Check & { ageHours?: number }> {
   try {

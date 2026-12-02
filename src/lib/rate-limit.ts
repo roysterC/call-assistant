@@ -18,12 +18,12 @@
 
 import { clientIp } from "@/lib/client-ip";
 
-export interface RateLimitResult {
+interface RateLimitResult {
   allowed: boolean;
   retryAfterMs?: number;
 }
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   /** Max tokens in the bucket (burst size). Default 10. */
   tokens?: number;
   /** Tokens added per second as the bucket refills. Default 1. */

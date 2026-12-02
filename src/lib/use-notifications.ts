@@ -27,7 +27,7 @@ const ALSO_CHANGED = ["kikai:booking-notices-changed", "kikai:callbacks-changed"
 const EVERY_MS = 30_000;
 const SOUND_KEY = "kikai-notification-sound";
 
-export type NotificationState = Notifications & { loaded: boolean };
+type NotificationState = Notifications & { loaded: boolean };
 
 const EMPTY: NotificationState = {
   counts: { booking: 0, callback: 0, quote: 0 },
@@ -129,7 +129,7 @@ function unlockAudioOnGesture() {
 }
 
 /** Two soft rising notes: noticeable across a salon, not alarming. */
-export function chime() {
+function chime() {
   const ctx = context();
   if (!ctx || ctx.state === "suspended") return;
   const now = ctx.currentTime;

@@ -68,7 +68,7 @@ const productId = (key: PriceKey) => `kikai_${key}`;
  * for: an amount changed in Admin meanwhile is made again, never left with
  * the old Price.
  */
-export async function ensurePrice(key: PriceKey, tries = 3): Promise<string> {
+async function ensurePrice(key: PriceKey, tries = 3): Promise<string> {
   const { rows } = await loadPrices();
   const row = rows[key];
   if (row?.stripePriceId) return row.stripePriceId;

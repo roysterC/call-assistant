@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
-import { isSocial, requestedChannel } from "@/lib/conversation-store";
-import type { Channel } from "@/lib/channel-flags";
-import { websiteVisitorLabel } from "@/lib/visitor-label";
+import { loadConversation, requestedChannel } from "@/lib/conversation-store";
 import { conversationExtras } from "@/lib/conversation-client";
 import { getSalonConfig } from "@/lib/booking";
 
@@ -58,56 +55,4 @@ export async function GET(
       { status: 500 }
     );
   }
-}
-
-/** Every channel's conversation comes with its lead and its messages, oldest first. */
-const include = { lead: true, messages: { orderBy: { createdAt: "asc" } } } as const;
-
-/** One conversation with its lead and messages, and what only its channel has. */
-async function loadConversation(channel: Channel, where: { id: string; organizationId: string }) {
-  if (channel === "website") {
-    const conv = await prisma.websiteConversation.findFirst({
-      where,
-      include: { ...include, site: { select: { name: true, siteId: true, botName: true } } },
-    });
-    if (!conv) return null;
-    return {
-      conv,
-      own: {
-        channel: "website" as const,
-        // The label the list shows, so a conversation keeps its name when opened.
-        contactName: conv.visitorName || conv.lead?.name || conv.visitorEmail || websiteVisitorLabel(conv.sessionId),
-        phoneNumber: conv.visitorPhone || "",
-        visitorEmail: conv.visitorEmail,
-        visitorPhone: conv.visitorPhone,
-        // Which side is handling it: the status line and the take-over and
-        // hand-back button both read it.
-        handoffState: conv.handoffState,
-        userAgent: conv.userAgent,
-        referrer: conv.referrer,
-        site: conv.site,
-      },
-    };
-  }
-  if (isSocial(channel)) {
-    // Instagram and Messenger share a table: only the channel that was checked.
-    const conv = await prisma.socialConversation.findFirst({ where: { ...where, channel }, include });
-    if (!conv) return null;
-    return {
-      conv,
-      own: {
-        channel: conv.channel,
-        contactName: conv.contactName,
-        // No phone number: externalUserId is Meta's own sender id, and shown
-        // as one it put "4399588490370035" under the name. The inbox falls
-        // back to the @handle or the channel's name.
-        phoneNumber: "",
-        profilePicUrl: conv.profilePicUrl,
-        handle: conv.contactHandle,
-      },
-    };
-  }
-  const conv = await prisma.whatsAppConversation.findFirst({ where, include });
-  if (!conv) return null;
-  return { conv, own: { channel: "whatsapp" as const, contactName: conv.contactName, phoneNumber: conv.phoneNumber } };
 }

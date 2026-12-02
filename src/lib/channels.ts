@@ -4,9 +4,9 @@
  * colour, label) in one place so visual identity stays consistent.
  *
  * Adding a new channel: add a new entry here + extend the `Channel` union
- * + update any code that switches on channel by name. The
- * `instanceof`-style checks in /api/conversations/[id]/route.ts and the
- * sidebar's feature-gate matcher are the other places to remember.
+ * + update any code that switches on channel by name. The inbox's reads
+ * and writes in src/lib/conversation-store.ts and the sidebar's
+ * feature-gate matcher are the other places to remember.
  */
 
 import {
@@ -25,7 +25,7 @@ export type Channel =
   | "facebook"
   | "phone";
 
-export interface ChannelMeta {
+interface ChannelMeta {
   icon: LucideIcon;
   /** Tailwind background class for the badge dot. */
   bg: string;

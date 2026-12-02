@@ -30,7 +30,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-export interface ConfirmOptions {
+interface ConfirmOptions {
   title: string;
   body?: string;
   confirmLabel?: string;

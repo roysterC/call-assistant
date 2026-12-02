@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { describeAppointmentWhen, zonedDateString } from "@/lib/business-hours";
 import { pushToUsers, type PushMessage } from "@/lib/push";
 
-export interface NoticeBooking {
+interface NoticeBooking {
   id: string;
   bookingNumber: number | null;
   clientName: string;

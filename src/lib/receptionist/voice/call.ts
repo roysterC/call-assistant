@@ -64,7 +64,7 @@ export type VoiceEvent =
   | { type: "ended"; by: "receptionist" }
   | { type: "error"; message: string };
 
-export interface VoiceOut {
+interface VoiceOut {
   audio(chunk: Buffer): void;
   /** Throw away anything buffered for playback: the caller cut in. */
   clear(): void;
@@ -73,7 +73,7 @@ export interface VoiceOut {
   hangup?(): void;
 }
 
-export interface VoiceCallDeps {
+interface VoiceCallDeps {
   /** speculate is optional: without it, replies are never started early. */
   engine: Pick<ReceptionistEngine, "respond"> & Partial<Pick<ReceptionistEngine, "speculate">>;
   stt: SpeechToText;
@@ -164,10 +164,10 @@ export function hasRealWords(text: string): boolean {
   return words(text).some((w) => !BACKCHANNEL.has(w));
 }
 
-export const SILENCE_PROMPT = "Are you still there?";
-export const SILENCE_GOODBYE =
+const SILENCE_PROMPT = "Are you still there?";
+const SILENCE_GOODBYE =
   "I think we've lost each other, so I'll let you go. Please do ring back any time. Goodbye.";
-export const CANNOT_HEAR =
+const CANNOT_HEAR =
   "Sorry, I'm having trouble hearing you. Someone from the salon will ring you back. Goodbye.";
 
 const DEFAULT_SILENCE = { promptMs: 8000, hangupMs: 8000 };

@@ -73,7 +73,7 @@ export type AudioEncoding =
   /** 8kHz mu-law, mono: the phone network. */
   | { kind: "mulaw8k" };
 
-export interface DeepgramOptions {
+interface DeepgramOptions {
   model?: string;
   language?: string;
   endpointingMs?: number;
@@ -187,7 +187,7 @@ export class DeepgramStt implements SpeechToText {
 
 // --- Flux: speech to text that knows when a turn has ended ----------------------
 
-export interface FluxOptions {
+interface FluxOptions {
   model?: string;
   /** How sure it must be that they have finished before ending the turn (0.5 to 1). */
   eotThreshold?: number;
@@ -234,7 +234,7 @@ export function fluxListenUrl(encoding: AudioEncoding, opts: FluxOptions = {}): 
   return `${opts.host ?? DEEPGRAM_EU}/v2/listen?${params}`;
 }
 
-export const DEEPGRAM_EU = "wss://api.eu.deepgram.com";
+const DEEPGRAM_EU = "wss://api.eu.deepgram.com";
 
 /** Flux's mid-call Configure message for a way of listening (thresholds clamped as Flux requires). */
 export function fluxConfigureMessage(l: Listening): string {
@@ -383,7 +383,7 @@ export interface TextToSpeech {
 }
 
 /** The ElevenLabs voice model used unless ELEVENLABS_MODEL says otherwise. */
-export const DEFAULT_TTS_MODEL = "eleven_v4_turbo";
+const DEFAULT_TTS_MODEL = "eleven_v4_turbo";
 
 /**
  * A reply as ElevenLabs speech, streamed: the response once it is coming, or
@@ -472,7 +472,7 @@ export class ElevenLabsTts implements TextToSpeech {
  * because a caller writing down a time or a price needs a moment more than a
  * listener to a narration does. Anything unset or unreadable falls back to it.
  */
-export const DEFAULT_SPEAKING_SPEED = 0.9;
+const DEFAULT_SPEAKING_SPEED = 0.9;
 
 export function speakingSpeed(value: number | undefined): number {
   if (value === undefined || !Number.isFinite(value)) return DEFAULT_SPEAKING_SPEED;
@@ -487,7 +487,7 @@ export function speakingSpeed(value: number | undefined): number {
  * on every ElevenLabs plan; 44.1kHz PCM needs a paid one. Only rates
  * ElevenLabs offers as PCM are taken; anything else falls back to 24kHz.
  */
-export const DEFAULT_LAB_VOICE_RATE = 24000;
+const DEFAULT_LAB_VOICE_RATE = 24000;
 const PCM_RATES = [8000, 16000, 22050, 24000, 44100, 48000];
 
 export function labVoiceRate(value: string | undefined): number {

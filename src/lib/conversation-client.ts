@@ -15,7 +15,7 @@ import { photosByMessage } from "@/lib/thread-photos";
 /** Visits listed under "Recent visits". */
 const RECENT_MAX = 3;
 
-export interface ClientVisit {
+interface ClientVisit {
   id: string;
   bookingNumber: number | null;
   startsAt: Date;
@@ -25,7 +25,7 @@ export interface ClientVisit {
   amountMinor: number | null;
 }
 
-export interface ConversationClient {
+interface ConversationClient {
   id: string;
   name: string | null;
   phone: string | null;
@@ -44,11 +44,11 @@ export interface ConversationClient {
   waiting: { id: string; message: string | null; createdAt: Date } | null;
 }
 
-export type ThreadEvent =
+type ThreadEvent =
   | { kind: "booked"; at: Date; id: string; day: string; serviceText: string; startsAt: Date; bookingNumber: number | null }
   | { kind: "message"; at: Date };
 
-export interface ConversationExtras {
+interface ConversationExtras {
   client: ConversationClient | null;
   events: ThreadEvent[];
   /** Message id → ids of the photos it carried. */

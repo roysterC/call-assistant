@@ -19,7 +19,7 @@ import { hashPassword, validatePassword } from "@/lib/password";
 import { isLang } from "@/lib/i18n";
 import { trialEnd } from "@/lib/plan";
 
-export const SALON_NAME_MAX = 80;
+const SALON_NAME_MAX = 80;
 
 /** "Polished Nails & Co." → "polished-nails-co". */
 export function slugFrom(name: string): string {
@@ -52,7 +52,7 @@ export async function freeSlug(name: string, db: Pick<typeof prisma, "organizati
  * The salon's settings to start with: an empty price list, to fill from a
  * photo of its own or add to group by group.
  */
-export function starterSettings(businessName: string) {
+function starterSettings(businessName: string) {
   return {
     settings: {
       businessName,
@@ -65,7 +65,7 @@ export function starterSettings(businessName: string) {
 
 type Fail = { ok: false; status: number; error: string; code: string };
 
-export interface SignUpInput {
+interface SignUpInput {
   salon: unknown;
   name: unknown;
   email: unknown;

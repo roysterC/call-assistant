@@ -91,7 +91,7 @@ export function zonedWallTimeToUtc(
   return new Date(ts);
 }
 
-export interface ZonedParts {
+interface ZonedParts {
   year: number;
   month: number;
   day: number;

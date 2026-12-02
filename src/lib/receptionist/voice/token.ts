@@ -10,7 +10,7 @@
 
 import { createHmac, timingSafeEqual } from "crypto";
 
-export interface VoicePass {
+interface VoicePass {
   organizationId: string;
   userId: string;
   /** Caller ID to pretend the call came from; null is withheld. */

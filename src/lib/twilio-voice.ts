@@ -67,7 +67,7 @@ export function callerFromTwilio(from: string | null | undefined): string | null
 // --- Media stream frames ------------------------------------------------------------------
 
 /** What Twilio sends over the stream, as far as the voice server cares. */
-export type TwilioStreamEvent =
+type TwilioStreamEvent =
   | { event: "connected" }
   | { event: "start"; streamSid: string; callSid: string; customParameters: Record<string, string> }
   | { event: "media"; audio: Buffer }

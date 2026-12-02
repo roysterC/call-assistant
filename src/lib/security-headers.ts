@@ -13,7 +13,7 @@
  * page sending data anywhere else, loading plugins or being framed.
  */
 
-export interface HeaderOptions {
+interface HeaderOptions {
   /** wss://… of the voice server (RECEPTIONIST_VOICE_URL), if it is elsewhere. */
   voiceUrl?: string;
   /** Extra connect-src origins, e.g. the error reporter's ingest host. */

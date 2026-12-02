@@ -8,13 +8,13 @@
  * Shared by both, so the wording cannot drift apart.
  */
 
-export const MESSAGE_CHANNEL_NAMES = {
+const MESSAGE_CHANNEL_NAMES = {
   whatsapp: "WhatsApp",
   instagram: "Instagram",
   facebook: "Messenger",
   website: "website chat",
 } as const;
-export type MessageChannelName = (typeof MESSAGE_CHANNEL_NAMES)[keyof typeof MESSAGE_CHANNEL_NAMES];
+type MessageChannelName = (typeof MESSAGE_CHANNEL_NAMES)[keyof typeof MESSAGE_CHANNEL_NAMES];
 
 export function bookedByMessageNote(channel: keyof typeof MESSAGE_CHANNEL_NAMES): string {
   return `Booked by ${MESSAGE_CHANNEL_NAMES[channel]} message.`;

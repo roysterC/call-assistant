@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { isHandled } from "@/lib/chat-burst";
 
 /** Only recent ones: an old unanswered message is for the salon, not a late bot reply. */
-export const RECOVER_WITHIN_MS = 10 * 60_000;
+const RECOVER_WITHIN_MS = 10 * 60_000;
 
 export async function answerUnansweredChats(now = new Date()): Promise<number> {
   const since = new Date(now.getTime() - RECOVER_WITHIN_MS);

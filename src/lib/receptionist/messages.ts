@@ -148,7 +148,7 @@ export function mergeMessage(before: string, next: string): string {
 const CHAT_CHANNELS = ["whatsapp", "instagram", "facebook", "website"];
 
 /** Where a message was left: the chat it came from, or a call. */
-export function messageSource(channel?: string, conversationId?: string): { channel: string; conversationId: string | null } {
+function messageSource(channel?: string, conversationId?: string): { channel: string; conversationId: string | null } {
   if (channel && CHAT_CHANNELS.includes(channel) && conversationId) return { channel, conversationId };
   return { channel: "call", conversationId: null };
 }

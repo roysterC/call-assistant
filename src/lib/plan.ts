@@ -49,7 +49,7 @@ export const SELF_SERVE_ADDONS: readonly Addon[] = ["chatReplies", "chatBooking"
  * rebooking text's link opens a chat that books. Adding one adds what it
  * needs (addonsWith); it works only while those are on the plan too.
  */
-export const ADDON_NEEDS: Partial<Record<Addon, Addon>> = {
+const ADDON_NEEDS: Partial<Record<Addon, Addon>> = {
   chatBooking: "chatReplies",
   rebookTexts: "chatBooking",
 };
@@ -80,7 +80,7 @@ export const PRICE_KEYS: readonly PriceKey[] = ["base", "seat", ...ADDONS];
 /** The founder prices, in pence a month: used until Kikai sets others in Admin. */
 export const DEFAULT_PENCE: Record<"base" | "seat", number> = { base: 900, seat: 500 };
 
-export const TRIAL_DAYS = 14;
+const TRIAL_DAYS = 14;
 
 /** Pence a month for each price key; an add-on missing is not for sale. */
 export type PriceList = Partial<Record<PriceKey, number>>;
@@ -89,8 +89,8 @@ export function withDefaults(prices: PriceList): PriceList {
   return { ...DEFAULT_PENCE, ...prices };
 }
 
-export const BILLING_STATUSES = ["free", "trialing", "active", "past_due", "restricted"] as const;
-export type BillingStatus = (typeof BILLING_STATUSES)[number];
+const BILLING_STATUSES = ["free", "trialing", "active", "past_due", "restricted"] as const;
+type BillingStatus = (typeof BILLING_STATUSES)[number];
 
 export interface PlanInput {
   billingStatus: string;
@@ -101,7 +101,7 @@ export interface PlanInput {
   cancelAt?: Date | string | null;
 }
 
-export type Warning = "trialEnding" | "trialNoCard" | "paymentFailed" | "restricted" | null;
+type Warning = "trialEnding" | "trialNoCard" | "paymentFailed" | "restricted" | null;
 
 export interface PlanState {
   status: BillingStatus;

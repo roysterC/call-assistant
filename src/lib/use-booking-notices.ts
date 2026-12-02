@@ -24,7 +24,7 @@ export interface BookingNotice {
   status: string;
 }
 
-export interface NoticeState {
+interface NoticeState {
   notices: BookingNotice[];
   /** All open, of which `notices` are the newest few. */
   total: number;

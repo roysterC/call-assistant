@@ -18,9 +18,9 @@ import {
 } from "@/lib/salon-config";
 
 /** How far ahead clients can book online, in days: a day to a year. */
-export const ONLINE_DAYS_AHEAD_MIN = 1;
-export const ONLINE_DAYS_AHEAD_MAX = 365;
-export const ONLINE_DAYS_AHEAD_DEFAULT = 56;
+const ONLINE_DAYS_AHEAD_MIN = 1;
+const ONLINE_DAYS_AHEAD_MAX = 365;
+const ONLINE_DAYS_AHEAD_DEFAULT = 56;
 
 export const SITE_HEADLINE_MAX = 120;
 export const SITE_ABOUT_MAX = 600;
@@ -42,7 +42,7 @@ export interface PublicService {
   treatment?: string;
 }
 
-export interface PublicStylist {
+interface PublicStylist {
   name: string;
   role: string | null;
 }

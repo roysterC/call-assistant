@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { speakablePhone } from "@/lib/phone";
 
 /** One side of the comparison. */
-export interface DupCard {
+interface DupCard {
   id: string;
   name: string | null;
   phone: string | null;

@@ -22,7 +22,7 @@ function startOfDay(date: string, timeZone: string): Date {
   return zonedWallTimeToUtc(year, month, day, 0, 0, timeZone);
 }
 
-export interface AffectedBooking {
+interface AffectedBooking {
   id: string;
   bookingNumber: number | null;
   clientName: string | null;

@@ -39,7 +39,7 @@ export interface StylistAvailability {
   busy: BusyBlock[];
 }
 
-export interface SlotComputationInput {
+interface SlotComputationInput {
   /** YYYY-MM-DD in `timeZone`. */
   date: string;
   timeZone: string;
@@ -57,9 +57,9 @@ export interface SlotComputationInput {
   patchTestLeadHours?: number;
 }
 
-export const DEFAULT_MIN_LEAD_MINUTES = 120;
-export const DEFAULT_GRANULARITY_MINUTES = 15;
-export const DEFAULT_PATCH_TEST_LEAD_HOURS = 48;
+const DEFAULT_MIN_LEAD_MINUTES = 120;
+const DEFAULT_GRANULARITY_MINUTES = 15;
+const DEFAULT_PATCH_TEST_LEAD_HOURS = 48;
 
 const MINUTE = 60 * 1000;
 
@@ -185,7 +185,7 @@ export function computeBookableSlots(input: SlotComputationInput): TimeSlot[] {
   return slots;
 }
 
-export interface ForwardSearchInput
+interface ForwardSearchInput
   extends Omit<SlotComputationInput, "date"> {
   /** YYYY-MM-DD in `timeZone` — the first day to consider. */
   fromDate: string;
@@ -203,7 +203,7 @@ export interface ForwardSearchInput
 }
 
 export const DEFAULT_SEARCH_DAYS = 14;
-export const DEFAULT_MAX_DAYS_WITH_SLOTS = 3;
+const DEFAULT_MAX_DAYS_WITH_SLOTS = 3;
 
 /**
  * Bookable slots across consecutive days, soonest first.
@@ -241,7 +241,7 @@ export function computeForwardSlots(input: ForwardSearchInput): TimeSlot[] {
 
 export type SlotPreference = "earliest" | "any";
 
-export interface SummariseOptions {
+interface SummariseOptions {
   max?: number;
   /**
    * Minimum minutes between offered times.
@@ -324,7 +324,7 @@ export function summariseSlotsForSpeech(
 // Caller preferences
 // -------------------------------------------------------------------------
 
-export type TimeOfDay = "morning" | "afternoon" | "evening";
+type TimeOfDay = "morning" | "afternoon" | "evening";
 
 /** Local-time boundaries, in minutes from midnight. */
 const TIME_OF_DAY_WINDOWS: Record<TimeOfDay, [number, number]> = {
@@ -333,7 +333,7 @@ const TIME_OF_DAY_WINDOWS: Record<TimeOfDay, [number, number]> = {
   evening: [17 * 60, 24 * 60],
 };
 
-export interface TimePreference {
+interface TimePreference {
   timeOfDay?: TimeOfDay;
   /** "HH:MM" local — no start before this. */
   after?: string;

@@ -32,7 +32,7 @@ import type {
 
 const SCOPES = ["https://www.googleapis.com/auth/calendar"];
 
-export type GoogleProviderConfig = DiaryConfig;
+type GoogleProviderConfig = DiaryConfig;
 
 export function googleCredentialsConfigured(): boolean {
   return Boolean(

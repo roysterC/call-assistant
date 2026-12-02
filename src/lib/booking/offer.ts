@@ -34,7 +34,7 @@ export interface OfferInput {
   minGapMinutes: number;
 }
 
-export interface Offer {
+interface Offer {
   /** "exact": the time they asked for is free. "choices": one or two to choose from. */
   kind: "exact" | "choices" | "none";
   picks: TimeSlot[];

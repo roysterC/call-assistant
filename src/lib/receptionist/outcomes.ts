@@ -8,7 +8,7 @@
 
 import type { TurnResult } from "./engine";
 
-export const CALL_OUTCOMES = ["booked", "rescheduled", "cancelled", "message", "enquiry", "hung_up"] as const;
+const CALL_OUTCOMES = ["booked", "rescheduled", "cancelled", "message", "enquiry", "hung_up"] as const;
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 
 /** The tools whose success is an outcome worth logging. */

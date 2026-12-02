@@ -10,7 +10,7 @@
  * and the (L+0.05) contrast ratio. No dependencies.
  */
 
-export interface Rgb {
+interface Rgb {
   r: number;
   g: number;
   b: number;
@@ -52,7 +52,7 @@ export function contrastRatio(l1: number, l2: number): number {
 const DARK = "#111827";
 const LIGHT = "#ffffff";
 
-export interface ReadableText {
+interface ReadableText {
   /** Hex to use for text/icons sitting on the given background. */
   color: string;
   /** Contrast ratio achieved by that choice. */

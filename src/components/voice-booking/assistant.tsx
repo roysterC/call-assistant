@@ -70,7 +70,7 @@ const STARTERS = [
   },
 ] as const;
 
-export interface VoiceDraft {
+interface VoiceDraft {
   id: string;
   kind: "book" | "move" | "cancel" | "note" | "text" | "details";
   clientName: string;

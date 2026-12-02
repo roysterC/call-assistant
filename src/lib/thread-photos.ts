@@ -15,7 +15,7 @@ const NOT_SAVED = "[Sent a photo that could not be saved]";
 /** A small allowance for clocks: the line and the photo are stored within moments of each other. */
 const SLACK_MS = 5_000;
 
-export interface PhotoLine {
+interface PhotoLine {
   /** True when the message is a photo line at all. */
   isPhoto: boolean;
   /** False when the photo could not be downloaded or kept. */

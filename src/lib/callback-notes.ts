@@ -11,7 +11,7 @@
  * rather than as a raw note.
  */
 
-export interface CouldNotBook {
+interface CouldNotBook {
   reason: string;
   service: string | null;
   stylist: string | null;

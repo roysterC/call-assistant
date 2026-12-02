@@ -40,13 +40,13 @@ import type { SalonService } from "@/lib/salon-config";
 import { addonOn } from "@/lib/plan-access";
 
 /** Texted this many days before the due date, so the offered time is a few days out. */
-export const NOTICE_DAYS = 3;
+const NOTICE_DAYS = 3;
 /** Still texted up to this long after the due date; beyond it, they have gone elsewhere. */
-export const LATE_DAYS = 14;
+const LATE_DAYS = 14;
 /** Never two rebooking texts to one client within this many days. */
-export const QUIET_DAYS = 14;
+const QUIET_DAYS = 14;
 /** At most this many texts a salon a run: a first run on a long history should not flood. */
-export const PER_SALON_PER_RUN = 40;
+const PER_SALON_PER_RUN = 40;
 
 /** The service a visit was for, as the salon's own list has it, with its rebook setting. */
 export function rebookServiceFor(serviceText: string, services: SalonService[]): SalonService | null {
@@ -88,7 +88,7 @@ export function pickSlot(slots: TimeSlot[], lastVisit: Date, timeZone: string): 
 }
 
 /** Where the link sends them: the salon's WhatsApp, its Instagram, or nowhere to book by message. */
-export type BookingChat = { kind: "whatsapp"; number: string } | { kind: "instagram"; username: string };
+type BookingChat = { kind: "whatsapp"; number: string } | { kind: "instagram"; username: string };
 
 export async function bookingChatFor(organizationId: string): Promise<BookingChat | null> {
   const settings = await prisma.organizationSettings.findUnique({
@@ -184,13 +184,13 @@ export function offerStillOpen(at: Date | null, now: Date = new Date()): Date | 
 }
 
 /** Short, unguessable, and easy to read in a text: the id in /r/<id>. */
-export function newLinkId(): string {
+function newLinkId(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
   return Array.from(randomBytes(10), (b) => alphabet[b % alphabet.length]).join("");
 }
 
 /** The app's own address, for the links: AUTH_URL. */
-export function publicOrigin(): string {
+function publicOrigin(): string {
   try {
     return new URL(process.env.AUTH_URL ?? "").origin;
   } catch {
@@ -200,7 +200,7 @@ export function publicOrigin(): string {
 
 // ─── The run ──────────────────────────────────────────────────────────────
 
-export interface RebookCandidate {
+interface RebookCandidate {
   organizationId: string;
   appointmentId: string;
   leadId: string;
@@ -214,7 +214,7 @@ export interface RebookCandidate {
 }
 
 /** Why a salon is not sending, for the run's summary; null when it can. */
-export async function salonCannotSend(organizationId: string, cfg: SalonConfig): Promise<string | null> {
+async function salonCannotSend(organizationId: string, cfg: SalonConfig): Promise<string | null> {
   const settings = await prisma.organizationSettings.findUnique({
     where: { organizationId },
     select: { rebookTextsEnabled: true, chatBookingEnabled: true },
@@ -230,7 +230,7 @@ export async function salonCannotSend(organizationId: string, cfg: SalonConfig):
 }
 
 /** The salon's clients due a rebooking text today. */
-export async function dueClients(organizationId: string, cfg: SalonConfig, now: Date): Promise<RebookCandidate[]> {
+async function dueClients(organizationId: string, cfg: SalonConfig, now: Date): Promise<RebookCandidate[]> {
   const tz = cfg.timeZone;
   const today = zonedDateString(now, tz);
   const longest = Math.max(...cfg.services.map((s) => s.rebookWeeks ?? 0));
@@ -297,7 +297,7 @@ export async function dueClients(organizationId: string, cfg: SalonConfig, now: 
 }
 
 /** A free time from their due date, with their last stylist if they can. */
-export async function offerFor(c: RebookCandidate, cfg: SalonConfig, now: Date): Promise<TimeSlot | null> {
+async function offerFor(c: RebookCandidate, cfg: SalonConfig, now: Date): Promise<TimeSlot | null> {
   const provider = selectProvider(cfg);
   if (!canReadAvailability(provider)) return null;
   const today = zonedDateString(now, cfg.timeZone);
