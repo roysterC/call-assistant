@@ -1,30 +1,22 @@
 /**
- * What a salon calls the people on its team: "nail technician", "therapist",
- * "stylist", or "team member" when it has not said. One word (or a few), the
- * salon's own, set in Settings → Salon (OrganizationSettings.staffWord).
+ * What a salon calls the people on its team: "therapist", "stylist", "nail
+ * technician", or "team member" when it has not said. One word (or a few),
+ * the salon's own, set in Settings → Salon (OrganizationSettings.staffWord).
  *
  * It is the word clients hear from the receptionist and the chats and read on
  * the salon's website, and the word the CRM's English screens use. Screens in
- * another language use that language's word for the salon's trade
- * (STAFF_WORDS_VI): a word the salon typed in English is not translated.
+ * another language use that language's own word (STAFF_WORDS_VI): a word the
+ * salon typed in English is not translated.
  */
-
-import type { BusinessType } from "@/lib/business-types";
 
 /** The longest word a salon may set. */
 export const STAFF_WORD_MAX = 30;
 
-/** A trade's word when the salon has not set its own. */
-export const DEFAULT_STAFF_WORD: Record<BusinessType, string> = {
-  nails: "nail technician",
-  general: "team member",
-};
+/** The word when the salon has not set its own. */
+export const DEFAULT_STAFF_WORD = "team member";
 
-/** The Vietnamese screens' word, by trade: thợ is what a nail bar calls its own. */
-export const STAFF_WORDS_VI: Record<BusinessType, { one: string; many: string }> = {
-  nails: { one: "thợ", many: "thợ" },
-  general: { one: "nhân viên", many: "nhân viên" },
-};
+/** The Vietnamese screens' word: Vietnamese has no plural. */
+export const STAFF_WORDS_VI = { one: "nhân viên", many: "nhân viên" } as const;
 
 /**
  * The salon's word, tidied: lower case unless it carries capitals of its own
@@ -45,9 +37,9 @@ export function cleanStaffWord(v: unknown): string | null {
   return /\p{Lu}/u.test(word.slice(1)) ? word : word[0].toLowerCase() + word.slice(1);
 }
 
-/** The salon's word, or its trade's. */
-export function staffWordFor(trade: BusinessType, own?: string | null): string {
-  return cleanStaffWord(own) ?? DEFAULT_STAFF_WORD[trade];
+/** The salon's word, or "team member". */
+export function staffWordFor(own?: string | null): string {
+  return cleanStaffWord(own) ?? DEFAULT_STAFF_WORD;
 }
 
 /**
@@ -77,12 +69,12 @@ export interface StaffWords {
 }
 
 /** The forms of a salon's word, in a screen's language. */
-export function staffWords(trade: BusinessType, own: string | null | undefined, lang: string): StaffWords {
+export function staffWords(own: string | null | undefined, lang: string): StaffWords {
   if (lang === "vi") {
-    const vi = STAFF_WORDS_VI[trade];
+    const vi = STAFF_WORDS_VI;
     return { staff: vi.one, staffs: vi.many, Staff: capitalise(vi.one), Staffs: capitalise(vi.many) };
   }
-  const one = staffWordFor(trade, own);
+  const one = staffWordFor(own);
   const many = pluralOf(one);
   return { staff: one, staffs: many, Staff: capitalise(one), Staffs: capitalise(many) };
 }
@@ -109,31 +101,22 @@ export function withStaffWords<T>(messages: T, words: StaffWords): T {
 }
 
 /**
- * The salon's trade and word, kept on the device (the kikai-staff cookie) so
- * the server renders the screens with it from the first byte; the screens
- * then follow /api/me. "nails" or "general", a tab, then the salon's word.
+ * The salon's word, kept on the device (the kikai-staff cookie) so the server
+ * renders the screens with it from the first byte; the screens then follow
+ * /api/me. Empty for "team member".
  */
 export const STAFF_COOKIE = "kikai-staff";
 
-export interface StaffChoice {
-  trade: BusinessType;
-  word: string | null;
+export function staffCookieValue(word: string | null): string {
+  return encodeURIComponent(word ?? "");
 }
 
-export function staffCookieValue(c: StaffChoice): string {
-  return encodeURIComponent(`${c.trade}\t${c.word ?? ""}`);
-}
-
-/** What the cookie says, or null for nothing usable (the screens then use a general salon's word). */
-export function readStaffCookie(v: string | undefined | null): StaffChoice | null {
+/** What the cookie says: the salon's word, or null for "team member" (or nothing usable). */
+export function readStaffCookie(v: string | undefined | null): string | null {
   if (!v) return null;
-  let raw: string;
   try {
-    raw = decodeURIComponent(v);
+    return cleanStaffWord(decodeURIComponent(v));
   } catch {
     return null;
   }
-  const [trade, word = ""] = raw.split("\t");
-  if (trade !== "nails" && trade !== "general") return null;
-  return { trade, word: cleanStaffWord(word) };
 }

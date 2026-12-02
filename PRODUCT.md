@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Owners and staff of salons and clinics in the UK: nail salons first, and any other salon or clinic (beauty, spa, hair, brows and lashes) with its own treatments, groups and word for its team (`src/lib/business-types.ts`, December 2026). Nail salons keep their own starter list, wording, diary colours and website photos.
+Owners and staff of salons and clinics in the UK: beauty, spa, hair, nails, brows and lashes, barbers. One product for all of them, with no trade-specific code: each salon brings its own treatments, groups, colours and word for its team (`src/lib/trade.ts`, December 2026).
 
 A second audience is each salon's own clients, who meet the product only through the salon: its public page and booking flow (`/s/<slug>`, `book.getkikai.com`, `<slug>.getkikai.com`, the embed in a salon's existing site), its phone line and its WhatsApp, Instagram and Facebook messages.
 
@@ -32,7 +32,7 @@ An all-in-one front desk owned by the salon, not a marketplace. Calls, chats, th
 ## Capabilities and Constraints
 
 - **Stack:** Next.js 16, React 19, Prisma 7 on PostgreSQL, Tailwind 4 with shadcn/ui; production on netcup behind Caddy at app.getkikai.com (see README.md).
-- **Languages:** English and Vietnamese are both required. Many nail salons, the first market, are Vietnamese-run, so staff-facing work must hold up in Vietnamese: longer strings, diacritics in every typeface. Copy stays plain and short in both languages.
+- **Languages:** English and Vietnamese are both required. Many salons, nail salons especially, are Vietnamese-run, so staff-facing work must hold up in Vietnamese: longer strings, diacritics in every typeface. Copy stays plain and short in both languages.
 - **Client-facing language:** UK English.
 - **Undecided:** which devices staff mostly use (phone between clients versus a desk or tablet) has not been confirmed; check before designing around one.
 
@@ -43,7 +43,7 @@ An all-in-one front desk owned by the salon, not a marketplace. Calls, chats, th
 
 ## Evidence on Hand
 
-- Licensed stock nail photos (Unsplash licence), shared by every nail salon's page (other salons' pages show none): `src/components/online-booking/photos/`, listed in `photos.ts`. They are not any salon's work.
+- No photos: salon pages show none, as there are none of any salon's own work.
 - Each salon's own settings are the only source of its content.
 - There are no testimonials, case studies, customer logos, press or usage figures in the repository. Future work must not invent them.
 

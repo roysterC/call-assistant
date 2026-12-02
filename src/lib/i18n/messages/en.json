@@ -634,21 +634,6 @@
     "sat": "Sat",
     "sun": "Sun"
   },
-  "family": {
-    "other": "Other",
-    "manicure": "Manicures",
-    "pedicure": "Pedicures",
-    "enhancement": "Sets & infills",
-    "nailart": "Nail art & removals",
-    "blue": "Blue",
-    "orange": "Orange",
-    "green": "Green",
-    "violet": "Violet",
-    "brown": "Brown",
-    "navy": "Navy",
-    "forest": "Dark green",
-    "plum": "Plum"
-  },
   "clients": {
     "title": "Clients",
     "client": "Client",
@@ -932,7 +917,6 @@
     "current": "Language: {name}"
   },
   "type": {
-    "nails": "Nail salon",
     "general": "Salon or clinic"
   },
   "day": {
@@ -979,18 +963,15 @@
     "setPrice": "Set price",
     "priceFrom": "Price, from",
     "colour": "Colour in the diary",
-    "colourAuto": "Automatic: {group}",
-    "colourNone": "No colour (grey)",
     "off": "Off",
     "weeksN": "{n} wks",
     "fewerWeeks": "Fewer weeks",
     "moreWeeks": "More weeks",
     "rebookHelp": "Kikai texts them this long after a visit if they haven't booked again.",
-    "done": "Done"
+    "done": "Done",
+    "colourPick": "Pick a colour"
   },
   "menu": {
-    "addTreatment": "Add treatment",
-    "newTreatment": "New treatment",
     "newService": "New service",
     "edit": "Edit",
     "editTreatment": "Edit {name}",
@@ -1006,18 +987,13 @@
     "addExtra": "Add extra",
     "newExtra": "New extra",
     "editExtra": "Edit {name}",
-    "noExtras": "No extras yet: nail art, a removal, anything added to a treatment.",
     "photoQuote": "Photo for a quote",
-    "empty": "No treatments yet. Add one, or fill the list from a photo of your price list.",
     "clash": "Booked under the same name twice: {names}. Rename one so both can be booked.",
     "help": "Length decides how much of the diary is blocked; a finish or an extra adds its time on top. Prices are quoted as “from”.",
-    "treatmentName": "Treatment",
-    "kindsTitle": "Services, each with its own length and price",
     "colName": "Name",
     "colLength": "Minutes",
     "colPrice": "From",
     "colAdds": "Adds",
-    "addKind": "Add a service",
     "remove": "Remove {name}",
     "finishesTitle": "Finishes: the client picks one",
     "finishesHelp": "The first is what the price includes; the others add their price and minutes.",
@@ -1029,9 +1005,7 @@
     "bookedAs": "Booked as",
     "rebookTitle": "Text when they are due again",
     "sameKind": "The same again",
-    "deleteTreatment": "Delete this treatment",
     "note": "What it covers",
-    "notePlaceholder": "Marble, chrome, charms",
     "adds": "Adds",
     "minutes": "minutes",
     "photoSwitch": "Priced from a photo",
@@ -1039,7 +1013,6 @@
     "deleteExtra": "Delete this extra",
     "addGroup": "Add group",
     "newGroup": "New group",
-    "editGroup": "Edit {name}",
     "groupName": "Group",
     "emptyGroups": "No groups yet. Add one (Facials, Waxing, Massage…) and list its treatments in it, or fill the list from a photo of your price list.",
     "deleteGroup": "Delete this group",
@@ -1071,13 +1044,7 @@
     "nameLabel": "Name",
     "role": "Role, e.g. {example}",
     "roleLabel": "Role",
-    "roleExample": {
-      "hair": "colour specialist",
-      "nails": "nail art",
-      "beauty": "lash technician",
-      "barber": "senior barber",
-      "general": "lashes and brows"
-    },
+    "roleExample": "lashes and brows",
     "remove": "Remove {name}",
     "stylist": "{staff}",
     "upcomingOne": "{name} has 1 booking still to come.",
@@ -1199,7 +1166,6 @@
     "phoneHint": "Printed in booking texts, which clients can't reply to: it's how they reach you about a booking.",
     "photoTitle": "Got a price list?",
     "photoIntro": "Take a photo of it, or add a PDF, and we'll fill in your services for you to check.",
-    "orTypical": "Or start from a typical list, and change it to suit you:",
     "orOwn": "Or add your own groups and treatments:",
     "checkTimes": "Check how long each takes: it decides how much of the diary a booking fills. Times marked \"typical\" are our guess.",
     "addMeQ": "Do you take bookings yourself?",
@@ -1420,8 +1386,6 @@
     }
   },
   "price": {
-    "exampleTreatment": "Acrylic",
-    "exampleExtra": "Nail art, tier 1",
     "exampleGroup": "Facials",
     "exampleExtraGeneral": "Extra 15 minutes"
   },
@@ -1914,11 +1878,6 @@
     "title": "Start your free trial",
     "intro": "14 days free, no card needed. Your diary, online booking and your own website, ready in a few minutes.",
     "salon": "Your salon's name",
-    "kind": "What kind of salon is it?",
-    "kindNails": "Nail salon",
-    "kindNailsHint": "Starts with a nail price list to edit",
-    "kindGeneral": "Any other salon or clinic",
-    "kindGeneralHint": "Beauty, spa, hair, brows and lashes: your own treatments",
     "name": "Your name",
     "email": "Your email",
     "password": "Choose a password",

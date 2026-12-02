@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseServices } from "@/lib/salon-config";
+import { DEFAULT_COLOURS } from "@/lib/colour";
 import {
   addServicesToMenu,
   bookedName,
@@ -9,17 +10,16 @@ import {
   menuFromServices,
   menuOf,
   parseMenu,
-  STARTER_MENU,
   uniqueId,
   type SalonMenu,
-} from "./nail-menu";
+} from "./price-menu";
 
 const menu: SalonMenu = {
   treatments: [
     {
       id: "acrylic",
       name: "Acrylic",
-      group: "enhancement",
+      colour: "#8a6fd4",
       kinds: [
         { name: "Acrylic full set", durationMinutes: 75, priceMinor: 3500, rebookWeeks: 3, rebookAs: "Acrylic infill" },
         { name: "Acrylic infill", durationMinutes: 60, priceMinor: 2800, rebookWeeks: 3 },
@@ -51,7 +51,7 @@ describe("flattenMenu", () => {
 
   it("adds a finish's price and time to the kind's", () => {
     const s = flat.find((x) => x.name === "Acrylic infill, French tip")!;
-    expect(s).toMatchObject({ durationMinutes: 70, priceMinor: 3300, group: "enhancement", treatment: "Acrylic" });
+    expect(s).toMatchObject({ durationMinutes: 70, priceMinor: 3300, colour: "#8a6fd4", treatment: "Acrylic" });
   });
 
   it("rebooks a full set as the infill in the same finish", () => {
@@ -148,12 +148,18 @@ describe("menuFromServices", () => {
     { name: "Chrome", durationMinutes: 10, priceMinor: 500, extra: true },
   ]);
 
-  it("puts each service under its diary colour, with nothing else to choose", () => {
+  it("puts each service under the heading it was made from, each heading in its own colour", () => {
     const m = menuFromServices(flat);
     expect(m.treatments.map((t) => [t.name, t.kinds.map((k) => k.name)])).toEqual([
-      ["Manicures", ["Gel manicure"]],
-      ["Sets & infills", ["BIAB new set", "BIAB infill"]],
-      ["Other", ["Consultation"]],
+      ["Treatments", ["Gel manicure", "BIAB new set", "BIAB infill", "Consultation"]],
+    ]);
+    const headed = menuFromServices([
+      { ...flat[0], treatment: "Hands", colour: "#123456" },
+      { ...flat[3], treatment: "Other" },
+    ]);
+    expect(headed.treatments.map((t) => [t.name, t.colour])).toEqual([
+      ["Hands", "#123456"],
+      ["Other", "#3f88d4"],
     ]);
     expect(m.treatments.every((t) => t.finishes.length === 0)).toBe(true);
     expect(m.extras.map((e) => e.name)).toEqual(["Chrome"]);
@@ -172,29 +178,6 @@ describe("menuOf", () => {
     expect(menuOf({ menu, services: [] })).toEqual(menu);
     expect(menuOf({ menu: null, services: [{ name: "Gel manicure", durationMinutes: 45 }] }).treatments[0].kinds[0].name).toBe("Gel manicure");
     expect(menuOf(null)).toEqual({ treatments: [], extras: [] });
-  });
-});
-
-describe("the starter menu", () => {
-  it("parses as it is, with no name made twice", () => {
-    expect(parseMenu(JSON.parse(JSON.stringify(STARTER_MENU)))).toEqual(STARTER_MENU);
-    expect(clashingNames(STARTER_MENU)).toEqual([]);
-  });
-
-  it("books the salon's own menu", () => {
-    const names = flattenMenu(STARTER_MENU).map((s) => s.name);
-    expect(names).toEqual(
-      expect.arrayContaining([
-        "Acrylic full set, gel colour",
-        "Acrylic take off & redo, French tip",
-        "BIAB infill, colour",
-        "Manicure, normal colour",
-        "Pedicure, French tip",
-        "Toenail colour change",
-        "Acrylic take off",
-        "Nail art, tier 3",
-      ])
-    );
   });
 });
 
@@ -236,7 +219,7 @@ describe("what books from the flat list", () => {
 });
 
 describe("addServicesToMenu", async () => {
-  const { addServicesToMenu } = await import("./nail-menu");
+  const { addServicesToMenu } = await import("./price-menu");
   const read = parseServices([
     { name: "Acrylic take off", durationMinutes: 25, priceMinor: 1200 },
     { name: "Acrylic infill, gel colour", durationMinutes: 50, priceMinor: 9999 },
@@ -253,15 +236,15 @@ describe("addServicesToMenu", async () => {
     expect(next.treatments[0]).toEqual(menu.treatments[0]);
   });
 
-  it("puts the rest under a treatment for their colour, made once", () => {
+  it("puts the rest under the heading they were read under, made once", () => {
     expect(next.treatments.slice(2).map((t) => [t.name, t.kinds.map((k) => k.name)])).toEqual([
-      ["Manicures", ["Gel manicure", "Shellac manicure"]],
+      ["Other", ["Gel manicure", "Shellac manicure"]],
     ]);
     expect(menu.treatments).toHaveLength(2);
   });
 });
 
-describe("a general salon's price list read from a photo", () => {
+describe("a price list read from a photo", () => {
   const empty = { treatments: [], extras: [] };
 
   it("keeps the price list's own headings as its groups, each in the next colour", () => {
@@ -272,27 +255,26 @@ describe("a general salon's price list read from a photo", () => {
         { name: "Prescription facial", durationMinutes: 60, requiresPatchTest: false, priceMinor: 3000, treatment: "Facials" },
         { name: "Acne treatment", durationMinutes: 60, requiresPatchTest: false, priceMinor: 3000, treatment: "facials" },
         { name: "Ear piercing", durationMinutes: 15, requiresPatchTest: false, priceMinor: 1000 },
-      ],
-      { general: true }
+      ]
     );
-    expect(menu.treatments.map((t) => [t.name, t.group, t.kinds.map((k) => k.name)])).toEqual([
-      ["Hand care", "blue", ["Luxury manicure"]],
-      ["Facials", "orange", ["Prescription facial", "Acne treatment"]],
-      ["Other", "green", ["Ear piercing"]],
+    expect(menu.treatments.map((t) => [t.name, t.colour, t.kinds.map((k) => k.name)])).toEqual([
+      ["Hand care", DEFAULT_COLOURS[0], ["Luxury manicure"]],
+      ["Facials", DEFAULT_COLOURS[1], ["Prescription facial", "Acne treatment"]],
+      ["Other", DEFAULT_COLOURS[2], ["Ear piercing"]],
     ]);
     // Booked under the names it was read with, in its group's colour.
-    expect(flattenMenu(menu).map((s) => [s.name, s.group])).toEqual([
-      ["Luxury manicure", "blue"],
-      ["Prescription facial", "orange"],
-      ["Acne treatment", "orange"],
-      ["Ear piercing", "green"],
+    expect(flattenMenu(menu).map((s) => [s.name, s.colour])).toEqual([
+      ["Luxury manicure", DEFAULT_COLOURS[0]],
+      ["Prescription facial", DEFAULT_COLOURS[1]],
+      ["Acne treatment", DEFAULT_COLOURS[1]],
+      ["Ear piercing", DEFAULT_COLOURS[2]],
     ]);
   });
 
-  it("puts a nail salon's under its nail families, as before", () => {
-    const menu = addServicesToMenu(empty, [
-      { name: "Gel pedicure", durationMinutes: 45, requiresPatchTest: false, priceMinor: 2500, treatment: "Feet" },
-    ]);
-    expect(menu.treatments.map((t) => t.name)).toEqual(["Pedicures"]);
+  it("reads a colour stored by name, before colours were picked freely, as the colour it was", () => {
+    const old = parseMenu({ treatments: [{ id: "a", name: "Acrylic", group: "enhancement", kinds: [], finishes: [], extras: [] }], extras: [] });
+    expect(old?.treatments[0].colour).toBe("#8a6fd4");
+    expect(parseServices([{ name: "Gel", durationMinutes: 30, group: "violet" }])[0].colour).toBe("#b27ae8");
   });
+
 });

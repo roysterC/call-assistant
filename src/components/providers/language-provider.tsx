@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { NextIntlClientProvider, useTranslations, type AbstractIntlMessages } from "next-intl";
 import { apiFetch } from "@/lib/api-fetch";
 import { useMe } from "@/components/providers/me-provider";
-import { STAFF_COOKIE, staffCookieValue, staffWords, withStaffWords, type StaffChoice } from "@/lib/staff-word";
+import { STAFF_COOKIE, staffCookieValue, staffWords, withStaffWords } from "@/lib/staff-word";
 import {
   CLOCK_COOKIE,
   DEFAULT_LANG,
@@ -68,8 +68,8 @@ export function LanguageProvider({
   messages: Messages;
   /** The clock chosen on this device (the kikai-clock cookie), if any. */
   initialClock?: Clock | null;
-  /** The salon's trade and word for its team, as this device last knew them (the kikai-staff cookie). */
-  initialStaff?: StaffChoice | null;
+  /** The salon's word for its team, as this device last knew it (the kikai-staff cookie). */
+  initialStaff?: string | null;
   children: React.ReactNode;
 }) {
   // The language is the server's: changing it sets the cookie and asks the
@@ -140,17 +140,13 @@ export function LanguageProvider({
 
   // The salon's word for its team, written into every phrase that names
   // them ({staff}, src/lib/staff-word.ts): the salon's own once /api/me has
-  // said, until then what this device last knew, else a general salon's.
-  const staffTrade = me?.businessType ?? initialStaff?.trade ?? "general";
-  const staffWord = me ? (me.staffWord ?? null) : (initialStaff?.word ?? null);
-  const shown = useMemo(
-    () => withStaffWords(messages, staffWords(staffTrade, staffWord, lang)),
-    [messages, staffTrade, staffWord, lang]
-  );
+  // said, until then what this device last knew, else "team member".
+  const staffWord = me ? (me.staffWord ?? null) : initialStaff;
+  const shown = useMemo(() => withStaffWords(messages, staffWords(staffWord, lang)), [messages, staffWord, lang]);
   useEffect(() => {
-    if (!me?.businessType) return;
-    document.cookie = `${STAFF_COOKIE}=${staffCookieValue({ trade: me.businessType, word: me.staffWord ?? null })}; path=/; max-age=${YEAR}; samesite=lax`;
-  }, [me?.businessType, me?.staffWord]);
+    if (!me) return;
+    document.cookie = `${STAFF_COOKIE}=${staffCookieValue(me.staffWord ?? null)}; path=/; max-age=${YEAR}; samesite=lax`;
+  }, [me, me?.staffWord]);
 
   const clock = chosenClock ?? defaultClock(lang);
   const value = useMemo(() => ({ lang, setLang, clock, setClock }), [lang, setLang, clock, setClock]);

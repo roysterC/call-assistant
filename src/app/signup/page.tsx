@@ -8,7 +8,6 @@
  */
 
 import { useState } from "react";
-import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -27,9 +26,6 @@ export default function SignupPage() {
   const { lang } = useLanguage();
   const router = useRouter();
   const [salon, setSalon] = useState("");
-  // What kind of salon: a nail salon starts with a nail price list and nail
-  // wording; any other starts empty, in its own words (business-types.ts).
-  const [trade, setTrade] = useState<"nails" | "general" | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -47,7 +43,7 @@ export default function SignupPage() {
       const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ salon, name, email, password, kk_hp: trap, language: lang, trade }),
+        body: JSON.stringify({ salon, name, email, password, kk_hp: trap, language: lang }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -71,7 +67,7 @@ export default function SignupPage() {
     }
   }
 
-  const ready = salon.trim() && trade && name.trim() && email.includes("@") && password.length >= 8;
+  const ready = salon.trim() && name.trim() && email.includes("@") && password.length >= 8;
 
   return (
     <AuthCard title={t("signup.title")} intro={t("signup.intro")}>
@@ -80,26 +76,6 @@ export default function SignupPage() {
           <label htmlFor="salon" className="text-sm font-medium">{t("signup.salon")}</label>
           <Input id="salon" value={salon} onChange={(e) => setSalon(e.target.value)} autoComplete="organization" maxLength={80} autoFocus required />
         </div>
-        <fieldset className="space-y-1.5">
-          <legend className="text-sm font-medium">{t("signup.kind")}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(["nails", "general"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={trade === k}
-                onClick={() => setTrade(k)}
-                className={cn(
-                  "flex min-h-11 flex-col items-start justify-center rounded-xl border-[1.5px] px-3 py-2 text-left text-sm",
-                  trade === k ? "border-primary bg-tea-green-900 font-semibold" : "border-tea-green-700 bg-card hover:border-tea-green-400"
-                )}
-              >
-                <span className="font-semibold">{k === "nails" ? t("signup.kindNails") : t("signup.kindGeneral")}</span>
-                <span className="text-xs text-muted-foreground">{k === "nails" ? t("signup.kindNailsHint") : t("signup.kindGeneralHint")}</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
         <div className="space-y-1.5">
           <label htmlFor="name" className="text-sm font-medium">{t("signup.name")}</label>
           <Input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />

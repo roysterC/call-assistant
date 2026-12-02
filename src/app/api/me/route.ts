@@ -4,7 +4,6 @@
  * that got this wrong would show an error, not someone else's data.
  */
 
-import { businessTypesOf, PROFILES } from "@/lib/business-types";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
@@ -23,20 +22,16 @@ export async function GET(req: NextRequest) {
           select: { name: true, email: true, language: true, clock: true },
         });
 
-  // The salon's trade, for the diary's colours and the services editor.
-  const org = await prisma.organization.findUnique({
-    where: { id: ctx.organizationId },
-    select: { businessType: true, alsoOffers: true, settings: { select: { staffWord: true } } },
+  // What the salon calls its team, for every screen's phrases.
+  const settings = await prisma.organizationSettings.findUnique({
+    where: { organizationId: ctx.organizationId },
+    select: { staffWord: true },
   });
-  const types = businessTypesOf(org?.businessType, org?.alsoOffers);
 
   return NextResponse.json({
     role: ctx.role,
-    businessType: types[0],
-    businessTypes: types,
-    skinTests: types.some((t) => PROFILES[t].skinTestFor.length > 0),
-    // What the salon calls its team (staff-word.ts): null for its trade's word.
-    staffWord: cleanStaffWord(org?.settings?.staffWord),
+    // What the salon calls its team (staff-word.ts): null for "team member".
+    staffWord: cleanStaffWord(settings?.staffWord),
     name: user?.name ?? null,
     email: user?.email ?? null,
     language: user?.language ?? null,

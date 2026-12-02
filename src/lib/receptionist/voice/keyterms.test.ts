@@ -1,35 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { tradeFor } from "@/lib/business-types";
+import { tradeFor } from "@/lib/trade";
 import { MAX_KEYTERMS, salonKeyterms, serviceWords } from "./keyterms";
 import { deepgramListenUrl } from "./providers";
 
-const trade = tradeFor(["nails"]);
-const TRADE_TERMS = [...trade.keyterms];
+const trade = tradeFor();
 
 describe("salon keyterms", () => {
-  it("listens for the salon, its nail technicians by full and first name, and the unusual words in its services", () => {
+  it("listens for the salon, its team by full and first name, and the unusual words in its services", () => {
     expect(
       salonKeyterms({
         businessName: "Polished",
         stylists: [{ name: "Siobhan O'Neill" }, { name: "Lan" }],
-        services: [{ name: "Polygel full set" }, { name: "Gel manicure" }],
+        services: [{ name: "Polygel full set" }, { name: "Gel manicure" }, { name: "Dermalogica facial" }],
         trade,
       })
-    ).toEqual(["Polished", "Siobhan O'Neill", "Siobhan", "Lan", "Polygel", ...TRADE_TERMS.filter((t) => t !== "polygel")]);
+    ).toEqual(["Polished", "Siobhan O'Neill", "Siobhan", "Lan", "Polygel", "Dermalogica"]);
   });
 
   it("takes from a service name only the words Deepgram is likely to mishear", () => {
-    const own = (name: string) => salonKeyterms({ services: [{ name }], trade }).slice(0, -TRADE_TERMS.length);
+    const own = (name: string) => salonKeyterms({ services: [{ name }], trade });
     expect(own("Acrylic infill French tip")).toEqual(["Acrylic"]);
     expect(own("Take off & redo, gel colour")).toEqual([]);
     expect(own("Toenail extension")).toEqual([]);
     expect(own("Nail art tier 2")).toEqual([]);
     expect(own("Full pedicure without colour")).toEqual([]);
+    expect(own("Back, neck and shoulder massage")).toEqual([]);
+    expect(own("Microdermabrasion")).toEqual(["Microdermabrasion"]);
     expect(serviceWords("Polygel full set")).toEqual(["Polygel"]);
-  });
-
-  it("listens for brands before anything else of the trade's, so they are never the ones dropped", () => {
-    expect(TRADE_TERMS.slice(0, 3)).toEqual(["BIAB", "Shellac", "OPI"]);
   });
 
   it("tidies names and drops repeats and anything unusable", () => {
@@ -37,10 +34,10 @@ describe("salon keyterms", () => {
       salonKeyterms({
         businessName: "  Polished  Nails ",
         stylists: [{ name: "lan" }, { name: "Lan" }, { name: "(x)" }],
-        services: [{ name: "Gel: manicure*" }, { name: "a".repeat(80) }, { name: "" }],
+        services: [{ name: "Gel: manicure*" }, { name: "a".repeat(80) }, { name: "" }, { name: "BIAB infill" }, { name: "BIAB overlay" }],
         trade,
       })
-    ).toEqual(["Polished Nails", "lan", ...TRADE_TERMS]);
+    ).toEqual(["Polished Nails", "lan", "BIAB", "overlay"]);
   });
 
   it("keeps the list short, dropping services before people", () => {
@@ -54,21 +51,8 @@ describe("salon keyterms", () => {
     expect(terms.slice(0, 11)).toEqual(["Polished", ...Array.from({ length: 10 }, (_, i) => `Tech${i}`)]);
   });
 
-  it("still listens for the trade's words for a salon with nothing set up", () => {
-    expect(salonKeyterms({ trade })).toEqual(TRADE_TERMS);
-  });
-
-  it("adds the trade's words after the salon's own, without repeating its services", () => {
-    const terms = salonKeyterms({ businessName: "Polished", services: [{ name: "Shellac" }, { name: "BIAB infill" }], trade });
-    expect(terms.slice(0, 3)).toEqual(["Polished", "Shellac", "BIAB"]);
-    expect(terms.filter((t) => t.toLowerCase() === "shellac")).toHaveLength(1);
-    expect(terms.filter((t) => t.toLowerCase() === "biab")).toHaveLength(1);
-    expect(terms).toContain("soak off");
-  });
-
-  it("keeps every trade word within Deepgram's limits", () => {
-    expect(TRADE_TERMS.length).toBeLessThan(MAX_KEYTERMS);
-    expect(TRADE_TERMS.join("").length).toBeLessThan(1000);
+  it("listens for nothing for a salon with nothing set up", () => {
+    expect(salonKeyterms({ trade })).toEqual([]);
   });
 });
 

@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   if (typeof body.kk_hp === "string" && body.kk_hp.trim()) {
     return NextResponse.json({ error: "Invalid request", code: "invalid" }, { status: 400 });
   }
-  const input = { salon: body.salon, name: body.name, email: body.email, password: body.password, language: body.language, trade: body.trade };
+  const input = { salon: body.salon, name: body.name, email: body.email, password: body.password, language: body.language };
   const problem = signUpProblem(input);
   if (problem) return NextResponse.json({ error: problem.error, code: problem.code }, { status: problem.status });
   // Salons made: a few an hour from one address, a wall for a script.

@@ -1,4 +1,3 @@
-import { businessTypesOf, starterMenu, starterServices } from "@/lib/business-types";
 import { hasOwnSubdomain, RESERVED_SUBDOMAINS } from "@/lib/booking-host";
 import type { Prisma } from "@/generated/prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -45,8 +44,6 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { name, slug } = body;
-    // A nail salon, or any other salon or clinic (business-types.ts).
-    const types = businessTypesOf(body.trade === "nails" ? "nails" : "general");
 
     if (!name || !slug) {
       return NextResponse.json(
@@ -104,17 +101,15 @@ export async function POST(req: NextRequest) {
         // bill (asked for by name).
         billingStatus: body.billingStatus === "free" ? "free" : "trialing",
         trialEndsAt: body.billingStatus === "free" || ownerEmail ? null : trialEnd(),
-        businessType: types[0],
-        alsoOffers: types.slice(1),
         settings: {
           create: {
             businessName: name,
             // No longer read: the diary is the base plan every salon has.
             diaryEnabled: true,
-            // A starting nail price list, mostly unpriced: the salon edits it
-            // in Settings before the receptionist goes live.
-            menu: starterMenu(types) as unknown as Prisma.InputJsonValue,
-            services: starterServices(types) as unknown as Prisma.InputJsonValue,
+            // An empty price list: the salon adds its own groups and
+            // treatments in Settings, or fills it from a photo of its menu.
+            menu: { treatments: [], extras: [] },
+            services: [],
           },
         },
       },

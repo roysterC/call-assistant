@@ -634,21 +634,6 @@
     "sat": "T7",
     "sun": "CN"
   },
-  "family": {
-    "other": "Khác",
-    "manicure": "Làm móng tay",
-    "pedicure": "Làm móng chân",
-    "enhancement": "Đắp & dặm móng",
-    "nailart": "Vẽ móng & tháo móng",
-    "blue": "Xanh dương",
-    "orange": "Cam",
-    "green": "Xanh lá",
-    "violet": "Tím nhạt",
-    "brown": "Nâu",
-    "navy": "Xanh đậm",
-    "forest": "Xanh rêu",
-    "plum": "Tím mận"
-  },
   "clients": {
     "title": "Khách hàng",
     "client": "Khách hàng",
@@ -932,7 +917,6 @@
     "current": "Ngôn ngữ: {name}"
   },
   "type": {
-    "nails": "Tiệm nail",
     "general": "Tiệm hoặc phòng khám"
   },
   "day": {
@@ -979,18 +963,15 @@
     "setPrice": "Đặt giá",
     "priceFrom": "Giá, từ",
     "colour": "Màu trên sổ hẹn",
-    "colourAuto": "Tự động: {group}",
-    "colourNone": "Không màu (xám)",
     "off": "Tắt",
     "weeksN": "{n} tuần",
     "fewerWeeks": "Ít tuần hơn",
     "moreWeeks": "Nhiều tuần hơn",
     "rebookHelp": "Kikai nhắn khách sau khoảng thời gian này nếu họ chưa đặt lại.",
-    "done": "Xong"
+    "done": "Xong",
+    "colourPick": "Chọn màu"
   },
   "menu": {
-    "addTreatment": "Thêm nhóm dịch vụ",
-    "newTreatment": "Nhóm dịch vụ mới",
     "newService": "Dịch vụ mới",
     "edit": "Sửa",
     "editTreatment": "Sửa {name}",
@@ -1006,18 +987,13 @@
     "addExtra": "Thêm dịch vụ phụ",
     "newExtra": "Dịch vụ phụ mới",
     "editExtra": "Sửa {name}",
-    "noExtras": "Chưa có dịch vụ phụ: vẽ móng, tháo móng, bất cứ gì làm kèm.",
     "photoQuote": "Báo giá qua ảnh",
-    "empty": "Chưa có nhóm dịch vụ nào. Thêm một nhóm, hoặc điền từ ảnh bảng giá.",
     "clash": "Trùng tên khi đặt: {names}. Đổi tên một cái để đặt được cả hai.",
     "help": "Thời gian quyết định giữ bao lâu trong lịch; kiểu hoàn thiện và dịch vụ phụ cộng thêm thời gian. Giá được báo là “từ”.",
-    "treatmentName": "Tên nhóm dịch vụ",
-    "kindsTitle": "Các dịch vụ, mỗi dịch vụ có thời gian và giá riêng",
     "colName": "Tên",
     "colLength": "Phút",
     "colPrice": "Giá từ",
     "colAdds": "Cộng thêm",
-    "addKind": "Thêm dịch vụ",
     "remove": "Xoá {name}",
     "finishesTitle": "Kiểu hoàn thiện: khách chọn một",
     "finishesHelp": "Kiểu đầu tiên đã gồm trong giá; các kiểu khác cộng thêm giá và phút.",
@@ -1029,9 +1005,7 @@
     "bookedAs": "Được đặt là",
     "rebookTitle": "Nhắn khi khách đến hạn quay lại",
     "sameKind": "Làm lại như cũ",
-    "deleteTreatment": "Xoá nhóm dịch vụ này",
     "note": "Gồm những gì",
-    "notePlaceholder": "Vân đá, tráng gương, charm",
     "adds": "Cộng thêm",
     "minutes": "phút",
     "photoSwitch": "Báo giá qua ảnh",
@@ -1039,7 +1013,6 @@
     "deleteExtra": "Xoá dịch vụ phụ này",
     "addGroup": "Thêm nhóm",
     "newGroup": "Nhóm mới",
-    "editGroup": "Sửa {name}",
     "groupName": "Nhóm",
     "emptyGroups": "Chưa có nhóm nào. Thêm một nhóm (Chăm sóc da, Tẩy lông, Massage…) rồi liệt kê dịch vụ trong đó, hoặc điền từ ảnh bảng giá.",
     "deleteGroup": "Xóa nhóm này",
@@ -1071,13 +1044,7 @@
     "nameLabel": "Tên",
     "role": "Vai trò, ví dụ: {example}",
     "roleLabel": "Vai trò",
-    "roleExample": {
-      "hair": "chuyên nhuộm",
-      "nails": "vẽ móng",
-      "beauty": "nối mi",
-      "barber": "thợ chính",
-      "general": "nối mi và chân mày"
-    },
+    "roleExample": "nối mi và chân mày",
     "remove": "Xoá {name}",
     "stylist": "{staff}",
     "upcomingOne": "{name} còn 1 lịch hẹn sắp tới.",
@@ -1199,7 +1166,6 @@
     "phoneHint": "In trong tin nhắn đặt lịch. Khách không trả lời được tin nhắn đó, nên đây là cách họ liên lạc với tiệm.",
     "photoTitle": "Bạn có bảng giá không?",
     "photoIntro": "Chụp ảnh hoặc thêm tệp PDF, chúng tôi sẽ điền dịch vụ để bạn kiểm tra.",
-    "orTypical": "Hoặc bắt đầu từ danh sách thông thường rồi sửa cho phù hợp:",
     "orOwn": "Hoặc tự thêm nhóm và dịch vụ:",
     "checkTimes": "Hãy kiểm tra thời lượng từng dịch vụ: nó quyết định một lịch hẹn chiếm bao nhiêu thời gian trong sổ hẹn. Thời gian đánh dấu \"thông thường\" là ước tính của chúng tôi.",
     "addMeQ": "Bạn có tự nhận khách không?",
@@ -1420,8 +1386,6 @@
     }
   },
   "price": {
-    "exampleTreatment": "Móng bột",
-    "exampleExtra": "Vẽ móng, mức 1",
     "exampleGroup": "Chăm sóc da",
     "exampleExtraGeneral": "Thêm 15 phút"
   },
@@ -1914,11 +1878,6 @@
     "title": "Bắt đầu dùng thử miễn phí",
     "intro": "Miễn phí 14 ngày, không cần thẻ. Sổ hẹn, đặt lịch trực tuyến và trang web riêng của bạn, sẵn sàng trong vài phút.",
     "salon": "Tên tiệm của bạn",
-    "kind": "Tiệm của bạn thuộc loại nào?",
-    "kindNails": "Tiệm nail",
-    "kindNailsHint": "Bắt đầu với bảng giá nail để sửa",
-    "kindGeneral": "Tiệm hoặc phòng khám khác",
-    "kindGeneralHint": "Làm đẹp, spa, tóc, mi và chân mày: dịch vụ của riêng bạn",
     "name": "Tên của bạn",
     "email": "Email của bạn",
     "password": "Chọn mật khẩu",

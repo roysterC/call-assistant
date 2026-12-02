@@ -75,8 +75,6 @@ export default function OrganizationsPage() {
     ownerNote: "",
     // Not billed: a salon Kikai runs for free. Otherwise the 14-day trial.
     notBilled: false,
-    // A nail salon (nail wording, the nail starter list) or any other (business-types.ts).
-    trade: "general" as "nails" | "general",
   };
   const [form, setForm] = useState(blank);
   // The slug follows the name until it is typed in by hand.
@@ -259,28 +257,9 @@ export default function OrganizationsPage() {
                 Lowercase alphanumeric with dashes
               </p>
             </div>
-            <div>
-              <span className="text-xs font-medium">Kind of salon</span>
-              <div className="mt-1 grid grid-cols-2 gap-2">
-                {(["general", "nails"] as const).map((k) => (
-                  <Button
-                    key={k}
-                    type="button"
-                    size="sm"
-                    variant={form.trade === k ? "default" : "outline"}
-                    aria-pressed={form.trade === k}
-                    onClick={() => setForm({ ...form, trade: k })}
-                  >
-                    {k === "nails" ? "Nail salon" : "Any other salon or clinic"}
-                  </Button>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {form.trade === "nails"
-                  ? "It starts with a nail salon's price list, without prices, to edit in Settings."
-                  : "It starts with an empty price list: its own groups and treatments, added in Settings or filled from a photo."}
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              It starts with an empty price list: its own groups and treatments, added in Settings or filled from a photo.
+            </p>
             <div>
               <label htmlFor="owner-email" className="text-xs font-medium">Owner&apos;s email (optional)</label>
               <Input

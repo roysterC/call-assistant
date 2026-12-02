@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Choosing what is booked from the salon's menu (src/lib/nail-menu.ts), as
+ * Choosing what is booked from the salon's menu (src/lib/price-menu.ts), as
  * a nail tech says it: the treatment, which of its services, the finish,
  * then any extras. Several treatments can be chosen (a manicure and a
  * pedicure), each with its own finish.
@@ -17,7 +17,7 @@ import { useMemo, useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { formatMoney } from "@/lib/money";
-import { bookedName, flattenMenuWithPlaces, type MenuPlace, type SalonMenu } from "@/lib/nail-menu";
+import { bookedName, flattenMenuWithPlaces, type MenuPlace, type SalonMenu } from "@/lib/price-menu";
 import { cn } from "@/lib/utils";
 
 /**

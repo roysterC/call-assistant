@@ -1,6 +1,5 @@
 "use client";
 
-import { businessTypesOf, PROFILES } from "@/lib/business-types";
 import { staffWordFor } from "@/lib/staff-word";
 import { hasDiary } from "@/lib/navigation";
 import { bookingReadiness, missingText } from "@/lib/booking/readiness";
@@ -129,7 +128,6 @@ interface Org {
 function orgBody(o: Org) {
   return {
     name: o.name,
-    businessType: o.businessType,
     anthropicApiKeyOverride: o.anthropicApiKeyOverride,
     usageMarkupPercent: o.usageMarkupPercent,
     enabled: o.enabled,
@@ -647,27 +645,6 @@ export default function OrganizationDetailPage() {
               onChange={(e) => setOrg({ ...org, name: e.target.value })}
               className="mt-1"
             />
-          </div>
-          <div>
-            <span className="text-sm font-medium">Kind of salon</span>
-            <div className="mt-1 grid grid-cols-2 gap-2 md:max-w-md">
-              {(["general", "nails"] as const).map((k) => (
-                <Button
-                  key={k}
-                  type="button"
-                  size="sm"
-                  variant={businessTypesOf(org.businessType)[0] === k ? "default" : "outline"}
-                  aria-pressed={businessTypesOf(org.businessType)[0] === k}
-                  onClick={() => setOrg({ ...org, businessType: k })}
-                >
-                  {PROFILES[k].label}
-                </Button>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              A nail salon gets nail wording, the nail chooser and photos on its website, and its diary coloured by
-              nail family. Any other uses its own groups and colours. Its price list is not changed.
-            </p>
           </div>
           <div>
             <label className="text-sm font-medium">
@@ -1550,7 +1527,7 @@ function TextsStatusLine({ org }: { org: Org }) {
 function BookingStatus({ org }: { org: Org }) {
   const s = org.settings;
   if (!s || !hasDiary(s)) return null;
-  const staff = staffWordFor(businessTypesOf(org.businessType)[0], (s as { staffWord?: string | null }).staffWord);
+  const staff = staffWordFor((s as { staffWord?: string | null }).staffWord);
   const r = bookingReadiness({
     services: s.services,
     teamMembers: s.teamMembers,

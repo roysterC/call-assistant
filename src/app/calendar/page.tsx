@@ -56,12 +56,7 @@ import {
   type TimeBlockForm,
   type TimeBlockRecord,
 } from "@/lib/time-blocks";
-import {
-  buildServiceTones,
-  familiesInUse,
-  familyHue,
-  groupNames,
-} from "@/lib/service-colours";
+import { buildServiceTones, groupLegend, solidTint, visibleEdge } from "@/lib/service-colours";
 import {
   NewBookingDialog,
   type BookingSlot,
@@ -73,7 +68,7 @@ import {
   splitServiceText,
   type SalonService,
 } from "@/lib/salon-config";
-import type { SalonMenu } from "@/lib/nail-menu";
+import type { SalonMenu } from "@/lib/price-menu";
 import { addCalendarDays } from "@/lib/business-hours";
 
 interface Stylist {
@@ -281,14 +276,9 @@ export default function CalendarPage() {
   // Built once per service list rather than per block: the mapping depends on
   // the whole list (a service's step is its position within its family), so
   // it cannot be worked out one appointment at a time.
-  // Coloured by the salon's families: manicures and sets at a nail salon,
-  // its own groups in the colours it chose anywhere else (service-colours.ts).
-  const businessTypes = useMe()?.businessTypes;
-  const tones = useMemo(() => buildServiceTones(services, businessTypes), [services, businessTypes]);
-  const legend = useMemo(() => familiesInUse(services, businessTypes), [services, businessTypes]);
-  // A general salon's colours are named after its own groups (Facials, Waxing).
-  const ownGroups = useMemo(() => groupNames(menu), [menu]);
-  const familyName = (f: string) => ownGroups.get(f) ?? t(`family.${f}` as MessageKey);
+  // Coloured by the salon's own groups, in the colours it chose (service-colours.ts).
+  const tones = useMemo(() => buildServiceTones(services), [services]);
+  const legend = useMemo(() => groupLegend(menu), [menu]);
 
   useEffect(() => {
     (async () => {
@@ -906,17 +896,14 @@ export default function CalendarPage() {
                 <>
                   <span aria-hidden="true" className="h-px w-5 bg-border" />
                   <ul aria-label={t("diary.services")} className="flex flex-col items-center gap-2.5">
-                    {legend.map((f) => (
-                      <li key={f} title={familyName(f)}>
+                    {legend.map((g) => (
+                      <li key={g.name} title={g.name}>
                         <span
                           aria-hidden="true"
                           className="block h-3 w-3 rounded-[4px] border"
-                          style={{
-                            background: `${familyHue(f, businessTypes)}2e`,
-                            borderColor: `${familyHue(f, businessTypes)}b3`,
-                          }}
+                          style={{ background: solidTint(g.colour), borderColor: `${visibleEdge(g.colour)}b3` }}
                         />
-                        <span className="sr-only">{familyName(f)}</span>
+                        <span className="sr-only">{g.name}</span>
                       </li>
                     ))}
                   </ul>
@@ -942,17 +929,14 @@ export default function CalendarPage() {
           />
           {legend.length > 0 && (
             <ul aria-label={t("diary.services")} className="hidden lg:flex flex-wrap gap-x-3 gap-y-1.5 px-1">
-              {legend.map((f) => (
-                <li key={f} className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              {legend.map((g) => (
+                <li key={g.name} className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
                   <span
                     aria-hidden="true"
                     className="h-2 w-2 rounded-[3px] shrink-0 border"
-                    style={{
-                      background: `${familyHue(f, businessTypes)}2e`,
-                      borderColor: `${familyHue(f, businessTypes)}b3`,
-                    }}
+                    style={{ background: solidTint(g.colour), borderColor: `${visibleEdge(g.colour)}b3` }}
                   />
-                  {familyName(f)}
+                  {g.name}
                 </li>
               ))}
             </ul>

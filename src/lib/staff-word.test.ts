@@ -11,10 +11,10 @@ import {
 } from "@/lib/staff-word";
 
 describe("what a salon calls its team", () => {
-  it("is its own word, else its trade's", () => {
-    expect(staffWordFor("general", null)).toBe("team member");
-    expect(staffWordFor("nails", "")).toBe("nail technician");
-    expect(staffWordFor("general", "Therapist")).toBe("therapist");
+  it("is its own word, else team member", () => {
+    expect(staffWordFor(null)).toBe("team member");
+    expect(staffWordFor("")).toBe("team member");
+    expect(staffWordFor("Therapist")).toBe("therapist");
   });
 
   it("keeps a word's own capitals, and nothing but letters, spaces, hyphens and apostrophes", () => {
@@ -38,9 +38,8 @@ describe("what a salon calls its team", () => {
   });
 
   it("is Vietnamese on Vietnamese screens, whatever the salon typed in English", () => {
-    expect(staffWords("nails", "therapist", "vi")).toMatchObject({ staff: "thợ", Staff: "Thợ" });
-    expect(staffWords("general", "therapist", "vi")).toMatchObject({ staff: "nhân viên" });
-    expect(staffWords("general", "therapist", "en")).toEqual({
+    expect(staffWords("therapist", "vi")).toMatchObject({ staff: "nhân viên", Staff: "Nhân viên" });
+    expect(staffWords("therapist", "en")).toEqual({
       staff: "therapist",
       staffs: "therapists",
       Staff: "Therapist",
@@ -56,7 +55,7 @@ describe("the phrases, with the salon's word in them", () => {
   };
 
   it("fills every form of the word, and leaves other blanks alone", () => {
-    const out = withStaffWords(messages, staffWords("general", "therapist", "en"));
+    const out = withStaffWords(messages, staffWords("therapist", "en"));
     expect(out.team.add).toBe("Add therapist");
     expect(out.team.title).toBe("Your therapists");
     expect(out.other).toBe("Nothing {to} fill");
@@ -66,17 +65,16 @@ describe("the phrases, with the salon's word in them", () => {
   });
 
   it("shows a word with an apostrophe exactly as written", () => {
-    const out = withStaffWords(messages, staffWords("general", "barber's mate", "en"));
+    const out = withStaffWords(messages, staffWords("barber's mate", "en"));
     const t = createTranslator({ locale: "en", messages: out });
     expect(t("team.add")).toBe("Add barber's mate");
     expect(t("team.count", { n: 2 })).toBe("2 barber's mates");
   });
 
   it("is remembered on the device, and anything odd there is ignored", () => {
-    const v = staffCookieValue({ trade: "general", word: "therapist" });
-    expect(readStaffCookie(v)).toEqual({ trade: "general", word: "therapist" });
-    expect(readStaffCookie(staffCookieValue({ trade: "nails", word: null }))).toEqual({ trade: "nails", word: null });
-    expect(readStaffCookie("hair%09x")).toBeNull();
+    expect(readStaffCookie(staffCookieValue("therapist"))).toBe("therapist");
+    expect(readStaffCookie(staffCookieValue("barber's mate"))).toBe("barber's mate");
+    expect(readStaffCookie(staffCookieValue(null))).toBeNull();
     expect(readStaffCookie("%E0%A4%A")).toBeNull();
     expect(readStaffCookie(undefined)).toBeNull();
   });

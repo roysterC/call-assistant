@@ -13,7 +13,6 @@
 
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { businessTypesOf, starterMenu, starterServices, type BusinessType } from "@/lib/business-types";
 import { hasOwnSubdomain } from "@/lib/booking-host";
 import { isLeftoverLogin, normaliseEmail } from "@/lib/invitations";
 import { hashPassword, validatePassword } from "@/lib/password";
@@ -50,19 +49,16 @@ export async function freeSlug(name: string, db: Pick<typeof prisma, "organizati
 }
 
 /**
- * The salon's settings to start with: a nail salon with the starter price
- * list to edit, or any other salon with an empty one, to fill from a photo of
- * its own or add to group by group.
+ * The salon's settings to start with: an empty price list, to fill from a
+ * photo of its own or add to group by group.
  */
-export function starterSettings(businessName: string, trade: BusinessType = "nails") {
-  const types = businessTypesOf(trade);
+export function starterSettings(businessName: string) {
   return {
-    types,
     settings: {
       businessName,
       diaryEnabled: true,
-      menu: starterMenu(types) as unknown as Prisma.InputJsonValue,
-      services: starterServices(types) as unknown as Prisma.InputJsonValue,
+      menu: { treatments: [], extras: [] } as unknown as Prisma.InputJsonValue,
+      services: [] as unknown as Prisma.InputJsonValue,
     },
   };
 }
@@ -75,8 +71,6 @@ export interface SignUpInput {
   email: unknown;
   password: unknown;
   language?: unknown;
-  /** "nails" or "general" (business-types.ts); anything else is a general salon. */
-  trade?: unknown;
   now?: Date;
 }
 
@@ -123,14 +117,12 @@ export async function signUpSalon(
       const taken = await tx.user.findUnique({ where: { email }, select: { id: true, organizationId: true, role: true } });
       if (taken && !isLeftoverLogin(taken)) return TAKEN;
       if (taken) await tx.user.delete({ where: { id: taken.id } });
-      const { types, settings } = starterSettings(salon, input.trade === "nails" ? "nails" : "general");
+      const { settings } = starterSettings(salon);
       const org = await tx.organization.create({
         data: {
           name: salon,
           slug: await freeSlug(salon, tx),
           needsOnboarding: true,
-          businessType: types[0],
-          alsoOffers: types.slice(1),
           billingStatus: "trialing",
           trialEndsAt: trialEnd(now),
           lastActiveAt: now,

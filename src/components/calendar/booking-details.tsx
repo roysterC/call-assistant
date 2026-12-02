@@ -21,7 +21,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, Minus, Plus, Search, StickyNote, TriangleAlert } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
 import { combineServices, splitServiceText, type SalonService } from "@/lib/salon-config";
-import { classifyService, familyChoices, groupNames, type ServiceFamily } from "@/lib/service-colours";
 import { formatMoney } from "@/lib/money";
 import { speakablePhone } from "@/lib/phone";
 import { wallTimeToUtc } from "@/lib/calendar-layout";
@@ -31,9 +30,8 @@ import { DialogTitle } from "@/components/ui/dialog";
 import { ClientAvatar, ClientLink, CloseButton, DuplicateFlag, type ClientRow } from "./client-picker";
 import type { CalendarAppointment, DiaryBlock } from "./day-grid";
 import { useT } from "@/components/providers/language-provider";
-import type { SalonMenu } from "@/lib/nail-menu";
+import type { SalonMenu } from "@/lib/price-menu";
 import { MenuPicker, menuCovers } from "./menu-picker";
-import { useMe } from "@/components/providers/me-provider";
 
 export interface BookingDraft {
   date: string;
@@ -54,7 +52,7 @@ export interface EditingBooking {
 interface BookingDetailsProps {
   client: ClientRow | null;
   services: SalonService[];
-  /** The salon's menu (nail-menu.ts): treatments, finishes and extras to choose from. */
+  /** The salon's menu (price-menu.ts): treatments, finishes and extras to choose from. */
   menu?: SalonMenu | null;
   stylists: string[];
   timeZone: string;
@@ -149,7 +147,7 @@ export function BookingDetails({
   const [noteOpen, setNoteOpen] = useState(Boolean(initial.notes));
   const [walkInName, setWalkInName] = useState("");
   const [notifyClient, setNotifyClient] = useState(true);
-  const [family, setFamily] = useState<ServiceFamily | "all">("all");
+  const [family, setFamily] = useState<string>("all");
   // Chosen from the menu where it has finishes or extras and covers what is booked already.
   const [byMenu] = useState(() => menuCovers(menu, initial.serviceNames ?? []));
   const [serviceQuery, setServiceQuery] = useState("");
@@ -259,12 +257,10 @@ export function BookingDetails({
   const toggle = (name: string) =>
     setPicked((ps) => (ps.includes(name) ? ps.filter((p) => p !== name) : [...ps, name]));
 
-  // The services under their diary colours (Manicures, Sets & infills…),
-  // in the salon's own groupings where it chose one.
-  const types = useMe()?.businessTypes;
-  const familyOf = (s: SalonService) => classifyService(s.name, s.requiresPatchTest, types, s.group);
-  const families = familyChoices(types).filter((f) => services.some((s) => familyOf(s) === f));
-  const ownGroups = groupNames(menu);
+  // The services under the salon's own groups (Facials, Waxing…), in
+  // price-list order; a service from no group is under "Other".
+  const familyOf = (s: SalonService) => s.treatment?.trim() || "";
+  const families = [...new Set(services.map(familyOf))].filter(Boolean);
   const query = serviceQuery.trim().toLowerCase();
   const shown = services.filter(
     (s) =>
@@ -498,7 +494,7 @@ export function BookingDetails({
           {(families.length > 1 || services.length > 10) && (
             <div className="flex flex-wrap items-center gap-1.5">
               {families.length > 1 &&
-                (["all", ...families] as const).map((f) => {
+                ["all", ...families].map((f) => {
                   const on = family === f;
                   return (
                     <button
@@ -511,7 +507,7 @@ export function BookingDetails({
                         on ? "border-foreground bg-foreground text-background" : "border-tea-green-700 bg-card hover:bg-tea-green-900"
                       )}
                     >
-                      {f === "all" ? t("form.allServices") : (ownGroups.get(f) ?? t(`family.${f}` as MessageKey))}
+                      {f === "all" ? t("form.allServices") : f}
                     </button>
                   );
                 })}

@@ -115,7 +115,6 @@ export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null
     hiddenServices: parseHiddenServices(s.onlineHiddenServices),
     stylistChoice: s.onlineStylistChoice,
     maxDaysAhead: s.onlineMaxDaysAhead,
-    trade: cfg.businessTypes?.[0],
     staffWord: cfg.staffWord,
   });
   // The website is the base plan: it keeps taking bookings even while the

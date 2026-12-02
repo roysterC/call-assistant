@@ -29,7 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { BrandMark } from "@/components/dashboard/sidebar";
 import { OpeningHoursEditor } from "@/components/settings/opening-hours-editor";
 import { PriceListEditor } from "@/components/settings/price-list-editor";
-import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/nail-menu";
+import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { ServicesImport } from "@/components/settings/services-import";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { LanguageFlags } from "@/components/i18n/language-flags";
@@ -50,7 +50,7 @@ interface Draft {
   contactPhone: string;
   businessHours: DayHours[];
   services: SalonService[];
-  /** The price list as treatments (nail-menu.ts); `services` is made from it. */
+  /** The price list as treatments (price-menu.ts); `services` is made from it. */
   menu: SalonMenu;
   teamMembers: Stylist[];
   salonFaq: string;
@@ -330,7 +330,7 @@ export default function OnboardingPage() {
                     <ServicesImport
                       services={d.services}
                       onApply={(services) => {
-                        const menu = addServicesToMenu(d.menu, services, { general: me?.businessType === "general" });
+                        const menu = addServicesToMenu(d.menu, services);
                         set({ menu, services: flattenMenu(menu) });
                       }}
                     />
@@ -338,7 +338,7 @@ export default function OnboardingPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <p className="text-sm font-medium">{me?.businessType === "general" ? t("onb.orOwn") : t("onb.orTypical")}</p>
+                <p className="text-sm font-medium">{t("onb.orOwn")}</p>
                 <p className="text-xs text-muted-foreground">{t("onb.checkTimes")}</p>
               </div>
               <PriceListEditor value={d.menu} onChange={(menu) => set({ menu, services: flattenMenu(menu) })} />
@@ -400,7 +400,7 @@ export default function OnboardingPage() {
                   [
                     "salon",
                     d.businessName,
-                    me?.businessType === "general" ? t("type.general") : t("type.nails"),
+                    t("type.general"),
                   ],
                   [
                     "hours",

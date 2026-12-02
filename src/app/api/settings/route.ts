@@ -15,7 +15,7 @@ import {
   type Stylist,
 } from "@/lib/salon-config";
 import { Prisma } from "@/generated/prisma/client";
-import { flattenMenu, menuOf, parseMenu } from "@/lib/nail-menu";
+import { flattenMenu, menuOf, parseMenu } from "@/lib/price-menu";
 import { getSalonConfig, selectProvider } from "@/lib/booking";
 import { featureFlags, resolveStartPage } from "@/lib/navigation";
 import { loadPlan, refuseIfRestricted } from "@/lib/plan-access";
@@ -61,7 +61,7 @@ const WRITABLE_FIELDS = [
   "businessHours",
   "timezone",
   "services",
-  // The price list as treatments (src/lib/nail-menu.ts): `services` is made from it.
+  // The price list as treatments (src/lib/price-menu.ts): `services` is made from it.
   "menu",
   "voiceSystemPrompt",
   // The salon's FAQ, read by the receptionist and the chat bots.

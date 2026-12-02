@@ -71,22 +71,8 @@ export function weekHours(
   });
 }
 
-/** Which drawing a treatment's tile gets, from its name. */
-export type TileArt = "biab" | "gel" | "acrylic" | "pedicure" | "art" | "other";
-
-export function artFor(name: string): TileArt {
-  const n = name.toLowerCase();
-  if (/pedi|toe|feet|foot/.test(n)) return "pedicure";
-  if (/biab|builder|overlay|structured/.test(n)) return "biab";
-  if (/acrylic|extension|sculpt|tips|sns|gel-?x|press/.test(n)) return "acrylic";
-  if (/gel|polish|mani|shellac|french/.test(n)) return "gel";
-  if (/art|design/.test(n)) return "art";
-  return "other";
-}
-
 export interface TreatmentTile {
   name: string;
-  art: TileArt;
   /** How many services it holds, for "3 options". */
   count: number;
   /** Where the tile goes: straight to the one service, or to choosing among the treatment's. */
@@ -107,12 +93,11 @@ export function treatmentTiles(services: PublicService[]): TreatmentTile[] {
   }
   for (const [treatment, list] of byTreatment) {
     if (!treatment) {
-      for (const s of list) tiles.push({ name: s.name, art: artFor(s.name), count: 1, query: { service: s.name } });
+      for (const s of list) tiles.push({ name: s.name, count: 1, query: { service: s.name } });
       continue;
     }
     tiles.push({
       name: treatment,
-      art: artFor(treatment),
       count: list.length,
       query: list.length === 1 ? { service: list[0].name } : { treatment },
     });
@@ -176,81 +161,6 @@ export function accentFor(brandHex: string): string {
   else hue = ((r - g) / d + 4) * 60;
   if (hue < 0) hue += 360;
   return hue < 65 || hue > 330 ? "#fff4e8" : "#ff8748";
-}
-
-/** One answer to "Not sure what to book?", pointing at a treatment the salon offers. */
-export interface NailGoal {
-  art: TileArt;
-  /** What the client wants, in their words. */
-  goal: string;
-  /** What the treatment is, in plain English. */
-  why: string;
-  /** The salon's own name for it ("BIAB", "Builder gel"). */
-  name: string;
-  /** Where "Book" goes: as a treatment tile does. */
-  query: TreatmentTile["query"];
-  /** The lowest price among its options, in pence, if any are priced. */
-  fromMinor: number | null;
-  /** The shortest of its options, in minutes. */
-  minutes: number;
-}
-
-const GOALS: { art: TileArt; goal: string; why: string }[] = [
-  {
-    art: "biab",
-    goal: "Strong nails while mine grow",
-    why: "A builder gel overlay that protects your own nails so they can grow without snapping. Most people come back for an infill every 3 to 4 weeks.",
-  },
-  {
-    art: "gel",
-    goal: "Colour that won’t chip for weeks",
-    why: "Any colour you like, set hard under a lamp. Dry the moment you leave and chip-free for two to three weeks.",
-  },
-  {
-    art: "acrylic",
-    goal: "Length or a shape I don’t have",
-    why: "Extensions built on top of your own nails and shaped how you want them: almond, square, coffin or stiletto.",
-  },
-  {
-    art: "art",
-    goal: "Something nobody else has",
-    why: "Designs painted by hand. Bring a photo, or tell us a mood and we’ll work something out with you.",
-  },
-  {
-    art: "pedicure",
-    goal: "Feet ready to show off",
-    why: "A soak, file, hard-skin care and polish, so your feet feel as good as they look.",
-  },
-];
-
-/**
- * The plain-English chooser on the salon's page, built from what the salon
- * actually offers: one goal per kind of treatment it has, in the salon's own
- * words and prices. Empty when fewer than two kinds would show, as a choice
- * of one helps nobody.
- */
-export function nailGoals(services: PublicService[]): NailGoal[] {
-  const tiles = treatmentTiles(services);
-  const out: NailGoal[] = [];
-  for (const g of GOALS) {
-    const tile = tiles.find((t) => t.art === g.art);
-    if (!tile) continue;
-    const q = tile.query;
-    const pool =
-      "treatment" in q
-        ? services.filter((s) => s.treatment?.trim() === q.treatment)
-        : services.filter((s) => s.name === q.service);
-    if (pool.length === 0) continue;
-    const priced = pool.map((s) => s.priceMinor).filter((p): p is number => p !== null);
-    out.push({
-      ...g,
-      name: tile.name,
-      query: tile.query,
-      fromMinor: priced.length ? Math.min(...priced) : null,
-      minutes: Math.min(...pool.map((s) => s.durationMinutes)),
-    });
-  }
-  return out.length >= 2 ? out : [];
 }
 
 /** The services under their treatment headings, in menu order, for the price list. */

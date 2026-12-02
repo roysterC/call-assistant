@@ -1,20 +1,17 @@
 /**
  * The words a general-purpose recogniser gets wrong on a salon's calls: its
- * own name, its stylists, the unusual words in its services, and the trade's
- * own vocabulary and brands. "BIAB" heard as "bye ab", or "Siobhan" as
+ * own name, its stylists and the unusual words in its services. "BIAB" heard as "bye ab", or "Siobhan" as
  * "shove on", sends a booking to the wrong place, so Deepgram is
  * told to listen for them (Nova-3's keyterm prompting).
  *
  * Taken from the salon's settings when the call starts, so a stylist added in
  * Settings is listened for from the next call. Kept short: Deepgram caps the
  * list, and a long one dilutes the boost for the words that matter. The
- * salon's name comes first, then its people, then its services, then the
- * trade's words, so a salon with a big team and menu loses the general
- * vocabulary before anything of its own.
+ * salon's name comes first, then its people, then its services.
  */
 
 import type { SalonService, Stylist } from "@/lib/salon-config";
-import type { Trade } from "@/lib/business-types";
+import type { Trade } from "@/lib/trade";
 
 // Deepgram advises the 20 to 50 terms that matter most: a longer list can
 // make it hear terms that were not said.
@@ -25,7 +22,7 @@ export const MAX_KEYTERMS = 50;
  * service is listened for by its other words only: "Polygel full set" by
  * "Polygel". Whole names made of these took up slots that brands and trade
  * words then lost, and Deepgram advises boosting only the words it gets
- * wrong. The trade adds its own (business-types.ts).
+ * wrong. The trade adds its own (trade.ts).
  */
 const EVERYDAY = new Set(
   (
@@ -55,8 +52,8 @@ export function salonKeyterms(input: {
   businessName?: string | null;
   stylists?: Pick<Stylist, "name">[];
   services?: Pick<SalonService, "name">[];
-  /** The salon's trade (business-types.ts): its words, and its everyday ones. */
-  trade: Pick<Trade, "keyterms" | "everyday">;
+  /** The trade (trade.ts): the ordinary words in service names, heard fine already. */
+  trade: Pick<Trade, "everyday">;
 }): string[] {
   const everyday = input.trade.everyday.length
     ? new Set([...EVERYDAY, ...input.trade.everyday.map((w) => w.toLowerCase())])
@@ -70,7 +67,6 @@ export function salonKeyterms(input: {
     if (first) candidates.push(first);
   }
   for (const s of input.services ?? []) candidates.push(...serviceWords(s.name, everyday));
-  candidates.push(...input.trade.keyterms);
 
   const seen = new Set<string>();
   const out: string[] = [];

@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-fetch";
 import { salonDate, wallTimeToUtc } from "@/lib/calendar-layout";
 import { splitServiceText, type SalonService } from "@/lib/salon-config";
-import type { SalonMenu } from "@/lib/nail-menu";
+import type { SalonMenu } from "@/lib/price-menu";
 import { ClientPicker, type ClientRow } from "./client-picker";
 import { BookingDetails, type BookingDraft } from "./booking-details";
 import { BOOKING_CARD } from "./new-booking-dialog";
@@ -94,7 +94,7 @@ async function saveChanges(
 interface EditBookingDialogProps {
   appointment: CalendarAppointment | null;
   services: SalonService[];
-  /** The salon\'s menu, to choose by treatment, finish and extras (nail-menu.ts). */
+  /** The salon\'s menu, to choose by treatment, finish and extras (price-menu.ts). */
   menu?: SalonMenu | null;
   stylists: string[];
   timeZone: string;

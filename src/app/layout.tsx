@@ -110,7 +110,7 @@ export default async function RootLayout({
     return (
       <html lang="en" className={fonts}>
         <body className="h-full bg-white text-stone-900 overflow-hidden">
-          <IntlOnly messages={withStaffWords(messagesFor("en"), staffWords("general", null, "en"))}>{children}</IntlOnly>
+          <IntlOnly messages={withStaffWords(messagesFor("en"), staffWords(null, "en"))}>{children}</IntlOnly>
         </body>
       </html>
     );

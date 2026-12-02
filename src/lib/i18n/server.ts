@@ -13,7 +13,7 @@ import { staffWords, withStaffWords } from "@/lib/staff-word";
 const staffed = new Map<Lang, ReturnType<typeof rawMessagesFor>>();
 function messagesFor(lang: Lang) {
   let m = staffed.get(lang);
-  if (!m) staffed.set(lang, (m = withStaffWords(rawMessagesFor(lang), staffWords("general", null, lang))));
+  if (!m) staffed.set(lang, (m = withStaffWords(rawMessagesFor(lang), staffWords(null, lang))));
   return m;
 }
 

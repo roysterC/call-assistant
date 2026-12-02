@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/textarea";
 import { OpeningHoursEditor } from "@/components/settings/opening-hours-editor";
 import { PriceListEditor } from "@/components/settings/price-list-editor";
-import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/nail-menu";
+import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { ServicesImport } from "@/components/settings/services-import";
 import type { DayHours } from "@/lib/business-hours";
@@ -44,7 +44,7 @@ interface Settings {
   timezone: string;
   businessHours: DayHours[];
   services: SalonService[];
-  /** The price list as treatments (nail-menu.ts); `services` is made from it. */
+  /** The price list as treatments (price-menu.ts); `services` is made from it. */
   menu: SalonMenu;
   teamMembers: Stylist[];
   chatbotEnabled: boolean;
@@ -309,7 +309,7 @@ export default function SettingsPage() {
     teamMembers: settings.teamMembers,
     businessHours: settings.businessHours,
     diaryProvider: settings.diaryProvider,
-    staff: staffWordFor(me?.businessType ?? "nails", me?.staffWord),
+    staff: staffWordFor(me?.staffWord),
   });
   const usesGoogle = settings.diaryProvider === "google";
 
@@ -328,7 +328,7 @@ export default function SettingsPage() {
     serviceCount: settings.services.length,
     teamReady: usesGoogle ? settings.teamMembers.some((s) => s.googleCalendarId) : settings.teamMembers.length > 0,
     hoursOpen: settings.businessHours.some((d) => !d.closed),
-    staffPlural: pluralOf(staffWordFor(me?.businessType ?? "nails", me?.staffWord)),
+    staffPlural: pluralOf(staffWordFor(me?.staffWord)),
   });
   const todo = settings.hasDiary && !readiness.ready ? steps.filter((s) => !s.done) : [];
   const needs = (tb: SettingsTab) => todo.some((s) => s.tab === tb);
@@ -542,7 +542,7 @@ export default function SettingsPage() {
                     <Input
                       value={settings.staffWord}
                       maxLength={STAFF_WORD_MAX}
-                      placeholder={DEFAULT_STAFF_WORD[me?.businessType ?? "nails"]}
+                      placeholder={DEFAULT_STAFF_WORD}
                       onChange={(e) => setSettings({ ...settings, staffWord: e.target.value })}
                     />
                     <span className="block text-xs text-muted-foreground">{t("settings.details.staffWordHint")}</span>
@@ -587,7 +587,7 @@ export default function SettingsPage() {
                     short
                     services={settings.services}
                     onApply={(services) => {
-                      const menu = addServicesToMenu(settings.menu, services, { general: me?.businessType === "general" });
+                      const menu = addServicesToMenu(settings.menu, services);
                       setSettings({ ...settings, menu, services: flattenMenu(menu) });
                     }}
                     className="h-11 w-full rounded-xl text-sm font-semibold"
@@ -813,7 +813,7 @@ function channelStatus(enabled: boolean, ready: boolean, notReady: string, t: Tr
  * language the CRM is read in, so the example is too.
  */
 function rebookSample(salon: string): string {
-  return `“Hi Mai, your BIAB infill is due. Lan has Thursday at 3pm free. Book: https://…/r/Ab3kQ9 Stop these: https://…/r/Ab3kQ9/stop ${salon || "Your salon"}”`;
+  return `“Hi Mai, your facial is due. Lan has Thursday at 3pm free. Book: https://…/r/Ab3kQ9 Stop these: https://…/r/Ab3kQ9/stop ${salon || "Your salon"}”`;
 }
 
 /**
