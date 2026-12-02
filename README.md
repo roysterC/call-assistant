@@ -133,6 +133,39 @@ On netcup:
   `RESERVED_SUBDOMAINS` in `src/lib/booking-host.ts`). Admin refuses them as
   a new salon's slug; a salon that already has one keeps its page on
   `book.getkikai.com/<slug>`.
+- **Salons' photos** — the cover, work and team photos on salons' own
+  pages (Settings › Website, `src/lib/photos/`) live in a Cloudflare R2
+  bucket, never on the box: they would fill its disk, and a move to a new
+  box would lose them. Uploads come through the app, which checks each
+  photo, turns it the right way up, strips its metadata (a phone writes
+  where it was taken) and saves WebP copies at two widths; the original is
+  never kept. Until this is set up, Settings says photos can't be added
+  yet and the pages show none. Setting it up:
+  1. Cloudflare dashboard → R2 → Create bucket, e.g. `kikai-photos`
+     (location: Europe).
+  2. The bucket → Settings → Custom Domains → connect `photos.getkikai.com`.
+     That needs `getkikai.com`'s DNS on Cloudflare; Cloudflare then caches
+     every photo, and R2 charges nothing for serving them. (The bucket's
+     `r2.dev` address works for a test, but it is rate-limited: not for
+     salons' pages.)
+  3. R2 → Manage API tokens → Create token: "Object Read & Write", for this
+     bucket only. Note the Access Key ID, the Secret Access Key, and your
+     account ID (on the R2 overview page).
+  4. `.env` on the box:
+
+     ```
+     R2_ACCOUNT_ID=...
+     R2_ACCESS_KEY_ID=...
+     R2_SECRET_ACCESS_KEY=...
+     R2_BUCKET=kikai-photos
+     PHOTOS_PUBLIC_URL=https://photos.getkikai.com
+     ```
+
+     then `systemctl restart call-assistant`. They are read when a photo is
+     added or shown, so no rebuild is needed.
+
+  Removing a photo removes its files. Deleting a salon removes its rows;
+  its folder (`salons/<organisation id>/`) can be emptied in the dashboard.
 - **SSH** — as `root`, with the key at `~/.ssh/netcup-ca`
 
 Note that SSH login is `root` while the checkout belongs to `deploy`. Every

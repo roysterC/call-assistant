@@ -72,6 +72,10 @@ const ACCESS: Record<string, Partial<Record<string, Access>>> = {
   "voice-booking/token": { POST: "members" },
   "voice-booking/speech": { GET: "members" },
   "settings/services/import": { POST: "owner" },
+  // The salon's website photos (Settings › Website): the owner's, as the rest of the site.
+  "settings/photos": { GET: "owner", POST: "owner" },
+  "settings/photos/[id]": { PATCH: "owner", DELETE: "owner" },
+  "settings/photos/order": { PUT: "owner" },
   "chat-photos/[id]": { GET: "members" },
   // DELETE is requireSuperAdmin, so not listed here.
   "websites/[id]": { GET: "owner", PUT: "owner" },
