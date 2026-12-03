@@ -124,6 +124,16 @@ describe("the salon's own photos and words", () => {
     expect(JSON.stringify(s)).not.toContain("jo@example.com");
   });
 
+  it("adds someone who isn't booked online once the owner gives them a photo or a bio", () => {
+    const team = (off: object) => salon({ stylists: [JO, { ...OFF, id: "t-off", ...off }] }).team.map((p) => p.name);
+    expect(team({})).toEqual(["Jo"]);
+    expect(team({ bio: "Owner. Runs the front desk." })).toEqual(["Jo", OFF.name]);
+    const withFace = salon({ stylists: [JO, { ...OFF, id: "t-off" }], photos: { cover: null, work: [], team: { "t-off": shot("off") } } });
+    expect(withFace.team.map((p) => p.name)).toEqual(["Jo", OFF.name]);
+    // Still not someone to book with.
+    expect(withFace.stylists.map((p) => p.name)).not.toContain(OFF.name);
+  });
+
   it("links work only to groups on the page, and carries each treatment's details", () => {
     const s = salon({
       services: [{ ...CUT, treatment: "Hair", details: "Wash, cut and finish." }, { ...NAILS, treatment: "Nails" }],

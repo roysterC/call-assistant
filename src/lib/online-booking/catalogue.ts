@@ -207,10 +207,15 @@ export function buildPublicSalon(input: {
       ...(s.details ? { details: s.details } : {}),
     })),
     stylists: choice ? onPage.map((p) => ({ name: p.name, role: p.role?.trim() || null })) : [],
-    team: onPage.map((p) => {
-      const face = p.id ? input.photos?.team[p.id] : undefined;
-      return { name: p.name, role: p.role?.trim() || null, bio: p.bio?.trim() || null, photo: face ? photo(face) : null };
-    }),
+    // Everyone who can be booked online, and anyone else the owner has
+    // given a photo or a bio (an owner who doesn't do treatments herself).
+    team: input.stylists
+      .map((p) => {
+        const face = p.id ? input.photos?.team[p.id] : undefined;
+        const member = { name: p.name, role: p.role?.trim() || null, bio: p.bio?.trim() || null, photo: face ? photo(face) : null };
+        return onPage.includes(p) || member.photo || member.bio ? member : null;
+      })
+      .filter((m): m is PublicTeamMember => m !== null),
     cover: input.photos?.cover ? photo(input.photos.cover) : null,
     work: (input.photos?.work ?? []).map((w) => {
       // A tag naming a group no longer on the page (renamed, hidden) links nowhere.
