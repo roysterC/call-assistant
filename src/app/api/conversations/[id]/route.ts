@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
-import { loadConversation, requestedChannel } from "@/lib/conversation-store";
+import { addStates, loadConversation, requestedChannel, type StateRow } from "@/lib/conversation-store";
+import type { Channel } from "@/lib/channel-flags";
 import { conversationExtras } from "@/lib/conversation-client";
 import { getSalonConfig } from "@/lib/booking";
 
@@ -33,6 +34,20 @@ export async function GET(
       timeZone: (await getSalonConfig(ctx.organizationId)).timeZone,
     });
 
+    // Where it stands, worked out as the list does: a chat opened from a
+    // link, or one a filter has since hidden, still says whether it needs you.
+    const last = conv.messages[conv.messages.length - 1];
+    const row: StateRow = {
+      id: conv.id,
+      channel: own.channel as Channel,
+      lead: conv.lead ? { id: conv.lead.id, name: conv.lead.name, company: conv.lead.company } : null,
+      lastMessageAt: conv.lastMessageAt.toISOString(),
+      lastRole: last?.role ?? null,
+      handoffState: "handoffState" in own ? own.handoffState : null,
+      dealtWithAt: conv.dealtWithAt?.toISOString() ?? null,
+    };
+    await addStates(ctx.organizationId, [row]);
+
     // Hand-picked, one shape for every channel: spreading the row leaked
     // internal columns (waId, organizationId) and let the channels drift apart.
     return NextResponse.json({
@@ -47,6 +62,7 @@ export async function GET(
       personaResetAt: conv.personaResetAt,
       lead: conv.lead,
       messages: conv.messages,
+      state: row.state,
     });
   } catch (error) {
     console.error("[CONVERSATION API] GET error:", error);

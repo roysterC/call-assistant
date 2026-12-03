@@ -47,7 +47,7 @@ export function MessageBubble({
       {label && (
         <span
           className={cn(
-            "px-1 text-[11.5px] font-semibold",
+            "px-1 text-xs font-semibold",
             isClient ? "text-muted-foreground" : isAgent ? "text-foreground" : "text-tea-green-200"
           )}
         >
@@ -100,7 +100,7 @@ export function MessageBubble({
           <p className="whitespace-pre-wrap break-words leading-relaxed">{text}</p>
           <p
             className={cn(
-              "mt-1 text-right text-[10.5px] tabular-nums",
+              "mt-1 text-right text-xs tabular-nums",
               isAgent ? "text-primary-foreground/75" : "text-muted-foreground"
             )}
           >
@@ -109,7 +109,7 @@ export function MessageBubble({
         </div>
       )}
       {photo?.isPhoto && !text && (
-        <span className="px-1 text-[10.5px] tabular-nums text-muted-foreground">{time}</span>
+        <span className="px-1 text-xs tabular-nums text-muted-foreground">{time}</span>
       )}
     </div>
   );

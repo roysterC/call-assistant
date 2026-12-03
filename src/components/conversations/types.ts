@@ -53,6 +53,8 @@ export interface ConversationDetail {
   starred: boolean;
   createdAt: string;
   lastMessageAt: string;
+  /** Where it stands, as the list works it out (conversation-state.ts). */
+  state?: ConversationState;
   userAgent?: string | null;
   referrer?: string | null;
   site?: { name: string; siteId: string; botName: string } | null;

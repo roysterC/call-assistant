@@ -841,6 +841,11 @@ model WhatsAppConversation {
   // shows the full history — only the prompt-construction path filters.
   // NULL = no reset, feed all history (default behaviour).
   personaResetAt DateTime?
+  // When someone at the salon marked the client's last message as dealt
+  // with (Conversations: "Dealt with"), having answered it outside Kikai:
+  // the chat leaves "Needs you" until the client writes again
+  // (src/lib/conversation-state.ts).
+  dealtWithAt    DateTime?
 
   @@unique([organizationId, waId])
   @@index([organizationId])
@@ -976,6 +981,8 @@ model WebsiteConversation {
 
   // See WhatsAppConversation for personaResetAt rationale.
   personaResetAt DateTime?
+  // See WhatsAppConversation for dealtWithAt.
+  dealtWithAt    DateTime?
 
   @@index([organizationId])
   @@index([siteId])
@@ -1035,6 +1042,8 @@ model SocialConversation {
 
   // See WhatsAppConversation for personaResetAt rationale.
   personaResetAt DateTime?
+  // See WhatsAppConversation for dealtWithAt.
+  dealtWithAt    DateTime?
 
   @@unique([organizationId, channel, externalUserId])
   @@index([organizationId])

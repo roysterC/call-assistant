@@ -11,6 +11,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { photosByMessage } from "@/lib/thread-photos";
+import { OUTCOME_WINDOW_MS } from "@/lib/conversation-state";
 
 /** Visits listed under "Recent visits". */
 const RECENT_MAX = 3;
@@ -90,6 +91,8 @@ export async function conversationExtras(p: {
   if (!p.leadId) return { client: null, events: [], photos };
 
   const leadId = p.leadId;
+  const lastMessageAt = p.messages.length ? p.messages[p.messages.length - 1].createdAt : p.conversationStartedAt;
+  const callbacksFrom = new Date(Math.min(p.conversationStartedAt.getTime(), lastMessageAt.getTime() - OUTCOME_WINDOW_MS));
   const [lead, next, recent, visits, made, callbacks] = await Promise.all([
     prisma.lead.findFirst({
       where: { id: leadId, organizationId: p.organizationId, anonymisedAt: null },
@@ -137,8 +140,11 @@ export async function conversationExtras(p: {
       orderBy: { createdAt: "asc" },
       select: { id: true, createdAt: true, serviceText: true, startsAt: true, bookingNumber: true },
     }),
+    // Since the chat began, and the window the list's state reads a message
+    // in (conversation-state.ts): a message taken by phone the day before the
+    // client wrote here is the one the list says is waiting.
     prisma.callback.findMany({
-      where: { organizationId: p.organizationId, leadId, createdAt: { gte: p.conversationStartedAt } },
+      where: { organizationId: p.organizationId, leadId, createdAt: { gte: callbacksFrom } },
       orderBy: { createdAt: "asc" },
       select: { id: true, createdAt: true, status: true, notes: true },
     }),
@@ -156,14 +162,19 @@ export async function conversationExtras(p: {
       startsAt: a.startsAt,
       bookingNumber: a.bookingNumber,
     })),
-    ...callbacks.map((c) => ({ kind: "message" as const, at: c.createdAt })),
+    ...callbacks
+      .filter((c) => c.createdAt >= p.conversationStartedAt)
+      .map((c) => ({ kind: "message" as const, at: c.createdAt })),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
 
   if (!lead) return { client: null, events, photos };
 
-  // The newest pending one from this chat; an older one from before it is
-  // the Callbacks page's business, not this conversation's.
-  const pending = [...callbacks].reverse().find((c) => c.status === "pending");
+  // The one the list's state reads (conversation-state.ts): the newest made
+  // by the chat's last message, if it is still to be dealt with. An older
+  // one is the Callbacks page's business, not this conversation's.
+  const latest = [...callbacks].reverse().find((c) => c.createdAt.getTime() <= lastMessageAt.getTime() + 5 * 60 * 1000);
+  const pending =
+    latest?.status === "pending" && latest.createdAt.getTime() >= lastMessageAt.getTime() - OUTCOME_WINDOW_MS ? latest : null;
   const strip = <T extends { createdAt: Date }>(v: T) => {
     const { createdAt: _createdAt, ...rest } = v;
     void _createdAt;

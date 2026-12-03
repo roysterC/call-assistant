@@ -9,6 +9,37 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 
 describe("conversationState", () => {
+  it("calls a chat Kikai answered that went quiet for days done, not handling", () => {
+    expect(conversationState({ lastRole: "assistant", lastMessageAt: ago(HOUR), now: NOW })).toEqual({ group: "bot", kind: "bot" });
+    expect(conversationState({ lastRole: "assistant", lastMessageAt: ago(72 * HOUR), now: NOW })).toEqual({
+      group: "done",
+      kind: "quiet",
+    });
+  });
+
+  it("leaves Needs you once someone marks the client's message dealt with, until the client writes again", () => {
+    const last = ago(3 * HOUR);
+    expect(conversationState({ lastRole: "user", lastMessageAt: last, dealtWithAt: ago(HOUR), now: NOW })).toEqual({
+      group: "done",
+      kind: "dealt",
+    });
+    // A message after the mark: waiting again.
+    expect(conversationState({ lastRole: "user", lastMessageAt: ago(HOUR), dealtWithAt: last, now: NOW })).toEqual({
+      group: "you",
+      kind: "waiting",
+    });
+    // A message for the team is cleared on Callbacks, not by this.
+    expect(
+      conversationState({
+        lastRole: "user",
+        lastMessageAt: last,
+        dealtWithAt: ago(HOUR),
+        callback: { createdAt: last, pending: true },
+        now: NOW,
+      }).kind
+    ).toBe("callback");
+  });
+
   it("needs you when the client has waited past Kikai's usual reply time", () => {
     expect(conversationState({ lastRole: "user", lastMessageAt: ago(5 * MIN), now: NOW })).toEqual({ group: "you", kind: "waiting" });
   });

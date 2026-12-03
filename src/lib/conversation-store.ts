@@ -3,7 +3,7 @@
  * for Instagram and Messenger together) for the inbox's endpoints: which
  * channel a request is about and whether it is on, the inbox list and one
  * conversation (the reads, one function per table), and the star, read and
- * persona-reset writes.
+ * persona-reset writes, and "dealt with".
  *
  * The tables stay separate on purpose (AGENTS.md, "Three conversation tables
  * stay separate"); this is the cheaper step it describes, so that a new
@@ -17,7 +17,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isChannelEnabled, type Channel } from "@/lib/channel-flags";
 import { websiteVisitorLabel } from "@/lib/visitor-label";
-import type { ConversationState } from "@/lib/conversation-state";
+import { conversationState, OUTCOME_WINDOW_MS, type ConversationState } from "@/lib/conversation-state";
 
 export const CHANNELS: readonly Channel[] = ["whatsapp", "website", "instagram", "facebook"];
 
@@ -90,10 +90,24 @@ export async function resetPersona(channel: Channel, id: string, organizationId:
   return row?.personaResetAt ?? null;
 }
 
-/** Marks a conversation read: false if it is not the salon's. */
-export async function markRead(channel: Channel, id: string, organizationId: string): Promise<boolean> {
-  const where = { id, organizationId };
-  const data = { isRead: true };
+/**
+ * Sets fields on a salon's own conversation: false if it is not the salon's
+ * (or, with `upTo`, if a message came in after it).
+ */
+async function update(
+  channel: Channel,
+  id: string,
+  organizationId: string,
+  data: { isRead?: boolean; dealtWithAt?: Date | null },
+  upTo?: Date,
+  dealtAt?: Date
+): Promise<boolean> {
+  const where = {
+    id,
+    organizationId,
+    ...(upTo ? { lastMessageAt: { lte: upTo } } : {}),
+    ...(dealtAt ? { dealtWithAt: dealtAt } : {}),
+  };
   const { count } =
     channel === "website"
       ? await prisma.websiteConversation.updateMany({ where, data })
@@ -101,6 +115,44 @@ export async function markRead(channel: Channel, id: string, organizationId: str
         ? await prisma.whatsAppConversation.updateMany({ where, data })
         : await prisma.socialConversation.updateMany({ where: { ...where, channel }, data });
   return count > 0;
+}
+
+/** Marks a conversation read: false if it is not the salon's. */
+export async function markRead(channel: Channel, id: string, organizationId: string): Promise<boolean> {
+  return update(channel, id, organizationId, { isRead: true });
+}
+
+/**
+ * The client's messages up to `seen` (the newest one on the screen of
+ * whoever pressed it), dealt with outside Kikai: answered on WhatsApp, say,
+ * or by phone. The chat leaves "Needs you" until they write again
+ * (conversation-state.ts). "newer" when a message came in after `seen`,
+ * which nobody has read yet: nothing is marked, so it can't be hidden.
+ */
+export async function markDealtWith(
+  channel: Channel,
+  id: string,
+  organizationId: string,
+  seen: Date
+): Promise<"ok" | "newer" | "missing"> {
+  if (await update(channel, id, organizationId, { isRead: true, dealtWithAt: seen }, seen)) return "ok";
+  const where = { id, organizationId };
+  const exists =
+    channel === "website"
+      ? await prisma.websiteConversation.count({ where })
+      : channel === "whatsapp"
+        ? await prisma.whatsAppConversation.count({ where })
+        : await prisma.socialConversation.count({ where: { ...where, channel } });
+  return exists ? "newer" : "missing";
+}
+
+/**
+ * Undoes "dealt with" (the snack's Undo): the chat needs someone again. Only
+ * while it is still the mark that person made (`seen`), so a colleague's
+ * later one stays. False otherwise, or if it is not the salon's.
+ */
+export async function clearDealtWith(channel: Channel, id: string, organizationId: string, seen: Date): Promise<boolean> {
+  return update(channel, id, organizationId, { dealtWithAt: null }, undefined, seen);
 }
 
 // ── Reading ─────────────────────────────────────────────────────────────────
@@ -137,6 +189,8 @@ export type ListedConversation = {
   lastRole?: string | null;
   /** Website only, for the state: "human" once staff took over. */
   handoffState?: string | null;
+  /** When someone marked the client's last message dealt with, for the state. */
+  dealtWithAt?: string | null;
 };
 
 /** What every channel's row is listed with: its lead, how many messages, and the last one. */
@@ -150,6 +204,7 @@ const LIST_INCLUDE = {
 function listed(c: {
   id: string;
   lastMessageAt: Date;
+  dealtWithAt: Date | null;
   createdAt: Date;
   isRead: boolean;
   starred: boolean;
@@ -163,6 +218,7 @@ function listed(c: {
     lastMessage: c.messages[0]?.content || null,
     lastRole: c.messages[0]?.role ?? null,
     lastMessageAt: c.lastMessageAt.toISOString(),
+    dealtWithAt: c.dealtWithAt?.toISOString() ?? null,
     isRead: c.isRead,
     starred: c.starred,
     status: c.status,
@@ -333,4 +389,56 @@ export async function loadConversation(channel: Channel, where: { id: string; or
   const conv = await prisma.whatsAppConversation.findFirst({ where, include });
   if (!conv) return null;
   return { conv, own: { channel: "whatsapp" as const, contactName: conv.contactName, phoneNumber: conv.phoneNumber } };
+}
+
+/** What a conversation's state is worked out from (conversation-state.ts). */
+export type StateRow = Pick<ListedConversation, "id" | "channel" | "lead" | "lastMessageAt" | "lastRole" | "handoffState" | "dealtWithAt" | "state">;
+
+/**
+ * Each conversation's state, for the list and for one opened on its own: what its client's latest booking and callback
+ * were, read in two queries for the whole page, then conversation-state.ts.
+ */
+export async function addStates(organizationId: string, rows: StateRow[]): Promise<void> {
+  const leadIds = [...new Set(rows.map((r) => r.lead?.id).filter((x): x is string => Boolean(x)))];
+  const oldest = rows.reduce((t, r) => Math.min(t, new Date(r.lastMessageAt).getTime()), Date.now());
+  const since = new Date(oldest - OUTCOME_WINDOW_MS);
+  // Quotes waiting for a price, by chat: a quote belongs to its conversation,
+  // not to a client, who may not have given a number yet.
+  const waiting = await prisma.quote.findMany({
+    where: { organizationId, status: "requested", conversationId: { in: rows.map((r) => r.id) } },
+    select: { channel: true, conversationId: true, createdAt: true, items: true },
+  });
+  const [bookings, callbacks] = leadIds.length
+    ? await Promise.all([
+        prisma.appointment.findMany({
+          where: { organizationId, leadId: { in: leadIds }, status: { not: "cancelled" }, createdAt: { gte: since } },
+          select: { leadId: true, createdAt: true, serviceText: true, startsAt: true },
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.callback.findMany({
+          where: { organizationId, leadId: { in: leadIds }, createdAt: { gte: since } },
+          select: { leadId: true, createdAt: true, status: true },
+          orderBy: { createdAt: "desc" },
+        }),
+      ])
+    : [[], []];
+  const now = new Date();
+  for (const r of rows) {
+    const last = new Date(r.lastMessageAt);
+    // The newest one made by the time of the chat's last message (and a moment after).
+    const fits = (at: Date) => at.getTime() <= last.getTime() + 5 * 60 * 1000;
+    const booking = r.lead ? bookings.find((b) => b.leadId === r.lead!.id && fits(b.createdAt)) : undefined;
+    const callback = r.lead ? callbacks.find((c) => c.leadId === r.lead!.id && fits(c.createdAt)) : undefined;
+    const quote = waiting.find((q) => q.conversationId === r.id && q.channel === r.channel);
+    r.state = conversationState({
+      quote: quote ? { createdAt: quote.createdAt, designs: Array.isArray(quote.items) ? quote.items.length : 1 } : null,
+      lastRole: r.lastRole ?? null,
+      lastMessageAt: last,
+      handoffState: r.handoffState,
+      dealtWithAt: r.dealtWithAt ? new Date(r.dealtWithAt) : null,
+      booking: booking ? { createdAt: booking.createdAt, service: booking.serviceText, startsAt: booking.startsAt } : null,
+      callback: callback ? { createdAt: callback.createdAt, pending: callback.status === "pending" } : null,
+      now,
+    });
+  }
 }
