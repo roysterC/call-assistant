@@ -727,7 +727,8 @@
     "deleteConfirmBody": "This can't be undone. Their details and notes are wiped; their past bookings and takings stay, under “Deleted client”.",
     "deleted": "{name} deleted",
     "deleteFailed": "Couldn't delete this client. Try again.",
-    "addPatchTest": "Patch test"
+    "addPatchTest": "Patch test",
+    "notCheckedOut": "Not checked out"
   },
   "textFail": {
     "noSender": "No text sender is set up for this salon yet. Kikai sets this up.",

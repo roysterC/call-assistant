@@ -174,7 +174,6 @@ export function ClientProfile({
   const [saving, setSaving] = useState<"notes" | "test" | "details" | "delete" | null>(null);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState({ firstName: "", lastName: "", phone: "", email: "" });
-  const [saved, setSaved] = useState<string | null>(null);
   const { t, lang, locale, clock } = useT();
   const me = useMe();
   const { confirm, notify } = useDialogs();
@@ -232,7 +231,6 @@ export function ClientProfile({
       phone: client.phone ?? "",
       email: client.email ?? "",
     });
-    setSaved(null);
     setError(null);
     setEditing(true);
   }
@@ -256,7 +254,9 @@ export function ClientProfile({
     if (!client || !data) return;
     setSaving(kind);
     setError(null);
-    setSaved(null);
+    // Notes and a patch test say how it went in a toast, where it is seen
+    // wherever the profile is scrolled; the details form says so beside it.
+    const failed = (message: string) => (kind === "details" ? setError(message) : notify(message));
     try {
       const res = await apiFetch(`/api/clients/${client.id}`, {
         method: "PATCH",
@@ -265,7 +265,7 @@ export function ClientProfile({
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(d.error || t("client.saveFailed"));
+        failed(d.error || t("client.saveFailed"));
         return;
       }
       setData({
@@ -285,8 +285,10 @@ export function ClientProfile({
       // Notes being typed are kept when something else is saved.
       if (kind === "notes") setNotes(d.client.notes ?? "");
       if (kind === "details") setEditing(false);
-      setSaved(kind === "notes" ? t("client.notesSaved") : kind === "test" ? t("client.testSaved") : t("client.detailsSaved"));
+      notify(kind === "notes" ? t("client.notesSaved") : kind === "test" ? t("client.testSaved") : t("client.detailsSaved"), "success");
       onChanged();
+    } catch {
+      failed(t("client.saveFailed"));
     } finally {
       setSaving(null);
     }
@@ -517,14 +519,25 @@ export function ClientProfile({
         </div>
 
         {error && (
-          <p role="alert" className="mx-4 mt-4 text-sm text-red-600 md:mx-7">
-            {error}
-          </p>
-        )}
-        {saved && (
-          <p role="status" className="mx-4 mt-4 text-sm text-tea-green-200 md:mx-7">
-            {saved}
-          </p>
+          <div role="alert" className="mx-4 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-red-700 md:mx-7">
+            <p>{error}</p>
+            {/* A reload (after a merge) that failed: the card shown may be stale. */}
+            {loadFailed && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="phone:h-11"
+                onClick={() => {
+                  setLoadFailed(false);
+                  setError(null);
+                  setReload((n) => n + 1);
+                }}
+              >
+                <RotateCw aria-hidden="true" />
+                {t("clients.tryAgain")}
+              </Button>
+            )}
+          </div>
         )}
 
         <div className="flex flex-col gap-5 px-4 pb-8 pt-4 md:px-7 md:pb-28 md:pt-5">
@@ -561,6 +574,11 @@ export function ClientProfile({
               aria-labelledby="notes-heading"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              // Saved on leaving the box, so notes typed are not lost by
+              // picking another client before pressing Save.
+              onBlur={() => {
+                if (notesChanged && saving === null) void save("notes", { notes });
+              }}
               rows={3}
               placeholder={t("client.notesPlaceholder")}
               className="mt-2 border-cornsilk-400 bg-cornsilk-500/40 placeholder:text-muted-foreground"
@@ -646,6 +664,7 @@ export function ClientProfile({
                     max={todayLocal()}
                     onChange={(e) => setTestDay(e.target.value)}
                     className="mt-1 h-9 w-[10rem] bg-card tabular-nums phone:h-11"
+                    aria-describedby={testDay ? "patch-test-day-words" : undefined}
                   />
                 </div>
                 <Button
@@ -656,6 +675,12 @@ export function ClientProfile({
                 >
                   {saving === "test" ? t("common.saving") : t("client.recordTest")}
                 </Button>
+                {/* The browser's date box follows its own language; the day in the app's. */}
+                {testDay && (
+                  <p id="patch-test-day-words" className="basis-full text-xs text-muted-foreground">
+                    {longDay(testDay, locale)}
+                  </p>
+                )}
                 {client.patchTestAt && (
                   <Button variant="ghost" className="h-9 phone:h-11" disabled={saving !== null} onClick={() => save("test", { patchTestAt: null })}>
                     {t("client.clear")}
@@ -706,8 +731,8 @@ export function ClientProfile({
               </p>
               <Button
                 size="sm"
-                variant="destructive"
-                className="phone:h-11"
+                variant="outline"
+                className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800 phone:h-11"
                 disabled={saving !== null || upcoming.length > 0 || client.dependents.length > 0}
                 onClick={() => void deleteThisClient()}
               >
@@ -789,7 +814,7 @@ function HistoryLine({
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-medium">{title}</p>
-        {sub && <div className="text-[12.5px] text-muted-foreground tabular-nums">{sub}</div>}
+        {sub && <div className="text-xs text-muted-foreground tabular-nums">{sub}</div>}
       </div>
       {right && <div className="shrink-0 text-right">{right}</div>}
     </div>
@@ -816,13 +841,31 @@ function BookingRow({
   const failureKey = textFailed ? textFailureKey(b.confirmationError) : null;
   const failureReason = failureKey ? t(failureKey) : b.confirmationError && shownFailureReason(b.confirmationError);
   const needsTest = b.patchTestRequired && !testOnRecord;
-  const label = (STATUS_KEYS as readonly string[]).includes(b.status) ? t(`status.${b.status as (typeof STATUS_KEYS)[number]}`) : status.label;
+  // Booked, and its time gone: nobody marked it done or a no-show.
+  const unclosed = !upcoming && b.status === "booked";
+  const label = unclosed
+    ? t("client.notCheckedOut")
+    : (STATUS_KEYS as readonly string[]).includes(b.status)
+      ? t(`status.${b.status as (typeof STATUS_KEYS)[number]}`)
+      : status.label;
   const icon = b.status === "completed" ? <Check className="h-3.5 w-3.5" /> : b.status === "booked" ? <CalendarPlus className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />;
   const tone =
-    b.status === "completed" ? "bg-tea-green-900 text-tea-green-200" : b.status === "booked" ? "bg-cornsilk-900 text-cornsilk-200" : "bg-red-50 text-red-800";
+    b.status === "completed"
+      ? "bg-tea-green-900 text-tea-green-200"
+      : b.status === "booked"
+        ? "bg-papaya-whip-500 text-papaya-whip-100"
+        : "bg-red-50 text-red-800";
   const sub = (
     <>
-      {upcoming ? when(b.startsAt, timeZone, lang, clock) : `${b.stylistName} · ${label}`}
+      {upcoming ? (
+        when(b.startsAt, timeZone, lang, clock)
+      ) : unclosed ? (
+        <>
+          {b.stylistName} · <span className={cn(STATUS_BADGE, "bg-papaya-whip-500 text-papaya-whip-100")}>{label}</span>
+        </>
+      ) : (
+        `${b.stylistName} · ${label}`
+      )}
       {(needsTest || textFailed) && (
         <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
           {needsTest && <span className={cn(STATUS_BADGE, PATCH_TEST_BADGE)}>{t("client.testNeeded")}</span>}
@@ -849,7 +892,7 @@ function BookingRow({
         sub={sub}
         right={
           <>
-            {!upcoming && <p className="text-[12.5px] text-muted-foreground tabular-nums">{shortDay(b.startsAt, timeZone, lang)}</p>}
+            {!upcoming && <p className="text-xs text-muted-foreground tabular-nums">{shortDay(b.startsAt, timeZone, lang)}</p>}
             {b.amountMinor !== null && <p className="text-[13px] font-semibold tabular-nums">{formatMoney(b.amountMinor)}</p>}
           </>
         }
@@ -882,7 +925,7 @@ function CallbackRowView({ c, timeZone }: { c: CallbackItem; timeZone: string })
           </span>
         </>
       }
-      right={<p className="text-[12.5px] text-muted-foreground tabular-nums">{shortDay(c.createdAt, timeZone, lang)}</p>}
+      right={<p className="text-xs text-muted-foreground tabular-nums">{shortDay(c.createdAt, timeZone, lang)}</p>}
     />
   );
 }

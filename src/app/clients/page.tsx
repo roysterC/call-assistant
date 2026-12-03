@@ -8,7 +8,7 @@
  * upright tablet).
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Contact, RotateCw, Search } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
@@ -47,14 +47,14 @@ function todayLocal(): string {
 }
 
 /** The tag at the end of a row: the thing to know about them now. */
-function rowTag(c: ClientRow, group: Group, t: Translate, lang: Lang, clock: Clock): { text: string; tone: keyof typeof TAG_TONE } | null {
+function rowTag(c: ClientRow, group: Group, t: Translate, lang: Lang, clock: Clock, timeZone: string | undefined): { text: string; tone: keyof typeof TAG_TONE } | null {
   const s = c.summary;
   if (c.possibleDuplicateOf) return { text: t("clients.tag.possibly", { name: c.possibleDuplicateOf.name ?? t("clients.anotherClient") }), tone: "check" };
   if (group === "patch") return { text: t("clients.tag.testNeeded"), tone: "test" };
   if (c.nextBooking) {
     const d = new Date(c.nextBooking);
     const text = d
-      .toLocaleString(INTL_LOCALE[lang], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: clock === "12h" })
+      .toLocaleString(INTL_LOCALE[lang], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: clock === "12h", timeZone })
       .replace(/:00(?=\s?[ap]m)/i, "")
       .replace(/\s?([AP])M$/, (_, x: string) => `${x.toLowerCase()}m`);
     return { text, tone: "next" };
@@ -86,10 +86,10 @@ const TAG_TONE = {
 } as const;
 
 /** "14 Oct", or "14 Oct 2025" for another year. */
-function shortDate(iso: string, lang: Lang): string {
+function shortDate(iso: string, lang: Lang, timeZone: string | undefined): string {
   const d = new Date(iso);
   const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(INTL_LOCALE[lang], { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+  return d.toLocaleDateString(INTL_LOCALE[lang], { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone });
 }
 
 /** The A–Z divider a name sits under; "#" for one that starts with no letter. */
@@ -112,6 +112,8 @@ export default function ClientsPage() {
   const [moreFailed, setMoreFailed] = useState(false);
   // Whether the salon offers anything needing a patch test (the group shows then).
   const [patchTests, setPatchTests] = useState(false);
+  // The salon's, so a visit late in the evening is on its own day wherever this is read.
+  const [timeZone, setTimeZone] = useState<string | undefined>(undefined);
   const [openId, setOpenId] = useState<string | null>(null);
   // A phone or an upright tablet shows the list or a profile; a wider screen both.
   const [phoneProfile, setPhoneProfile] = useState(false);
@@ -145,7 +147,7 @@ export default function ClientsPage() {
       if (withCounts) qs.set("counts", "1");
       const res = await apiFetch(`/api/clients?${qs}`);
       if (!res.ok) throw new Error();
-      return (await res.json()) as { clients: ClientRow[]; total: number; counts?: Record<string, number>; patchTests?: boolean };
+      return (await res.json()) as { clients: ClientRow[]; total: number; counts?: Record<string, number>; patchTests?: boolean; timeZone?: string };
     },
     [search, group]
   );
@@ -166,6 +168,7 @@ export default function ClientsPage() {
       setTotal(d.total ?? 0);
       if (d.counts) setCounts(d.counts);
       if (d.patchTests !== undefined) setPatchTests(d.patchTests);
+      if (d.timeZone) setTimeZone(d.timeZone);
     } catch {
       if (mine === generation.current) setFailed(true);
     } finally {
@@ -274,7 +277,7 @@ export default function ClientsPage() {
               </button>
             ))}
           </div>
-          {group !== "all" && <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground">{t(`clients.groupHint.${group}`)}</p>}
+          {group !== "all" && <p className="mt-2 text-xs leading-snug text-muted-foreground">{t(`clients.groupHint.${group}`)}</p>}
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto border-t border-border">
@@ -284,7 +287,7 @@ export default function ClientsPage() {
               title={t("clients.loadFailed")}
               hint={t("clients.loadFailedHint")}
               action={
-                <Button variant="outline" onClick={() => void load()}>
+                <Button variant="outline" className="phone:h-11" onClick={() => void load()}>
                   <RotateCw aria-hidden="true" />
                   {t("clients.tryAgain")}
                 </Button>
@@ -304,61 +307,65 @@ export default function ClientsPage() {
             <EmptyState
               icon={Contact}
               title={search ? t("clients.noMatch") : group === "all" ? t("clients.none") : t("clients.groupEmpty")}
-              hint={search ? t("clients.noMatchHint") : group === "all" ? t("clients.noneHint") : t(`clients.groupHint.${group}`)}
+              // A group's own hint is already above the list.
+              hint={search ? t("clients.noMatchHint") : group === "all" ? t("clients.noneHint") : undefined}
             />
           ) : (
             <>
               <ul>
                 {clients.map((c, i) => {
                   const on = c.id === shownId;
-                  const tag = rowTag(c, group, t, lang, clock);
+                  const tag = rowTag(c, group, t, lang, clock, timeZone);
                   const usual = c.summary?.usual
                     ? `${c.summary.usual.service} · ${c.summary.usual.stylist}`
                     : c.phone ?? (c.contactLead ? t("clients.via", { name: c.contactLead.name ?? t("clients.anotherClient") }) : null);
-                  const visit = c.lastVisit ? t("clients.lastIn", { date: shortDate(c.lastVisit, lang) }) : t("clients.notInYet");
+                  const visit = c.lastVisit ? t("clients.lastIn", { date: shortDate(c.lastVisit, lang, timeZone) }) : t("clients.notInYet");
                   // In the A–Z list, a letter above the first name under it.
                   // (Only in a list long enough to need finding your way in.)
                   const letter = group === "all" && total >= AZ_FROM ? letterOf(c.name, lang) : null;
                   const newLetter = letter !== null && (i === 0 || letterOf(clients[i - 1].name, lang) !== letter);
                   return (
-                    <li key={c.id}>
+                    <Fragment key={c.id}>
+                      {/* Its own item, so it stays pinned while its names scroll under it. */}
                       {newLetter && (
-                        <p aria-hidden="true" className="sticky top-0 z-10 border-b border-border bg-background/95 px-4 py-1 text-xs font-semibold text-muted-foreground backdrop-blur md:px-5">
+                        <li aria-hidden="true" className="sticky top-0 z-10 border-b border-border bg-background/95 px-4 py-1 text-xs font-semibold text-muted-foreground backdrop-blur md:px-5">
                           {letter}
-                        </p>
+                        </li>
                       )}
-                      <button
-                        type="button"
-                        data-client-row={c.id}
-                        onClick={() => {
-                          setOpenId(c.id);
-                          setPhoneProfile(true);
-                          backTo.current = c.id;
-                        }}
-                        aria-current={on ? "true" : undefined}
-                        className={cn(
-                          "flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:px-5",
-                          on ? "hover:bg-muted/60 lg:bg-tea-green-800 lg:hover:bg-tea-green-800" : "hover:bg-muted/60"
-                        )}
-                      >
-                        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13.5px] font-bold", avatarColorFor(c.id))} aria-hidden="true">
-                          {initialsFor(c.name, c.phone ?? "?")}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[15px] font-semibold">{c.name ?? c.phone ?? t("clients.rowLabel")}</span>
-                          {/* When they were last in first: it survives the truncation. */}
-                          <span className="block truncate text-[13px] text-muted-foreground tabular-nums">
-                            {visit}
-                            {usual && ` · ${usual}`}
+                      <li>
+                        <button
+                          type="button"
+                          data-client-row={c.id}
+                          onClick={() => {
+                            setOpenId(c.id);
+                            setPhoneProfile(true);
+                            backTo.current = c.id;
+                          }}
+                          aria-current={on ? "true" : undefined}
+                          className={cn(
+                            "flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:px-5",
+                            on ? "hover:bg-muted/60 lg:bg-tea-green-800 lg:hover:bg-tea-green-800" : "hover:bg-muted/60"
+                          )}
+                        >
+                          <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold", avatarColorFor(c.id))} aria-hidden="true">
+                            {initialsFor(c.name, c.phone ?? "?")}
                           </span>
-                        </span>
-                        {tag && (
-                          <span className={cn("max-w-[45%] shrink-0 truncate whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold tabular-nums", TAG_TONE[tag.tone])}>
-                            {tag.text}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[0.95rem] font-semibold">{c.name ?? c.phone ?? t("clients.rowLabel")}</span>
+                            {/* When they were last in first: it survives the truncation. */}
+                            <span className="block truncate text-[13px] text-muted-foreground tabular-nums">
+                              {visit}
+                              {usual && ` · ${usual}`}
+                            </span>
                           </span>
-                        )}
-                      </button>
-                    </li>
+                          {tag && (
+                            <span className={cn("max-w-[45%] shrink-0 truncate whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold tabular-nums", TAG_TONE[tag.tone])}>
+                              {tag.text}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    </Fragment>
                   );
                 })}
               </ul>
@@ -402,7 +409,7 @@ export default function ClientsPage() {
             }}
           />
         ) : (
-          !loading && <p className="m-auto text-sm text-muted-foreground">{t("clients.pickOne")}</p>
+          !loading && !failed && <p className="m-auto text-sm text-muted-foreground">{t("clients.pickOne")}</p>
         )}
       </section>
     </div>

@@ -271,12 +271,13 @@ export async function GET(req: NextRequest) {
         })
       : clients;
 
-    // How many are in each group, for the page's chips (whatever is searched).
+    // How many are in each group, for the page's chips: of those the search finds.
     let counts: Record<string, number> | undefined;
     if (wantCounts) {
       const n = async (g: Group | null) => {
         const r = await prisma.$queryRaw<{ count: bigint }[]>`
-          SELECT count(*) AS count FROM ca_leads WHERE ${base} AND ${groupSql(g, ctx.organizationId, now, dueIds)}
+          SELECT count(*) AS count FROM ca_leads
+          WHERE ${base} AND ${groupSql(g, ctx.organizationId, now, dueIds)} AND ${searchSql(searchParams.get("q"))}
         `;
         return Number(r[0]?.count ?? 0);
       };
@@ -295,6 +296,7 @@ export async function GET(req: NextRequest) {
       offset: skip,
       ...(counts ? { counts } : {}),
       ...(patchTests !== undefined ? { patchTests } : {}),
+      ...(cfg ? { timeZone: cfg.timeZone } : {}),
     });
   } catch (error) {
     console.error("[CLIENTS API] GET error:", error);

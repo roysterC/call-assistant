@@ -727,7 +727,8 @@
     "deleteConfirmBody": "Không thể hoàn tác. Thông tin và ghi chú của khách sẽ bị xóa; các lịch hẹn và doanh thu trước đây vẫn được giữ dưới tên “Khách đã xóa”.",
     "deleted": "Đã xóa {name}",
     "deleteFailed": "Không xóa được khách hàng này. Vui lòng thử lại.",
-    "addPatchTest": "Thử dị ứng"
+    "addPatchTest": "Thử dị ứng",
+    "notCheckedOut": "Chưa chốt lịch"
   },
   "textFail": {
     "noSender": "Tiệm chưa có tên người gửi tin nhắn. Kikai sẽ thiết lập.",
