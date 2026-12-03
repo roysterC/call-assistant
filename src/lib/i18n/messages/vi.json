@@ -1325,7 +1325,8 @@
       "booked": "Đã đặt lịch",
       "bookedFor": "Đã đặt · {service}, {when}",
       "message": "Tin nhắn đã xử lý",
-      "replied": "Bạn đã trả lời"
+      "replied": "Bạn đã trả lời",
+      "dealt": "Đã xử lý"
     },
     "user": {
       "instagram": "Người dùng Instagram",
@@ -1392,7 +1393,8 @@
     "add": "Thêm",
     "notesLabel": "Ghi chú về khách này",
     "notesFailed": "Không lưu được ghi chú. Hãy thử lại.",
-    "noNotes": "Chưa có ghi chú."
+    "noNotes": "Chưa có ghi chú.",
+    "inCallbacks": "Mở trong Gọi lại"
   },
   "qp": {
     "sendFailed": "Không gửi được báo giá. Hãy thử lại.",
@@ -1491,7 +1493,24 @@
     "unknown": "Không rõ",
     "eventBooked": "Đã đặt lịch",
     "eventMessage": "Đã ghi tin nhắn",
-    "inCallbacks": "trong Gọi lại"
+    "inCallbacks": "trong Gọi lại",
+    "needsReplyOn": "Khách đang chờ trả lời trên {channel}.",
+    "answerInApp": "Hãy trả lời trong ứng dụng {channel}, rồi đánh dấu là đã xử lý.",
+    "messageForTeam": "Kikai đã ghi lại tin nhắn cho tiệm.",
+    "callThemBack": "Hãy gọi lại cho khách, rồi đánh dấu xong.",
+    "openIn": "Mở {channel}",
+    "dealtWith": "Đã xử lý",
+    "dealtDone": "Đã đánh dấu là đã xử lý. Nếu khách nhắn tiếp, cuộc trò chuyện sẽ hiện lại ở đây.",
+    "dealtFailed": "Không đánh dấu được. Hãy thử lại.",
+    "loadFailed": "Không tải được các cuộc trò chuyện",
+    "loadFailedHint": "Hãy kiểm tra kết nối rồi thử lại.",
+    "chatFailed": "Không mở được cuộc trò chuyện này",
+    "starFailed": "Không gắn sao được. Hãy thử lại.",
+    "clearFilters": "Bỏ bộ lọc",
+    "call": "Gọi",
+    "dealtNewer": "Vừa có tin nhắn mới. Hãy xem trước đã.",
+    "quoteWaiting": "Khách đang chờ báo giá.",
+    "quoteInPanel": "Hãy báo giá các mẫu trong khung bên cạnh cuộc trò chuyện."
   },
   "sales": {
     "title": "Doanh thu",

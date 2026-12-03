@@ -1325,7 +1325,8 @@
       "booked": "Booked",
       "bookedFor": "Booked · {service}, {when}",
       "message": "Message dealt with",
-      "replied": "You replied"
+      "replied": "You replied",
+      "dealt": "Dealt with"
     },
     "user": {
       "instagram": "Instagram user",
@@ -1392,7 +1393,8 @@
     "add": "Add",
     "notesLabel": "Notes about this client",
     "notesFailed": "Couldn't save the notes. Try again.",
-    "noNotes": "No notes yet."
+    "noNotes": "No notes yet.",
+    "inCallbacks": "Open in Callbacks"
   },
   "qp": {
     "sendFailed": "Couldn't send the quote. Try again.",
@@ -1439,10 +1441,10 @@
     "all": "All",
     "handoffFailed": "Couldn't switch who is answering. Try again.",
     "replyFailed": "Your reply didn't send. Try again.",
-    "resetTitle": "Start the bot afresh on this conversation?",
-    "resetBody": "Its next replies ignore earlier messages and follow the current instructions. The customer's history stays visible here.",
+    "resetTitle": "Start Kikai afresh on this conversation?",
+    "resetBody": "Its next replies ignore earlier messages and follow its current instructions. The client's history stays visible here.",
     "resetConfirm": "Start afresh",
-    "resetFailed": "Couldn't restart the bot on this conversation. Try again.",
+    "resetFailed": "Couldn't start Kikai afresh on this conversation. Try again.",
     "showAll": "Show all conversations",
     "showStarred": "Show starred only",
     "showingStarred": "Showing starred: show all",
@@ -1491,7 +1493,24 @@
     "unknown": "Unknown",
     "eventBooked": "Booked",
     "eventMessage": "Message taken",
-    "inCallbacks": "in Callbacks"
+    "inCallbacks": "in Callbacks",
+    "needsReplyOn": "Waiting for a reply on {channel}.",
+    "answerInApp": "Answer in the {channel} app, then mark it dealt with.",
+    "messageForTeam": "Kikai took a message for the team.",
+    "callThemBack": "Call them back, then mark it done.",
+    "openIn": "Open {channel}",
+    "dealtWith": "Dealt with",
+    "dealtDone": "Marked as dealt with. It comes back here if they write again.",
+    "dealtFailed": "Couldn't mark it dealt with. Try again.",
+    "loadFailed": "Couldn't load your conversations",
+    "loadFailedHint": "Check the connection, then try again.",
+    "chatFailed": "Couldn't open this conversation",
+    "starFailed": "Couldn't star it. Try again.",
+    "clearFilters": "Clear filters",
+    "call": "Call",
+    "dealtNewer": "A new message just came in. Have a look first.",
+    "quoteWaiting": "Waiting for a price.",
+    "quoteInPanel": "Price their designs in the panel beside the chat."
   },
   "sales": {
     "title": "Sales",

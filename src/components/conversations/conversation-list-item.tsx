@@ -4,6 +4,7 @@ import { Star } from "lucide-react";
 import {
   CHANNEL_META,
   avatarColorFor,
+  channelLabel,
   initialsFor,
   type Channel as SharedChannel,
 } from "@/lib/channels";
@@ -63,17 +64,23 @@ export function waitedFor(dateStr: string, t: Translate): string {
   return t("conv.waited.day", { n: Math.floor(hours / 24) });
 }
 
-/** The tag under each row: what the chat needs, or what came of it. */
+/**
+ * The tag under each row: what the chat needs, or what came of it. A person
+ * waiting is Waiting Bronze, the one warm thing in the app (DESIGN.md); the
+ * rest are sage.
+ */
+const WAITING_TAG = "bg-light-bronze-800 text-light-bronze-100";
 const TAG_STYLE: Record<ConversationState["kind"], string> = {
-  quote: "bg-orange-100 text-orange-800",
-  callback: "bg-orange-100 text-orange-800",
-  waiting: "bg-orange-100 text-orange-800",
-  staff: "bg-violet-100 text-violet-800",
+  quote: WAITING_TAG,
+  callback: WAITING_TAG,
+  waiting: WAITING_TAG,
+  staff: "bg-tea-green-800 text-tea-green-100",
   replying: "bg-muted text-muted-foreground",
   bot: "bg-muted text-muted-foreground",
   booked: "bg-tea-green-800 text-tea-green-100",
   message: "bg-papaya-whip-600 text-light-bronze-200",
   replied: "bg-muted text-muted-foreground",
+  dealt: "bg-muted text-muted-foreground",
 };
 
 export function ConversationListItem({
@@ -119,14 +126,14 @@ export function ConversationListItem({
   const speaker = lastRole === "assistant" ? t("conv.speaker.kikai") : lastRole === "agent" ? t("conv.speaker.you") : "";
 
   const tag = state ? tagText(state, lastMessageAt, clock, t, lang) : null;
-  const waiting = state?.kind === "waiting";
+  const waiting = state?.group === "you";
 
   return (
     <button
       onClick={onClick}
       aria-current={isActive ? "true" : undefined}
       className={cn(
-        "w-full flex items-start gap-3 rounded-2xl px-2.5 py-3 text-left transition-colors",
+        "w-full flex items-start gap-3 rounded-2xl px-2.5 py-3 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         isActive ? "bg-tea-green-800 ring-1 ring-inset ring-tea-green-500" : "hover:bg-tea-green-900"
       )}
     >
@@ -139,15 +146,16 @@ export function ConversationListItem({
           className="h-[42px] w-[42px] text-sm"
         />
         {badge && ChannelIcon && (
-          <div
+          <span
             className={cn(
               "absolute -bottom-0.5 -right-0.5 h-[18px] w-[18px] rounded-full flex items-center justify-center border-2 border-card",
               badge.bg
             )}
-            title={badge.label}
+            title={channelLabel(channel!, t)}
           >
-            <ChannelIcon className="h-2.5 w-2.5 text-white" />
-          </div>
+            <ChannelIcon className="h-2.5 w-2.5 text-white" aria-hidden />
+            <span className="sr-only">{channelLabel(channel!, t)}</span>
+          </span>
         )}
       </div>
 
@@ -157,12 +165,12 @@ export function ConversationListItem({
             {primaryName}
           </span>
           {starred && (
-            <Star className="h-3.5 w-3.5 shrink-0 self-center fill-papaya-whip-300 text-papaya-whip-200" aria-label={t("conv.starred")} />
+            <Star className="h-3.5 w-3.5 shrink-0 self-center fill-primary text-primary" aria-label={t("conv.starred")} />
           )}
           <span
             className={cn(
               "ml-auto shrink-0 text-xs font-semibold tabular-nums",
-              waiting ? "text-orange-700" : "text-muted-foreground"
+              waiting ? "text-light-bronze-200" : "text-muted-foreground"
             )}
           >
             {formatRelativeTime(lastMessageAt, t, locale)}
@@ -179,14 +187,14 @@ export function ConversationListItem({
             {tag && (
               <span
                 className={cn(
-                  "inline-flex h-[22px] max-w-full items-center truncate rounded-full px-2 text-[11.5px] font-semibold",
+                  "inline-flex h-[22px] max-w-full items-center truncate rounded-full px-2 text-xs font-semibold",
                   TAG_STYLE[state!.kind]
                 )}
               >
                 {tag}
               </span>
             )}
-            {!isRead && <span className="shrink-0 text-[11.5px] font-semibold text-tea-green-200">{t("conv.new")}</span>}
+            {!isRead && <span className="shrink-0 text-xs font-semibold text-tea-green-200">{t("conv.new")}</span>}
           </div>
         )}
       </div>
@@ -220,5 +228,7 @@ function tagText(state: ConversationState, lastMessageAt: string, clock: "12h" |
       return t("conv.tag.message");
     case "replied":
       return t("conv.tag.replied");
+    case "dealt":
+      return t("conv.tag.dealt");
   }
 }

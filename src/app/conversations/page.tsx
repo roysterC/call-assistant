@@ -13,7 +13,13 @@ import {
   Star,
   CalendarCheck,
   PhoneCall,
+  Phone,
+  ExternalLink,
+  Check,
+  RotateCw,
 } from "lucide-react";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { useMediaQuery } from "@/lib/use-is-phone";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ConversationListItem } from "@/components/conversations/conversation-list-item";
@@ -65,7 +71,8 @@ interface ConversationSummary {
  * dealing with, then what is done, newest first.
  */
 const GROUPS: { id: ConversationGroup; title: MessageKey; dot: string; ink: string }[] = [
-  { id: "you", title: "convs.group.you", dot: "bg-orange-600", ink: "text-orange-800" },
+  // A person waiting: Waiting Bronze, the one warm thing (DESIGN.md).
+  { id: "you", title: "convs.group.you", dot: "bg-light-bronze-500", ink: "text-light-bronze-200" },
   { id: "bot", title: "convs.group.bot", dot: "bg-tea-green-300", ink: "text-tea-green-200" },
   { id: "done", title: "convs.group.done", dot: "bg-tea-green-500", ink: "text-muted-foreground" },
 ];
@@ -198,7 +205,12 @@ export default function ConversationsPage() {
       )
     : CHANNEL_TABS;
   const [loading, setLoading] = useState(true);
+  // The list or the open chat could not be fetched: said so, with a retry,
+  // rather than shown as "no conversations" or a blank pane.
+  const [listFailed, setListFailed] = useState(false);
+  const [chatFailed, setChatFailed] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [dealing, setDealing] = useState(false);
   const [mobileView, setMobileView] = useState<"list" | "chat">("list");
   const [contactPanelOpen, setContactPanelOpen] = useState(false);
   // A photo the client sent, open full size.
@@ -209,6 +221,9 @@ export default function ConversationsPage() {
   const [quoteOpen, setQuoteOpen] = useState(false);
   const { t, clock, locale, lang } = useT();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const latestPick = useRef<string | null>(null);
+  // From xl the client sits beside the chat, so the sheet never opens there.
+  const clientBeside = useMediaQuery("(min-width: 80rem) and (min-height: 31.25rem)");
 
   const fetchConversations = useCallback(
     async (silent = false) => {
@@ -219,10 +234,16 @@ export default function ConversationsPage() {
         if (channelFilter !== "all") params.set("channel", channelFilter);
         if (searchDebounced) params.set("search", searchDebounced);
         const res = await apiFetch(`/api/conversations?${params}`);
+        if (!res.ok) throw new Error(`conversations ${res.status}`);
         const data = await res.json();
         setConversations(data.conversations || []);
+        setListFailed(false);
       } catch (error) {
-        if (!silent) console.error("Failed to fetch conversations:", error);
+        // A quiet refresh that fails keeps what is showing.
+        if (!silent) {
+          console.error("Failed to fetch conversations:", error);
+          setListFailed(true);
+        }
       } finally {
         if (!silent) setLoading(false);
       }
@@ -389,6 +410,9 @@ export default function ConversationsPage() {
   }, [fetchConversations, refetchActive, liveHandoff]);
 
   async function selectConversation(id: string, channel: Channel) {
+    // Only the latest pick's answer counts: a slow one from before is dropped.
+    const pick = `${channel}:${id}`;
+    latestPick.current = pick;
     setSelectedId(id);
     setSelectedChannel(channel);
     if (id !== selectedId) setQuoteOpen(false);
@@ -396,10 +420,12 @@ export default function ConversationsPage() {
     void loadQuote(id, channel);
     setMobileView("chat");
     setLoadingDetail(true);
+    setChatFailed(false);
     try {
       const res = await apiFetch(`/api/conversations/${id}?channel=${channel}`);
       if (!res.ok) throw new Error("Not found");
       const data: ConversationDetail = await res.json();
+      if (latestPick.current !== pick) return;
       setActiveConversation(data);
 
       if (!data.isRead) {
@@ -424,9 +450,12 @@ export default function ConversationsPage() {
         }
       }
     } catch (error) {
+      if (latestPick.current !== pick) return;
       console.error("Failed to fetch conversation:", error);
+      setActiveConversation(null);
+      setChatFailed(true);
     } finally {
-      setLoadingDetail(false);
+      if (latestPick.current === pick) setLoadingDetail(false);
     }
   }
 
@@ -451,18 +480,60 @@ export default function ConversationsPage() {
     const res = await apiFetch(
       `/api/conversations/${activeConversation.id}/star?channel=${activeConversation.channel}`,
       { method: "PATCH" }
-    );
-    if (res.ok) {
-      const data = await res.json();
-      setActiveConversation((prev) =>
-        prev ? { ...prev, starred: data.starred } : null
-      );
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.id === activeConversation.id ? { ...c, starred: data.starred } : c
-        )
-      );
+    ).catch(() => null);
+    if (!res?.ok) {
+      notify(t("convs.starFailed"));
+      return;
     }
+    const data = await res.json();
+    setActiveConversation((prev) => (prev ? { ...prev, starred: data.starred } : null));
+    setConversations((prev) => prev.map((c) => (c.id === activeConversation.id ? { ...c, starred: data.starred } : c)));
+  }
+
+  /** Answered outside Kikai (in the WhatsApp app, by phone): out of "Needs you" until they write again. */
+  async function dealtWith() {
+    if (!activeConversation || dealing) return;
+    setDealing(true);
+    try {
+      // Up to the newest message on this screen: one that came in since is
+      // left in "Needs you" (the server says so with 409).
+      const res = await apiFetch(
+        `/api/conversations/${activeConversation.id}/dealt?channel=${activeConversation.channel}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seen: activeConversation.lastMessageAt }),
+        }
+      ).catch(() => null);
+      if (res?.status === 409) {
+        notify(t("convs.dealtNewer"));
+        await Promise.all([refetchActive(), fetchConversations(true)]);
+        return;
+      }
+      if (!res?.ok) {
+        notify(t("convs.dealtFailed"));
+        return;
+      }
+      notify(t("convs.dealtDone"), "success");
+      await Promise.all([refetchActive(), fetchConversations(true)]);
+    } finally {
+      setDealing(false);
+    }
+  }
+
+  /** A message Kikai took for the team, dealt with: the same as on Callbacks. */
+  async function callbackDone(id: string) {
+    const res = await apiFetch("/api/callbacks", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: "completed" }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      notify(t("panel.markFailed"));
+      return;
+    }
+    refetchActive();
+    fetchConversations(true);
   }
 
   async function resetPersona() {
@@ -492,7 +563,8 @@ export default function ConversationsPage() {
   const chatPhotoIds = activeConversation
     ? activeConversation.messages.flatMap((m) => activeConversation.photos?.[m.id] ?? [])
     : [];
-  const activeState = conversations.find((c) => c.id === activeConversation?.id)?.state;
+  // From the list, else as the chat itself came (one a filter has since hidden, or opened from a link).
+  const activeState = conversations.find((c) => c.id === activeConversation?.id)?.state ?? activeConversation?.state;
   // A quote filed while the chat is open (the list refreshes on its own):
   // fetch it, so its bar appears without reopening the chat.
   const activeKind = activeState?.kind;
@@ -530,7 +602,7 @@ export default function ConversationsPage() {
       >
         <div className="shrink-0 space-y-3 border-b border-border px-4 pb-3.5 pt-4">
           <div className="flex items-center gap-2">
-            <h2 className="flex-1 font-heading text-xl font-extrabold tracking-tight">{t("convs.title")}</h2>
+            <h1 className="flex-1 truncate font-heading text-[1.65rem] font-semibold leading-tight tracking-tight [word-spacing:0.08em]">{t("convs.title")}</h1>
             <button
               type="button"
               onClick={() => setFilter(filter === "starred" ? "all" : "starred")}
@@ -538,13 +610,13 @@ export default function ConversationsPage() {
               aria-label={filter === "starred" ? t("convs.showAll") : t("convs.showStarred")}
               title={filter === "starred" ? t("convs.showingStarred") : t("convs.showStarred")}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-xl border transition-colors",
+                "flex h-9 w-9 items-center justify-center rounded-xl border transition-colors phone:h-11 phone:w-11",
                 filter === "starred"
-                  ? "border-papaya-whip-300 bg-papaya-whip-600 text-papaya-whip-100"
+                  ? "border-tea-green-500 bg-tea-green-800 text-foreground"
                   : "border-border text-muted-foreground hover:text-foreground"
               )}
             >
-              <Star className={cn("h-4 w-4", filter === "starred" && "fill-papaya-whip-300")} />
+              <Star className={cn("h-4 w-4", filter === "starred" && "fill-primary text-primary")} />
             </button>
             <button
               type="button"
@@ -555,7 +627,7 @@ export default function ConversationsPage() {
               aria-pressed={searchOpen}
               aria-label={searchOpen ? t("convs.closeSearch") : t("convs.search")}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-xl border transition-colors",
+                "flex h-9 w-9 items-center justify-center rounded-xl border transition-colors phone:h-11 phone:w-11",
                 searchOpen ? "border-tea-green-500 bg-tea-green-800 text-foreground" : "border-border text-muted-foreground hover:text-foreground"
               )}
             >
@@ -579,7 +651,12 @@ export default function ConversationsPage() {
 
           {/* Which channel. Only shown when there is a choice to make. */}
           {visibleChannelTabs.length > 2 && (
-            <div role="group" aria-label={t("convs.channels")} className="flex flex-wrap gap-1.5">
+            // One row that scrolls sideways, however long the names (Vietnamese).
+            <div
+              role="group"
+              aria-label={t("convs.channels")}
+              className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               {visibleChannelTabs.map((tab) => {
                 const on = channelFilter === tab.value;
                 const meta = tab.value === "all" ? null : CHANNEL_META[tab.value];
@@ -590,7 +667,7 @@ export default function ConversationsPage() {
                     onClick={() => setChannelFilter(tab.value)}
                     aria-pressed={on}
                     className={cn(
-                      "inline-flex h-[30px] items-center gap-1.5 rounded-full border px-3 text-[12.5px] transition-colors",
+                      "inline-flex h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[12.5px] transition-colors phone:h-11 phone:px-4 phone:text-sm",
                       on
                         ? "border-primary bg-primary font-semibold text-primary-foreground"
                         : "border-border bg-card font-medium text-muted-foreground hover:text-foreground"
@@ -610,34 +687,58 @@ export default function ConversationsPage() {
             <div className="flex items-center justify-center py-12">
               <div className="animate-spin w-5 h-5 border-2 border-primary border-t-transparent rounded-full" />
             </div>
-          ) : conversations.length === 0 ? (
+          ) : listFailed ? (
             <EmptyState
               icon={MessageCircle}
-              title={
-                search || filter !== "all" || channelFilter !== "all"
-                  ? t("convs.nothingMatches")
-                  : t("convs.none")
-              }
-              hint={
-                search || filter !== "all" || channelFilter !== "all"
-                  ? t("convs.nothingMatchesHint")
-                  : t("convs.noneHint")
+              title={t("convs.loadFailed")}
+              hint={t("convs.loadFailedHint")}
+              action={
+                <Button variant="outline" onClick={() => fetchConversations()}>
+                  <RotateCw className="h-4 w-4" aria-hidden />
+                  {t("common.tryAgain")}
+                </Button>
               }
             />
+          ) : conversations.length === 0 ? (
+            search || filter !== "all" || channelFilter !== "all" ? (
+              <EmptyState
+                icon={MessageCircle}
+                title={t("convs.nothingMatches")}
+                hint={t("convs.nothingMatchesHint")}
+                action={
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSearch("");
+                      setSearchOpen(false);
+                      setFilter("all");
+                      setChannelFilter("all");
+                    }}
+                  >
+                    {t("convs.clearFilters")}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState icon={MessageCircle} title={t("convs.none")} hint={t("convs.noneHint")} />
+            )
           ) : (
             groupConversations(conversations).map((group) => (
               <section key={group.id} aria-labelledby={`group-${group.id}`} className="pt-1">
-                <h3
+                <h2
                   id={`group-${group.id}`}
                   className={cn(
-                    "flex items-center gap-2 px-2.5 pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[0.07em]",
+                    "flex items-center gap-2 px-2.5 pb-1 pt-3 text-xs font-bold uppercase tracking-[0.07em]",
                     group.ink
                   )}
                 >
                   <span className={cn("h-2 w-2 rounded-full", group.dot)} aria-hidden />
                   {t(group.title)}
-                  <span className="font-semibold normal-case tracking-normal text-muted-foreground">{group.rows.length}</span>
-                </h3>
+                  <span className="font-semibold normal-case tracking-normal text-muted-foreground">
+                    <span className="sr-only">: </span>
+                    {group.rows.length}
+                  </span>
+                </h2>
                 <div className="space-y-0.5">
                   {group.rows.map((conv) => (
                     <ConversationListItem
@@ -686,24 +787,45 @@ export default function ConversationsPage() {
           <div className="flex-1 flex items-center justify-center">
             <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
           </div>
+        ) : chatFailed ? (
+          <div className="flex flex-1 flex-col">
+            <div className="border-b border-border bg-card px-3 py-3 lg:hidden">
+              <Button variant="ghost" className="h-11 w-11 p-0" onClick={() => setMobileView("list")} aria-label={t("convs.back")}>
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+            </div>
+            <div className="flex flex-1 items-center justify-center">
+              <EmptyState
+                icon={MessageCircle}
+                title={t("convs.chatFailed")}
+                hint={t("convs.loadFailedHint")}
+                action={
+                  <Button variant="outline" onClick={() => selectConversation(selectedId, selectedChannel)}>
+                    <RotateCw className="h-4 w-4" aria-hidden />
+                    {t("common.tryAgain")}
+                  </Button>
+                }
+              />
+            </div>
+          </div>
         ) : activeConversation ? (
           <>
             <header className="flex shrink-0 items-center gap-2.5 border-b border-border bg-card px-3 py-3 md:px-5">
               <Button
                 variant="ghost"
-                size="sm"
-                className="lg:hidden h-8 w-8 p-0"
+                className="-ml-1.5 h-11 w-11 shrink-0 p-0 lg:hidden"
                 onClick={() => setMobileView("list")}
                 aria-label={t("convs.back")}
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="h-5 w-5" />
               </Button>
 
               {/* Below the widest screens the client is a tap away: on the name. */}
               <button
                 type="button"
                 onClick={() => setContactPanelOpen(true)}
-                className="flex min-w-0 flex-1 items-center gap-2.5 text-left xl:pointer-events-none"
+                tabIndex={clientBeside ? -1 : undefined}
+                className="flex min-w-0 flex-1 items-center gap-2.5 text-left phone:min-h-11 xl:pointer-events-none"
                 aria-label={t("convs.clientDetailsFor", { name: title })}
               >
                 <span className="relative shrink-0">
@@ -724,6 +846,7 @@ export default function ConversationsPage() {
                         CHANNEL_META[activeConversation.channel].bg
                       )}
                       title={channelLabel(activeConversation.channel, t)}
+                      aria-hidden
                     />
                   )}
                 </span>
@@ -745,16 +868,16 @@ export default function ConversationsPage() {
                 aria-pressed={activeConversation.starred}
                 aria-label={activeConversation.starred ? t("convs.unstar") : t("convs.star")}
                 title={activeConversation.starred ? t("convs.starred") : t("convs.starThis")}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground phone:h-11 phone:w-11"
               >
-                <Star className={cn("h-4 w-4", activeConversation.starred && "fill-papaya-whip-300 text-papaya-whip-200")} />
+                <Star className={cn("h-4 w-4", activeConversation.starred && "fill-primary text-primary")} />
               </button>
               <button
                 type="button"
                 onClick={() => setContactPanelOpen(true)}
                 aria-label={t("convs.clientDetails")}
                 title={t("convs.clientDetails")}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground xl:hidden"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground phone:h-11 phone:w-11 xl:hidden"
               >
                 <UserRound className="h-4 w-4" />
               </button>
@@ -805,7 +928,7 @@ export default function ConversationsPage() {
                           aria-label={dayLabel(msg.createdAt, t, locale)}
                         >
                           <span className="h-px flex-1 bg-border" />
-                          <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-medium tabular-nums text-muted-foreground">
                             {dayLabel(msg.createdAt, t, locale)}
                           </span>
                           <span className="h-px flex-1 bg-border" />
@@ -834,7 +957,7 @@ export default function ConversationsPage() {
                     <span
                       className={cn(
                         "h-2 w-2 shrink-0 rounded-full",
-                        activeConversation.handoffState === "human" ? "bg-violet-600" : "bg-tea-green-300"
+                        activeConversation.handoffState === "human" ? "bg-primary" : "bg-tea-green-300"
                       )}
                     />
                     <span className="truncate">
@@ -907,15 +1030,13 @@ export default function ConversationsPage() {
                 </Button>
               </div>
             ) : (
-              // WhatsApp, Instagram and Messenger replies go back out through
-              // their own provider APIs, which this inbox does not send to yet.
-              <div className="flex items-center gap-2.5 border-t border-border bg-card px-4 py-3.5 text-[13px] text-muted-foreground">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-tea-green-300" aria-hidden />
-                <span>
-                  <strong className="text-foreground">{t("convs.answeringOn", { channel: channelLabel(activeConversation.channel, t) })}</strong>{" "}
-                  {t("convs.websiteOnly")}
-                </span>
-              </div>
+              <ChatActions
+                conversation={activeConversation}
+                state={activeState}
+                dealing={dealing}
+                onDealtWith={dealtWith}
+                onCallbackDone={callbackDone}
+              />
             )}
           </>
         ) : null}
@@ -948,15 +1069,12 @@ export default function ConversationsPage() {
         </aside>
       )}
 
-      {/* Below the widest screens: the client over the chat. */}
-      {contactPanelOpen && activeConversation && (
-        <div className="xl:hidden fixed inset-0 z-50 flex">
-          <button
-            className="flex-1 bg-tea-green-100/30 backdrop-blur-[2px]"
-            onClick={() => setContactPanelOpen(false)}
-            aria-label={t("convs.closeClient")}
-          />
-          <div className="flex w-full max-w-[24rem] flex-col border-l border-border bg-card animate-in slide-in-from-right">
+      {/* Below the widest screens: the client over the chat, as a sheet
+          (focus moves in, Esc and a tap outside close it). */}
+      <Sheet open={contactPanelOpen && !clientBeside && Boolean(activeConversation)} onOpenChange={setContactPanelOpen}>
+        <SheetContent side="right" showCloseButton={false} className="w-full gap-0 bg-card p-0 sm:max-w-sm xl:hidden">
+          <SheetTitle className="sr-only">{t("convs.clientDetailsFor", { name: title })}</SheetTitle>
+          {activeConversation && (
             <ClientPanel
               key={activeConversation.id}
               conversation={activeConversation}
@@ -977,9 +1095,9 @@ export default function ConversationsPage() {
               onResetPersona={isOwner ? resetPersona : undefined}
               onClose={() => setContactPanelOpen(false)}
             />
-          </div>
-        </div>
-      )}
+          )}
+        </SheetContent>
+      </Sheet>
 
       {/* A photo the client sent, full size; the arrows step through the chat's others. */}
       <PhotoViewer
@@ -1059,8 +1177,141 @@ function EventChip({ event, time, t, lang }: { event: ThreadEvent; time: (iso: s
           {content}
         </Link>
       ) : (
-        <span className={chip}>{content}</span>
+        <Link href={withAsOrg("/callbacks")} className={cn(chip, "transition-colors hover:bg-papaya-whip-800")}>
+          {content}
+        </Link>
       )}
+    </div>
+  );
+}
+
+/** A number to dial and a WhatsApp link, from what the chat knows about them. */
+function contactPhone(c: ConversationDetail): string | null {
+  return c.client?.phone || c.lead?.phone || (c.channel === "whatsapp" ? c.phoneNumber : null) || c.visitorPhone || null;
+}
+
+/**
+ * Where the client's chat is answered, when it is not from here: WhatsApp
+ * opens a chat with their number in whichever WhatsApp this device is
+ * signed in to (the salon's own, where its number also runs in the WhatsApp
+ * Business app); Instagram and Messenger open the salon's inbox in their
+ * apps (the ids Meta gives us open nothing on their own).
+ */
+function appLink(c: ConversationDetail): string | null {
+  switch (c.channel) {
+    case "whatsapp": {
+      const digits = (c.phoneNumber || "").replace(/\D/g, "");
+      return digits ? `https://wa.me/${digits}` : null;
+    }
+    case "instagram":
+      return "https://www.instagram.com/direct/inbox/";
+    case "facebook":
+      return "https://business.facebook.com/latest/inbox/all";
+    default:
+      return null;
+  }
+}
+
+/**
+ * The bottom of a WhatsApp, Instagram or Messenger chat, which this inbox
+ * cannot send to (their replies go out through each provider, not built
+ * yet). What it says comes from where the chat stands, so it never says
+ * Kikai is answering a client who is waiting on a person: then it is the
+ * way to act, in the app, by phone, or by marking it dealt with.
+ */
+function ChatActions({
+  conversation: c,
+  state,
+  dealing,
+  onDealtWith,
+  onCallbackDone,
+}: {
+  conversation: ConversationDetail;
+  state?: ConversationState;
+  dealing: boolean;
+  onDealtWith: () => void;
+  onCallbackDone: (id: string) => void;
+}) {
+  const { t } = useT();
+  const channel = channelLabel(c.channel, t);
+  const phone = contactPhone(c);
+  const tel = phone ? `tel:${phone.replace(/\s+/g, "")}` : null;
+  const app = appLink(c);
+  const bar =
+    "flex flex-col gap-2.5 border-t border-border bg-card px-4 py-3 md:max-xl:pr-[5.5rem] phone:pb-[max(0.75rem,env(safe-area-inset-bottom))]";
+  const action =
+    "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-[13px] font-semibold transition-colors phone:h-11";
+  const quiet = cn(action, "border-input bg-card hover:bg-muted");
+  const strong = cn(action, "border-primary bg-primary text-primary-foreground hover:bg-tea-green-100");
+
+  // Their designs, being priced in the panel beside the chat.
+  if (state?.kind === "quote") {
+    return (
+      <div className={cn(bar, "border-t-[1.5px] border-t-light-bronze-600")}>
+        <p className="flex min-w-0 items-start gap-2.5 text-[13px] leading-snug">
+          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-light-bronze-500" aria-hidden />
+          <span>
+            <strong>{t("convs.quoteWaiting")}</strong> <span className="text-muted-foreground">{t("convs.quoteInPanel")}</span>
+          </span>
+        </p>
+      </div>
+    );
+  }
+
+  if (state?.kind === "waiting" || state?.kind === "callback") {
+    const callback = state.kind === "callback";
+    const waiting = c.client?.waiting;
+    return (
+      <div className={cn(bar, "border-t-[1.5px] border-t-light-bronze-600")}>
+        <p className="flex min-w-0 items-start gap-2.5 text-[13px] leading-snug">
+          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-light-bronze-500" aria-hidden />
+          <span>
+            <strong>{callback ? t("convs.messageForTeam") : t("convs.needsReplyOn", { channel })}</strong>{" "}
+            <span className="text-muted-foreground">{callback ? t("convs.callThemBack") : t("convs.answerInApp", { channel })}</span>
+          </span>
+        </p>
+        {/* On a phone: the app across the top, the rest side by side below. */}
+        <div className="flex flex-wrap gap-2 phone:grid phone:grid-cols-2">
+          {!callback && app && (
+            <a href={app} target="_blank" rel="noopener noreferrer" className={cn(strong, "phone:col-span-2")}>
+              <ExternalLink className="h-4 w-4" aria-hidden />
+              {t("convs.openIn", { channel })}
+            </a>
+          )}
+          {tel && (
+            <a href={tel} className={callback ? strong : quiet}>
+              <Phone className="h-4 w-4" aria-hidden />
+              {t("convs.call")}
+            </a>
+          )}
+          {callback ? (
+            waiting ? (
+              <button type="button" onClick={() => onCallbackDone(waiting.id)} className={quiet}>
+                <Check className="h-4 w-4" aria-hidden />
+                {tel ? t("panel.calledDone") : t("panel.markDone")}
+              </button>
+            ) : (
+              <Link href={withAsOrg("/callbacks")} className={quiet}>
+                {t("panel.inCallbacks")}
+              </Link>
+            )
+          ) : (
+            <button type="button" onClick={onDealtWith} disabled={dealing} className={cn(quiet, "disabled:opacity-60")}>
+              <Check className="h-4 w-4" aria-hidden />
+              {t("convs.dealtWith")}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2.5 border-t border-border bg-card px-4 py-3.5 text-[13px] text-muted-foreground md:max-xl:pr-[5.5rem] phone:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+      <span className="h-2 w-2 shrink-0 rounded-full bg-tea-green-300" aria-hidden />
+      <span>
+        <strong className="text-foreground">{t("convs.answeringOn", { channel })}</strong> {t("convs.websiteOnly")}
+      </span>
     </div>
   );
 }
