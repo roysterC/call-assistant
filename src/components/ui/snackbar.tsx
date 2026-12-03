@@ -30,8 +30,27 @@ const snackbars = Toast.createToastManager();
 /** Long enough to read twice; an error longer, since it asks something of you. */
 const TIMEOUT_MS: Record<SnackTone, number> = { success: 4000, info: 5000, error: 8000 };
 
-export function snack(title: string, tone: SnackTone = "info", description?: string): void {
-  snackbars.add({ title, description, type: tone, timeout: TIMEOUT_MS[tone] });
+/** A button on the snack, such as Undo; pressing it closes the snack too. */
+export interface SnackAction {
+  label: string;
+  onClick: () => void;
+}
+
+export function snack(title: string, tone: SnackTone = "info", description?: string, action?: SnackAction): void {
+  // Base UI's button does not close its snack: this does, so Undo is pressed once.
+  let id = "";
+  const onClick = () => {
+    snackbars.close(id);
+    action?.onClick();
+  };
+  id = snackbars.add({
+    title,
+    description,
+    type: tone,
+    // Time to reach the button, as for an error.
+    timeout: action ? TIMEOUT_MS.error : TIMEOUT_MS[tone],
+    ...(action ? { actionProps: { children: action.label, onClick } } : {}),
+  });
 }
 
 const ICON: Record<SnackTone, { Icon: typeof CircleCheck; className: string }> = {
@@ -80,6 +99,9 @@ function Snacks() {
               <Toast.Description className="mt-0.5 text-[13px] leading-5 text-sidebar-foreground/80" />
             )}
           </div>
+          {toast.actionProps && (
+            <Toast.Action className="-my-1 shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-sidebar-accent-foreground underline underline-offset-[3px] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring" />
+          )}
           <Toast.Close
             aria-label={t("common.dismiss")}
             className="-mr-1 rounded-md p-1 text-sidebar-foreground/70 transition-colors hover:bg-white/10 hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"

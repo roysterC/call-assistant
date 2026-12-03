@@ -98,10 +98,16 @@ async function update(
   channel: Channel,
   id: string,
   organizationId: string,
-  data: { isRead?: boolean; dealtWithAt?: Date },
-  upTo?: Date
+  data: { isRead?: boolean; dealtWithAt?: Date | null },
+  upTo?: Date,
+  dealtAt?: Date
 ): Promise<boolean> {
-  const where = { id, organizationId, ...(upTo ? { lastMessageAt: { lte: upTo } } : {}) };
+  const where = {
+    id,
+    organizationId,
+    ...(upTo ? { lastMessageAt: { lte: upTo } } : {}),
+    ...(dealtAt ? { dealtWithAt: dealtAt } : {}),
+  };
   const { count } =
     channel === "website"
       ? await prisma.websiteConversation.updateMany({ where, data })
@@ -138,6 +144,15 @@ export async function markDealtWith(
         ? await prisma.whatsAppConversation.count({ where })
         : await prisma.socialConversation.count({ where: { ...where, channel } });
   return exists ? "newer" : "missing";
+}
+
+/**
+ * Undoes "dealt with" (the snack's Undo): the chat needs someone again. Only
+ * while it is still the mark that person made (`seen`), so a colleague's
+ * later one stays. False otherwise, or if it is not the salon's.
+ */
+export async function clearDealtWith(channel: Channel, id: string, organizationId: string, seen: Date): Promise<boolean> {
+  return update(channel, id, organizationId, { dealtWithAt: null }, undefined, seen);
 }
 
 // ── Reading ─────────────────────────────────────────────────────────────────

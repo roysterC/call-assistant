@@ -8,7 +8,8 @@
  *         for more than REPLY_GRACE_MS (Kikai answers within seconds, so
  *         this is a chat it could not or did not answer); or staff took a
  *         website chat over from Kikai.
- *   bot   Kikai is handling: it answered last, or is about to.
+ *   bot   Kikai is handling: it answered last, or is about to, in the last
+ *         OUTCOME_WINDOW_MS; after that the client went quiet (done).
  *   done  It came to something: a booking, a message taken for a
  *         callback that someone has since dealt with, staff answered last,
  *         or someone marked the client's last message dealt with (answered
@@ -32,7 +33,8 @@ type ConversationKind =
   | "booked" // a booking came of it
   | "message" // a message taken for a callback, since dealt with
   | "replied" // staff answered last
-  | "dealt"; // someone dealt with the client's last message outside Kikai
+  | "dealt" // someone dealt with the client's last message outside Kikai
+  | "quiet"; // Kikai answered and the client has not written since, for days
 
 export interface ConversationState {
   group: ConversationGroup;
@@ -107,5 +109,8 @@ export function conversationState(input: StateInput): ConversationState {
     return { group: "done", kind: "message" };
   }
   if (input.lastRole === "agent") return { group: "done", kind: "replied" };
+  // Kikai answered and nothing came back for as long as an outcome counts:
+  // the client went quiet, and Kikai is no longer handling anything.
+  if (now.getTime() - input.lastMessageAt.getTime() > OUTCOME_WINDOW_MS) return { group: "done", kind: "quiet" };
   return { group: "bot", kind: "bot" };
 }

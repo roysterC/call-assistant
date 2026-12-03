@@ -1319,14 +1319,16 @@
       "quote": "Quote needed · {waited}",
       "callback": "Message for the team · {waited}",
       "waiting": "Waiting for you · {waited}",
-      "staff": "You took over from Kikai",
+      "staff": "You took over · {waited}",
       "replying": "Kikai is replying",
       "bot": "Kikai replied",
       "booked": "Booked",
       "bookedFor": "Booked · {service}, {when}",
       "message": "Message dealt with",
       "replied": "You replied",
-      "dealt": "Dealt with"
+      "dealt": "Dealt with",
+      "quiet": "Went quiet",
+      "staffReplied": "You took over"
     },
     "user": {
       "instagram": "Instagram user",
@@ -1394,7 +1396,8 @@
     "notesLabel": "Notes about this client",
     "notesFailed": "Couldn't save the notes. Try again.",
     "noNotes": "No notes yet.",
-    "inCallbacks": "Open in Callbacks"
+    "inCallbacks": "Open in Callbacks",
+    "handingBack": "You're replying. Kikai is paused in this chat."
   },
   "qp": {
     "sendFailed": "Couldn't send the quote. Try again.",
@@ -1457,7 +1460,7 @@
     "nothingMatchesHint": "Try a different search or clear the filters.",
     "noneHint": "Chats from your website and connected channels land here.",
     "select": "Select a conversation",
-    "selectHint": "Pick someone from the list to read the thread and reply.",
+    "selectHint": "Pick someone from the list to read the conversation.",
     "back": "Back to conversations",
     "clientDetailsFor": "{name}: client details",
     "messages": "{n, plural, one {# message} other {# messages}}",
@@ -1510,7 +1513,12 @@
     "call": "Call",
     "dealtNewer": "A new message just came in. Have a look first.",
     "quoteWaiting": "Waiting for a price.",
-    "quoteInPanel": "Price their designs in the panel beside the chat."
+    "quoteInPanel": "Price their designs in the panel beside the chat.",
+    "undo": "Undo",
+    "markedDone": "Marked done.",
+    "doneOn": "Done. Kikai answers on {channel} if they write again.",
+    "loadingList": "Loading conversations",
+    "undoFailed": "Couldn't undo that: it may have changed since."
   },
   "sales": {
     "title": "Sales",

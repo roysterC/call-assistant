@@ -222,6 +222,10 @@ export default function ConversationsPage() {
   const { t, clock, locale, lang } = useT();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const latestPick = useRef<string | null>(null);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  // The list and the open chat, fetched again with whatever filters are on
+  // now: for an Undo pressed after they changed, seconds after its snack.
+  const refreshAll = useRef<() => void>(() => {});
   // From xl the client sits beside the chat, so the sheet never opens there.
   const clientBeside = useMediaQuery("(min-width: 80rem) and (min-height: 31.25rem)");
 
@@ -388,6 +392,13 @@ export default function ConversationsPage() {
     [reply, selectedId, selectedChannel, replying, refetchActive, notify, t]
   );
 
+  useEffect(() => {
+    refreshAll.current = () => {
+      void refetchActive();
+      void fetchConversations(true);
+    };
+  }, [refetchActive, fetchConversations]);
+
   // Poll every 15s for new messages on the list and on the active
   // conversation. Skips ticks when the tab is hidden so we don't spam the
   // API while idle. Polls also pause while the user is mid-search (the
@@ -514,8 +525,22 @@ export default function ConversationsPage() {
         notify(t("convs.dealtFailed"));
         return;
       }
-      notify(t("convs.dealtDone"), "success");
+      const { id, channel, lastMessageAt: seen } = activeConversation;
       await Promise.all([refetchActive(), fetchConversations(true)]);
+      notify(t("convs.dealtDone"), "success", {
+        label: t("convs.undo"),
+        onClick: () => {
+          // Only this mark: a colleague's later one stays (409 then).
+          void apiFetch(`/api/conversations/${id}/dealt?channel=${channel}&seen=${encodeURIComponent(seen)}`, {
+            method: "DELETE",
+          })
+            .then((r) => {
+              if (!r.ok) throw new Error(`undo ${r.status}`);
+            })
+            .catch(() => notify(t("convs.undoFailed")))
+            .finally(() => refreshAll.current());
+        },
+      });
     } finally {
       setDealing(false);
     }
@@ -532,8 +557,23 @@ export default function ConversationsPage() {
       notify(t("panel.markFailed"));
       return;
     }
-    refetchActive();
-    fetchConversations(true);
+    const done = (await res.json().catch(() => null))?.callback?.completedAt as string | undefined;
+    refreshAll.current();
+    notify(t("convs.markedDone"), "success", done ? { label: t("convs.undo"), onClick: () => undoCallback(id, done) } : undefined);
+  }
+
+  /** Undo of "mark done", only while it is still as it was left (409 if a colleague recorded it since). */
+  function undoCallback(id: string, ifCompletedAt: string) {
+    void apiFetch("/api/callbacks", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action: "undo", ifCompletedAt }),
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(`undo ${r.status}`);
+      })
+      .catch(() => notify(t("convs.undoFailed")))
+      .finally(() => refreshAll.current());
   }
 
   async function resetPersona() {
@@ -582,10 +622,7 @@ export default function ConversationsPage() {
       state={activeState}
       title={title}
       onTakeOver={activeConversation.channel === "website" ? () => setHandoff("human") : undefined}
-      onChanged={() => {
-        refetchActive();
-        fetchConversations(true);
-      }}
+      onChanged={() => refreshAll.current()}
       onResetPersona={isOwner ? resetPersona : undefined}
     />
   ) : null;
@@ -620,6 +657,7 @@ export default function ConversationsPage() {
             </button>
             <button
               type="button"
+              ref={searchToggle}
               onClick={() => {
                 if (searchOpen) setSearch("");
                 setSearchOpen(!searchOpen);
@@ -643,6 +681,14 @@ export default function ConversationsPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("convs.searchPlaceholder")}
                 aria-label={t("convs.search")}
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape") return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setSearch("");
+                  setSearchOpen(false);
+                  searchToggle.current?.focus();
+                }}
                 className="h-10 rounded-xl pl-9 text-sm"
                 autoFocus
               />
@@ -684,7 +730,8 @@ export default function ConversationsPage() {
 
         <div className="flex-1 overflow-y-auto px-2 pb-4">
           {loading ? (
-            <div className="flex items-center justify-center py-12">
+            <div role="status" className="flex items-center justify-center py-12">
+              <span className="sr-only">{t("convs.loadingList")}</span>
               <div className="animate-spin w-5 h-5 border-2 border-primary border-t-transparent rounded-full" />
             </div>
           ) : listFailed ? (
@@ -952,7 +999,7 @@ export default function ConversationsPage() {
 
             {selectedChannel === "website" ? (
               <div className="border-t border-border bg-card">
-                <div className="flex items-center justify-between gap-3 px-4 pt-3 md:max-xl:pr-[5.5rem]">
+                <div className="flex items-center justify-between gap-3 px-4 pt-3 md:max-xl:pr-[5.5rem] phone:flex-col phone:items-stretch">
                   <span className="flex min-w-0 items-center gap-2 text-[13px]">
                     <span
                       className={cn(
@@ -960,7 +1007,7 @@ export default function ConversationsPage() {
                         activeConversation.handoffState === "human" ? "bg-primary" : "bg-tea-green-300"
                       )}
                     />
-                    <span className="truncate">
+                    <span className="truncate phone:whitespace-normal">
                       {activeConversation.handoffState === "human" ? (
                         <>
                           <strong>{t("convs.youReplying")}</strong>{" "}
@@ -977,6 +1024,7 @@ export default function ConversationsPage() {
                   <Button
                     variant={activeConversation.handoffState === "human" ? "outline" : "default"}
                     size="sm"
+                    className="phone:h-11"
                     disabled={switchingHandoff}
                     onClick={() => setHandoff(activeConversation.handoffState === "human" ? "bot" : "human")}
                   >
@@ -1072,7 +1120,11 @@ export default function ConversationsPage() {
       {/* Below the widest screens: the client over the chat, as a sheet
           (focus moves in, Esc and a tap outside close it). */}
       <Sheet open={contactPanelOpen && !clientBeside && Boolean(activeConversation)} onOpenChange={setContactPanelOpen}>
-        <SheetContent side="right" showCloseButton={false} className="w-full gap-0 bg-card p-0 sm:max-w-sm xl:hidden">
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          className="w-full gap-0 bg-card p-0 data-[side=right]:w-full sm:max-w-sm data-[side=right]:sm:max-w-sm phone:max-w-none data-[side=right]:phone:max-w-none xl:hidden"
+        >
           <SheetTitle className="sr-only">{t("convs.clientDetailsFor", { name: title })}</SheetTitle>
           {activeConversation && (
             <ClientPanel
@@ -1088,10 +1140,7 @@ export default function ConversationsPage() {
                     }
                   : undefined
               }
-              onChanged={() => {
-                refetchActive();
-                fetchConversations(true);
-              }}
+              onChanged={() => refreshAll.current()}
               onResetPersona={isOwner ? resetPersona : undefined}
               onClose={() => setContactPanelOpen(false)}
             />
@@ -1309,9 +1358,13 @@ function ChatActions({
   return (
     <div className="flex items-center gap-2.5 border-t border-border bg-card px-4 py-3.5 text-[13px] text-muted-foreground md:max-xl:pr-[5.5rem] phone:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
       <span className="h-2 w-2 shrink-0 rounded-full bg-tea-green-300" aria-hidden />
-      <span>
-        <strong className="text-foreground">{t("convs.answeringOn", { channel })}</strong> {t("convs.websiteOnly")}
-      </span>
+      {state?.group === "done" ? (
+        <span>{t("convs.doneOn", { channel })}</span>
+      ) : (
+        <span>
+          <strong className="text-foreground">{t("convs.answeringOn", { channel })}</strong> {t("convs.websiteOnly")}
+        </span>
+      )}
     </div>
   );
 }

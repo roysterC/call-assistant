@@ -121,7 +121,22 @@ export function ClientPanel({
       notify(t("panel.markFailed"));
       return;
     }
+    const done = (await res.json().catch(() => null))?.callback?.completedAt as string | undefined;
     onChanged();
+    // Undo only while it is still as it was left (409 if a colleague recorded it since).
+    const undo = () => {
+      void apiFetch("/api/callbacks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: "undo", ifCompletedAt: done }),
+      })
+        .then((r) => {
+          if (!r.ok) throw new Error(`undo ${r.status}`);
+        })
+        .catch(() => notify(t("convs.undoFailed")))
+        .finally(onChanged);
+    };
+    notify(t("convs.markedDone"), "success", done ? { label: t("convs.undo"), onClick: undo } : undefined);
   }
 
   // The bar under the chat offers Call and "mark done" for it (ChatActions in conversations/page.tsx).
@@ -210,6 +225,15 @@ export function ClientPanel({
             title={lastClientMessage ? `“${clip(lastClientMessage.content)}”` : t("panel.waitingTitle")}
             body={c.channel === "website" ? t("panel.waitingWebsite") : t("convs.answerInApp", { channel: channelLabel(c.channel, t) })}
             primary={c.channel === "website" && onTakeOver ? { label: t("panel.takeOver"), onClick: onTakeOver } : undefined}
+          />
+        ) : state?.kind === "staff" && c.messages[c.messages.length - 1]?.role === "user" ? (
+          // Staff took the chat over: the visitor is waiting on them.
+          <StepCard
+            tone="waiting"
+            status={t("conv.tag.staff", { waited: waitedFor(c.lastMessageAt, t) })}
+            title={lastClientMessage ? `“${clip(lastClientMessage.content)}”` : t("panel.waitingTitle")}
+            // "Hand back to Kikai" is in the bar under the chat, with the reply box.
+            body={t("panel.handingBack")}
           />
         ) : !isClient ? (
           <StepCard

@@ -74,13 +74,15 @@ const TAG_STYLE: Record<ConversationState["kind"], string> = {
   quote: WAITING_TAG,
   callback: WAITING_TAG,
   waiting: WAITING_TAG,
-  staff: "bg-tea-green-800 text-tea-green-100",
+  // Staff took the chat over: the visitor is waiting on them now.
+  staff: WAITING_TAG,
   replying: "bg-muted text-muted-foreground",
   bot: "bg-muted text-muted-foreground",
   booked: "bg-tea-green-800 text-tea-green-100",
   message: "bg-papaya-whip-600 text-light-bronze-200",
   replied: "bg-muted text-muted-foreground",
   dealt: "bg-muted text-muted-foreground",
+  quiet: "bg-muted text-muted-foreground",
 };
 
 export function ConversationListItem({
@@ -125,8 +127,10 @@ export function ConversationListItem({
   // Who spoke last, so "The earliest is tomorrow…" reads as Kikai's words.
   const speaker = lastRole === "assistant" ? t("conv.speaker.kikai") : lastRole === "agent" ? t("conv.speaker.you") : "";
 
-  const tag = state ? tagText(state, lastMessageAt, clock, t, lang) : null;
-  const waiting = state?.group === "you";
+  const tag = state ? tagText(state, lastMessageAt, lastRole, clock, t, lang) : null;
+  // A chat staff took over waits on them only while the visitor spoke last.
+  const tagStyle = state?.kind === "staff" && lastRole !== "user" ? "bg-tea-green-800 text-tea-green-100" : state ? TAG_STYLE[state.kind] : "";
+  const waiting = state?.group === "you" && !(state.kind === "staff" && lastRole !== "user");
 
   return (
     <button
@@ -188,7 +192,7 @@ export function ConversationListItem({
               <span
                 className={cn(
                   "inline-flex h-[22px] max-w-full items-center truncate rounded-full px-2 text-xs font-semibold",
-                  TAG_STYLE[state!.kind]
+                  tagStyle
                 )}
               >
                 {tag}
@@ -202,7 +206,14 @@ export function ConversationListItem({
   );
 }
 
-function tagText(state: ConversationState, lastMessageAt: string, clock: "12h" | "24h", t: Translate, lang: Lang): string {
+function tagText(
+  state: ConversationState,
+  lastMessageAt: string,
+  lastRole: string | null | undefined,
+  clock: "12h" | "24h",
+  t: Translate,
+  lang: Lang
+): string {
   switch (state.kind) {
     case "quote":
       return state.designs
@@ -213,7 +224,7 @@ function tagText(state: ConversationState, lastMessageAt: string, clock: "12h" |
     case "waiting":
       return t("conv.tag.waiting", { waited: waitedFor(lastMessageAt, t) });
     case "staff":
-      return t("conv.tag.staff");
+      return lastRole === "user" ? t("conv.tag.staff", { waited: waitedFor(lastMessageAt, t) }) : t("conv.tag.staffReplied");
     case "replying":
       return t("conv.tag.replying");
     case "bot":
@@ -230,5 +241,7 @@ function tagText(state: ConversationState, lastMessageAt: string, clock: "12h" |
       return t("conv.tag.replied");
     case "dealt":
       return t("conv.tag.dealt");
+    case "quiet":
+      return t("conv.tag.quiet");
   }
 }

@@ -19,7 +19,7 @@
 
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { SnackbarHost, snack, type SnackTone } from "@/components/ui/snackbar";
+import { SnackbarHost, snack, type SnackAction, type SnackTone } from "@/components/ui/snackbar";
 import { useT } from "@/components/providers/language-provider";
 import {
   Dialog,
@@ -41,7 +41,8 @@ interface ConfirmOptions {
 
 interface Dialogs {
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
-  notify: (message: string, tone?: SnackTone) => void;
+  /** `action`: a button on the notice, such as Undo. */
+  notify: (message: string, tone?: SnackTone, action?: SnackAction) => void;
 }
 
 const DialogsContext = createContext<Dialogs | null>(null);
@@ -67,7 +68,10 @@ export function DialogsProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const notify = useCallback((message: string, tone: SnackTone = "error") => snack(message, tone), []);
+  const notify = useCallback(
+    (message: string, tone: SnackTone = "error", action?: SnackAction) => snack(message, tone, undefined, action),
+    []
+  );
 
   return (
     <DialogsContext.Provider value={{ confirm, notify }}>
