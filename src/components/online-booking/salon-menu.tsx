@@ -16,7 +16,7 @@
  */
 
 import { useId, useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { ArrowRight, ChevronDown, Search } from "lucide-react";
 import { BookLink } from "./book-link";
 import { CREAM, INK, MUTED } from "./fonts";
 import { durationText, withQuery } from "./format";
@@ -157,7 +157,7 @@ export function SalonMenu({
               </h3>
             )}
 
-            <div id={panel} hidden={!isOpen} className={single ? "" : "pb-6"}>
+            <div id={panel} hidden={!isOpen} className={single ? "" : "pb-6 animate-in fade-in-0 slide-in-from-top-1 duration-200 motion-reduce:animate-none"}>
               {work > 0 && !q && (
                 <a
                   href="#work"
@@ -165,7 +165,8 @@ export function SalonMenu({
                   aria-label={`See our ${g.heading!.toLowerCase()} work, ${work} ${work === 1 ? "photo" : "photos"}`}
                   className="-mt-1 mb-1 inline-flex min-h-11 items-center text-[15px] font-semibold underline decoration-[1.5px] underline-offset-4"
                 >
-                  See our work ({work}) →
+                  See our work ({work})
+                  <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
                 </a>
               )}
               <ul className={`m-0 list-none p-0 ${single ? "border-b-[1.5px]" : ""}`} style={{ borderColor: INK }}>

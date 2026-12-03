@@ -27,7 +27,6 @@ import {
   menuGroups,
   openDaysText,
   openStatus,
-  treatmentTiles,
   weekHours,
 } from "@/lib/online-booking/salon-page";
 import { brandStyle, withQuery } from "./format";
@@ -96,7 +95,6 @@ export function SalonSite({
   const status = openStatus(salon.hours, salon.timeZone);
   const week = weekHours(salon.hours, salon.timeZone);
   const hasHours = week.some((d) => !d.closed);
-  const tiles = treatmentTiles(salon.services);
   const groups = menuGroups(salon.services);
   const lowest = lowestPrice(salon.services);
   const days = openDaysText(salon.hours);
@@ -127,9 +125,9 @@ export function SalonSite({
       className={`${salonFontVars} ${styles.root} h-dvh overflow-y-auto antialiased selection:bg-[#16121A] selection:text-[#EFE3FF]`}
       style={{ ...brandStyle(salon.brandColor, CREAM), ["--pop" as string]: accentFor(salon.brandColor), background: CREAM, color: INK, fontFamily: TEXT }}
     >
-      <header className="sticky top-0 z-10 border-b-[1.5px]" style={{ background: CREAM, borderColor: INK }}>
+      <header className="@container sticky top-0 z-10 border-b-[1.5px]" style={{ background: CREAM, borderColor: INK }}>
         <div className={`${WRAP} flex h-16 items-center gap-4 md:h-[76px] md:gap-7`}>
-          <a href="#top" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 no-underline md:flex-none" style={{ color: INK }}>
+          <a href="#top" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 no-underline @[56rem]:flex-none" style={{ color: INK }}>
             <span
               className="block min-w-0 truncate text-[24px] leading-[1.1] md:text-[28px]"
               style={{ ...displayStyle, textTransform: "none", letterSpacing: "-0.03em", fontVariationSettings: "'wdth' 75, 'opsz' 48" }}
@@ -138,14 +136,14 @@ export function SalonSite({
             </span>
             <Sparkle size={18} fill="none" stroke={INK} className="shrink-0" />
           </a>
-          <nav aria-label="Sections" className="hidden flex-1 justify-center gap-7 text-[15px] font-medium md:flex">
+          <nav aria-label="Sections" className="hidden flex-1 justify-center gap-7 whitespace-nowrap text-[15px] font-medium @[56rem]:flex">
             {groups.length > 0 && <a href="#treatments">Treatments &amp; prices</a>}
             {salon.team.length > 0 && <a href="#team">Team</a>}
             {salon.work.length > 0 && <a href="#work">Our work</a>}
             <a href="#visit">Find us</a>
           </nav>
           {status && (
-            <span className="hidden items-center gap-2 text-sm font-medium lg:inline-flex" style={{ color: "#3D3447" }}>
+            <span className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-sm font-medium @[70rem]:inline-flex" style={{ color: "#3D3447" }}>
               <span
                 aria-hidden="true"
                 className="h-2 w-2 rounded-full"
@@ -158,14 +156,14 @@ export function SalonSite({
             <a
               href={tel}
               aria-label={`Call ${salon.phone}`}
-              className={`${ROUND} h-11 w-11 lg:hidden`}
+              className={`${ROUND} h-11 w-11 shrink-0 @[76rem]:hidden`}
               style={{ borderColor: INK }}
             >
               <Phone className="h-5 w-5" aria-hidden="true" />
             </a>
           )}
           {tel && (
-            <a href={tel} className="hidden shrink-0 items-center gap-2 text-[15px] font-semibold tabular-nums lg:inline-flex">
+            <a href={tel} className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tabular-nums @[76rem]:inline-flex">
               <Phone className="h-4 w-4" aria-hidden="true" />
               {salon.phone}
             </a>
@@ -173,7 +171,7 @@ export function SalonSite({
           {takesBookings && (
             <BookLink
               href={withQuery(bookPath)}
-              className={`${styles.press} hidden min-h-[46px] items-center gap-2.5 rounded-full px-5 text-[15px] font-semibold hover:-translate-y-0.5 md:inline-flex`}
+              className={`${styles.press} hidden min-h-[46px] shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full px-5 text-[15px] font-semibold hover:-translate-y-0.5 md:inline-flex`}
               style={inkButton}
             >
               Book now
@@ -187,16 +185,7 @@ export function SalonSite({
         {/* Hero, on the salon's colour */}
         <section className={`${ON_BRAND} overflow-hidden`} style={{ background: "var(--brand)", color: "var(--brand-fg)" }}>
           <div className={`${WRAP} pt-6 md:pt-7`}>
-            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs font-semibold uppercase tracking-[0.12em]">
-              {tiles.length > 0 && (
-                <span className="inline-flex items-center gap-2">
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: "currentColor" }} />
-                  {tiles.slice(0, 3).map((t) => t.name).join(" · ")}
-                </span>
-              )}
-              {addressLines.length > 0 && <span className="hidden sm:inline">{addressLines.slice(-2).join(", ")}</span>}
-            </div>
-            <div className="grid items-end gap-8 pt-10 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:gap-[clamp(24px,4vw,64px)] md:pt-16">
+            <div className="grid items-end gap-8 pt-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:gap-[clamp(24px,4vw,64px)] md:pt-16">
               <div className="flex min-w-0 flex-col gap-7 pb-2 md:gap-8 md:pb-20">
                 {status && (
                   <span className="inline-flex items-center gap-2 self-start text-sm font-semibold lg:hidden">
@@ -214,7 +203,7 @@ export function SalonSite({
                 </div>
                 {salon.about && <p className="m-0 max-w-[40ch] whitespace-pre-line text-lg leading-relaxed md:text-[20px]">{salon.about}</p>}
                 {takesBookings ? (
-                  <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-3 md:gap-x-6">
                     <BookLink href={withQuery(bookPath)} className={BUTTON} style={brandButton}>
                       Book an appointment
                       <ArrowUpRight className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -343,7 +332,7 @@ export function SalonSite({
                   </p>
                 )}
               </div>
-              <ul className={`m-0 grid list-none gap-4 p-0 md:gap-5 ${teamPhotos ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]"}`}>
+              <ul className={`m-0 grid list-none gap-4 p-0 md:gap-5 ${teamPhotos ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"}`}>
                 {salon.team.map((p) => {
                   const canBook = takesBookings && pickable && salon.stylists.some((x) => x.name === p.name);
                   const first = p.name.trim().split(/\s+/)[0];
@@ -390,11 +379,14 @@ export function SalonSite({
                             {p.role}
                           </span>
                         )}
-                        {p.bio && <span className="mt-1 flex-1 text-[14px] leading-normal text-[#3D3447] md:text-[15px]">{p.bio}</span>}
+                        {p.bio && <span className="mt-1 text-[14px] leading-normal text-[#3D3447] md:text-[15px]">{p.bio}</span>}
                         {canBook && (
-                          <span className="mt-2 inline-flex items-center gap-1.5 text-[15px] font-bold underline decoration-[1.5px] underline-offset-4">
-                            Book with {first}
-                            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="mt-auto pt-3 text-[15px] font-bold underline decoration-[1.5px] underline-offset-4">
+                            Book with{" "}
+                            <span className="whitespace-nowrap">
+                              {first}
+                              <ArrowUpRight className="ml-1 inline h-4 w-4 align-[-2px]" aria-hidden="true" />
+                            </span>
                           </span>
                         )}
                       </span>
