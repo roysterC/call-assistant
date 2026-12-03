@@ -37,7 +37,8 @@ export function withAsOrg(input: string): string {
 
 let leaving = false;
 
-function toLogin() {
+/** To /login, and back here after: for requests that don't go through apiFetch (an upload's XHR). */
+export function toLogin() {
   const { pathname, search } = window.location;
   if (leaving || pathname.startsWith("/login")) return;
   leaving = true;

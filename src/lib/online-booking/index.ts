@@ -70,7 +70,11 @@ export function onlineSalonWhere(slug: string) {
   return { slug, enabled: true, settings: { onlineBookingEnabled: true } } as const;
 }
 
-export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null> {
+export async function loadOnlineSalon(
+  slug: unknown,
+  /** False where nothing is shown (times, a booking, page titles): no photo query. */
+  opts: { photos?: boolean } = {},
+): Promise<OnlineSalon | null> {
   if (!isSlug(slug)) return null;
   const org = await prisma.organization.findUnique({
     where: { slug },
@@ -102,10 +106,12 @@ export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null
   const [cfg, photos] = await Promise.all([
     getSalonConfig(org.id),
     // The page shows without photos rather than not at all.
-    salonPhotos(org.id).catch((e) => {
-      console.error("[SALON PAGE] photos unavailable:", e);
-      return null;
-    }),
+    opts.photos === false
+      ? null
+      : salonPhotos(org.id).catch((e) => {
+          console.error("[SALON PAGE] photos unavailable:", e);
+          return null;
+        }),
   ]);
   const provider = selectProvider(cfg);
   const salon = buildPublicSalon({

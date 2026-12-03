@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { useT } from "@/components/providers/language-provider";
-import { apiFetch, withAsOrg } from "@/lib/api-fetch";
+import { apiFetch, toLogin, withAsOrg } from "@/lib/api-fetch";
 import { BIO_MAX, type Stylist } from "@/lib/salon-config";
 import { DETAILS_MAX, type SalonMenu } from "@/lib/price-menu";
 import { formatPence } from "@/lib/plan";
@@ -83,7 +83,10 @@ function sendPhoto(file: File, fields: Record<string, string>, onProgress: (p: n
     };
     xhr.onload = () => {
       if (xhr.status === 401) {
-        window.location.reload();
+        // Signed out: to login and back, as every other request does (the
+        // page's leave guard still asks about unsaved bios and details).
+        toLogin();
+        reject(new Error(""));
         return;
       }
       const body = xhr.response as (SitePhoto & { error?: string }) | null;
@@ -441,6 +444,9 @@ function WorkSection({
   // Dragging: the order as it is while a photo is dragged, saved on drop.
   const [dragging, setDragging] = useState<string | null>(null);
   const before = useRef<SitePhoto[] | null>(null);
+  // Set when the dragged photo is let go over the grid; Escape or a drop
+  // anywhere else leaves it unset, and the order goes back.
+  const dropped = useRef(false);
 
   const saveOrder = async (next: SitePhoto[], was: SitePhoto[]) => {
     if (next.map((w) => w.id).join() === was.map((w) => w.id).join()) return;
@@ -450,7 +456,11 @@ function WorkSection({
       body: JSON.stringify({ ids: next.map((w) => w.id) }),
     }).catch(() => null);
     if (!res?.ok) {
-      setPhotos((p) => (p ? { ...p, work: was } : p));
+      // Back to the old order, keeping anything that arrived meanwhile.
+      const rank = new Map(was.map((w, i) => [w.id, i]));
+      setPhotos((p) =>
+        p ? { ...p, work: [...p.work].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity)) } : p,
+      );
       notify(t("website.work.saveFailed"));
     }
   };
@@ -462,7 +472,7 @@ function WorkSection({
     void saveOrder(next, work);
   };
   const tag = async (photo: SitePhoto, group: string | null) => {
-    const was = work;
+    const was = photo.serviceGroup;
     setPhotos((p) => (p ? { ...p, work: p.work.map((w) => (w.id === photo.id ? { ...w, serviceGroup: group } : w)) } : p));
     const res = await apiFetch(`/api/settings/photos/${photo.id}`, {
       method: "PATCH",
@@ -470,13 +480,15 @@ function WorkSection({
       body: JSON.stringify({ serviceGroup: group }),
     }).catch(() => null);
     if (!res?.ok) {
-      setPhotos((p) => (p ? { ...p, work: was } : p));
+      setPhotos((p) => (p ? { ...p, work: p.work.map((w) => (w.id === photo.id ? { ...w, serviceGroup: was } : w)) } : p));
       notify(t("website.work.saveFailed"));
     }
   };
 
   // A tag naming a group since renamed or removed still shows, so it can be changed.
-  const stale = (w: SitePhoto) => Boolean(w.serviceGroup && !groups.includes(w.serviceGroup));
+  // (Matched as the website matches them, ignoring case.)
+  const known = (g: string) => groups.some((x) => x.toLowerCase() === g.toLowerCase());
+  const stale = (w: SitePhoto) => Boolean(w.serviceGroup && !known(w.serviceGroup));
   const choices = picked?.serviceGroup && !groups.includes(picked.serviceGroup) ? [...groups, picked.serviceGroup] : groups;
 
   return (
@@ -492,39 +504,53 @@ function WorkSection({
     >
       {picker.input}
       <div className="space-y-3">
-        <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6" aria-label={t("website.work.title")}>
+        <ul
+          className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6"
+          aria-label={t("website.work.title")}
+          // The whole grid takes the drop, gaps and the dragged tile included.
+          onDragOver={(e) => {
+            if (!dragging) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+          }}
+          onDrop={(e) => {
+            if (!dragging) return;
+            e.preventDefault();
+            dropped.current = true;
+          }}
+        >
           {work.map((w, i) => {
             const on = w.id === selected;
             return (
               <li
                 key={w.id}
                 className={cn("relative", dragging === w.id && "opacity-40")}
-                onDragOver={(e) => {
+                onDragOver={() => {
                   if (!dragging || dragging === w.id) return;
-                  e.preventDefault();
                   const from = work.findIndex((x) => x.id === dragging);
                   const next = [...work];
                   next.splice(i, 0, next.splice(from, 1)[0]);
                   setPhotos((p) => (p ? { ...p, work: next } : p));
                 }}
-                onDrop={(e) => e.preventDefault()}
               >
                 <button
                   type="button"
                   draggable
                   onDragStart={(e) => {
                     before.current = work;
+                    dropped.current = false;
                     setDragging(w.id);
                     e.dataTransfer.effectAllowed = "move";
                   }}
-                  onDragEnd={(e) => {
+                  onDragEnd={() => {
                     setDragging(null);
                     const was = before.current;
                     before.current = null;
                     if (!was) return;
-                    // Dropped nowhere, or Escape: back as it was.
-                    if (e.dataTransfer.dropEffect === "none") setPhotos((p) => (p ? { ...p, work: was } : p));
+                    // Dropped outside the grid, or Escape: back as it was.
+                    if (!dropped.current) setPhotos((p) => (p ? { ...p, work: was } : p));
                     else void saveOrder(work, was);
+                    dropped.current = false;
                   }}
                   ref={(el) => {
                     if (el) tiles.current.set(w.id, el);

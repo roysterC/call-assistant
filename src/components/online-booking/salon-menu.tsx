@@ -32,7 +32,11 @@ const SEARCH_FROM = 21;
 /** Sent to the gallery: show this group's work. */
 export const SHOW_WORK = "salon:show-work";
 
-const anchorFor = (name: string) => `menu-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+/** A group's place on the menu, for a link: its position keeps it unique, the name keeps it readable. */
+const anchorFor = (name: string, place: number) => {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `menu-${place + 1}${slug ? `-${slug}` : ""}`;
+};
 
 export function SalonMenu({
   services,
@@ -60,10 +64,10 @@ export function SalonMenu({
   // A single list (one group, or no groups) has nothing to open.
   const single = all.length === 1;
   const groups = all
-    .map((g) => {
+    .map((g, place) => {
       const hit = Boolean(q && g.heading?.toLowerCase().includes(q));
       const list = q && !hit ? g.services.filter((s) => s.name.toLowerCase().includes(q)) : g.services;
-      return { ...g, list };
+      return { ...g, list, place };
     })
     .filter((g) => g.list.length > 0);
 
@@ -93,7 +97,7 @@ export function SalonMenu({
             {groups.map((g) => (
               <a
                 key={g.heading}
-                href={`#${anchorFor(g.heading!)}`}
+                href={`#${anchorFor(g.heading!, g.place)}`}
                 onClick={() => openGroup(g.heading!)}
                 className={`${styles.press} inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] px-4 text-[15px] font-semibold no-underline hover:bg-[#16121A] hover:text-[#FFF4E8]`}
                 style={{ borderColor: INK }}
@@ -115,7 +119,7 @@ export function SalonMenu({
       {groups.map((g) => {
         const key = g.heading ?? "all";
         const isOpen = single || Boolean(q) || Boolean(open[key]);
-        const panel = `${uid}-${anchorFor(key)}`;
+        const panel = `${uid}-p${g.place}`;
         const priced = g.list.map((s) => s.priceMinor).filter((p): p is number => p !== null);
         const from = priced.length ? Math.min(...priced) : null;
         const work = g.heading ? (workByGroup[g.heading] ?? 0) : 0;
@@ -123,7 +127,7 @@ export function SalonMenu({
         return (
           <section
             key={key}
-            id={g.heading ? anchorFor(g.heading) : undefined}
+            id={g.heading ? anchorFor(g.heading, g.place) : undefined}
             aria-label={g.heading ?? undefined}
             className={`scroll-mt-[220px] ${single ? "" : "border-t-[1.5px] last:border-b-[1.5px]"}`}
             style={{ borderColor: INK }}
@@ -173,7 +177,7 @@ export function SalonMenu({
                 {g.list.map((s) => {
                   const dKey = `${key}::${s.name}`;
                   const dOpen = Boolean(details[dKey]);
-                  const dId = `${uid}-d-${anchorFor(dKey)}`;
+                  const dId = `${uid}-d${g.place}-${g.services.indexOf(s)}`;
                   return (
                     <li
                       key={s.name}

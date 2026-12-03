@@ -16,6 +16,13 @@ const nextConfig: NextConfig = {
   // ships: the deploy waits on the `checks` job, whose `npm run typecheck`
   // fails it on any type error.
   typescript: { ignoreBuildErrors: true },
+  experimental: {
+    // The proxy (src/proxy.ts) buffers request bodies, by default only up to
+    // 10MB, so a bigger upload reaches its route cut short. A salon's photo
+    // may be up to 20MB (MAX_UPLOAD_BYTES in src/lib/photos/process.ts),
+    // plus the form around it.
+    proxyClientMaxBodySize: "21mb",
+  },
   // Pages that were removed. Old bookmarks, home-screen icons and links in
   // past emails land on the start page instead of a 404 (and keep ?asOrg).
   async redirects() {

@@ -23,7 +23,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const online = await loadOnlineSalon(slug);
+  const online = await loadOnlineSalon(slug, { photos: false });
   if (!online) return { title: "Not found", robots: { index: false } };
   const { salon } = online;
   const urls = await salonUrlsHere(salon.slug);
