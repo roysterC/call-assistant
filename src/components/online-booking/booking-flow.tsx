@@ -442,7 +442,7 @@ function ServiceStep({
                     </span>
                     <ChevronDown
                       aria-hidden="true"
-                      className={`h-5 w-5 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
+                      className={`h-5 w-5 shrink-0 transition-transform duration-[250ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
                     />
                   </button>
                 </h2>
@@ -514,7 +514,7 @@ function ServiceButton({ service: s, onPick }: { service: PublicService; onPick:
   );
   if (!s.details) return pick;
   return (
-    <div className="overflow-hidden rounded-[20px] border-[1.5px] border-[#D9CCE3] bg-white transition-colors duration-200 hover:border-[#16121A] has-[button:active]:border-[#16121A]">
+    <div className="rounded-[20px] border-[1.5px] border-[#D9CCE3] bg-white transition-colors duration-200 hover:border-[#16121A] has-[>button:first-child:active]:border-[#16121A]">
       {pick}
       <button
         type="button"
@@ -832,7 +832,7 @@ function WhoWith({
     : [stylist, chosen?.role].filter(Boolean).join(" · ") + (chosen?.bio ? `. ${chosen.bio}` : "");
   return (
     <div className="flex flex-col gap-1.5">
-      <div role="group" aria-label="Who with" className="-mx-4 flex gap-1 overflow-x-auto px-3 pb-1 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="group" aria-label="Who with" className="-mx-4 flex gap-1 overflow-x-auto px-3 py-2 pointer-coarse:[scrollbar-width:none] pointer-coarse:[&::-webkit-scrollbar]:hidden">
         {[null, ...people].map((s) => {
           const on = stylist === s;
           const photo = s ? member(s)?.photo : null;
