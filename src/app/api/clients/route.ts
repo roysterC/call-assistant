@@ -284,7 +284,18 @@ export async function GET(req: NextRequest) {
       counts = { all, ...Object.fromEntries(GROUPS.map((g, i) => [g, each[i]])) };
     }
 
-    return NextResponse.json({ clients: withDetail, total, limit: take, offset: skip, ...(counts ? { counts } : {}) });
+    // Whether the salon offers anything needing a patch test: if not, the page
+    // leaves patch tests out unless a client already has one on record.
+    const patchTests = cfg ? cfg.services.some((s) => s.requiresPatchTest) : undefined;
+
+    return NextResponse.json({
+      clients: withDetail,
+      total,
+      limit: take,
+      offset: skip,
+      ...(counts ? { counts } : {}),
+      ...(patchTests !== undefined ? { patchTests } : {}),
+    });
   } catch (error) {
     console.error("[CLIENTS API] GET error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

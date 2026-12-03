@@ -614,12 +614,11 @@
     "email": "Email",
     "lastVisit": "Last visit",
     "nextBooking": "Next booking",
-    "nothingBooked": "Nothing booked",
     "via": "via {name}",
     "anotherClient": "another client",
     "searchLabel": "Search clients",
     "searchPlaceholder": "Search by name, number or email",
-    "loadFailed": "Clients couldn't be loaded. Refresh to try again.",
+    "loadFailed": "Clients couldn't be loaded.",
     "rowLabel": "client",
     "noMatch": "No clients match that",
     "none": "No clients yet",
@@ -650,10 +649,14 @@
     },
     "notInYet": "Not been in yet",
     "noVisitsYet": "No visits yet",
-    "showMore": "Show more",
     "showing": "Showing {n} of {total}",
     "pickOne": "Pick a client to see their profile.",
-    "groupEmpty": "Nobody here right now"
+    "groupEmpty": "Nobody here right now",
+    "loadFailedHint": "Check your connection, then try again.",
+    "tryAgain": "Try again",
+    "loading": "Loading clients",
+    "moreFailed": "More clients couldn't be loaded.",
+    "lastIn": "Last in {date}"
   },
   "client": {
     "back": "Clients",
@@ -662,10 +665,10 @@
     "call": "Call",
     "text": "Text",
     "stat": {
-      "visits": "visits",
-      "spent": "spent",
-      "gap": "between visits",
-      "noShows": "no-shows"
+      "visits": "{n, plural, one {# visit} other {# visits}}",
+      "spent": "{amount} spent",
+      "gap": "every {gap}",
+      "noShows": "{n, plural, one {# no-show} other {# no-shows}}"
     },
     "weeks": "{n, plural, one {# wk} other {# wks}}",
     "days": "{n, plural, one {# day} other {# days}}",
@@ -709,7 +712,7 @@
     "recordTest": "Record test",
     "clear": "Clear",
     "notes": "Notes",
-    "notesPlaceholder": "Colour formula, allergies, preferences…",
+    "notesPlaceholder": "Allergies, what they like, anything to remember…",
     "saveNotes": "Save notes",
     "noBookings": "No bookings yet.",
     "comingUp": "Coming up",
@@ -723,7 +726,8 @@
     "deleteConfirmTitle": "Delete {name}?",
     "deleteConfirmBody": "This can't be undone. Their details and notes are wiped; their past bookings and takings stay, under “Deleted client”.",
     "deleted": "{name} deleted",
-    "deleteFailed": "Couldn't delete this client. Try again."
+    "deleteFailed": "Couldn't delete this client. Try again.",
+    "addPatchTest": "Patch test"
   },
   "textFail": {
     "noSender": "No text sender is set up for this salon yet. Kikai sets this up.",

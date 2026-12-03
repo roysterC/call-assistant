@@ -121,6 +121,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       client: { ...client, patchTestAt: patchTestDay(client.patchTestAt) },
       appointments,
       timeZone: cfg.timeZone,
+      // Something on the price list needs a patch test (the profile shows the card then).
+      patchTests: cfg.services.some((s) => s.requiresPatchTest),
       summary: summaryJson(summariseVisits(appointments, new Date(), cfg.services, cfg.timeZone)),
       rebookText,
       callbacks: callbacks.map((c) => {
