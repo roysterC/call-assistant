@@ -614,12 +614,11 @@
     "email": "Email",
     "lastVisit": "Lần đến gần nhất",
     "nextBooking": "Lịch hẹn tới",
-    "nothingBooked": "Chưa có lịch",
     "via": "qua {name}",
     "anotherClient": "khách khác",
     "searchLabel": "Tìm khách hàng",
     "searchPlaceholder": "Tìm theo tên, số điện thoại hoặc email",
-    "loadFailed": "Không tải được danh sách khách. Hãy tải lại trang.",
+    "loadFailed": "Không tải được danh sách khách.",
     "rowLabel": "khách",
     "noMatch": "Không có khách nào khớp",
     "none": "Chưa có khách hàng",
@@ -650,10 +649,14 @@
     },
     "notInYet": "Chưa đến lần nào",
     "noVisitsYet": "Chưa có lần đến nào",
-    "showMore": "Xem thêm",
     "showing": "Đang hiện {n} trên {total}",
     "pickOne": "Chọn một khách để xem hồ sơ.",
-    "groupEmpty": "Hiện chưa có ai ở đây"
+    "groupEmpty": "Hiện chưa có ai ở đây",
+    "loadFailedHint": "Hãy kiểm tra kết nối rồi thử lại.",
+    "tryAgain": "Thử lại",
+    "loading": "Đang tải danh sách khách",
+    "moreFailed": "Không tải thêm được khách.",
+    "lastIn": "Lần cuối {date}"
   },
   "client": {
     "back": "Khách hàng",
@@ -662,10 +665,10 @@
     "call": "Gọi",
     "text": "Nhắn tin",
     "stat": {
-      "visits": "lần đến",
-      "spent": "đã chi",
-      "gap": "giữa các lần đến",
-      "noShows": "lần không đến"
+      "visits": "{n} lần đến",
+      "spent": "đã chi {amount}",
+      "gap": "mỗi {gap}",
+      "noShows": "{n} lần không đến"
     },
     "weeks": "{n} tuần",
     "days": "{n} ngày",
@@ -709,7 +712,7 @@
     "recordTest": "Ghi nhận lần thử",
     "clear": "Xóa",
     "notes": "Ghi chú",
-    "notesPlaceholder": "Công thức màu, dị ứng, sở thích…",
+    "notesPlaceholder": "Dị ứng, sở thích, điều cần nhớ…",
     "saveNotes": "Lưu ghi chú",
     "noBookings": "Chưa có lịch hẹn nào.",
     "comingUp": "Sắp tới",
@@ -723,7 +726,9 @@
     "deleteConfirmTitle": "Xóa {name}?",
     "deleteConfirmBody": "Không thể hoàn tác. Thông tin và ghi chú của khách sẽ bị xóa; các lịch hẹn và doanh thu trước đây vẫn được giữ dưới tên “Khách đã xóa”.",
     "deleted": "Đã xóa {name}",
-    "deleteFailed": "Không xóa được khách hàng này. Vui lòng thử lại."
+    "deleteFailed": "Không xóa được khách hàng này. Vui lòng thử lại.",
+    "addPatchTest": "Thử dị ứng",
+    "notCheckedOut": "Chưa chốt lịch"
   },
   "textFail": {
     "noSender": "Tiệm chưa có tên người gửi tin nhắn. Kikai sẽ thiết lập.",

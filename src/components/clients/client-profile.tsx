@@ -4,15 +4,17 @@
  * One client, on the Clients page: beside the list on a wide screen, the
  * whole screen on a phone.
  *
- * Book, Call and Message at the top; then what their visits add up to
- * (visits, spend, usual gap, no-shows), what they usually have and when
- * they are due back, their patch test, the notes, what is coming up, and a
- * history that runs their bookings, the messages they left and their chats
- * together. Their name, number and email can be changed here, and the owner
- * can delete them (lib/client-delete says what goes with them).
+ * Book, Call and Message at the top, with what their visits add up to
+ * (visits, spend, usual gap, no-shows) in one line under their name; then
+ * the notes, what is coming up, what they usually have and when they are
+ * due back, their patch test (at a salon that does them, or when one is on
+ * record), and a history that runs their bookings, the messages they left
+ * and their chats together. Their name, number and email can be changed
+ * here, and the owner can delete them (lib/client-delete says what goes
+ * with them).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
@@ -22,7 +24,8 @@ import {
   MessageCircle,
   Pencil,
   Phone,
-  StickyNote,
+  Plus,
+  RotateCw,
   Trash2,
   TriangleAlert,
   Check,
@@ -102,6 +105,8 @@ interface Profile {
   appointments: Booking[];
   timeZone: string;
   summary: VisitSummaryJson;
+  /** Something on the salon's price list needs a patch test. */
+  patchTests: boolean;
   rebookText: { sentAt: string; service: string; openedAt: string | null } | null;
   callbacks: CallbackItem[];
   chats: ChatItem[];
@@ -146,8 +151,11 @@ export function ClientProfile({
   onClose,
   onChanged,
   onOpenClient,
+  phoneOpen,
 }: {
   clientId: string;
+  /** Opened over the list on a phone: focus moves here, and Esc goes back. */
+  phoneOpen?: boolean;
   /** Open another client (the one a duplicate was merged into). */
   onOpenClient?: (id: string) => void;
   /** Back to the list (a phone), or nothing chosen (after a delete). */
@@ -157,12 +165,15 @@ export function ClientProfile({
 }) {
   const [data, setData] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // The patch test card, opened from "+ Patch test" where it is not shown anyway.
+  const [showTest, setShowTest] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const [notes, setNotes] = useState("");
   const [testDay, setTestDay] = useState("");
   const [saving, setSaving] = useState<"notes" | "test" | "details" | "delete" | null>(null);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState({ firstName: "", lastName: "", phone: "", email: "" });
-  const [saved, setSaved] = useState<string | null>(null);
   const { t, lang, locale, clock } = useT();
   const me = useMe();
   const { confirm, notify } = useDialogs();
@@ -180,13 +191,35 @@ export function ClientProfile({
         if (!live) return;
         setData(d);
         setNotes(d.client.notes ?? "");
-        setTestDay(d.client.patchTestAt ?? todayLocal());
+        // Empty until they pick the day: a test is rarely recorded the day it is done.
+        setTestDay("");
       })
-      .catch(() => live && setError(t("client.loadFailed")));
+      .catch(() => {
+        if (!live) return;
+        setLoadFailed(true);
+        // Shown over the card already open, when it is a reload that failed.
+        setError(t("client.loadFailed"));
+      });
     return () => {
       live = false;
     };
   }, [clientId, t, reload]);
+
+  // Over the list on a phone: start at the top of the profile, not on the list's row.
+  const isPhone = () => !window.matchMedia("(min-width: 64rem) and (min-height: 31.25rem)").matches;
+  useEffect(() => {
+    if (phoneOpen && isPhone()) root.current?.querySelector<HTMLElement>("[data-back]")?.focus();
+  }, [phoneOpen]);
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key !== "Escape" || !phoneOpen || !isPhone() || e.defaultPrevented) return;
+    // Not from a dialog opened here (a portal, whose keys still bubble here): Esc closes that.
+    if (!(e.target instanceof Node) || !root.current?.contains(e.target)) return;
+    // Not while editing: Esc there is for the field.
+    if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
+    e.preventDefault();
+    onClose();
+  }
 
   const client = data?.client ?? null;
 
@@ -198,7 +231,6 @@ export function ClientProfile({
       phone: client.phone ?? "",
       email: client.email ?? "",
     });
-    setSaved(null);
     setError(null);
     setEditing(true);
   }
@@ -222,7 +254,9 @@ export function ClientProfile({
     if (!client || !data) return;
     setSaving(kind);
     setError(null);
-    setSaved(null);
+    // Notes and a patch test say how it went in a toast, where it is seen
+    // wherever the profile is scrolled; the details form says so beside it.
+    const failed = (message: string) => (kind === "details" ? setError(message) : notify(message));
     try {
       const res = await apiFetch(`/api/clients/${client.id}`, {
         method: "PATCH",
@@ -231,7 +265,7 @@ export function ClientProfile({
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(d.error || t("client.saveFailed"));
+        failed(d.error || t("client.saveFailed"));
         return;
       }
       setData({
@@ -251,8 +285,10 @@ export function ClientProfile({
       // Notes being typed are kept when something else is saved.
       if (kind === "notes") setNotes(d.client.notes ?? "");
       if (kind === "details") setEditing(false);
-      setSaved(kind === "notes" ? t("client.notesSaved") : kind === "test" ? t("client.testSaved") : t("client.detailsSaved"));
+      notify(kind === "notes" ? t("client.notesSaved") : kind === "test" ? t("client.testSaved") : t("client.detailsSaved"), "success");
       onChanged();
+    } catch {
+      failed(t("client.saveFailed"));
     } finally {
       setSaving(null);
     }
@@ -287,18 +323,31 @@ export function ClientProfile({
 
   if (!data || !client) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div ref={root} onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col">
         <BackBar onBack={onClose} t={t} />
         <div className="p-6">
-          {error ? (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
+          {loadFailed ? (
+            <div role="alert" className="flex flex-col items-start gap-3">
+              <p className="text-sm font-medium">{t("client.loadFailed")}</p>
+              <Button
+                variant="outline"
+                className="phone:h-11"
+                onClick={() => {
+                  setLoadFailed(false);
+                  setError(null);
+                  setReload((n) => n + 1);
+                }}
+              >
+                <RotateCw aria-hidden="true" />
+                {t("clients.tryAgain")}
+              </Button>
+            </div>
           ) : (
-            <div className="space-y-3" aria-hidden="true">
-              <div className="h-14 w-2/3 animate-pulse rounded-xl bg-muted" />
-              <div className="h-20 animate-pulse rounded-xl bg-muted" />
-              <div className="h-32 animate-pulse rounded-xl bg-muted" />
+            <div className="space-y-3" role="status">
+              <span className="sr-only">{t("common.loading")}</span>
+              <div className="h-14 w-2/3 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+              <div className="h-20 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+              <div className="h-32 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
             </div>
           )}
         </div>
@@ -318,6 +367,18 @@ export function ClientProfile({
   const phone = client.phone ?? client.contactLead?.phone ?? null;
   const chat = data.chats[0] ?? null;
   const first = client.firstName ?? client.name?.split(/\s+/)[0] ?? t("client.client");
+  // The patch test card: where the salon does them, or one is on record or needed.
+  const testCard = data.patchTests || Boolean(client.patchTestAt) || Boolean(testNeededFor) || showTest;
+  // What their visits add up to, in a line; nothing until they have been in.
+  const stats =
+    summary.visits > 0
+      ? [
+          t("client.stat.visits", { n: summary.visits }),
+          summary.spentMinor > 0 ? t("client.stat.spent", { amount: formatMoneyShort(summary.spentMinor) }) : null,
+          summary.gapDays !== null ? t("client.stat.gap", { gap: gapText(summary.gapDays, t) }) : null,
+          summary.noShows > 0 ? t("client.stat.noShows", { n: summary.noShows }) : null,
+        ].filter(Boolean)
+      : [];
 
   const today = todayLocal();
   const dueLine = summary.due
@@ -346,11 +407,11 @@ export function ClientProfile({
       node: (
         <HistoryLine
           icon={<MessageCircle className="h-3.5 w-3.5" />}
-          tone="bg-light-bronze-900 text-light-bronze-200"
+          tone="bg-muted text-primary"
           title={t("client.chatOn", { channel: channelLabel(c.channel, t) ?? c.channel })}
           sub={t("client.chatLast", { when: when(c.lastMessageAt, timeZone, lang, clock) })}
           right={
-            <Link href={chatHref(c)} className="text-[13px] font-semibold text-primary hover:underline">
+            <Link href={chatHref(c)} className="inline-flex items-center rounded-md px-1 text-[13px] font-semibold text-primary hover:underline phone:min-h-11 phone:px-2">
               {t("client.openChat")}
             </Link>
           }
@@ -360,7 +421,7 @@ export function ClientProfile({
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={root} onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col">
       <BackBar onBack={onClose} t={t} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         {/* Who they are */}
@@ -375,7 +436,7 @@ export function ClientProfile({
             {initialsFor(client.name, client.phone ?? "?")}
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate font-heading text-[22px] font-extrabold leading-tight">{client.name ?? t("client.client")}</h2>
+            <h2 className="truncate font-heading text-[1.35rem] font-semibold leading-tight tracking-tight">{client.name ?? t("client.client")}</h2>
             <p className="truncate text-[13px] text-muted-foreground">
               {
                 client.phone ??
@@ -386,12 +447,12 @@ export function ClientProfile({
                     : null)
               }
             </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {t("client.since", { date: format(new Date(client.createdAt), "MMM yyyy", { locale: DATE_FNS_LOCALE[lang] }) })}
+            <p className="text-[13px] text-muted-foreground tabular-nums">
+              {[t("client.since", { date: format(new Date(client.createdAt), "MMM yyyy", { locale: DATE_FNS_LOCALE[lang] }) }), ...stats].join(" · ")}
             </p>
           </div>
           {!editing && (
-            <Button size="sm" variant="outline" onClick={startEditing} aria-label={t("client.editDetails")}>
+            <Button size="sm" variant="outline" className="phone:h-11 phone:min-w-11" onClick={startEditing} aria-label={t("client.editDetails")}>
               <Pencil />
               <span className="max-sm:hidden">{t("client.editDetails")}</span>
             </Button>
@@ -458,14 +519,25 @@ export function ClientProfile({
         </div>
 
         {error && (
-          <p role="alert" className="mx-4 mt-4 text-sm text-red-600 md:mx-7">
-            {error}
-          </p>
-        )}
-        {saved && (
-          <p role="status" className="mx-4 mt-4 text-sm text-tea-green-200 md:mx-7">
-            {saved}
-          </p>
+          <div role="alert" className="mx-4 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-red-700 md:mx-7">
+            <p>{error}</p>
+            {/* A reload (after a merge) that failed: the card shown may be stale. */}
+            {loadFailed && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="phone:h-11"
+                onClick={() => {
+                  setLoadFailed(false);
+                  setError(null);
+                  setReload((n) => n + 1);
+                }}
+              >
+                <RotateCw aria-hidden="true" />
+                {t("clients.tryAgain")}
+              </Button>
+            )}
+          </div>
         )}
 
         <div className="flex flex-col gap-5 px-4 pb-8 pt-4 md:px-7 md:pb-28 md:pt-5">
@@ -487,92 +559,32 @@ export function ClientProfile({
             />
           )}
 
-          {/* What their visits add up to */}
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Stat value={String(summary.visits)} label={t("client.stat.visits")} />
-            <Stat value={formatMoneyShort(summary.spentMinor)} label={t("client.stat.spent")} />
-            <Stat value={gapText(summary.gapDays, t)} label={t("client.stat.gap")} />
-            <Stat value={String(summary.noShows)} label={t("client.stat.noShows")} />
-          </dl>
-
-          <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_14rem]">
-            <div
-              className={cn(
-                "rounded-2xl border px-4 py-3",
-                summary.due && summary.due.on <= today ? "border-cornsilk-500 bg-cornsilk-900" : "border-border"
-              )}
-            >
-              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{t("client.usually")}</p>
-              <p className="mt-1 text-sm font-semibold">
-                {summary.usual ? t("client.usualWith", { service: summary.usual.service, stylist: summary.usual.stylist }) : t("client.noUsual")}
-              </p>
-              {dueLine && <p className="mt-0.5 text-[13px] text-muted-foreground">{dueLine}</p>}
-              {rebookLine && <p className="mt-0.5 text-[13px] text-muted-foreground">{rebookLine}</p>}
-            </div>
-
-            {/* Patch test */}
-            <section
-              aria-labelledby="patch-test-heading"
-              className={cn("rounded-2xl px-4 py-3", testNeededFor ? "bg-red-50" : client.patchTestAt ? "bg-tea-green-900" : "bg-muted")}
-            >
-              <h3 id="patch-test-heading" className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                {t("client.patchTest")}
-              </h3>
-              <p className={cn("mt-1 text-sm font-semibold", testNeededFor && "text-red-800")}>
-                {client.patchTestAt ? t("client.lastDone", { day: longDay(client.patchTestAt, locale) }) : t("client.noneOnRecord")}
-              </p>
-              {testNeededFor && (
-                <p className="mt-1 flex items-start gap-1.5 text-xs text-red-900">
-                  <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
-                  {t("client.testNeededFor", { service: testNeededFor.serviceText, when: when(testNeededFor.startsAt, timeZone, lang, clock) })}
-                </p>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <label htmlFor="patch-test-day" className="sr-only">
-                  {t("client.testDoneOn")}
-                </label>
-                <Input
-                  id="patch-test-day"
-                  type="date"
-                  value={testDay}
-                  max={todayLocal()}
-                  onChange={(e) => setTestDay(e.target.value)}
-                  className="h-8 w-[9.5rem] bg-card"
-                />
-                <Button size="sm" disabled={!testDay || saving !== null || testDay === client.patchTestAt} onClick={() => save("test", { patchTestAt: testDay })}>
-                  {saving === "test" ? t("common.saving") : t("client.recordTest")}
-                </Button>
-                {client.patchTestAt && (
-                  <Button size="sm" variant="ghost" disabled={saving !== null} onClick={() => save("test", { patchTestAt: null })}>
-                    {t("client.clear")}
-                  </Button>
-                )}
-              </div>
-            </section>
-          </div>
-
           {client.dependents.length > 0 && (
             <p className="text-[13px] text-muted-foreground">
               {t("client.alsoBooksFor", { names: client.dependents.map((d) => d.name ?? t("client.someone")).join(", ") })}
             </p>
           )}
 
-          {/* Notes */}
-          <section aria-labelledby="notes-heading" className="rounded-2xl border border-cornsilk-600 bg-cornsilk-900 p-3">
-            <h3 id="notes-heading" className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-cornsilk-200">
-              <StickyNote className="h-3.5 w-3.5" aria-hidden="true" />
+          {/* Notes: what to know before they sit down, so first. */}
+          <section aria-labelledby="notes-heading">
+            <h3 id="notes-heading" className={HEADING}>
               {t("client.notes")}
             </h3>
             <Textarea
               aria-labelledby="notes-heading"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              // Saved on leaving the box, so notes typed are not lost by
+              // picking another client before pressing Save.
+              onBlur={() => {
+                if (notesChanged && saving === null) void save("notes", { notes });
+              }}
               rows={3}
               placeholder={t("client.notesPlaceholder")}
-              className="mt-1.5 border-cornsilk-600 bg-card"
+              className="mt-2 border-cornsilk-400 bg-cornsilk-500/40 placeholder:text-muted-foreground"
             />
             {notesChanged && (
-              <Button size="sm" className="mt-2" disabled={saving !== null} onClick={() => save("notes", { notes })}>
+              <Button size="sm" className="mt-2 phone:h-11" disabled={saving !== null} onClick={() => save("notes", { notes })}>
                 {saving === "notes" ? t("common.saving") : t("client.saveNotes")}
               </Button>
             )}
@@ -580,11 +592,11 @@ export function ClientProfile({
 
           {/* Coming up */}
           <section aria-labelledby="coming-heading">
-            <h3 id="coming-heading" className="mb-2 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <h3 id="coming-heading" className={cn(HEADING, "mb-2")}>
               {t("client.comingUp")}
             </h3>
             {upcoming.length === 0 ? (
-              <p className="rounded-2xl border border-border px-4 py-3 text-sm text-muted-foreground">{t("client.nothingComing")}</p>
+              <p className="text-sm text-muted-foreground">{t("client.nothingComing")}</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {upcoming.map((b) => (
@@ -594,7 +606,7 @@ export function ClientProfile({
                       timeZone={timeZone}
                       testOnRecord={Boolean(client.patchTestAt)}
                       upcoming
-                      className="rounded-2xl bg-muted px-4 py-3 hover:bg-tea-green-900"
+                      className="rounded-2xl bg-muted px-4 py-3 hover:bg-tea-green-800"
                     />
                   </li>
                 ))}
@@ -602,9 +614,94 @@ export function ClientProfile({
             )}
           </section>
 
+          {/* What they usually have, and when they are due back (once there is any). */}
+          {(summary.usual || dueLine) && (
+          <section
+            aria-labelledby="usual-heading"
+            className={cn(
+              "rounded-2xl border px-4 py-3",
+              summary.due && summary.due.on <= today ? "border-cornsilk-400 bg-cornsilk-500" : "border-border"
+            )}
+          >
+            <h3 id="usual-heading" className={HEADING}>
+              {t("client.usually")}
+            </h3>
+            <p className="mt-1 text-sm">
+              {summary.usual ? t("client.usualWith", { service: summary.usual.service, stylist: summary.usual.stylist }) : t("client.noUsual")}
+            </p>
+            {dueLine && <p className="mt-0.5 text-[13px] text-foreground/75 tabular-nums">{dueLine}</p>}
+            {rebookLine && <p className="mt-0.5 text-[13px] text-foreground/75 tabular-nums">{rebookLine}</p>}
+          </section>
+          )}
+
+          {/* Patch test: at a salon that does them, or with one on record. */}
+          {testCard ? (
+            <section
+              aria-labelledby="patch-test-heading"
+              className={cn("rounded-2xl border px-4 py-3", testNeededFor ? "border-red-200 bg-red-50" : "border-border")}
+            >
+              <h3 id="patch-test-heading" className={HEADING}>
+                {t("client.patchTest")}
+              </h3>
+              <p className={cn("mt-1 text-sm", testNeededFor && "text-red-800")}>
+                {client.patchTestAt ? t("client.lastDone", { day: longDay(client.patchTestAt, locale) }) : t("client.noneOnRecord")}
+              </p>
+              {testNeededFor && (
+                <p className="mt-1 flex items-start gap-1.5 text-[13px] text-red-900">
+                  <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {t("client.testNeededFor", { service: testNeededFor.serviceText, when: when(testNeededFor.startsAt, timeZone, lang, clock) })}
+                </p>
+              )}
+              <div className="mt-2.5 flex flex-wrap items-end gap-2">
+                <div>
+                  <label htmlFor="patch-test-day" className="block text-xs text-muted-foreground">
+                    {t("client.testDoneOn")}
+                  </label>
+                  <Input
+                    id="patch-test-day"
+                    type="date"
+                    value={testDay}
+                    max={todayLocal()}
+                    onChange={(e) => setTestDay(e.target.value)}
+                    className="mt-1 h-9 w-[10rem] bg-card tabular-nums phone:h-11"
+                    aria-describedby={testDay ? "patch-test-day-words" : undefined}
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  className="h-9 phone:h-11"
+                  disabled={!testDay || saving !== null || testDay === client.patchTestAt}
+                  onClick={() => save("test", { patchTestAt: testDay })}
+                >
+                  {saving === "test" ? t("common.saving") : t("client.recordTest")}
+                </Button>
+                {/* The browser's date box follows its own language; the day in the app's. */}
+                {testDay && (
+                  <p id="patch-test-day-words" className="basis-full text-xs text-muted-foreground">
+                    {longDay(testDay, locale)}
+                  </p>
+                )}
+                {client.patchTestAt && (
+                  <Button variant="ghost" className="h-9 phone:h-11" disabled={saving !== null} onClick={() => save("test", { patchTestAt: null })}>
+                    {t("client.clear")}
+                  </Button>
+                )}
+              </div>
+            </section>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowTest(true)}
+              className="-my-1 inline-flex items-center gap-1 self-start rounded-md px-1 py-1 text-[13px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring phone:min-h-11"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t("client.addPatchTest")}
+            </button>
+          )}
+
           {/* History */}
           <section aria-labelledby="history-heading">
-            <h3 id="history-heading" className="mb-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <h3 id="history-heading" className={cn(HEADING, "mb-1")}>
               {t("client.history")}
             </h3>
             {history.length === 0 ? (
@@ -622,10 +719,10 @@ export function ClientProfile({
 
           {canDelete && (
             <section aria-labelledby="delete-heading" className="space-y-2 border-t pt-5">
-              <h3 id="delete-heading" className="text-sm font-semibold">
+              <h3 id="delete-heading" className={HEADING}>
                 {t("client.deleteHeading")}
               </h3>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 {client.dependents.length > 0
                   ? t("client.deleteBlockedDependents", { names: client.dependents.map((d) => d.name ?? t("client.someone")).join(", ") })
                   : upcoming.length > 0
@@ -634,7 +731,8 @@ export function ClientProfile({
               </p>
               <Button
                 size="sm"
-                variant="destructive"
+                variant="outline"
+                className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800 phone:h-11"
                 disabled={saving !== null || upcoming.length > 0 || client.dependents.length > 0}
                 onClick={() => void deleteThisClient()}
               >
@@ -678,21 +776,20 @@ export function ClientProfile({
   );
 }
 
+/** A section's title: readable, in the words' own case. */
+const HEADING = "text-sm font-semibold";
+
 function BackBar({ onBack, t }: { onBack: () => void; t: Translate }) {
   return (
     <div className="flex shrink-0 items-center px-2 pt-2 lg:hidden">
-      <button type="button" onClick={onBack} className="flex h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-primary">
+      <button
+        type="button"
+        data-back
+        onClick={onBack}
+        className="flex h-11 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         <ChevronLeft className="h-5 w-5" /> {t("client.back")}
       </button>
-    </div>
-  );
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rounded-2xl bg-muted px-3.5 py-2.5">
-      <dd className="font-heading text-[19px] font-extrabold tabular-nums">{value}</dd>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
     </div>
   );
 }
@@ -717,7 +814,7 @@ function HistoryLine({
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-medium">{title}</p>
-        {sub && <div className="text-[12.5px] text-muted-foreground">{sub}</div>}
+        {sub && <div className="text-xs text-muted-foreground tabular-nums">{sub}</div>}
       </div>
       {right && <div className="shrink-0 text-right">{right}</div>}
     </div>
@@ -744,13 +841,31 @@ function BookingRow({
   const failureKey = textFailed ? textFailureKey(b.confirmationError) : null;
   const failureReason = failureKey ? t(failureKey) : b.confirmationError && shownFailureReason(b.confirmationError);
   const needsTest = b.patchTestRequired && !testOnRecord;
-  const label = (STATUS_KEYS as readonly string[]).includes(b.status) ? t(`status.${b.status as (typeof STATUS_KEYS)[number]}`) : status.label;
+  // Booked, and its time gone: nobody marked it done or a no-show.
+  const unclosed = !upcoming && b.status === "booked";
+  const label = unclosed
+    ? t("client.notCheckedOut")
+    : (STATUS_KEYS as readonly string[]).includes(b.status)
+      ? t(`status.${b.status as (typeof STATUS_KEYS)[number]}`)
+      : status.label;
   const icon = b.status === "completed" ? <Check className="h-3.5 w-3.5" /> : b.status === "booked" ? <CalendarPlus className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />;
   const tone =
-    b.status === "completed" ? "bg-tea-green-900 text-tea-green-200" : b.status === "booked" ? "bg-cornsilk-900 text-cornsilk-200" : "bg-red-50 text-red-800";
+    b.status === "completed"
+      ? "bg-tea-green-900 text-tea-green-200"
+      : b.status === "booked"
+        ? "bg-papaya-whip-500 text-papaya-whip-100"
+        : "bg-red-50 text-red-800";
   const sub = (
     <>
-      {upcoming ? when(b.startsAt, timeZone, lang, clock) : `${b.stylistName} · ${label}`}
+      {upcoming ? (
+        when(b.startsAt, timeZone, lang, clock)
+      ) : unclosed ? (
+        <>
+          {b.stylistName} · <span className={cn(STATUS_BADGE, "bg-papaya-whip-500 text-papaya-whip-100")}>{label}</span>
+        </>
+      ) : (
+        `${b.stylistName} · ${label}`
+      )}
       {(needsTest || textFailed) && (
         <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
           {needsTest && <span className={cn(STATUS_BADGE, PATCH_TEST_BADGE)}>{t("client.testNeeded")}</span>}
@@ -777,8 +892,8 @@ function BookingRow({
         sub={sub}
         right={
           <>
-            {!upcoming && <p className="text-[12.5px] text-muted-foreground">{shortDay(b.startsAt, timeZone, lang)}</p>}
-            {b.amountMinor !== null && <p className="text-[13px] font-semibold">{formatMoney(b.amountMinor)}</p>}
+            {!upcoming && <p className="text-xs text-muted-foreground tabular-nums">{shortDay(b.startsAt, timeZone, lang)}</p>}
+            {b.amountMinor !== null && <p className="text-[13px] font-semibold tabular-nums">{formatMoney(b.amountMinor)}</p>}
           </>
         }
       />
@@ -810,7 +925,7 @@ function CallbackRowView({ c, timeZone }: { c: CallbackItem; timeZone: string })
           </span>
         </>
       }
-      right={<p className="text-[12.5px] text-muted-foreground">{shortDay(c.createdAt, timeZone, lang)}</p>}
+      right={<p className="text-xs text-muted-foreground tabular-nums">{shortDay(c.createdAt, timeZone, lang)}</p>}
     />
   );
 }

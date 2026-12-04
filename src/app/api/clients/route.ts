@@ -271,12 +271,13 @@ export async function GET(req: NextRequest) {
         })
       : clients;
 
-    // How many are in each group, for the page's chips (whatever is searched).
+    // How many are in each group, for the page's chips: of those the search finds.
     let counts: Record<string, number> | undefined;
     if (wantCounts) {
       const n = async (g: Group | null) => {
         const r = await prisma.$queryRaw<{ count: bigint }[]>`
-          SELECT count(*) AS count FROM ca_leads WHERE ${base} AND ${groupSql(g, ctx.organizationId, now, dueIds)}
+          SELECT count(*) AS count FROM ca_leads
+          WHERE ${base} AND ${groupSql(g, ctx.organizationId, now, dueIds)} AND ${searchSql(searchParams.get("q"))}
         `;
         return Number(r[0]?.count ?? 0);
       };
@@ -284,7 +285,19 @@ export async function GET(req: NextRequest) {
       counts = { all, ...Object.fromEntries(GROUPS.map((g, i) => [g, each[i]])) };
     }
 
-    return NextResponse.json({ clients: withDetail, total, limit: take, offset: skip, ...(counts ? { counts } : {}) });
+    // Whether the salon offers anything needing a patch test: if not, the page
+    // leaves patch tests out unless a client already has one on record.
+    const patchTests = cfg ? cfg.services.some((s) => s.requiresPatchTest) : undefined;
+
+    return NextResponse.json({
+      clients: withDetail,
+      total,
+      limit: take,
+      offset: skip,
+      ...(counts ? { counts } : {}),
+      ...(patchTests !== undefined ? { patchTests } : {}),
+      ...(cfg ? { timeZone: cfg.timeZone } : {}),
+    });
   } catch (error) {
     console.error("[CLIENTS API] GET error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
