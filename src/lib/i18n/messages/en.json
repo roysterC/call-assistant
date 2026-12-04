@@ -753,9 +753,6 @@
       "todo": "To ring",
       "done": "Done"
     },
-    "forLabel": "Show callbacks for",
-    "forEveryone": "For: everyone",
-    "forOne": "For: {name}",
     "forAnyone": "For anyone",
     "waitingMin": "waiting {n} min",
     "waitingHours": "waiting {n}h",
@@ -811,7 +808,7 @@
     "markedAs": "{name}: {outcome}.",
     "triedNoted": "Noted. {name} stays on the list.",
     "saveFailed": "That didn't save. Try again.",
-    "loadFailed": "Callbacks couldn't be loaded. Refresh to try again.",
+    "loadFailed": "Callbacks couldn't be loaded.",
     "back": "Back",
     "close": "Close",
     "noNumber": "No number on record",
@@ -829,7 +826,12 @@
     "notes": "Notes",
     "actions": "Actions",
     "missed": "Missed",
-    "show": "Show"
+    "show": "Show",
+    "loadFailedHint": "Check your connection, then try again.",
+    "tryAgain": "Try again",
+    "loading": "Loading callbacks",
+    "undoFailed": "Couldn't undo that. Try again from Done.",
+    "undoChanged": "Someone has changed it since, so it was left as it is."
   },
   "outcome": {
     "booked": "Booked",

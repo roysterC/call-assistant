@@ -753,9 +753,6 @@
       "todo": "Cần gọi",
       "done": "Đã xong"
     },
-    "forLabel": "Hiện cuộc gọi lại cho",
-    "forEveryone": "Cho: mọi người",
-    "forOne": "Cho: {name}",
     "forAnyone": "Ai cũng được",
     "waitingMin": "chờ {n} phút",
     "waitingHours": "chờ {n} giờ",
@@ -811,7 +808,7 @@
     "markedAs": "Đã ghi cho {name}: {outcome}.",
     "triedNoted": "Đã ghi nhận. {name} vẫn ở trong danh sách.",
     "saveFailed": "Chưa lưu được. Hãy thử lại.",
-    "loadFailed": "Không tải được danh sách gọi lại. Hãy tải lại trang.",
+    "loadFailed": "Không tải được danh sách gọi lại.",
     "back": "Quay lại",
     "close": "Đóng",
     "noNumber": "Chưa có số điện thoại",
@@ -829,7 +826,12 @@
     "notes": "Ghi chú",
     "actions": "Thao tác",
     "missed": "Bỏ lỡ",
-    "show": "Hiển thị"
+    "show": "Hiển thị",
+    "loadFailedHint": "Hãy kiểm tra kết nối rồi thử lại.",
+    "tryAgain": "Thử lại",
+    "loading": "Đang tải danh sách gọi lại",
+    "undoFailed": "Không hoàn tác được. Hãy thử lại trong mục Đã xong.",
+    "undoChanged": "Đã có người thay đổi mục này, nên giữ nguyên."
   },
   "outcome": {
     "booked": "Đã đặt lịch",

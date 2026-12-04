@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
-import { CalendarPlus, Check, MessageCircle, Phone, RotateCcw, StickyNote, X } from "lucide-react";
+import { CalendarPlus, Check, Loader2, MessageCircle, Phone, RotateCcw, StickyNote, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/components/providers/language-provider";
@@ -97,7 +97,6 @@ function agoText(iso: string, lang: Lang): string {
 }
 
 function Avatar({ cb, size, t }: { cb: CallbackRow; size: "md" | "lg"; t: Translate }) {
-  const name = displayName(cb, t);
   const ch = channelOf(cb);
   const meta = ch ? CHANNEL_META[ch] : null;
   return (
@@ -121,7 +120,6 @@ function Avatar({ cb, size, t }: { cb: CallbackRow; size: "md" | "lg"; t: Transl
           <meta.icon className="h-2.5 w-2.5" />
         </span>
       )}
-      <span className="sr-only">{name}</span>
     </span>
   );
 }
@@ -168,16 +166,21 @@ export function CallbackCard({
         selected ? "lg:border-primary lg:ring-1 lg:ring-primary" : "border-border lg:hover:border-tea-green-600"
       )}
     >
-      <button type="button" onClick={onPick} aria-current={selected ? "true" : undefined} className="flex w-full gap-3 p-3.5 text-left">
+      <button
+        type="button"
+        onClick={onPick}
+        aria-current={selected ? "true" : undefined}
+        className="flex w-full gap-3 rounded-2xl p-3.5 text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
         <Avatar cb={cb} size="md" t={t} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-baseline gap-2">
-            <span className="truncate text-[15px] font-bold">{displayName(cb, t)}</span>
+            <span className="truncate text-[0.95rem] font-semibold">{displayName(cb, t)}</span>
             <span className={cn("ml-auto shrink-0 text-xs font-semibold", done ? "text-primary" : TONE[wait.tone])}>
               {done ? outcomeLabel(t, cb.outcome, cb.status) : wait.text}
             </span>
           </span>
-          <span className="line-clamp-2 text-[13.5px] leading-snug text-foreground/85">{askText(cb, t, timeZone, lang, clock)}</span>
+          <span className="line-clamp-2 text-[13px] leading-snug text-foreground/85">{askText(cb, t, timeZone, lang, clock)}</span>
           <span className="mt-0.5 flex flex-wrap gap-1.5">
             {cb.couldNotBook && !done && (
               <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{t("callbacks.couldntBook")}</span>
@@ -200,14 +203,14 @@ export function CallbackCard({
       {!done && (
         <div className="flex gap-2 px-3.5 pb-3.5 lg:hidden">
           {phone && (
-            <a href={`tel:${phone}`} className={buttonVariants({ className: "h-12 flex-1 rounded-[13px] text-[15.5px] font-bold" })}>
+            <a href={`tel:${phone}`} className={buttonVariants({ className: "h-12 flex-1 rounded-[13px] text-[0.95rem] font-semibold" })}>
               <Phone /> {t("callbacks.callShort")}
             </a>
           )}
           <button
             type="button"
             onClick={onPick}
-            className={buttonVariants({ variant: "outline", className: "h-12 flex-1 rounded-[13px] text-[15px] font-semibold" })}
+            className={buttonVariants({ variant: "outline", className: "h-12 flex-1 rounded-[13px] text-[0.95rem] font-semibold" })}
           >
             {t("callbacks.doneMenu")}
           </button>
@@ -241,7 +244,8 @@ export function CallbackDetail({
 }: {
   cb: CallbackRow;
   timeZone: string;
-  busy: boolean;
+  /** What is being saved (an outcome's name), or null. */
+  busy: string | null;
   note: string;
   onNote: (v: string) => void;
   onDone: (outcome: DoneOutcome) => void;
@@ -266,8 +270,8 @@ export function CallbackDetail({
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4 md:px-7 md:py-5">
         <Avatar cb={cb} size="lg" t={t} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-heading text-[22px] font-extrabold leading-tight">{name}</h2>
-          <p className="truncate text-[13.5px] text-muted-foreground">
+          <h2 className="truncate font-heading text-[1.35rem] font-semibold leading-tight tracking-tight">{name}</h2>
+          <p className="truncate text-[13px] text-muted-foreground tabular-nums">
             {cb.lead.phone ??
               (cb.lead.contact?.name ? t("callbacks.through", { name: cb.lead.contact.name }) : t("callbacks.noNumber"))}
           </p>
@@ -277,29 +281,30 @@ export function CallbackDetail({
             type="button"
             onClick={onClose}
             aria-label={t("callbacks.close")}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground"
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <X className="h-[18px] w-[18px]" />
           </button>
         )}
-        <div className="flex w-full flex-wrap gap-2 lg:w-auto">
+        {/* Their own row until the widest screens, so the name keeps its room. */}
+        <div className="flex w-full flex-wrap gap-2 xl:w-auto">
           {phone && (
-            <a href={`tel:${phone}`} className={buttonVariants({ className: "h-11 flex-1 px-4 text-[15px] lg:flex-none" })}>
+            <a href={`tel:${phone}`} className={buttonVariants({ className: "h-11 flex-1 px-4 text-[15px] xl:flex-none" })}>
               <Phone /> {t("callbacks.callName", { name: first })}
             </a>
           )}
           {cb.chat ? (
-            <Link href={chatHref(cb.chat)} className={buttonVariants({ variant: "outline", className: "h-11 flex-1 px-4 lg:flex-none" })}>
+            <Link href={chatHref(cb.chat)} className={buttonVariants({ variant: "outline", className: "h-11 flex-1 px-4 xl:flex-none" })}>
               <MessageCircle /> {channelLabel(cb.chat.channel, t) ?? t("callbacks.openChat")}
             </Link>
           ) : (
             phone && (
-              <a href={`sms:${phone}`} className={buttonVariants({ variant: "outline", className: "h-11 flex-1 px-4 lg:flex-none" })}>
+              <a href={`sms:${phone}`} className={buttonVariants({ variant: "outline", className: "h-11 flex-1 px-4 xl:flex-none" })}>
                 <MessageCircle /> {t("callbacks.text")}
               </a>
             )
           )}
-          <Link href={bookHref(cb, timeZone)} className={buttonVariants({ variant: "outline", className: "h-11 flex-1 px-4 lg:flex-none" })}>
+          <Link href={bookHref(cb, timeZone)} className={buttonVariants({ variant: "outline", className: "h-11 flex-1 px-4 xl:flex-none" })}>
             <CalendarPlus /> {t("callbacks.book")}
           </Link>
         </div>
@@ -309,13 +314,13 @@ export function CallbackDetail({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_17rem]">
           <div className="flex min-w-0 flex-col gap-4">
             <section aria-labelledby="said-heading">
-              <h3 id="said-heading" className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+              <h3 id="said-heading" className="mb-1.5 text-sm font-semibold">
                 {t("callbacks.whatTheySaid")}
               </h3>
-              <p className="whitespace-pre-line rounded-2xl bg-muted px-4 py-3.5 text-[15.5px] leading-relaxed">
+              <p className="whitespace-pre-line rounded-2xl bg-muted px-4 py-3.5 text-[0.95rem] leading-relaxed">
                 {cb.message?.trim() ? `“${cb.message.trim()}”` : <span className="text-muted-foreground">{t("callbacks.noMessage")}</span>}
               </p>
-              <p className="mt-1.5 text-[12.5px] text-muted-foreground">
+              <p className="mt-1.5 text-xs text-muted-foreground">
                 {ch === "phone"
                   ? t("callbacks.leftOnCall", { when })
                   : ch
@@ -337,7 +342,7 @@ export function CallbackDetail({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-red-900">{t("callbacks.cantBookTitle")}</p>
                   {b.service && b.stylist && b.startsAt && (
-                    <p className="mt-0.5 text-[13.5px] text-red-950/80">
+                    <p className="mt-0.5 text-[13px] text-red-950/80">
                       {t("callbacks.cantBookWanted", {
                         service: b.service,
                         stylist: b.stylist,
@@ -345,9 +350,9 @@ export function CallbackDetail({
                       })}
                     </p>
                   )}
-                  {b.reason && <p className="mt-0.5 text-[12.5px] text-red-950/70">{t("callbacks.cantBookWhy", { reason: b.reason })}</p>}
+                  {b.reason && <p className="mt-0.5 text-xs text-red-950/70">{t("callbacks.cantBookWhy", { reason: b.reason })}</p>}
                 </div>
-                <Link href={bookHref(cb, timeZone)} className={buttonVariants({ className: "bg-foreground text-background hover:bg-foreground/90" })}>
+                <Link href={bookHref(cb, timeZone)} className={buttonVariants({ className: "phone:h-11" })}>
                   {t("callbacks.bookIt")}
                 </Link>
               </section>
@@ -355,7 +360,7 @@ export function CallbackDetail({
 
             {!done ? (
               <section aria-labelledby="outcome-heading" className="rounded-2xl border border-border p-4">
-                <h3 id="outcome-heading" className="text-[15px] font-bold">
+                <h3 id="outcome-heading" className="text-sm font-semibold">
                   {t("callbacks.howDidItGo")}
                 </h3>
                 <p className="text-[13px] text-muted-foreground">
@@ -365,19 +370,7 @@ export function CallbackDetail({
                       })}`
                     : t("callbacks.howHint")}
                 </p>
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {DONE_OUTCOMES.slice(0, 2).map((o) => (
-                    <OutcomeButton key={o} disabled={busy} onClick={() => onDone(o)} icon={o === "booked" ? CalendarPlus : Check}>
-                      {t(`callbacks.outcome.${o}`)}
-                    </OutcomeButton>
-                  ))}
-                  <OutcomeButton disabled={busy} onClick={onNoAnswer} icon={RotateCcw}>
-                    {t("callbacks.outcome.no_answer")}
-                  </OutcomeButton>
-                  <OutcomeButton disabled={busy} onClick={() => onDone("not_needed")} icon={X}>
-                    {t("callbacks.outcome.not_needed")}
-                  </OutcomeButton>
-                </div>
+                {/* The note first: it goes with whichever is tapped. */}
                 <label className="mt-3 block">
                   <span className="text-xs font-semibold text-muted-foreground">{t("callbacks.noteLabel")}</span>
                   <Textarea
@@ -388,6 +381,19 @@ export function CallbackDetail({
                     className="mt-1 resize-none"
                   />
                 </label>
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {DONE_OUTCOMES.slice(0, 2).map((o) => (
+                    <OutcomeButton key={o} busy={busy} me={o} onClick={() => onDone(o)} icon={o === "booked" ? CalendarPlus : Check}>
+                      {t(`callbacks.outcome.${o}`)}
+                    </OutcomeButton>
+                  ))}
+                  <OutcomeButton busy={busy} me="no_answer" onClick={onNoAnswer} icon={RotateCcw}>
+                    {t("callbacks.outcome.no_answer")}
+                  </OutcomeButton>
+                  <OutcomeButton busy={busy} me="not_needed" onClick={() => onDone("not_needed")} icon={X}>
+                    {t("callbacks.outcome.not_needed")}
+                  </OutcomeButton>
+                </div>
               </section>
             ) : (
               <section className="flex items-center gap-3 rounded-2xl bg-tea-green-900 px-4 py-3.5">
@@ -404,7 +410,7 @@ export function CallbackDetail({
                   </p>
                   {cb.resultNote && <p className="mt-1 text-[13px]">{cb.resultNote}</p>}
                 </div>
-                <Button variant="ghost" size="sm" disabled={busy} onClick={onUndo}>
+                <Button variant="ghost" size="sm" className="phone:h-11" disabled={busy !== null} onClick={onUndo}>
                   {t("callbacks.undo")}
                 </Button>
               </section>
@@ -412,10 +418,10 @@ export function CallbackDetail({
           </div>
 
           <aside aria-labelledby="about-heading" className="flex flex-col gap-3">
-            <h3 id="about-heading" className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <h3 id="about-heading" className="text-sm font-semibold">
               {t("callbacks.about", { name: first })}
             </h3>
-            <dl className="flex flex-col gap-2.5 rounded-2xl bg-muted p-3.5 text-[13.5px]">
+            <dl className="flex flex-col gap-2.5 rounded-2xl bg-muted p-3.5 text-[13px] tabular-nums">
               <Fact label={t("callbacks.lastIn")} value={c?.lastVisit ? agoText(c.lastVisit, lang) : t("callbacks.newToYou")} />
               {c?.usual && <Fact label={t("callbacks.usually")} value={`${c.usual.service} · ${c.usual.stylist}`} />}
               <Fact label={t("callbacks.visits")} value={String(c?.visits ?? 0)} />
@@ -430,7 +436,7 @@ export function CallbackDetail({
                 <span className="line-clamp-4 whitespace-pre-line">{cb.lead.notes.trim()}</span>
               </p>
             )}
-            <Link href={withAsOrg(`/clients?client=${encodeURIComponent(cb.lead.id)}`)} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Link href={withAsOrg(`/clients?client=${encodeURIComponent(cb.lead.id)}`)} className={buttonVariants({ variant: "outline", className: "phone:h-11" })}>
               {t("callbacks.openClient")} →
             </Link>
           </aside>
@@ -452,22 +458,30 @@ function Fact({ label, value }: { label: string; value: string }) {
 function OutcomeButton({
   children,
   onClick,
-  disabled,
+  busy,
+  me,
   icon: Icon,
 }: {
   children: React.ReactNode;
   onClick: () => void;
-  disabled: boolean;
+  /** What is being saved; this one shows it, the rest just wait. */
+  busy: string | null;
+  me: string;
   icon: typeof Check;
 }) {
+  const saving = busy === me;
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
-      className="flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] border border-border bg-card text-[13.5px] font-semibold transition-colors hover:bg-tea-green-900 disabled:opacity-50"
+      disabled={busy !== null}
+      aria-busy={saving || undefined}
+      className={cn(
+        "flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] border border-border bg-card text-[13px] font-semibold transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed",
+        saving ? "border-primary bg-tea-green-900" : busy !== null && "opacity-50"
+      )}
     >
-      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+      {saving ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <Icon className="h-[18px] w-[18px]" aria-hidden="true" />}
       {children}
     </button>
   );
