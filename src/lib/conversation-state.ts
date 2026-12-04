@@ -8,10 +8,12 @@
  *         for more than REPLY_GRACE_MS (Kikai answers within seconds, so
  *         this is a chat it could not or did not answer); or staff took a
  *         website chat over from Kikai.
- *   bot   Kikai is handling: it answered last, or is about to.
+ *   bot   Kikai is handling: it answered last, or is about to, in the last
+ *         OUTCOME_WINDOW_MS; after that the client went quiet (done).
  *   done  It came to something: a booking, a message taken for a
- *         callback that someone has since dealt with, or staff answered
- *         last.
+ *         callback that someone has since dealt with, staff answered last,
+ *         or someone marked the client's last message dealt with (answered
+ *         outside Kikai, on WhatsApp say) until the client writes again.
  *
  * What happened is read from what the chat's client has: a booking or a
  * callback made in the OUTCOME_WINDOW_MS before its last message (a chat
@@ -30,7 +32,9 @@ type ConversationKind =
   | "bot" // Kikai answered
   | "booked" // a booking came of it
   | "message" // a message taken for a callback, since dealt with
-  | "replied"; // staff answered last
+  | "replied" // staff answered last
+  | "dealt" // someone dealt with the client's last message outside Kikai
+  | "quiet"; // Kikai answered and the client has not written since, for days
 
 export interface ConversationState {
   group: ConversationGroup;
@@ -57,6 +61,8 @@ interface StateInput {
   booking?: { createdAt: Date; service: string; startsAt: Date } | null;
   /** The client's most recent callback, if any, and whether it is still to be dealt with. */
   callback?: { createdAt: Date; pending: boolean } | null;
+  /** When someone marked the client's last message dealt with, if they did. */
+  dealtWithAt?: Date | null;
   /** A quote still waiting for a price in this chat, if any. */
   quote?: { createdAt: Date; designs: number } | null;
   now?: Date;
@@ -84,6 +90,10 @@ export function conversationState(input: StateInput): ConversationState {
   const callback = input.callback && inOutcomeWindow(input.callback.createdAt, input.lastMessageAt) ? input.callback : null;
   if (callback?.pending) return { group: "you", kind: "callback", since: callback.createdAt.toISOString() };
   if (input.lastRole === "user") {
+    // Answered outside Kikai: done, until the client writes again.
+    if (input.dealtWithAt && input.dealtWithAt.getTime() >= input.lastMessageAt.getTime()) {
+      return { group: "done", kind: "dealt" };
+    }
     return now.getTime() - input.lastMessageAt.getTime() > REPLY_GRACE_MS
       ? { group: "you", kind: "waiting" }
       : { group: "bot", kind: "replying" };
@@ -99,5 +109,8 @@ export function conversationState(input: StateInput): ConversationState {
     return { group: "done", kind: "message" };
   }
   if (input.lastRole === "agent") return { group: "done", kind: "replied" };
+  // Kikai answered and nothing came back for as long as an outcome counts:
+  // the client went quiet, and Kikai is no longer handling anything.
+  if (now.getTime() - input.lastMessageAt.getTime() > OUTCOME_WINDOW_MS) return { group: "done", kind: "quiet" };
   return { group: "bot", kind: "bot" };
 }

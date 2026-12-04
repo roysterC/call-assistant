@@ -121,9 +121,26 @@ export function ClientPanel({
       notify(t("panel.markFailed"));
       return;
     }
+    const done = (await res.json().catch(() => null))?.callback?.completedAt as string | undefined;
     onChanged();
+    // Undo only while it is still as it was left (409 if a colleague recorded it since).
+    const undo = () => {
+      void apiFetch("/api/callbacks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: "undo", ifCompletedAt: done }),
+      })
+        .then((r) => {
+          if (!r.ok) throw new Error(`undo ${r.status}`);
+        })
+        .catch(() => notify(t("convs.undoFailed")))
+        .finally(onChanged);
+    };
+    notify(t("convs.markedDone"), "success", done ? { label: t("convs.undo"), onClick: undo } : undefined);
   }
 
+  // The bar under the chat offers Call and "mark done" for it (ChatActions in conversations/page.tsx).
+  const footerHasCallback = c.channel !== "website" && state?.kind === "callback";
   const lastClientMessage = [...c.messages].reverse().find((m) => m.role === "user");
 
   return (
@@ -145,7 +162,7 @@ export function ClientPanel({
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-heading text-[17px] font-extrabold">{title}</h2>
+          <h2 className="truncate font-heading text-[17px] font-bold">{title}</h2>
           {reach.value ? (
             <button
               type="button"
@@ -159,7 +176,7 @@ export function ClientPanel({
               {copied ? (
                 <Check className="h-3 w-3 shrink-0" aria-label={t("panel.copied")} />
               ) : (
-                <Copy className="h-3 w-3 shrink-0 opacity-0 group-hover:opacity-100" aria-hidden />
+                <Copy className="h-3 w-3 shrink-0 opacity-60 group-hover:opacity-100" aria-hidden />
               )}
             </button>
           ) : (
@@ -171,7 +188,7 @@ export function ClientPanel({
             type="button"
             onClick={onClose}
             aria-label={t("panel.close")}
-            className="flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex h-10 w-10 shrink-0 items-center justify-center self-start rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground phone:h-11 phone:w-11"
           >
             <X className="h-4 w-4" />
           </button>
@@ -179,36 +196,52 @@ export function ClientPanel({
       </div>
 
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-[18px] pb-5 pt-4">
-        {client?.waiting ? (
+        {/* The same state as the chat's tag in the list (conversation-state.ts). */}
+        {state?.kind === "callback" || client?.waiting ? (
           <StepCard
-            tone="amber"
-            kicker={t("panel.messageKicker", { waited: waitedFor(client.waiting.createdAt, t) })}
-            title={client.waiting.message ? `“${client.waiting.message}”` : t("panel.tookMessage")}
+            tone="waiting"
+            status={t("panel.messageKicker", { waited: waitedFor(client?.waiting?.createdAt ?? state?.since ?? c.lastMessageAt, t) })}
+            title={client?.waiting?.message ? `“${client.waiting.message}”` : t("panel.tookMessage")}
             body={t("panel.tookMessageBody")}
-            primary={phone ? { label: t("panel.call", { phone: displayPhone(phone) }), href: `tel:${phone.replace(/\s+/g, "")}`, icon: true } : undefined}
-            secondary={{ label: phone ? t("panel.calledDone") : t("panel.markDone"), onClick: () => markDone(client.waiting!.id) }}
+            // When the bar under a WhatsApp, Instagram or Messenger chat has
+            // these (ChatActions), they are not repeated here.
+            primary={
+              !footerHasCallback && phone
+                ? { label: t("panel.call", { phone: displayPhone(phone) }), href: `tel:${phone.replace(/\s+/g, "")}`, icon: true }
+                : undefined
+            }
+            secondary={
+              footerHasCallback
+                ? undefined
+                : client?.waiting
+                  ? { label: phone ? t("panel.calledDone") : t("panel.markDone"), onClick: () => markDone(client.waiting!.id) }
+                  : { label: t("panel.inCallbacks"), href: withAsOrg("/callbacks") }
+            }
           />
         ) : state?.kind === "waiting" ? (
           <StepCard
-            tone="amber"
-            kicker={t("panel.waitingKicker", { waited: waitedFor(c.lastMessageAt, t) })}
+            tone="waiting"
+            status={t("panel.waitingKicker", { waited: waitedFor(c.lastMessageAt, t) })}
             title={lastClientMessage ? `“${clip(lastClientMessage.content)}”` : t("panel.waitingTitle")}
-            body={c.channel === "website" ? t("panel.waitingWebsite") : t("panel.waitingOther")}
-            primary={
-              c.channel === "website" && onTakeOver
-                ? { label: t("panel.takeOver"), onClick: onTakeOver }
-                : phone
-                  ? { label: t("panel.call", { phone: displayPhone(phone) }), href: `tel:${phone.replace(/\s+/g, "")}`, icon: true }
-                  : undefined
-            }
+            body={c.channel === "website" ? t("panel.waitingWebsite") : t("convs.answerInApp", { channel: channelLabel(c.channel, t) })}
+            primary={c.channel === "website" && onTakeOver ? { label: t("panel.takeOver"), onClick: onTakeOver } : undefined}
+          />
+        ) : state?.kind === "staff" && c.messages[c.messages.length - 1]?.role === "user" ? (
+          // Staff took the chat over: the visitor is waiting on them.
+          <StepCard
+            tone="waiting"
+            status={t("conv.tag.staff", { waited: waitedFor(c.lastMessageAt, t) })}
+            title={lastClientMessage ? `“${clip(lastClientMessage.content)}”` : t("panel.waitingTitle")}
+            // "Hand back to Kikai" is in the bar under the chat, with the reply box.
+            body={t("panel.handingBack")}
           />
         ) : !isClient ? (
           <StepCard
-            tone="violet"
-            kicker={t("panel.newKicker")}
+            tone="quiet"
+            status={t("panel.newKicker")}
             title={c.lead?.issue || t("panel.noBooking")}
             body={t("panel.newBody")}
-            secondary={{ label: t("panel.bookInDiary"), href: "/calendar" }}
+            secondary={{ label: t("panel.bookInDiary"), href: withAsOrg("/calendar") }}
           />
         ) : client?.next?.bookedInChat ? (
           <p className="flex items-center gap-2 text-[13px] font-semibold text-tea-green-200">
@@ -223,13 +256,13 @@ export function ClientPanel({
             className="flex items-center gap-3 rounded-2xl bg-primary px-4 py-3.5 text-primary-foreground hover:bg-tea-green-100"
           >
             <span className="w-[46px] shrink-0 rounded-[10px] bg-white/15 py-1.5 text-center">
-              <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em]">
+              <span className="block text-xs font-bold">
                 {day(client.next.startsAt, "EEE")}
               </span>
-              <span className="block text-[19px] font-extrabold leading-tight">{format(new Date(client.next.startsAt), "d")}</span>
+              <span className="block text-xl font-extrabold leading-tight tabular-nums">{format(new Date(client.next.startsAt), "d")}</span>
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[11.5px] font-semibold opacity-80">
+              <span className="block text-xs font-semibold opacity-80">
                 {client.next.bookedInChat ? t("panel.nextInChat") : t("panel.next")}
               </span>
               <span className="block truncate text-[14.5px] font-bold">
@@ -356,21 +389,23 @@ function clip(text: string): string {
 
 type Action = { label: string; href?: string; onClick?: () => void; icon?: boolean };
 
+/** A person waiting is Waiting Bronze (DESIGN.md, the One Warm Thing); anything else is quiet sage. */
 const TONES = {
-  amber: { box: "border-papaya-whip-400 bg-papaya-whip-900", ink: "text-amber-700", dot: "bg-amber-600", line: "border-papaya-whip-400" },
-  violet: { box: "border-violet-200 bg-violet-50", ink: "text-violet-700", dot: "bg-violet-600", line: "border-violet-200" },
+  waiting: { box: "border-light-bronze-600 bg-light-bronze-900", ink: "text-light-bronze-200", dot: "bg-light-bronze-500", line: "border-light-bronze-600" },
+  quiet: { box: "border-border bg-tea-green-900", ink: "text-muted-foreground", dot: "bg-tea-green-500", line: "border-border" },
 } as const;
 
 function StepCard({
   tone,
-  kicker,
+  status,
   title,
   body,
   primary,
   secondary,
 }: {
   tone: keyof typeof TONES;
-  kicker: string;
+  /** What it is and how long it has waited, under the title. */
+  status: string;
   title: string;
   body: string;
   primary?: Action;
@@ -380,16 +415,16 @@ function StepCard({
   const primaryClass =
     "flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-tea-green-100";
   const secondaryClass = cn(
-    "flex h-9 items-center justify-center rounded-[10px] border bg-card px-3 text-[13px] font-semibold hover:bg-muted",
+    "flex h-10 items-center justify-center rounded-xl border bg-card px-3 text-[13px] font-semibold hover:bg-muted phone:h-11",
     t.line
   );
   return (
     <section className={cn("flex flex-col gap-2.5 rounded-[18px] border p-4", t.box)}>
-      <span className={cn("flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.06em]", t.ink)}>
-        <span className={cn("h-2 w-2 rounded-full", t.dot)} aria-hidden />
-        {kicker}
-      </span>
       <p className="text-[15.5px] font-bold leading-snug">{title}</p>
+      <p className={cn("-mt-1 flex items-center gap-1.5 text-[13px] font-semibold", t.ink)}>
+        <span className={cn("h-2 w-2 shrink-0 rounded-full", t.dot)} aria-hidden />
+        {status}
+      </p>
       <p className="text-[13px] leading-normal text-muted-foreground">{body}</p>
       {primary && <ActionButton action={primary} className={primaryClass} />}
       {secondary && <ActionButton action={secondary} className={secondaryClass} />}
