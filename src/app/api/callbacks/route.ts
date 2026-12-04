@@ -224,6 +224,17 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
+    // An undo from a snack: only while the callback is still as that person
+    // left it, so a colleague's outcome recorded since is never wiped.
+    if (action === "undo" && typeof body.ifCompletedAt === "string") {
+      const { count } = await prisma.callback.updateMany({
+        where: { id, organizationId: ctx.organizationId, status: "completed", completedAt: new Date(body.ifCompletedAt) },
+        data: data as Prisma.CallbackUncheckedUpdateManyInput,
+      });
+      if (count === 0) return NextResponse.json({ error: "Changed since: not undone" }, { status: 409 });
+      return NextResponse.json({ id, undone: true });
+    }
+
     const callback = await prisma.callback.update({ where: { id }, data });
     return NextResponse.json({ callback });
   } catch (error) {
