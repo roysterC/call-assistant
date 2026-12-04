@@ -23,7 +23,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const online = await loadOnlineSalon(slug);
+  const online = await loadOnlineSalon(slug, { photos: false });
   return online ? { title: `Book · ${online.salon.name}` } : { title: "Not found", robots: { index: false } };
 }
 

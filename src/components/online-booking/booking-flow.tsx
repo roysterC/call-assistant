@@ -15,8 +15,8 @@
  * the page around it when a booking is made and how tall it is.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Calendar, Check, ChevronRight, Info, LoaderCircle, MapPin, Search, X } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, Info, LoaderCircle, MapPin, Search, X } from "lucide-react";
 import { formatMoneyShort } from "@/lib/money";
 import type { PublicSalon, PublicService } from "@/lib/online-booking/catalogue";
 import type { DaySlots, PublicSlot } from "@/lib/online-booking/slots";
@@ -249,7 +249,7 @@ export function BookingFlow({
           {!takesBookings ? (
             <NotTaking salon={salon} />
           ) : step === "service" ? (
-            <ServiceStep salon={salon} treatment={treatment} onAll={() => setTreatment(null)} onPick={pickService} />
+            <ServiceStep salon={salon} treatment={treatment} current={service} onAll={() => setTreatment(null)} onPick={pickService} />
           ) : step === "colour" && service ? (
             <ColourStep
               service={service}
@@ -313,7 +313,7 @@ export function BookingFlow({
               onClose={mode === "popup" ? () => tellHost({ type: "close" }) : undefined}
             />
           ) : (
-            <ServiceStep salon={salon} treatment={treatment} onAll={() => setTreatment(null)} onPick={pickService} />
+            <ServiceStep salon={salon} treatment={treatment} current={service} onAll={() => setTreatment(null)} onPick={pickService} />
           )}
         </main>
 
@@ -347,16 +347,23 @@ function NotTaking({ salon }: { salon: PublicSalon }) {
 function ServiceStep({
   salon,
   treatment,
+  current,
   onAll,
   onPick,
 }: {
   salon: PublicSalon;
   /** Only this treatment's services ("Which one?"), from a tile on the salon's page. */
   treatment: string | null;
+  /** The one chosen before, coming back to change it: its group starts open. */
+  current: PublicService | null;
   onAll: () => void;
   onPick: (s: PublicService) => void;
 }) {
+  const uid = useId();
   const [q, setQ] = useState("");
+  const [open, setOpen] = useState<Record<string, boolean>>(() =>
+    current ? { [current.treatment ?? "Other"]: true } : {},
+  );
   const pool = treatment ? salon.services.filter((s) => s.treatment === treatment) : salon.services;
   const shown = pool.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()));
   // Headed by treatment while browsing; a search lists what matches as one.
@@ -404,19 +411,70 @@ function ServiceStep({
           />
         </label>
       )}
-      {/* Under the salon's treatments where it has a menu (price-menu.ts), as one list otherwise. */}
-      {groups.map((g) => (
-        <section key={g.heading ?? "all"} className="space-y-2">
-          {g.heading && <h2 className="pt-1 text-sm font-bold uppercase tracking-wide text-[#5A4F63]">{g.heading}</h2>}
-          <ul className="space-y-2">
-            {g.services.map((s) => (
-              <li key={s.name}>
-                <ServiceButton service={s} onPick={onPick} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {/* Under the salon's treatments where it has a menu (price-menu.ts), each
+          closed until tapped (one group just shows); as one list otherwise. */}
+      {headed && groups.length > 1 ? (
+        <div className="flex flex-col gap-2.5 pt-1">
+          {groups.map((g, gi) => {
+            const key = g.heading ?? "Other";
+            const isOpen = Boolean(open[key]);
+            const panel = `${uid}-g-${gi}`;
+            const priced = g.services.map((s) => s.priceMinor).filter((p): p is number => p !== null);
+            const n = g.services.length;
+            return (
+              <section key={key} className="flex flex-col gap-2">
+                <h2 className="m-0 text-base font-normal">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panel}
+                    onClick={() => setOpen((o) => ({ ...o, [key]: !isOpen }))}
+                    className={`${PRESS_WIDE} flex min-h-[72px] w-full items-center gap-3 rounded-[20px] border-[1.5px] border-[#16121A] py-3 pl-[18px] pr-3.5 text-left ${
+                      isOpen ? "bg-[#16121A] text-[#FFF4E8]" : "bg-transparent hover:bg-[#F2E8DC] active:bg-[#E9DCCB]"
+                    }`}
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-[19px] font-bold leading-tight">{g.heading}</span>
+                      <span className={`text-sm font-medium tabular-nums ${isOpen ? "text-[#D9CDE8]" : "text-[#5A4F63]"}`}>
+                        {n} {n === 1 ? "treatment" : "treatments"}
+                        {priced.length ? ` · from ${formatMoneyShort(Math.min(...priced))}` : ""}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`h-5 w-5 shrink-0 transition-transform duration-[250ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                </h2>
+                <ul
+                  id={panel}
+                  hidden={!isOpen}
+                  className="m-0 list-none space-y-2 p-0 pb-2 animate-in fade-in-0 slide-in-from-top-1 duration-200 motion-reduce:animate-none"
+                >
+                  {g.services.map((s) => (
+                    <li key={s.name}>
+                      <ServiceButton service={s} onPick={onPick} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        groups.map((g) => (
+          <section key={g.heading ?? "all"} className="space-y-2">
+            {g.heading && <h2 className="pt-1 text-sm font-bold text-[#5A4F63]">{g.heading}</h2>}
+            <ul className="space-y-2">
+              {g.services.map((s) => (
+                <li key={s.name}>
+                  <ServiceButton service={s} onPick={onPick} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
       {shown.length === 0 && <p className="text-[#5A4F63]">Nothing matches &ldquo;{q}&rdquo;.</p>}
       {salon.services.some((s) => s.priceMinor !== null) && (
         <p className="text-xs text-[#5A4F63]">Prices are a guide: some treatments are priced after a consultation.</p>
@@ -425,13 +483,23 @@ function ServiceStep({
   );
 }
 
-/** One service to choose, with its length and price. */
+/**
+ * One service to choose, with its length and price. A service with a
+ * description has a "Details" link under it that opens it in place; the card
+ * itself still books.
+ */
 function ServiceButton({ service: s, onPick }: { service: PublicService; onPick: (s: PublicService) => void }) {
-  return (
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const pick = (
     <button
       type="button"
       onClick={() => onPick(s)}
-      className={`${PRESS_WIDE} flex min-h-[68px] w-full items-center gap-3 rounded-[20px] border-[1.5px] border-[#D9CCE3] bg-white py-3 pl-4 pr-3.5 text-left hover:-translate-y-px hover:border-[#16121A] active:border-[#16121A] active:bg-[#FBF3EA]`}
+      className={`${PRESS_WIDE} flex w-full items-center gap-3 text-left ${
+        s.details
+          ? "min-h-[56px] rounded-t-[19px] pb-1 pl-4 pr-3.5 pt-3 active:bg-[#FBF3EA]"
+          : "min-h-[68px] rounded-[20px] border-[1.5px] border-[#D9CCE3] bg-white py-3 pl-4 pr-3.5 hover:-translate-y-px hover:border-[#16121A] active:border-[#16121A] active:bg-[#FBF3EA]"
+      }`}
     >
       <span className="flex flex-1 flex-col gap-0.5">
         <span className="font-semibold">{s.name}</span>
@@ -440,9 +508,31 @@ function ServiceButton({ service: s, onPick }: { service: PublicService; onPick:
           {s.requiresPatchTest ? " · patch test for new clients" : ""}
         </span>
       </span>
-      {s.priceMinor !== null && <span className="font-semibold">{formatMoneyShort(s.priceMinor)}</span>}
+      {s.priceMinor !== null && <span className="font-semibold tabular-nums">{formatMoneyShort(s.priceMinor)}</span>}
       <ChevronRight className="h-4 w-4 text-[#5A4F63]" aria-hidden="true" />
     </button>
+  );
+  if (!s.details) return pick;
+  return (
+    <div className="rounded-[20px] border-[1.5px] border-[#D9CCE3] bg-white transition-colors duration-200 hover:border-[#16121A] has-[>button:first-child:active]:border-[#16121A]">
+      {pick}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className={`${TEXT_BUTTON} mb-1 ml-3 gap-1.5 text-sm text-[#5A4F63] underline decoration-1 underline-offset-[3px]`}
+      >
+        {open ? "Hide details" : "Details"}
+        <ChevronDown
+          aria-hidden="true"
+          className={`h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      <p id={id} hidden={!open} className="m-0 max-w-[62ch] px-4 pb-3.5 text-sm leading-relaxed text-[#3D3447]">
+        {s.details}
+      </p>
+    </div>
   );
 }
 
@@ -557,26 +647,7 @@ function TimeStep({
 
       <h1 className="m-0 text-[40px]" style={displayStyle}>When suits you?</h1>
 
-      {salon.stylistChoice && service.stylists.length > 1 && (
-        <div role="group" aria-label="Who with" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1.5">
-          {[null, ...service.stylists].map((s) => {
-            const on = stylist === s;
-            return (
-              <button
-                key={s ?? "anyone"}
-                type="button"
-                aria-pressed={on}
-                onClick={() => onStylist(s)}
-                className={`${PRESS} h-11 shrink-0 rounded-full border-[1.5px] border-[#16121A] px-4 text-[15px] font-semibold ${
-                  on ? "bg-[#16121A] text-[#FFF4E8]" : "bg-transparent active:bg-[#E9DCCB]"
-                }`}
-              >
-                {s ?? "Anyone"}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {salon.stylistChoice && service.stylists.length > 1 && <WhoWith salon={salon} people={service.stylists} stylist={stylist} onStylist={onStylist} />}
 
       {error ? (
         <p role="alert" className="rounded-2xl border border-orange-300 bg-orange-50 p-4 text-sm">
@@ -710,6 +781,113 @@ function TimeStep({
           ) : null}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Who with, on the time step: a filter, "Anyone" unless they pick. Where the
+ * salon has put up team photos (Settings › Website), each person is their
+ * face with their first name, and a line under says who the chosen one is;
+ * without photos, a row of names.
+ */
+function WhoWith({
+  salon,
+  people,
+  stylist,
+  onStylist,
+}: {
+  salon: PublicSalon;
+  people: string[];
+  stylist: string | null;
+  onStylist: (s: string | null) => void;
+}) {
+  const member = (name: string) => salon.team.find((m) => m.name === name);
+  const faces = people.some((n) => member(n)?.photo);
+  if (!faces) {
+    return (
+      <div role="group" aria-label="Who with" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1.5">
+        {[null, ...people].map((s) => {
+          const on = stylist === s;
+          return (
+            <button
+              key={s ?? "anyone"}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onStylist(s)}
+              className={`${PRESS} h-11 shrink-0 rounded-full border-[1.5px] border-[#16121A] px-4 text-[15px] font-semibold ${
+                on ? "bg-[#16121A] text-[#FFF4E8]" : "bg-transparent active:bg-[#E9DCCB]"
+              }`}
+            >
+              {s ?? "Anyone"}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  const chosen = stylist ? member(stylist) : null;
+  const about = !stylist
+    ? "Every free time, with whoever is in."
+    : [stylist, chosen?.role].filter(Boolean).join(" · ") + (chosen?.bio ? `. ${chosen.bio}` : "");
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div role="group" aria-label="Who with" className="-mx-4 flex gap-1 overflow-x-auto px-3 py-2 pointer-coarse:[scrollbar-width:none] pointer-coarse:[&::-webkit-scrollbar]:hidden">
+        {[null, ...people].map((s) => {
+          const on = stylist === s;
+          const photo = s ? member(s)?.photo : null;
+          return (
+            <button
+              key={s ?? "anyone"}
+              type="button"
+              aria-pressed={on}
+              aria-label={s ?? "Anyone"}
+              onClick={() => onStylist(s)}
+              className={`${PRESS} flex w-[78px] shrink-0 flex-col items-center gap-1.5 rounded-2xl py-1 text-sm font-semibold`}
+            >
+              <span
+                className={`block h-16 w-16 rounded-full border-[2.5px] p-[3px] transition-colors duration-200 motion-reduce:transition-none ${
+                  on ? "border-[#16121A]" : "border-transparent"
+                }`}
+              >
+                {s === null ? (
+                  <span className="flex h-full w-full items-center justify-center rounded-full bg-[#EFE3FF]">
+                    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z" fill="var(--brand-ink)" />
+                    </svg>
+                  </span>
+                ) : photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={photo.src}
+                    srcSet={photo.srcSet}
+                    sizes="64px"
+                    alt=""
+                    width={64}
+                    height={64}
+                    decoding="async"
+                    className="block h-full w-full rounded-full bg-[#E9DCCB] object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-full w-full items-center justify-center rounded-full text-[22px]"
+                    style={{ ...displayStyle, background: "var(--brand)", color: "var(--brand-fg)" }}
+                  >
+                    {s.trim().charAt(0)}
+                  </span>
+                )}
+              </span>
+              <span className={`max-w-full truncate px-0.5 ${on ? "underline decoration-2 underline-offset-4" : ""}`}>
+                {s ? s.split(" ")[0] : "Anyone"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p aria-live="polite" className="m-0 text-sm text-[#5A4F63]">
+        {about}
+      </p>
     </div>
   );
 }

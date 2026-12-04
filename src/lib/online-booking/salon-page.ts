@@ -71,40 +71,6 @@ export function weekHours(
   });
 }
 
-interface TreatmentTile {
-  name: string;
-  /** How many services it holds, for "3 options". */
-  count: number;
-  /** Where the tile goes: straight to the one service, or to choosing among the treatment's. */
-  query: { treatment: string } | { service: string };
-}
-
-/**
- * One tile per treatment, in menu order. A salon whose services have no
- * treatments (a flat price list) gets one tile per service instead.
- */
-export function treatmentTiles(services: PublicService[]): TreatmentTile[] {
-  const tiles: TreatmentTile[] = [];
-  const byTreatment = new Map<string, PublicService[]>();
-  for (const s of services) {
-    const key = s.treatment?.trim() || "";
-    if (!byTreatment.has(key)) byTreatment.set(key, []);
-    byTreatment.get(key)!.push(s);
-  }
-  for (const [treatment, list] of byTreatment) {
-    if (!treatment) {
-      for (const s of list) tiles.push({ name: s.name, count: 1, query: { service: s.name } });
-      continue;
-    }
-    tiles.push({
-      name: treatment,
-      count: list.length,
-      query: list.length === 1 ? { service: list[0].name } : { treatment },
-    });
-  }
-  return tiles;
-}
-
 /** The lowest list price and what it is for, for "From £28". */
 export function lowestPrice(services: PublicService[]): { minor: number; service: string } | null {
   let best: { minor: number; service: string } | null = null;

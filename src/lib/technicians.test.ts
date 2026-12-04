@@ -171,6 +171,16 @@ describe("syncTeam", () => {
     expect(loaded![1]).not.toHaveProperty("takesBookings");
   });
 
+  it("keeps her website bio, and leaves it alone when a list doesn't carry one", async () => {
+    const { team: saved } = await syncTeam(db, ORG, [{ name: "Mai", bio: " Neat, natural nails. ", workingDays: [], services: [] }]);
+    expect(techs()[0].bio).toBe("Neat, natural nails.");
+    await syncTeam(db, ORG, [{ ...saved[0], bio: undefined }]);
+    expect((await loadTeam(db, ORG))![0].bio).toBe("Neat, natural nails.");
+    await syncTeam(db, ORG, [{ ...saved[0], bio: "" }]);
+    expect(techs()[0].bio).toBeNull();
+    expect((await loadTeam(db, ORG))![0]).not.toHaveProperty("bio");
+  });
+
   it("calls a list without ids stale once the salon's technicians have them", async () => {
     expect(await isStaleTeamList(db, ORG, team("Mai"))).toBe(false);
     const { team: saved } = await syncTeam(db, ORG, team("Mai"));

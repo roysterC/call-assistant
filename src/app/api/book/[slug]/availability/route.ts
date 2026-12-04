@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     return NextResponse.json({ error: "Too many requests. Please wait a moment." }, { status: 429 });
   }
   const { slug } = await params;
-  const online = await loadOnlineSalon(slug);
+  const online = await loadOnlineSalon(slug, { photos: false });
   if (!online) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const q = req.nextUrl.searchParams;

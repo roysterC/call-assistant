@@ -1574,6 +1574,7 @@
       "services": "Services",
       "team": "Team",
       "online": "Online booking",
+      "website": "Website",
       "chats": "Chats & texts",
       "plan": "Plan & billing"
     },
@@ -1878,5 +1879,71 @@
       "taken": "That email already has a login.",
       "tooMany": "Too many tries. Wait a while and try again."
     }
+  },
+  "website": {
+    "view": "View your website",
+    "notReady": "Adding photos isn't switched on yet. Bios and treatment details work now; photos will follow.",
+    "loadFailed": "Couldn't load your photos. Reload the page to try again.",
+    "cover": {
+      "title": "Cover photo",
+      "description": "The big photo at the top of your website: your salon, your team at work, or your best work. It's shown in this shape, so check nothing important is cut off.",
+      "alt": "Your cover photo",
+      "add": "Add a cover photo",
+      "replace": "Replace photo",
+      "remove": "Remove",
+      "none": "Without one, the top of your page uses your colour instead.",
+      "removeTitle": "Remove your cover photo?",
+      "removeBody": "The top of your website goes back to your colour. You can add another any time."
+    },
+    "work": {
+      "title": "Photos of your work",
+      "description": "Shown as \"Our work\" on your website, in this order. Tag a photo with a group and that group on your menu links to it. Your own photos only: clients book on what they see.",
+      "count": "{n} of {max}",
+      "add": "Add photos",
+      "full": "That's the most there's room for. Remove one to add another.",
+      "noGroup": "+ Group",
+      "photo": "Photo {n}",
+      "selected": "Photo {n}, selected",
+      "which": "Which group is this photo?",
+      "none": "No group",
+      "earlier": "Move earlier",
+      "later": "Move later",
+      "remove": "Remove photo",
+      "removeTitle": "Remove this photo?",
+      "removeBody": "It comes off your website straight away.",
+      "help": "Drag to change the order, or tap a photo to tag it, move it or remove it. Photos go on your website as soon as they upload; bios and treatment details need Save.",
+      "empty": "No photos yet. Add a few of your best: they're what clients look at before booking.",
+      "uploading": "Adding {name}",
+      "failed": "Couldn't add {name}",
+      "tooBig": "That photo is over 20 MB. Try a smaller copy, or a screenshot of it.",
+      "dismiss": "Dismiss",
+      "saveFailed": "Couldn't save that change. Try again.",
+      "notOnMenu": "not on your menu"
+    },
+    "team": {
+      "title": "Your team on the website",
+      "description": "A photo and a line or two about each person. Names and roles come from the Team tab.",
+      "about": "About {name}",
+      "placeholder": "What they're known for, in a line or two",
+      "addPhoto": "Add photo",
+      "changePhoto": "Change photo",
+      "removePhoto": "Remove photo",
+      "unsaved": "Save first to add a photo",
+      "empty": "Add your team on the Team tab, then come back for their photos.",
+      "photoOf": "{name}'s photo",
+      "removeTitle": "Remove this photo?",
+      "removeBody": "It comes off your website straight away."
+    },
+    "details": {
+      "title": "What each treatment includes",
+      "description": "Opens under \"Details\" on each treatment on your website. Say what happens and anything to know before booking; the price and time are shown already.",
+      "placeholder": "What happens, and anything to know before booking",
+      "label": "Details for {name}",
+      "showAll": "Show all {n} treatments",
+      "showFewer": "Show fewer",
+      "written": "{done} of {total} written",
+      "empty": "Add your treatments on the Services tab first."
+    },
+    "chars": "{n} / {max}"
   }
 }

@@ -45,6 +45,8 @@ export interface SalonService {
   extra?: boolean;
   /** Priced from a photo of the design: its price is where it starts. */
   photoQuote?: boolean;
+  /** What it includes, for clients (MenuKind.details in price-menu.ts). */
+  details?: string;
   /** The menu treatment it was made from ("Acrylic"), for grouping lists. */
   treatment?: string;
 }
@@ -83,6 +85,11 @@ export interface Stylist {
    * list from before logins were linked: whatever is on her record stays.
    */
   userId?: string | null;
+  /**
+   * A line or two about her on the salon's website (Settings › Website), up to
+   * BIO_MAX. Missing on a list that does not carry bios: hers is kept.
+   */
+  bio?: string;
   /** 0 = Sunday ... 6 = Saturday. Empty means "any day the salon is open". */
   workingDays: number[];
   /** Service names this stylist performs. Empty means "all services". */
@@ -140,6 +147,7 @@ export function parseServices(raw: unknown): SalonService[] {
     // Its group's diary colour (service-colours.ts); stored as `group`, a name, before colours were picked freely.
     const colour = parseColour(e.colour ?? e.group) ?? undefined;
     const treatment = typeof e.treatment === "string" && e.treatment.trim() ? e.treatment.trim().slice(0, 80) : undefined;
+    const details = typeof e.details === "string" ? e.details.trim().replace(/\s+/g, " ").slice(0, 300) : "";
 
     seen.add(key);
     out.push({
@@ -153,11 +161,15 @@ export function parseServices(raw: unknown): SalonService[] {
       ...(e.extra === true ? { extra: true } : {}),
       ...(e.photoQuote === true ? { photoQuote: true } : {}),
       ...(treatment ? { treatment } : {}),
+      ...(details ? { details } : {}),
     });
   }
 
   return out;
 }
+
+/** How long a team member's bio on the salon's website can be. */
+export const BIO_MAX = 140;
 
 export function parseStylists(raw: unknown): Stylist[] {
   if (!Array.isArray(raw)) return [];
@@ -201,6 +213,7 @@ export function parseStylists(raw: unknown): Stylist[] {
       googleCalendarId: googleCalendarId || undefined,
       ...(e.takesBookings === false ? { takesBookings: false } : {}),
       ...("userId" in e ? { userId: typeof e.userId === "string" && e.userId.trim() ? e.userId.trim() : null } : {}),
+      ...(typeof e.bio === "string" ? { bio: e.bio.trim().replace(/\s+/g, " ").slice(0, BIO_MAX) } : {}),
       workingDays,
       services,
     });

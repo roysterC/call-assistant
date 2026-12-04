@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   }
 
   const { slug } = await params;
-  const online = await loadOnlineSalon(slug);
+  const online = await loadOnlineSalon(slug, { photos: false });
   if (!online) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   try {

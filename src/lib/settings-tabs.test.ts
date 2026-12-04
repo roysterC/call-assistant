@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import { settingsTabs, setupSteps, tabFromHash } from "./settings-tabs";
 
 describe("the Settings tabs", () => {
-  it("a salon with a diary has all five, in order", () => {
-    expect(settingsTabs({ hasDiary: true, canEdit: true })).toEqual(["salon", "services", "team", "online", "chats", "plan"]);
+  it("a salon with a diary has them all, in order", () => {
+    expect(settingsTabs({ hasDiary: true, canEdit: true })).toEqual(["salon", "services", "team", "online", "website", "chats", "plan"]);
+  });
+
+  it("the website's photos and words are the owner's alone", () => {
+    expect(settingsTabs({ hasDiary: true, canEdit: false })).toEqual(["salon", "services", "team", "online", "chats"]);
+    expect(tabFromHash("#website", settingsTabs({ hasDiary: true, canEdit: false }))).toBe("salon");
   });
 
   it("without a diary: the salon, its logins and its chats", () => {

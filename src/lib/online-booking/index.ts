@@ -15,6 +15,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { salonPhotos } from "@/lib/photos";
 import {
   canCreateBooking,
   canReadAvailability,
@@ -69,7 +70,11 @@ export function onlineSalonWhere(slug: string) {
   return { slug, enabled: true, settings: { onlineBookingEnabled: true } } as const;
 }
 
-export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null> {
+export async function loadOnlineSalon(
+  slug: unknown,
+  /** False where nothing is shown (times, a booking, page titles): no photo query. */
+  opts: { photos?: boolean } = {},
+): Promise<OnlineSalon | null> {
   if (!isSlug(slug)) return null;
   const org = await prisma.organization.findUnique({
     where: { slug },
@@ -98,7 +103,16 @@ export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null
   // The same rule as onlineSalonWhere above.
   if (!org || !org.enabled || !s?.onlineBookingEnabled) return null;
 
-  const cfg = await getSalonConfig(org.id);
+  const [cfg, photos] = await Promise.all([
+    getSalonConfig(org.id),
+    // The page shows without photos rather than not at all.
+    opts.photos === false
+      ? null
+      : salonPhotos(org.id).catch((e) => {
+          console.error("[SALON PAGE] photos unavailable:", e);
+          return null;
+        }),
+  ]);
   const provider = selectProvider(cfg);
   const salon = buildPublicSalon({
     slug: org.slug,
@@ -116,6 +130,7 @@ export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null
     stylistChoice: s.onlineStylistChoice,
     maxDaysAhead: s.onlineMaxDaysAhead,
     staffWord: cfg.staffWord,
+    photos,
   });
   // The website is the base plan: it keeps taking bookings even while the
   // salon's plan is paused (src/lib/plan.ts), so its clients can still book.
