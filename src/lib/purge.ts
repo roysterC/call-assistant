@@ -13,7 +13,8 @@
  *    clears the warning);
  *  - one warned WARN_DAYS ago or more (and not over twice that, which is
  *    warned again): deleted, with its logins (as Admin's Delete does), after
- *    any Stripe subscription it still has is cancelled.
+ *    any Stripe subscription it still has is cancelled, and then its website
+ *    photos are removed from storage.
  * At most PER_RUN of each a run (the timer runs twice a day), since Postgres
  * only gives space back after a vacuum, so the size cannot be watched
  * falling salon by salon. A salon still in use by its clients (bookings to
@@ -28,6 +29,7 @@ import { DEFAULT_LANG, INTL_LOCALE, isLang, type Lang } from "@/lib/i18n";
 import { translate } from "@/lib/i18n/server";
 import { planState } from "@/lib/plan";
 import { cancelSubscriptionNow, stripeConfigured } from "@/lib/stripe-billing";
+import { deleteSalonPhotos } from "@/lib/photos";
 
 const IDLE_DAYS = 90;
 const WARN_DAYS = 14;
@@ -152,6 +154,8 @@ export async function purgePaused(origin: string, now: Date = new Date(), opts: 
         prisma.organization.delete({ where: { id: org.id } }),
       ]);
       report.deleted.push(org.name);
+      const files = await deleteSalonPhotos(org.id);
+      if (files.error) report.errors.push(`${org.name}: deleted, but its photos are still in storage (${files.error})`);
     } catch (e) {
       report.errors.push(`${org.name}: ${e instanceof Error ? e.message : String(e)}`);
     }
