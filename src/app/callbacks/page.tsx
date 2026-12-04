@@ -156,6 +156,12 @@ export default function CallbacksPage() {
     openId.current = selected?.id ?? null;
   }, [selected]);
 
+  function switchView(v: View) {
+    setView(v);
+    setSelectedId(null);
+    setSheetOpen(false);
+  }
+
   function pick(id: string) {
     setSelectedId(id);
     setNote("");
@@ -279,17 +285,26 @@ export default function CallbacksPage() {
           <p className="mt-0.5 min-h-5 text-sm text-muted-foreground">{failed || (loading && todoCount === null) ? "" : subtitle}</p>
           <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0">
             {/* One or the other: read out as "1 of 2". */}
-            <div role="radiogroup" aria-label={t("callbacks.show")} className="flex shrink-0 gap-1.5">
+            <div
+              role="radiogroup"
+              aria-label={t("callbacks.show")}
+              className="flex shrink-0 gap-1.5"
+              // Arrows move between the two, as radios do; Tab stops on the chosen one.
+              onKeyDown={(e) => {
+                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+                e.preventDefault();
+                const next: View = view === "todo" ? "done" : "todo";
+                switchView(next);
+                e.currentTarget.querySelector<HTMLElement>(`[data-view="${next}"]`)?.focus();
+              }}
+            >
               {(["todo", "done"] as const).map((v) => (
                 <Chip
                   key={v}
                   radio
+                  view={v}
                   on={view === v}
-                  onClick={() => {
-                    setView(v);
-                    setSelectedId(null);
-                    setSheetOpen(false);
-                  }}
+                  onClick={() => switchView(v)}
                 >
                   {t(`callbacks.tab.${v}`)}
                   {v === "todo" && todoCount !== null && <span className="ml-1 font-medium tabular-nums opacity-70">{todoCount}</span>}
@@ -371,10 +386,24 @@ export default function CallbacksPage() {
   );
 }
 
-function Chip({ on, onClick, radio, children }: { on: boolean; onClick: () => void; radio?: boolean; children: React.ReactNode }) {
+function Chip({
+  on,
+  onClick,
+  radio,
+  view,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  radio?: boolean;
+  view?: View;
+  children: React.ReactNode;
+}) {
   return (
     <button
       type="button"
+      data-view={view}
+      tabIndex={radio && !on ? -1 : undefined}
       role={radio ? "radio" : undefined}
       aria-checked={radio ? on : undefined}
       aria-pressed={radio ? undefined : on}
