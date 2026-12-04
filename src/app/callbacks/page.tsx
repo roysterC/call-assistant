@@ -138,10 +138,13 @@ export default function CallbacksPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Who they can be for: the names on the list, so a stylist can see just theirs.
+  // Who they can be for: the names on the list, so a stylist can see just
+  // theirs. The one chosen stays, even with nothing left for them, so the
+  // filter can always be seen and turned off.
   const people = useMemo(
-    () => [...new Set(rows.map((r) => r.assignedTo).filter((n) => n && n !== "Team" && n !== "Anyone"))].sort(),
-    [rows]
+    () =>
+      [...new Set([...rows.map((r) => r.assignedTo), forWho].filter((n) => n && n !== "Team" && n !== "Anyone"))].sort(),
+    [rows, forWho]
   );
   const shown = useMemo(
     () => rows.filter((r) => forWho === ALL || r.assignedTo === forWho),
@@ -274,21 +277,25 @@ export default function CallbacksPage() {
           <h1 className="font-heading text-[1.65rem] font-semibold leading-tight tracking-tight [word-spacing:0.08em]">{t("callbacks.title")}</h1>
           {/* Nothing said about who is waiting until the list has answered. */}
           <p className="mt-0.5 min-h-5 text-sm text-muted-foreground">{failed || (loading && todoCount === null) ? "" : subtitle}</p>
-          <div role="group" aria-label={t("callbacks.show")} className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0">
-            {(["todo", "done"] as const).map((v) => (
-              <Chip
-                key={v}
-                on={view === v}
-                onClick={() => {
-                  setView(v);
-                  setSelectedId(null);
-                  setSheetOpen(false);
-                }}
-              >
-                {t(`callbacks.tab.${v}`)}
-                {v === "todo" && todoCount !== null && <span className="ml-1 font-medium tabular-nums opacity-70">{todoCount}</span>}
-              </Chip>
-            ))}
+          <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:px-0">
+            {/* One or the other: read out as "1 of 2". */}
+            <div role="radiogroup" aria-label={t("callbacks.show")} className="flex shrink-0 gap-1.5">
+              {(["todo", "done"] as const).map((v) => (
+                <Chip
+                  key={v}
+                  radio
+                  on={view === v}
+                  onClick={() => {
+                    setView(v);
+                    setSelectedId(null);
+                    setSheetOpen(false);
+                  }}
+                >
+                  {t(`callbacks.tab.${v}`)}
+                  {v === "todo" && todoCount !== null && <span className="ml-1 font-medium tabular-nums opacity-70">{todoCount}</span>}
+                </Chip>
+              ))}
+            </div>
             {/* Who it is for: a stylist can see just theirs; again to see everyone's. */}
             {people.length > 0 && <span className="mx-0.5 w-px shrink-0 self-stretch bg-border" aria-hidden="true" />}
             {people.map((p) => (
@@ -364,11 +371,13 @@ export default function CallbacksPage() {
   );
 }
 
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+function Chip({ on, onClick, radio, children }: { on: boolean; onClick: () => void; radio?: boolean; children: React.ReactNode }) {
   return (
     <button
       type="button"
-      aria-pressed={on}
+      role={radio ? "radio" : undefined}
+      aria-checked={radio ? on : undefined}
+      aria-pressed={radio ? undefined : on}
       onClick={onClick}
       className={cn(
         "h-8 shrink-0 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 phone:h-11 phone:px-4",

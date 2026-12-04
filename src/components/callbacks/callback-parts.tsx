@@ -6,6 +6,7 @@
  * said, what to do about it, and enough about them to ring ready.
  */
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
 import { CalendarPlus, Check, Loader2, MessageCircle, Phone, RotateCcw, StickyNote, X } from "lucide-react";
@@ -69,14 +70,16 @@ export function displayName(cb: CallbackRow, t: Translate): string {
 /** "waiting 45 min", "waiting 3h", "since yesterday", "waiting 4 days". */
 function waitText(createdAt: string, now: number, t: Translate): { text: string; tone: "calm" | "warm" | "late" } {
   const min = Math.max(1, Math.round((now - new Date(createdAt).getTime()) / 60_000));
-  const tone = min >= 24 * 60 ? "late" : min >= 120 ? "warm" : "calm";
+  // Red only once it is really late, so a backlog is not a wall of red.
+  const tone = min >= 3 * 24 * 60 ? "late" : min >= 120 ? "warm" : "calm";
   if (min < 60) return { text: t("callbacks.waitingMin", { n: min }), tone };
   if (min < 24 * 60) return { text: t("callbacks.waitingHours", { n: Math.round(min / 60) }), tone };
   if (min < 48 * 60) return { text: t("callbacks.waitingYesterday"), tone };
   return { text: t("callbacks.waitingDays", { n: Math.floor(min / (24 * 60)) }), tone };
 }
 
-const TONE = { calm: "text-muted-foreground", warm: "text-amber-700", late: "text-red-700" } as const;
+/** Waiting Bronze for a person waiting (DESIGN.md); red past three days. */
+const TONE = { calm: "text-muted-foreground", warm: "text-light-bronze-200", late: "text-red-700" } as const;
 
 /** "11:02", "Yesterday 3pm", "Thu 13 Nov, 3pm": in the salon's time zone. */
 function whenText(iso: string, timeZone: string, lang: Lang, clock: Clock, t: Translate): string {
@@ -212,7 +215,7 @@ export function CallbackCard({
             onClick={onPick}
             className={buttonVariants({ variant: "outline", className: "h-12 flex-1 rounded-[13px] text-[0.95rem] font-semibold" })}
           >
-            {t("callbacks.doneMenu")}
+            {t("callbacks.howDidItGo")}
           </button>
         </div>
       )}
@@ -470,15 +473,23 @@ function OutcomeButton({
   icon: typeof Check;
 }) {
   const saving = busy === me;
+  // A moment before a new callback's buttons take a tap: a double tap on the
+  // last one's button, now under the finger for the next, is not an outcome.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 500);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={busy !== null}
+      disabled={busy !== null || !ready}
       aria-busy={saving || undefined}
       className={cn(
         "flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] border border-border bg-card text-[13px] font-semibold transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed",
-        saving ? "border-primary bg-tea-green-900" : busy !== null && "opacity-50"
+        // The others wait in a muted colour, not see-through (which would take the text under 4.5:1).
+        saving ? "border-primary bg-tea-green-900" : (busy !== null || !ready) && "text-muted-foreground"
       )}
     >
       {saving ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <Icon className="h-[18px] w-[18px]" aria-hidden="true" />}
