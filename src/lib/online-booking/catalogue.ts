@@ -42,6 +42,12 @@ export interface PublicService {
   treatment?: string;
   /** What it includes, in the salon's words: opened under "Details". */
   details?: string;
+  /**
+   * Who can do it, as numbers that stand for people and say nothing about
+   * them: enough for the page to tell which treatments one person can do
+   * together in one visit, even where clients don't see who works there.
+   */
+  doers: number[];
 }
 
 interface PublicStylist {
@@ -205,6 +211,7 @@ export function buildPublicSalon(input: {
       stylists: choice ? stylistsForService(s, bookable).map((p) => p.name) : [],
       ...(s.treatment ? { treatment: s.treatment } : {}),
       ...(s.details ? { details: s.details } : {}),
+      doers: bookable.flatMap((p, i) => (stylistsForService(s, [p]).length > 0 ? [i] : [])),
     })),
     stylists: choice ? onPage.map((p) => ({ name: p.name, role: p.role?.trim() || null })) : [],
     // Everyone who can be booked online, and anyone else the owner has
@@ -223,6 +230,55 @@ export function buildPublicSalon(input: {
       const group = tag && groups.has(tag.toLowerCase()) ? services.find((s) => s.treatment?.trim().toLowerCase() === tag.toLowerCase())!.treatment!.trim() : null;
       return { ...photo(w), group };
     }),
+  };
+}
+
+/** The most treatments one online booking can hold, done one after another by one person. */
+export const MAX_PER_VISIT = 4;
+
+/** Whether one person can do all of these, one after another. */
+export function canDoTogether(services: Pick<PublicService, "doers">[]): boolean {
+  if (services.length === 0) return false;
+  return services[0].doers.some((d) => services.every((s) => s.doers.includes(d)));
+}
+
+type Picked =
+  | {
+      ok: true;
+      services: PublicService[];
+      /** As the diary takes it: "Gel manicure + Gel pedicure" (src/lib/salon-config.ts, combineServices). */
+      name: string;
+      requiresPatchTest: boolean;
+      /** Who clients may pick for all of them; empty when they can't pick. */
+      stylists: string[];
+    }
+  | { ok: false; code: "service" | "together"; error: string };
+
+/**
+ * The treatments a client chose for one visit: one name, or a list of up to
+ * MAX_PER_VISIT, each on the public list, none twice, and one person able to
+ * do them all.
+ */
+export function pickPublicServices(salon: PublicSalon, raw: unknown): Picked {
+  const names = (Array.isArray(raw) ? raw : [raw]).filter((n): n is string => typeof n === "string" && n.trim() !== "");
+  if (names.length === 0 || names.length > MAX_PER_VISIT) {
+    return { ok: false, code: "service", error: "That service cannot be booked online." };
+  }
+  const services: PublicService[] = [];
+  for (const n of names) {
+    const found = findPublicService(salon, n);
+    if (!found) return { ok: false, code: "service", error: "That service cannot be booked online." };
+    if (!services.includes(found)) services.push(found);
+  }
+  if (!canDoTogether(services)) {
+    return { ok: false, code: "together", error: "Nobody here does all of those in one visit. Please book them separately." };
+  }
+  return {
+    ok: true,
+    services,
+    name: services.map((x) => x.name).join(" + "),
+    requiresPatchTest: services.some((x) => x.requiresPatchTest),
+    stylists: services[0].stylists.filter((p) => services.every((x) => x.stylists.includes(p))),
   };
 }
 

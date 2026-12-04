@@ -32,6 +32,7 @@ const svc = (name: string, treatment?: string, priceMinor: number | null = null)
   priceMinor,
   requiresPatchTest: false,
   stylists: [],
+  doers: [],
   ...(treatment ? { treatment } : {}),
 });
 
