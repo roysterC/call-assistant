@@ -147,9 +147,10 @@ export function BookingAlerts() {
               </p>
               {n.status === "cancelled" && <p className="mt-1 text-xs font-semibold text-red-800">{t("alerts.sinceCancelled")}</p>}
               {i === 0 && total > 1 && (
-                <p className="text-xs text-muted-foreground tabular-nums md:hidden">
-                  {t("alerts.phoneMore", { n: total - 1 })} ·{" "}
-                  <button type="button" onClick={() => close("all")} className="font-semibold text-primary underline-offset-2 hover:underline">
+                <p className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums md:hidden">
+                  {t("alerts.phoneMore", { n: total - 1 })} ·
+                  {/* A full 44px tap, though it reads as a link. */}
+                  <button type="button" onClick={() => close("all")} className="-my-3 inline-flex min-h-11 items-center px-1 font-semibold text-primary underline-offset-2 hover:underline">
                     {t("alerts.closeAll")}
                   </button>
                 </p>
