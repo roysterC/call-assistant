@@ -12,6 +12,7 @@ import { avatarColorFor, initialsFor } from "@/lib/channels";
 import { openWeekdays, type DayHours } from "@/lib/business-hours";
 import { ServicePicker } from "@/components/settings/service-picker";
 import { apiFetch } from "@/lib/api-fetch";
+import { useDialogs } from "@/components/providers/dialogs-provider";
 
 /**
  * The team, and what makes each of them bookable.
@@ -93,6 +94,7 @@ export function StylistsEditor({
   onChange: (next: Stylist[]) => void;
 }) {
   const { t } = useT();
+  const { notify } = useDialogs();
   // Nobody works a day the salon is shut. With hours unconfigured every day
   // stays selectable: the alternative is an editor that silently refuses
   // every button before opening hours have been filled in.
@@ -110,10 +112,19 @@ export function StylistsEditor({
   const [confirmRemove, setConfirmRemove] = useState<{ index: number; upcoming: number } | null>(null);
   const [checking, setChecking] = useState<number | null>(null);
 
+  /** Off the team, with a moment to put them back where they were. */
   function remove(index: number) {
+    const gone = value[index];
+    const before = value;
     onChange(value.filter((_, j) => j !== index));
     setConfirmRemove(null);
     setOpen(null);
+    if (gone.name.trim() || gone.id) {
+      notify(t("sty.removed", { name: gone.name || t("sty.newPerson") }), "success", {
+        label: t("menu.undo"),
+        onClick: () => onChange(before),
+      });
+    }
   }
 
   async function askToRemove(index: number) {

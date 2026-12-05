@@ -153,7 +153,7 @@ export function TeamLogins({ salon }: { salon: string }) {
       <CardHeader className="border-b pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">{t("logins.title")}</CardTitle>
-          <Button size="sm" variant="outline" onClick={() => setInviting(true)} disabled={!data}>
+          <Button size="sm" variant="outline" className="phone:h-11" onClick={() => setInviting(true)} disabled={!data}>
             <UserPlus className="mr-1.5 h-4 w-4" />
             {t("logins.invite")}
           </Button>

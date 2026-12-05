@@ -923,7 +923,10 @@
     "copy": "Chép sang…",
     "copyFrom": "Chép giờ {day} sang ngày khác",
     "copyTitle": "Chép giờ {day} sang",
-    "copyTo": "Chép sang {n} ngày"
+    "copyTo": "Chép sang {n} ngày",
+    "tickAll": "Chọn tất cả",
+    "tickNone": "Bỏ chọn tất cả",
+    "close": "Đóng"
   },
   "svc": {
     "name": "Tên dịch vụ",
@@ -1017,7 +1020,7 @@
     "name": "Tên",
     "nameLabel": "Tên",
     "role": "Vai trò, ví dụ: {example}",
-    "roleLabel": "Vai trò",
+    "roleLabel": "Làm gì",
     "roleExample": "nối mi và chân mày",
     "remove": "Xoá {name}",
     "stylist": "{staff}",
@@ -1049,9 +1052,10 @@
     "noCalendar": "Chưa đặt lịch được: chưa có lịch",
     "everything": "mọi dịch vụ",
     "treatmentsN": "{n} dịch vụ",
-    "newPerson": "Thành viên mới",
+    "newPerson": "{staff} mới",
     "edit": "Sửa {name}",
-    "view": "Xem {name}"
+    "view": "Xem {name}",
+    "removed": "Đã xoá {name}"
   },
   "pw": {
     "show": "Hiện mật khẩu",
@@ -1193,12 +1197,12 @@
   },
   "logins": {
     "title": "Tài khoản nhân viên",
-    "intro": "Những người đăng nhập vào {salon}. Nhân viên dùng được sổ hẹn, khách hàng và tin nhắn, nhưng không vào được Cài đặt.",
+    "intro": "Những người đăng nhập vào {salon}. Các {staffs} dùng được sổ hẹn, khách hàng và tin nhắn, nhưng không vào được Cài đặt.",
     "owner": "Chủ tiệm",
     "staff": "Nhân viên",
     "you": "Bạn",
-    "invite": "Mời nhân viên",
-    "inviteTitle": "Mời nhân viên",
+    "invite": "Mời {staffs}",
+    "inviteTitle": "Mời một {staff}",
     "inviteIntro": "Chúng tôi sẽ gửi email kèm liên kết để họ tự tạo tài khoản. Họ dùng được sổ hẹn, khách hàng và tin nhắn.",
     "email": "Email của họ",
     "send": "Gửi lời mời",
@@ -1624,7 +1628,7 @@
     "saved": "Đã lưu cài đặt",
     "offline": "Không kết nối được máy chủ. Thay đổi chưa được lưu.",
     "step": {
-      "services": "Thêm dịch vụ",
+      "services": "Điền bảng giá",
       "team": "Thêm {staffs}",
       "hours": "Đặt giờ mở cửa"
     },
@@ -1773,11 +1777,11 @@
     "page": "Trang của bạn",
     "pageFrom": "Dịch vụ, giá, nhân viên, giờ mở cửa và số điện thoại lấy từ phần còn lại của Cài đặt, nên trang luôn khớp với sổ hẹn.",
     "headline": "Tiêu đề",
-    "headlineExample": "Dịch vụ bạn sẽ thích, vào giờ hợp với bạn.",
+    "headlineExample": "ví dụ dịch vụ bạn sẽ thích, vào giờ hợp với bạn.",
     "about": "Giới thiệu tiệm",
-    "aboutExample": "Một vài câu về tiệm của bạn.",
+    "aboutExample": "ví dụ một vài câu về tiệm của bạn.",
     "address": "Địa chỉ",
-    "addressExample": "47 Bridge Street\nThành phố, AB1 2CD",
+    "addressExample": "ví dụ 47 Bridge Street\nThành phố, AB1 2CD",
     "brand": "Màu thương hiệu",
     "brandSwatch": "Màu thương hiệu {colour}",
     "anyColour": "Màu bất kỳ",

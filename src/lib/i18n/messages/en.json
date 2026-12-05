@@ -923,7 +923,10 @@
     "copy": "Copy to…",
     "copyFrom": "Copy {day}'s hours to other days",
     "copyTitle": "Copy {day}'s hours to",
-    "copyTo": "{n, plural, one {Copy to # day} other {Copy to # days}}"
+    "copyTo": "{n, plural, one {Copy to # day} other {Copy to # days}}",
+    "tickAll": "Tick all",
+    "tickNone": "Untick all",
+    "close": "Close"
   },
   "svc": {
     "name": "Service name",
@@ -996,7 +999,7 @@
     "saveAfter": "Kept when you press Save at the bottom of the page."
   },
   "pick": {
-    "all": "All services",
+    "all": "All treatments",
     "some": "{n} of {total}",
     "edit": "Edit",
     "everything": "None ticked, so they do everything.",
@@ -1017,7 +1020,7 @@
     "name": "Name",
     "nameLabel": "Name",
     "role": "Role, e.g. {example}",
-    "roleLabel": "Role",
+    "roleLabel": "What they do",
     "roleExample": "lashes and brows",
     "remove": "Remove {name}",
     "stylist": "{staff}",
@@ -1032,7 +1035,7 @@
     "days": "Working days",
     "closedDay": "The salon is closed this day",
     "anyDay": "None selected: available any day the salon is open.",
-    "services": "Services they do",
+    "services": "Treatments they do",
     "struck": "Struck-through days are ones the salon is closed. Change them under Opening hours.",
     "add": "Add {staff}",
     "takesBookings": "Takes bookings",
@@ -1049,9 +1052,10 @@
     "noCalendar": "Not bookable yet: no calendar",
     "everything": "all treatments",
     "treatmentsN": "{n, plural, one {# treatment} other {# treatments}}",
-    "newPerson": "New team member",
+    "newPerson": "New {staff}",
     "edit": "Edit {name}",
-    "view": "View {name}"
+    "view": "View {name}",
+    "removed": "{name} removed"
   },
   "pw": {
     "show": "Show password",
@@ -1193,12 +1197,12 @@
   },
   "logins": {
     "title": "Team logins",
-    "intro": "Everyone who signs in to {salon}. Staff can use the diary, clients and conversations, but not Settings.",
+    "intro": "Everyone who signs in to {salon}. Your {staffs} can use the diary, clients and conversations, but not Settings.",
     "owner": "Owner",
     "staff": "Staff",
     "you": "You",
-    "invite": "Invite staff",
-    "inviteTitle": "Invite a member of staff",
+    "invite": "Invite {staffs}",
+    "inviteTitle": "Invite a {staff}",
     "inviteIntro": "We'll email them a link to make their own login. They can use the diary, clients and conversations.",
     "email": "Their email",
     "send": "Send invitation",
@@ -1624,7 +1628,7 @@
     "saved": "Settings saved",
     "offline": "Could not reach the server. Your changes are not saved.",
     "step": {
-      "services": "Add your services",
+      "services": "Fill in your price list",
       "team": "Add your {staffs}",
       "hours": "Set your opening hours"
     },
@@ -1773,11 +1777,11 @@
     "page": "Your page",
     "pageFrom": "Services, prices, the team, opening hours and your phone number come from the rest of Settings, so your page never disagrees with the diary.",
     "headline": "Headline",
-    "headlineExample": "Treatments you'll love, at a time that suits you.",
+    "headlineExample": "e.g. Treatments you'll love, at a time that suits you.",
     "about": "About the salon",
-    "aboutExample": "A sentence or two about you.",
+    "aboutExample": "e.g. A sentence or two about you.",
     "address": "Address",
-    "addressExample": "47 Bridge Street\nTown, AB1 2CD",
+    "addressExample": "e.g. 47 Bridge Street\nTown, AB1 2CD",
     "brand": "Brand colour",
     "brandSwatch": "Brand colour {colour}",
     "anyColour": "Any colour",
@@ -1790,7 +1794,7 @@
     "daysAhead": "{n, plural, one {# day ahead} other {# days ahead}}",
     "chooseStylist": "Let clients choose their {staff}",
     "chooseStylistHint": "Otherwise they are booked with whoever is free, as by phone.",
-    "services": "Services clients can book online",
+    "services": "Treatments clients can book online",
     "servicesHint": "Untick anything that needs a chat first, like a consultation or a custom design. New services are bookable online until you untick them."
   },
   "plan": {

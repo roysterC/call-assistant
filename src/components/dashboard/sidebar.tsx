@@ -172,7 +172,10 @@ function useNavModel() {
   if (isSuperAdmin) more.push(ADMIN);
 
   const isActive = (href: string) =>
-    href === ADMIN.href ? Boolean(pathname?.startsWith("/admin")) : pathname === href;
+    href === ADMIN.href
+      ? Boolean(pathname?.startsWith("/admin"))
+      : // Settings stays lit on its own pages (/settings/account).
+        pathname === href || (href === "/settings" && Boolean(pathname?.startsWith("/settings/")));
 
   return {
     pathname,

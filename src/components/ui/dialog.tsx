@@ -6,6 +6,7 @@ import { Dialog as BaseDialog } from "@base-ui/react/dialog"
 import { motion, useIsPresent, type Transition } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { keepTabInside } from "@/lib/keep-tab-inside"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { useT } from "@/components/providers/language-provider"
@@ -73,7 +74,7 @@ const HIDDEN = { opacity: 0, scale: 0.96 }
 const ENTER: Transition = { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
 const LEAVE: Transition = { duration: 0.15, ease: [0.4, 0, 1, 1] }
 
-function DialogCard({ className, ...props }: BaseDialog.Popup.Props) {
+function DialogCard({ className, onKeyDown, ...props }: BaseDialog.Popup.Props) {
   // Still on screen while it plays its way out: Base UI would otherwise hide
   // it at once, and it must not catch clicks meant for the page.
   const leaving = !useIsPresent()
@@ -95,6 +96,11 @@ function DialogCard({ className, ...props }: BaseDialog.Popup.Props) {
           {...(leaving && { hidden: false, style: { pointerEvents: "none" } })}
         />
       }
+      // Tab stays inside, as in a sheet (lib/keep-tab-inside).
+      onKeyDown={(e) => {
+        keepTabInside(e)
+        onKeyDown?.(e)
+      }}
       {...props}
     />
   )

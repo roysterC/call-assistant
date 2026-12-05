@@ -195,6 +195,7 @@ export function OpeningHoursEditor({
                       onChange={(v) => update(day, { open: v })}
                       label={t("hours.openingTime", { day: dayName(day) })}
                       bad={bad}
+                      errorId={`hours-bad-${day}`}
                       clock={clock}
                     />
                     <span className="text-[13px] text-muted-foreground">{t("hours.to")}</span>
@@ -203,6 +204,7 @@ export function OpeningHoursEditor({
                       onChange={(v) => update(day, { close: v })}
                       label={t("hours.closingTime", { day: dayName(day) })}
                       bad={bad}
+                      errorId={`hours-bad-${day}`}
                       clock={clock}
                     />
                     {bad ? (
@@ -230,11 +232,12 @@ export function OpeningHoursEditor({
               )}
 
               {/* A wide screen: copy this day's hours to others. (A phone's is in its sheet.) */}
+              {/* Only from a day that is open: copying "closed" is the switch's job. */}
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="ml-auto hidden text-muted-foreground md:inline-flex"
+                className={cn("ml-auto hidden text-muted-foreground", !d.closed && "md:inline-flex")}
                 onClick={() => setCopying(day)}
                 aria-label={t("hours.copyFrom", { day: dayName(day) })}
               >
@@ -282,12 +285,15 @@ function TimeSelect({
   onChange,
   label,
   bad,
+  errorId,
   clock,
 }: {
   value: string;
   onChange: (hhmm: string) => void;
   label: string;
   bad: boolean;
+  /** The line saying what is wrong, read out with the box. */
+  errorId: string;
   clock: Clock;
 }) {
   return (
@@ -296,6 +302,8 @@ function TimeSelect({
       <select
         value={toMin(value) === null ? "" : toHHMM(toMin(value)!)}
         onChange={(e) => onChange(e.target.value)}
+        aria-invalid={bad || undefined}
+        aria-describedby={bad ? errorId : undefined}
         className={cn(
           "h-9 min-w-[6.75rem] appearance-none rounded-[10px] border-[1.5px] bg-card pl-3 pr-8 text-sm font-semibold tabular-nums",
           "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -372,8 +380,9 @@ function HoursSheet({
     );
 
   return (
-    // Not closed while the times are the wrong way round: Done says what to fix.
-    <Sheet open={open} onOpenChange={(next) => !next && !bad && onClose()}>
+    // Closes even with the times the wrong way round: the row stays red, and
+    // the page will not save until it is fixed.
+    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
         side="bottom"
         showCloseButton={false}
@@ -388,9 +397,8 @@ function HoursSheet({
           <button
             type="button"
             onClick={onClose}
-            disabled={bad}
-            aria-label={t("hours.done")}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground disabled:opacity-60"
+            aria-label={t("hours.close")}
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground"
           >
             <X className="h-4 w-4" />
           </button>
@@ -435,13 +443,16 @@ function CopyHours({
 }) {
   const { t } = useT();
   const others = DAY_ORDER.filter((d) => d !== from);
-  // All the others ticked to start with: the usual wish is "the same every day".
+  // Ticked to start with: the rest of the week from a weekday, the other
+  // weekend day from a weekend. Nothing else is opened unasked.
   const [picked, setPicked] = useState<number[]>([]);
   const [forDay, setForDay] = useState<number | null>(null);
   if (from !== forDay) {
     setForDay(from);
-    setPicked(others);
+    const weekend = (d: number) => d === 0 || d === 6;
+    setPicked(from === null ? [] : others.filter((d) => weekend(d) === weekend(from)));
   }
+  const allPicked = picked.length === others.length;
   const toggle = (d: number) => setPicked((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d]));
 
   return (
@@ -450,7 +461,12 @@ function CopyHours({
         {from !== null && (
           <>
             <DialogTitle className="font-heading text-lg font-semibold">{t("hours.copyTitle", { day: dayName(from) })}</DialogTitle>
-            <DialogDescription className="tabular-nums">{summary(from)}</DialogDescription>
+            <div className="flex items-center gap-2">
+              <DialogDescription className="flex-1 tabular-nums">{summary(from)}</DialogDescription>
+              <Button type="button" variant="ghost" size="sm" className="text-primary phone:h-11" onClick={() => setPicked(allPicked ? [] : others)}>
+                {allPicked ? t("hours.tickNone") : t("hours.tickAll")}
+              </Button>
+            </div>
             <ul className="-mx-1">
               {others.map((d) => {
                 const on = picked.includes(d);

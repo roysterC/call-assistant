@@ -309,7 +309,13 @@ export default function SettingsPage() {
             title={t("settings.loadFailed")}
             hint={t("settings.loadFailedHint")}
             action={
-              <Button variant="outline" className="phone:h-11" onClick={() => setAttempt((n) => n + 1)}>
+              <Button
+                variant="outline"
+                className="phone:h-11"
+                // After a Try again that failed too: focus back on it, not lost.
+                autoFocus={attempt > 0}
+                onClick={() => setAttempt((n) => n + 1)}
+              >
                 <RotateCw aria-hidden="true" />
                 {t("settings.tryAgain")}
               </Button>
@@ -344,7 +350,13 @@ export default function SettingsPage() {
   const choose = (next: SettingsTab, anchor?: string) => {
     setHash(`#${next}`);
     window.history.replaceState(null, "", `#${next}`);
-    if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    if (anchor)
+      requestAnimationFrame(() => {
+        const at = document.getElementById(anchor);
+        at?.scrollIntoView({ behavior: "smooth", block: "start" });
+        // To the field that needs fixing (else the section's first), not just near it.
+        at?.querySelector<HTMLElement>('[aria-invalid="true"], input, select, button')?.focus({ preventScroll: true });
+      });
   };
 
   // What setup still needs before anything can be booked: the same three
@@ -391,7 +403,7 @@ export default function SettingsPage() {
           worked out from what is on screen, so it clears as they fill it in
           (booking/readiness.ts). Above the tabs, so it is seen on any of them. */}
       {memberWaiting && (
-        <p role="status" className="rounded-xl bg-card px-4 py-3 text-sm shadow-surface ring-1 ring-border">
+        <p className="rounded-xl bg-card px-4 py-3 text-sm shadow-surface ring-1 ring-border">
           {t("settings.setup.member")}
         </p>
       )}
@@ -658,10 +670,11 @@ function SetupProgress({
   const { t } = useT();
   const done = steps.filter((s) => s.done).length;
   return (
-    <div role="status" className="space-y-2 rounded-xl bg-card px-4 py-3 shadow-surface ring-2 ring-primary/60">
+    // Not a live region: it changes as fields are typed in, and would talk over them.
+    <div className="space-y-2 rounded-xl bg-card px-4 py-2.5 shadow-surface ring-2 ring-primary/60 md:py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="font-medium">{done === 0 ? t("settings.setup.start") : t("settings.setup.almost")}</span>
-        <span aria-hidden="true" className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
+        <span className="font-medium">{done >= steps.length - 1 ? t("settings.setup.almost") : t("settings.setup.start")}</span>
+        <span aria-hidden="true" className="h-1.5 w-32 overflow-hidden rounded-full bg-muted phone:hidden">
           <span className="block h-full rounded-full bg-primary" style={{ width: `${(done / steps.length) * 100}%` }} />
         </span>
         <span className="text-sm text-muted-foreground">
@@ -676,7 +689,7 @@ function SetupProgress({
         </button>
       </div>
       {takesMessages && (
-        <p className="text-xs text-muted-foreground">{t("settings.setup.messages")}</p>
+        <p className="text-xs text-muted-foreground phone:hidden">{t("settings.setup.messages")}</p>
       )}
     </div>
   );

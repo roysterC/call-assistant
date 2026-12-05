@@ -49,7 +49,7 @@ const label = "text-xs font-semibold text-muted-foreground";
 /** A column's name above its boxes. */
 const colHead = "text-xs font-semibold text-muted-foreground";
 const box =
-  "h-10 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-[15px] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
+  "h-10 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-[15px] phone:h-11 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 /** A group's diary colour: the one the salon picked, else grey. */
 function colourOf(t: MenuTreatment): string {
@@ -568,7 +568,8 @@ function TreatmentFields({
               {t("svc.done")}
             </button>
             <p className="text-center text-xs text-muted-foreground">{t("menu.saveAfter")}</p>
-            <button type="button" onClick={onDelete} className="h-11 text-sm font-semibold text-red-700">
+            <button type="button" onClick={onDelete} className="flex h-11 items-center justify-center gap-1.5 text-sm font-semibold text-red-700">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
               {t("menu.deleteGroup")}
             </button>
           </>
@@ -791,7 +792,8 @@ function ExtraFields({
           >
             {t("svc.done")}
           </button>
-          <button type="button" onClick={onDelete} className="-mt-1 h-11 text-sm font-semibold text-red-700">
+          <button type="button" onClick={onDelete} className="-mt-1 flex h-11 items-center justify-center gap-1.5 text-sm font-semibold text-red-700">
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
             {t("menu.deleteExtra")}
           </button>
         </>

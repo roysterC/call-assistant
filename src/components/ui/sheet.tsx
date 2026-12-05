@@ -4,6 +4,7 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "@animate-ui/react/primitives/base-ui/dialog"
 
 import { cn } from "@/lib/utils"
+import { keepTabInside } from "@/lib/keep-tab-inside"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { useT } from "@/components/providers/language-provider"
@@ -41,33 +42,6 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
       {...props}
     />
   )
-}
-
-/** What Tab can reach inside the sheet, in order. */
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-
-/**
- * Tab from the last control comes back to the first, and Shift+Tab from the
- * first to the last. Base UI's own focus guards let a forward Tab past the
- * end out to the page behind, so the sheet keeps it in itself.
- */
-function keepTabInside(e: React.KeyboardEvent<HTMLElement>) {
-  if (e.key !== "Tab") return
-  const all = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => el.offsetParent !== null || el === document.activeElement
-  )
-  if (all.length === 0) return
-  const first = all[0]
-  const last = all[all.length - 1]
-  const at = document.activeElement
-  if (!e.shiftKey && (at === last || !e.currentTarget.contains(at))) {
-    e.preventDefault()
-    first.focus()
-  } else if (e.shiftKey && (at === first || at === e.currentTarget)) {
-    e.preventDefault()
-    last.focus()
-  }
 }
 
 function SheetContent({
