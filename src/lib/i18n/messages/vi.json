@@ -1555,7 +1555,7 @@
     "amount": "Số tiền",
     "previous": "Kỳ trước",
     "next": "Kỳ sau",
-    "loading": "đang tải…",
+    "loading": "Đang tải số liệu",
     "taken": "Đã thu",
     "finished": "{n} đã xong",
     "noFigure": " · {n} chưa có số tiền",
@@ -1571,7 +1571,14 @@
     "services": "{n} dịch vụ",
     "top": " · cao nhất: {name} {amount}",
     "noun": "lịch hẹn",
-    "footnote": "Số trong ngoặc là giá niêm yết, chưa phải tiền đã thu: lịch hẹn chưa được đánh dấu xong kèm số tiền. Chỉ số tiền thật mới được tính vào tổng."
+    "footnote": "Số trong ngoặc là giá niêm yết, chưa phải tiền đã thu: lịch hẹn chưa được đánh dấu xong kèm số tiền. Chỉ số tiền thật mới được tính vào tổng.",
+    "loadFailedHint": "Hãy kiểm tra kết nối rồi thử lại.",
+    "tryAgain": "Thử lại",
+    "periodLabel": "Khoảng thời gian",
+    "notClosed": "{n} lịch hẹn đã qua chưa đánh dấu xong",
+    "notClosedHint": "Tiền của các lịch này chưa tính vào Đã thu. Xem danh sách rồi mở từng lịch để ghi số tiền khách trả.",
+    "notClosedShowAll": "Đang chỉ hiện các lịch này. Nhấn lần nữa để hiện tất cả.",
+    "showMore": "Xem thêm {n}"
   },
   "settings": {
     "title": "Cài đặt",

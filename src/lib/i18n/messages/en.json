@@ -1546,7 +1546,7 @@
       "month": "Nothing in this month.",
       "year": "Nothing in this year."
     },
-    "loadFailed": "Could not load the figures.",
+    "loadFailed": "The figures couldn't be loaded.",
     "client": "Client",
     "walkIn": "Walk-in",
     "date": "Date",
@@ -1555,7 +1555,7 @@
     "amount": "Amount",
     "previous": "Previous period",
     "next": "Next period",
-    "loading": "loading…",
+    "loading": "Loading the figures",
     "taken": "Taken",
     "finished": "{n} finished",
     "noFigure": " · {n} with no figure",
@@ -1571,7 +1571,14 @@
     "services": "{n, plural, one {# service} other {# services}}",
     "top": " · top: {name} {amount}",
     "noun": "appointments",
-    "footnote": "A figure in brackets is the list price, not money taken: the appointment has not been marked done with an amount. Only real amounts are counted in the total."
+    "footnote": "A figure in brackets is the list price, not money taken: the appointment has not been marked done with an amount. Only real amounts are counted in the total.",
+    "loadFailedHint": "Check your connection, then try again.",
+    "tryAgain": "Try again",
+    "periodLabel": "Period",
+    "notClosed": "{n, plural, one {# past appointment not marked done} other {# past appointments not marked done}}",
+    "notClosedHint": "Their money isn't in Taken yet. Show them, then open each to record what they paid.",
+    "notClosedShowAll": "Showing just these. Tap again to show everything.",
+    "showMore": "Show {n} more"
   },
   "settings": {
     "title": "Settings",

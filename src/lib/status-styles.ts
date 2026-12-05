@@ -21,7 +21,7 @@ interface StatusStyle {
  * border px-1.5 …` string, which is how two of them ended up a pixel apart.
  */
 export const STATUS_BADGE =
-  "inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap";
+  "inline-flex items-center rounded-md border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap";
 
 /**
  * Every entry is the same shape, from the Sage palette (globals.css): a pale
