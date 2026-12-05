@@ -124,8 +124,8 @@
     "wantsPrice": "Muốn hỏi giá qua {channel}",
     "sound": "Âm thanh khi có mục mới",
     "soundHint": "Trên thiết bị này",
-    "alertsHint": "Để nhận trên điện thoại khi CRM đang đóng, hãy bật thông báo trong Tài khoản.",
-    "account": "Tài khoản",
+    "alertsHint": "Để nhận trên điện thoại khi CRM đang đóng, hãy bật thông báo:",
+    "account": "Mở Tài khoản",
     "loading": "Đang tải thông báo",
     "loadFailed": "Không tải được thông báo.",
     "refreshFailed": "Không kiểm tra được thông báo mới. Nội dung có thể đã cũ.",
@@ -159,7 +159,8 @@
     "close": "Đóng",
     "count": "{n} lịch hẹn mới",
     "countShown": "{n} lịch hẹn mới, đang hiện {shown}",
-    "closeAll": "Đóng tất cả"
+    "closeAll": "Đóng tất cả",
+    "phoneMore": "còn {n}"
   },
   "table": {
     "open": "Mở",

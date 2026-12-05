@@ -146,8 +146,16 @@ export function BookingAlerts() {
                 {n.bookingNumber ? ` · #${n.bookingNumber}` : ""}
               </p>
               {n.status === "cancelled" && <p className="mt-1 text-xs font-semibold text-red-800">{t("alerts.sinceCancelled")}</p>}
+              {i === 0 && total > 1 && (
+                <p className="text-xs text-muted-foreground tabular-nums md:hidden">
+                  {t("alerts.phoneMore", { n: total - 1 })} ·{" "}
+                  <button type="button" onClick={() => close("all")} className="font-semibold text-primary underline-offset-2 hover:underline">
+                    {t("alerts.closeAll")}
+                  </button>
+                </p>
+              )}
             </div>
-            {/* A phone's one row: View beside the text. */}
+            {/* A phone's one row: View beside the text; the rest counted in it. */}
             <Button size="sm" data-view={i === 0 ? n.id : undefined} className="md:hidden phone:h-11" onClick={() => void view(n)}>
               {t("alerts.view")}
             </Button>
@@ -172,11 +180,12 @@ export function BookingAlerts() {
         </article>
       ))}
       {total > 1 && (
-        <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-0.5 text-xs shadow-raised md:py-2">
+        // A wider screen's count under the cards (a phone's is in its one card).
+        <div className="hidden items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-raised md:flex">
           <span className="text-muted-foreground">
             {more > 0 ? t("alerts.countShown", { n: total, shown: notices.length }) : t("alerts.count", { n: total })}
           </span>
-          <Button size="sm" variant="ghost" className="phone:h-11" onClick={() => close("all")}>
+          <Button size="sm" variant="ghost" onClick={() => close("all")}>
             {t("alerts.closeAll")}
           </Button>
         </div>

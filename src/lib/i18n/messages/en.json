@@ -124,8 +124,8 @@
     "wantsPrice": "Wants a price on {channel}",
     "sound": "Sound when something new arrives",
     "soundHint": "On this device",
-    "alertsHint": "To get these on your phone when the CRM is closed, turn on alerts in Account.",
-    "account": "Account",
+    "alertsHint": "To get these on your phone when the CRM is closed, turn on alerts:",
+    "account": "Open Account",
     "loading": "Loading notifications",
     "loadFailed": "Notifications couldn't be loaded.",
     "refreshFailed": "Couldn't check for new ones. What's here may be out of date.",
@@ -159,7 +159,8 @@
     "close": "Close",
     "count": "{n} new bookings",
     "countShown": "{n} new bookings, {shown} shown",
-    "closeAll": "Close all"
+    "closeAll": "Close all",
+    "phoneMore": "{n} more"
   },
   "table": {
     "open": "Open",

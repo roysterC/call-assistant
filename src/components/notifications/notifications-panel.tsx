@@ -109,6 +109,16 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
   const { notify } = useDialogs();
   // Where focus starts: the title, not the first button (which was "Mark all seen").
   const title = useRef<HTMLHeadingElement>(null);
+  // Try again pressed, and not answered yet; and how many failures so far.
+  const [retrying, setRetrying] = useState(false);
+  const [failures, setFailures] = useState(0);
+  const [lastSeen, setLastSeen] = useState(n);
+  if (lastSeen !== n) {
+    // A new answer from the store: the retry is over, and a failure counted.
+    setLastSeen(n);
+    setRetrying(false);
+    if (n.failed) setFailures((f) => f + 1);
+  }
 
   // Whether this device gets them when the CRM is closed: said once it is known.
   useEffect(() => {
@@ -171,10 +181,19 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
           )}
           {/* Could not look: say so (over anything older still showing), and offer again. */}
           {n.failed && (
-            <div role="alert" className={cn("flex flex-col items-center gap-3 text-center", n.loaded ? "mb-4 rounded-xl bg-muted px-4 py-3" : "py-16")}>
+            // A new key per failure, so a second one is read out again.
+            <div key={failures} role="alert" className={cn("flex flex-col items-center gap-3 text-center", n.loaded ? "mb-4 rounded-xl bg-muted px-4 py-3" : "py-16")}>
               <p className="text-sm font-medium">{n.loaded ? t("notif.refreshFailed") : t("notif.loadFailed")}</p>
-              <Button variant="outline" className="phone:h-11" onClick={() => notificationsChanged()}>
-                <RotateCw aria-hidden="true" />
+              <Button
+                variant="outline"
+                className="phone:h-11"
+                disabled={retrying}
+                onClick={() => {
+                  setRetrying(true);
+                  notificationsChanged();
+                }}
+              >
+                <RotateCw aria-hidden="true" className={cn(retrying && "animate-spin motion-reduce:animate-none")} />
                 {t("notif.tryAgain")}
               </Button>
             </div>
@@ -249,7 +268,7 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
           {alerts && alerts !== "on" && alerts !== "unsupported" && (
             <p className="text-xs text-muted-foreground">
               {t("notif.alertsHint")}{" "}
-              <Link href={withAsOrg("/settings/account")} className="font-semibold whitespace-nowrap text-primary hover:underline">
+              <Link href={withAsOrg("/settings/account")} className={cn(LINK, "whitespace-nowrap")}>
                 {t("notif.account")}
               </Link>
             </p>

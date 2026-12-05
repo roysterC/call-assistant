@@ -9,7 +9,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { Images, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { onServiceWorkerMessage } from "@/lib/push-client";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
 import { Button } from "@/components/ui/button";
@@ -125,7 +126,13 @@ export function QuoteAlerts() {
     >
       {/* The same card as a new booking's, so the corner speaks one language. */}
       <article className="flex items-center gap-3 rounded-xl border-[1.5px] border-tea-green-400 bg-card p-3 shadow-raised animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none">
-        <div className="flex shrink-0">
+        {/* Their designs, or the quote icon when they only asked. */}
+        {q.items.length === 0 && (
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tea-green-800 text-tea-green-200" aria-hidden="true">
+            <Images className="h-4 w-4" />
+          </span>
+        )}
+        <div className={cn("flex shrink-0", q.items.length === 0 && "hidden")}>
           {q.items.slice(0, 3).map((it) => (
             // eslint-disable-next-line @next/next/no-img-element -- a private, signed-in image
             <img
@@ -136,9 +143,9 @@ export function QuoteAlerts() {
             />
           ))}
         </div>
-        <div className="min-w-0 flex-1 pl-2.5">
+        <div className={cn("min-w-0 flex-1", q.items.length > 0 && "pl-2.5")}>
           <p className="text-sm font-bold">{showing.length > 1 ? t("quoteAlert.titleMany", { n: showing.length }) : t("quoteAlert.title")}</p>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="truncate text-xs text-muted-foreground md:whitespace-normal">
             {n === 0
               ? t("quoteAlert.wantsPrice", { name: who, channel })
               : n === 1
