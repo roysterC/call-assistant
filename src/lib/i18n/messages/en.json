@@ -1577,8 +1577,11 @@
     "periodLabel": "Period",
     "notClosed": "{n, plural, one {# past appointment not marked done} other {# past appointments not marked done}}",
     "notClosedHint": "Their money isn't in Taken yet. Show them, then open each to record what they paid.",
-    "notClosedShowAll": "Showing just these. Tap again to show everything.",
-    "showMore": "Show {n} more"
+    "notClosedShowAll": "Showing just these. Select again to show everything.",
+    "showMore": "Show {n} more",
+    "serverFailedHint": "Something went wrong on our side. Try again in a moment.",
+    "truncated": "This period has more than 5,000 appointments: only the first 5,000 are shown and counted.",
+    "listPrice": "list price"
   },
   "settings": {
     "title": "Settings",

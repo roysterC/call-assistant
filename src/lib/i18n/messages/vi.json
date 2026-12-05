@@ -1577,8 +1577,11 @@
     "periodLabel": "Khoảng thời gian",
     "notClosed": "{n} lịch hẹn đã qua chưa đánh dấu xong",
     "notClosedHint": "Tiền của các lịch này chưa tính vào Đã thu. Xem danh sách rồi mở từng lịch để ghi số tiền khách trả.",
-    "notClosedShowAll": "Đang chỉ hiện các lịch này. Nhấn lần nữa để hiện tất cả.",
-    "showMore": "Xem thêm {n}"
+    "notClosedShowAll": "Đang chỉ hiện các lịch này. Chọn lần nữa để hiện tất cả.",
+    "showMore": "Xem thêm {n}",
+    "serverFailedHint": "Hệ thống gặp sự cố. Hãy thử lại sau giây lát.",
+    "truncated": "Khoảng này có hơn 5.000 lịch hẹn: chỉ 5.000 lịch đầu được hiện và tính.",
+    "listPrice": "giá niêm yết"
   },
   "settings": {
     "title": "Cài đặt",

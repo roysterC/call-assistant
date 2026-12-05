@@ -41,6 +41,7 @@ interface SaleRow {
   id: string;
   date: string;
   startsAt: string;
+  endsAt: string;
   clientName: string | null;
   serviceText: string;
   stylistName: string;
@@ -88,13 +89,19 @@ export default function SalesPage() {
   const [rows, setRows] = useState<SaleRow[]>([]);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  // Why it failed: no connection, or the server.
+  const [failed, setFailed] = useState<"offline" | "server" | null>(null);
+  // More than the API returns at once: the list is not the whole period.
+  const [truncated, setTruncated] = useState(false);
+  // A period from the address (/sales?period=week&anchor=…) is kept over today's.
+  const fromUrl = useRef(false);
   // Only the past appointments nobody has marked done.
   const [onlyOpen, setOnlyOpen] = useState(false);
   // How many a phone's list shows; more on asking.
   const [phoneShown, setPhoneShown] = useState(PHONE_PAGE);
   // Bumped per request, so an older period's answer arriving last is dropped.
   const generation = useRef(0);
+  const periodHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     (async () => {
@@ -103,7 +110,7 @@ export default function SalesPage() {
         const { settings } = await res.json();
         if (settings?.timezone) {
           setTimeZone(settings.timezone);
-          setAnchor(todayIn(settings.timezone));
+          if (!fromUrl.current) setAnchor(todayIn(settings.timezone));
         }
       } catch {
         // Defaults are fine; the window is still correct for London.
@@ -111,22 +118,48 @@ export default function SalesPage() {
     })();
   }, []);
 
+  // The period the address names, once: Back from a booking returns to it.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const k = q.get("period") as PeriodKind | null;
+    const a = q.get("anchor");
+    if (k && (PERIOD_KINDS as readonly string[]).includes(k)) setKind(k);
+    if (a && /^\d{4}-\d{2}-\d{2}$/.test(a)) {
+      fromUrl.current = true;
+      setAnchor(a);
+    }
+  }, []);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("period", kind);
+    url.searchParams.set("anchor", anchor);
+    window.history.replaceState(window.history.state, "", url);
+  }, [kind, anchor]);
+
   const load = useCallback(async () => {
     const mine = ++generation.current;
     setLoading(true);
-    setFailed(false);
+    setFailed(null);
+    // Nothing of the last period stays on screen under the new one's name.
+    setRows([]);
+    setTotals(null);
     try {
-      const res = await apiFetch(`/api/sales?period=${kind}&anchor=${anchor}`);
+      let res: Response;
+      try {
+        res = await apiFetch(`/api/sales?period=${kind}&anchor=${anchor}`);
+      } catch {
+        if (mine === generation.current) setFailed("offline");
+        return;
+      }
       if (!res.ok) throw new Error();
       const data = await res.json();
       if (mine !== generation.current) return;
       setRows(data.rows ?? []);
       setTotals(data.totals ?? null);
+      setTruncated(Boolean(data.truncated));
     } catch {
       if (mine !== generation.current) return;
-      setFailed(true);
-      setRows([]);
-      setTotals(null);
+      setFailed("server");
     } finally {
       if (mine === generation.current) setLoading(false);
     }
@@ -155,7 +188,8 @@ export default function SalesPage() {
 
   // Past, still "booked": nobody has recorded how it went or what they paid.
   const nowIso = new Date().toISOString();
-  const open = rows.filter((r) => r.status === "booked" && r.startsAt < nowIso);
+  // (By its end: one still under way is not late.)
+  const open = rows.filter((r) => r.status === "booked" && r.endsAt < nowIso);
   const shownRows = onlyOpen ? open : rows;
 
   // "24 Nov, 2:30pm", on the person's own 12- or 24-hour clock.
@@ -194,7 +228,8 @@ export default function SalesPage() {
   ];
 
   return (
-    <div className="space-y-5">
+    // A column whose order can change: on a phone the breakdowns follow the list.
+    <div className="flex flex-col gap-5">
       <PageHeader title={t("sales.title")} />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -234,28 +269,34 @@ export default function SalesPage() {
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <h2 className="ml-1 text-sm font-semibold tabular-nums">{describePeriod(period, locale)}</h2>
+          <h2 ref={periodHeading} tabIndex={-1} className="ml-1 text-sm font-semibold tabular-nums focus-visible:outline-none">{describePeriod(period, locale)}</h2>
           {!isCurrent && (
             <Button variant="ghost" size="sm" className="text-primary phone:h-11" onClick={() => setAnchor(today)}>
               {t(`sales.this.${kind}`)}
             </Button>
           )}
         </div>
-        {loading && (
-          <span role="status" className="sr-only">
-            {t("sales.loading")}
-          </span>
-        )}
+        {/* Always there, so the words are announced when they change. */}
+        <span role="status" className="sr-only">
+          {loading ? t("sales.loading") : ""}
+        </span>
       </div>
+
+      {truncated && !loading && <p className="text-xs text-muted-foreground">{t("sales.truncated")}</p>}
 
       {failed ? (
         <div role="alert">
           <EmptyState
             icon={Receipt}
             title={t("sales.loadFailed")}
-            hint={t("sales.loadFailedHint")}
+            hint={failed === "offline" ? t("sales.loadFailedHint") : t("sales.serverFailedHint")}
             action={
-              <Button variant="outline" className="phone:h-11" onClick={() => void load()}>
+              <Button
+                variant="outline"
+                className="phone:h-11"
+                // The button goes with the error: focus lands on the period it loaded.
+                onClick={() => void load().then(() => periodHeading.current?.focus())}
+              >
                 <RotateCw aria-hidden="true" />
                 {t("sales.tryAgain")}
               </Button>
@@ -302,21 +343,20 @@ export default function SalesPage() {
               onClick={() => setOnlyOpen(!onlyOpen)}
               className={cn(
                 "flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 phone:min-h-11",
-                onlyOpen ? "border-light-bronze-500 bg-light-bronze-800" : "border-light-bronze-600 bg-card hover:bg-light-bronze-900"
+                // Bronze for the count alone (DESIGN.md); the card itself stays plain.
+                onlyOpen ? "border-foreground bg-card" : "border-border bg-card hover:bg-muted/60"
               )}
             >
-              <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-light-bronze-500 px-2 text-xs font-bold tabular-nums text-light-bronze-100">
-                {open.length}
-              </span>
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-light-bronze-500" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-light-bronze-100">{t("sales.notClosed", { n: open.length })}</span>
-                <span className="block text-xs text-light-bronze-200">{onlyOpen ? t("sales.notClosedShowAll") : t("sales.notClosedHint")}</span>
+                <span className="block text-sm font-semibold tabular-nums">{t("sales.notClosed", { n: open.length })}</span>
+                <span className="block text-xs text-muted-foreground">{onlyOpen ? t("sales.notClosedShowAll") : t("sales.notClosedHint")}</span>
               </span>
             </button>
           )}
 
           {!loading && !onlyOpen && totals && totals.byStylist.length > 0 && (
-            <div className="grid gap-2.5 lg:grid-cols-2">
+            <div className="grid gap-2.5 phone:order-1 lg:grid-cols-2">
               <Breakdown title={t("sales.byStylist")} count={t("sales.stylists", { n: totals.byStylist.length })} items={totals.byStylist} />
               <Breakdown title={t("sales.byService")} count={t("sales.services", { n: Math.min(8, totals.byService.length) })} items={totals.byService.slice(0, 8)} />
             </div>
@@ -344,8 +384,12 @@ export default function SalesPage() {
                             <span className="block text-xs tabular-nums text-muted-foreground">{when.format(new Date(r.startsAt))}</span>
                           </span>
                           <span className="flex shrink-0 flex-col items-end gap-1">
-                            <span className="text-sm font-semibold tabular-nums">
+                            <span className="text-right text-sm font-semibold tabular-nums">
                               <Amount r={r} />
+                              {/* A bracketed figure says what it is here, not only in the footnote. */}
+                              {r.amountMinor === null && r.status !== "no_show" && r.listPriceMinor !== null && (
+                                <span className="block text-xs font-normal text-muted-foreground">{t("sales.listPrice")}</span>
+                              )}
                             </span>
                             <StatusBadge status={r.status} label={statusLabel(r.status)} />
                           </span>
@@ -383,7 +427,7 @@ export default function SalesPage() {
             />
           </div>
 
-          <p className="text-xs text-muted-foreground">{t("sales.footnote")}</p>
+          <p className="text-xs text-muted-foreground phone:order-2">{t("sales.footnote")}</p>
         </>
       )}
     </div>

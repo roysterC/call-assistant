@@ -116,6 +116,7 @@ export async function computeTakings(
       id: a.id,
       date: salonDate(a.startsAt, cfg.timeZone),
       startsAt: a.startsAt.toISOString(),
+      endsAt: a.endsAt.toISOString(),
       // Their takings stay after they are deleted; who they were does not.
       clientName: a.lead?.anonymisedAt ? "Deleted client" : (a.lead?.name ?? null),
       serviceText: a.serviceText,
