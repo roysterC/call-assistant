@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { RotateCw, TrendingDown, TrendingUp } from "lucide-react";
+import { Minus, RotateCw, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -48,16 +48,13 @@ const BRAND: Partial<Record<BookedChannel, string>> = {
 };
 
 /**
- * Each 3:1 or more on the card, and neighbours in the bar told apart by
- * lightness as well as hue. No bronze: that is for someone waiting.
+ * Coloured by rank, not by channel: the largest three in the sage ramp,
+ * darkest first, the rest together as "other". Each 3:1 or more on the card
+ * and told apart by lightness; no warm colour, which means someone waiting.
+ * The list beside the bar names every channel, so nothing rests on colour.
  */
-const CHANNEL_BG: Record<BookedChannel, string> = {
-  phone: "bg-tea-green-100",
-  whatsapp: "bg-tea-green-300",
-  instagram: "bg-papaya-whip-200",
-  facebook: "bg-beige-200",
-  website: "bg-cornsilk-100",
-};
+const RANK_BG = ["bg-tea-green-100", "bg-tea-green-200", "bg-tea-green-300"];
+const OTHER_BG = "bg-cornsilk-100";
 
 /** Bookings listed before "Show all". */
 const FIRST_BOOKINGS = 8;
@@ -141,10 +138,10 @@ export default function InsightsPage() {
   const n = (x: number) => x.toLocaleString(locale);
 
   // One line of personality, the same for a period each time it is shown.
+  // No figures in it: they are all on the page already.
   const quips: string[] = [];
   if (shown && shown.bookings > 0) {
-    if (shown.afterHoursMinor) quips.push(t("insights.joke.afterHours", { value: pounds(shown.afterHoursMinor) }));
-    if (shown.bookings > 1) quips.push(t("insights.joke.noBreaks", { n: n(shown.bookings) }));
+    if (shown.bookings > 1) quips.push(t("insights.joke.noBreaks"));
     quips.push(t("insights.joke.hold"));
   }
   const quip = quips.length ? quips[PERIODS.indexOf(period) % quips.length] : null;
@@ -171,11 +168,20 @@ export default function InsightsPage() {
     facts.push({ big: pounds(shown.afterHoursMinor), small: t("insights.factAfterSmall") });
   }
   if (shown && priced > 0) {
-    facts.push({ big: formatMoneyShort(Math.round(shown.totalMinor / priced)), small: t("insights.factAverageSmall") });
+    facts.push({ big: pounds(Math.round(shown.totalMinor / priced)), small: t("insights.factAverageSmall") });
   }
   const valueTotal = shown ? shown.channels.reduce((sum, c) => sum + c.valueMinor, 0) : 0;
   const share = (minor: number) => (valueTotal > 0 ? Math.round((minor / valueTotal) * 100) : 0);
   const channelName = (c: BookedChannel) => BRAND[c] ?? t(`insights.channel.${c}` as MessageKey);
+  // One booking's channel: "Phone call", not the legend's "Phone calls".
+  const channelOne = (c: BookedChannel) => BRAND[c] ?? t(`insights.channelOne.${c}` as MessageKey);
+  // Largest first; the top three get their own colour, the rest share one.
+  const ranked = shown ? [...shown.channels].sort((x, y) => y.valueMinor - x.valueMinor) : [];
+  const bgOf = (c: BookedChannel) => {
+    const i = ranked.findIndex((r) => r.channel === c);
+    return i >= 0 && i < RANK_BG.length ? RANK_BG[i] : OTHER_BG;
+  };
+  const otherMinor = ranked.slice(RANK_BG.length).reduce((sum, c) => sum + c.valueMinor, 0);
   const bookings = shown ? (allBookings ? shown.recent : shown.recent.slice(0, FIRST_BOOKINGS)) : [];
   const whenBooked = (iso: string) =>
     new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: shown?.timeZone });
@@ -246,7 +252,13 @@ export default function InsightsPage() {
             </p>
             {shown && change !== null && (shown.previous!.totalMinor > 0 || shown.totalMinor > 0) && (
               <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold tabular-nums text-tea-green-600">
-                {change >= 0 ? <TrendingUp className="h-4 w-4" aria-hidden="true" /> : <TrendingDown className="h-4 w-4" aria-hidden="true" />}
+                {change > 0 ? (
+                  <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                ) : change < 0 ? (
+                  <TrendingDown className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Minus className="h-4 w-4" aria-hidden="true" />
+                )}
                 {change === 0
                   ? t("insights.same", { before: beforeName })
                   : change > 0
@@ -282,6 +294,14 @@ export default function InsightsPage() {
             </div>
           )}
 
+          {/* Placeholders for the sections below, so a period change doesn't shrink the page. */}
+          {!shown && (
+            <>
+              <div className="h-[170px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />
+              <div className="h-[260px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />
+            </>
+          )}
+
           {/* Where it came from. */}
           {shown && shown.channels.length > 0 && (
             <section className="rounded-2xl bg-card px-4 py-3.5 ring-1 ring-border md:px-6 md:py-5">
@@ -293,20 +313,20 @@ export default function InsightsPage() {
               </div>
               {valueTotal > 0 && (
                 <div aria-hidden="true" className="mt-3 flex h-3 gap-[3px] overflow-hidden rounded-full md:h-3.5">
-                  {shown.channels
+                  {ranked
+                    .slice(0, RANK_BG.length)
                     .filter((c) => c.valueMinor > 0)
                     .map((c) => (
-                      <span key={c.channel} className={CHANNEL_BG[c.channel]} style={{ flexGrow: c.valueMinor }} />
+                      <span key={c.channel} className={bgOf(c.channel)} style={{ flexGrow: c.valueMinor }} />
                     ))}
+                  {otherMinor > 0 && <span className={OTHER_BG} style={{ flexGrow: otherMinor }} />}
                 </div>
               )}
               {/* Largest first, each with its share: the list says all the bar does. */}
               <ul className="mt-3 md:grid md:grid-cols-2 md:gap-x-8">
-                {[...shown.channels]
-                  .sort((x, y) => y.valueMinor - x.valueMinor)
-                  .map((c) => (
+                {ranked.map((c) => (
                     <li key={c.channel} className="flex min-h-8 items-center gap-2 text-[13px]">
-                      <span className={cn("h-2.5 w-2.5 shrink-0 rounded-[3px]", CHANNEL_BG[c.channel])} aria-hidden="true" />
+                      <span className={cn("h-2.5 w-2.5 shrink-0 rounded-[3px]", bgOf(c.channel))} aria-hidden="true" />
                       <span className="text-muted-foreground">{channelName(c.channel)}</span>
                       <span className="ml-auto tabular-nums text-muted-foreground">{valueTotal > 0 ? `${share(c.valueMinor)}%` : ""}</span>
                       <strong className="w-16 text-right font-semibold tabular-nums">{pounds(c.valueMinor)}</strong>
@@ -330,7 +350,7 @@ export default function InsightsPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{b.client ?? t("insights.someone")}</span>
                         <span className="block truncate text-xs text-muted-foreground">
-                          {b.service} · {channelName(b.channel)}
+                          {b.service} · {channelOne(b.channel)}
                         </span>
                       </span>
                       <span className="shrink-0 text-right">

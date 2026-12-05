@@ -1291,8 +1291,7 @@
     "fromMany": "{when}, from {n} bookings",
     "nothingYet": "{when}, nothing booked yet",
     "joke": {
-      "afterHours": "{value} of that came in after closing, while you had your feet up.",
-      "noBreaks": "{n} bookings. No tea breaks, no sick days, no “can I leave early on Friday”.",
+      "noBreaks": "No tea breaks, no sick days, no “can I leave early on Friday”.",
       "hold": "Kikai never put anyone on hold. Not once. It's quite smug about it."
     },
     "factFavourite": "{count} × {service}",
@@ -1325,7 +1324,11 @@
     "showFewer": "Show fewer",
     "newestOnly": "The newest {n} are listed.",
     "emptyHow": "Kikai books on calls and in chats once those are switched on and your diary can take bookings.",
-    "emptyGo": "Check Chats & texts"
+    "emptyGo": "Check Chats & texts",
+    "channelOne": {
+      "phone": "Phone call",
+      "website": "Website chat"
+    }
   },
   "unsaved": {
     "region": "Unsaved changes",
