@@ -114,7 +114,7 @@
     "allClear": "Không có gì đang chờ.",
     "bookings": "Lịch hẹn mới",
     "callbacks": "Cuộc gọi lại đang chờ",
-    "quotes": "Báo giá đang chờ giá",
+    "quotes": "Chờ báo giá",
     "markSeen": "Đánh dấu đã xem",
     "allCallbacks": "Mở Cuộc gọi lại",
     "more": "và {n} mục khác",
@@ -125,7 +125,12 @@
     "sound": "Âm thanh khi có mục mới",
     "soundHint": "Trên thiết bị này",
     "alertsHint": "Để nhận trên điện thoại khi CRM đang đóng, hãy bật thông báo trong Tài khoản.",
-    "account": "Tài khoản"
+    "account": "Tài khoản",
+    "loading": "Đang tải thông báo",
+    "loadFailed": "Không tải được thông báo.",
+    "refreshFailed": "Không kiểm tra được thông báo mới. Nội dung có thể đã cũ.",
+    "tryAgain": "Thử lại",
+    "markFailed": "Không đánh dấu đã xem được. Hãy thử lại."
   },
   "quoteAlert": {
     "region": "Báo giá đang chờ",

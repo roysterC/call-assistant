@@ -43,11 +43,39 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   )
 }
 
+/** What Tab can reach inside the sheet, in order. */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/**
+ * Tab from the last control comes back to the first, and Shift+Tab from the
+ * first to the last. Base UI's own focus guards let a forward Tab past the
+ * end out to the page behind, so the sheet keeps it in itself.
+ */
+function keepTabInside(e: React.KeyboardEvent<HTMLElement>) {
+  if (e.key !== "Tab") return
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) => el.offsetParent !== null || el === document.activeElement
+  )
+  if (all.length === 0) return
+  const first = all[0]
+  const last = all[all.length - 1]
+  const at = document.activeElement
+  if (!e.shiftKey && (at === last || !e.currentTarget.contains(at))) {
+    e.preventDefault()
+    first.focus()
+  } else if (e.shiftKey && (at === first || at === e.currentTarget)) {
+    e.preventDefault()
+    last.focus()
+  }
+}
+
 function SheetContent({
   className,
   children,
   side = "right",
   showCloseButton = true,
+  onKeyDown,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: "top" | "right" | "bottom" | "left"
@@ -63,6 +91,10 @@ function SheetContent({
           "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-raised data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
           className
         )}
+        onKeyDown={(e) => {
+          keepTabInside(e)
+          onKeyDown?.(e)
+        }}
         {...props}
       >
         {children}

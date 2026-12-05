@@ -4,13 +4,15 @@
  * Pop-ups in the corner for the receptionist's new bookings. Each stays until
  * the person closes it or opens the booking: nothing times out, so a booking
  * taken while they were with a client is still there when they look up.
+ * Closing one only hides it here; it stays in the bell until opened or
+ * marked seen there.
  *
- * Top right, clear of the assistant's button in the bottom corner. On a
- * phone, one slim row across the top (the newest, with View and close) and
- * the count under it, so the page underneath stays usable.
+ * Bottom right, above the assistant's button (main-wrapper). On a phone, one
+ * slim row above the tab bar (the newest, with View and close) and the count
+ * under it, so the page underneath stays usable.
  */
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -81,14 +83,21 @@ export function BookingAlerts() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
-  async function close(id: string | "all") {
+  const region = useRef<HTMLElement>(null);
+
+  /**
+   * Off the screen here; still in the bell. Focus goes to the next pop-up's
+   * View, or back to the page, rather than nowhere.
+   */
+  function close(id: string | "all") {
+    const next = id === "all" ? undefined : notices.find((n) => n.id !== id);
     hideNotice(id);
-    await apiFetch("/api/booking-notices", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(id === "all" ? { action: "dismiss" } : { action: "dismiss", id }),
-    }).catch(() => {});
-    noticesChanged();
+    requestAnimationFrame(() => {
+      // The phone's View or the desktop's, whichever is on screen.
+      const target = next && [...(region.current?.querySelectorAll<HTMLElement>(`[data-view="${next.id}"]`) ?? [])].find((el) => el.offsetParent !== null);
+      if (target) target.focus();
+      else document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+    });
   }
 
   async function view(n: BookingNotice) {
@@ -102,11 +111,13 @@ export function BookingAlerts() {
     noticesChanged();
   }
 
-  if (notices.length === 0) return null;
   const more = total - notices.length;
 
+  // Always there, even empty: a live region that appears with its words
+  // already in it is often not read out.
   return (
     <section
+      ref={region}
       aria-label={t("alerts.region")}
       aria-live="polite"
       className="flex flex-col gap-2"
@@ -125,7 +136,7 @@ export function BookingAlerts() {
           <div className="flex items-center gap-2 md:items-start">
             <CalendarPlus className="h-4 w-4 shrink-0 md:mt-0.5" style={{ color: NEW_BOOKING.border }} aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="hidden text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:block">
+              <p className="hidden text-xs font-semibold text-muted-foreground md:block">
                 {t("alerts.newBooking", { ago: ago(n.createdAt, t) })}
               </p>
               <p className="truncate text-sm font-semibold md:mt-0.5 md:text-base">{n.clientName}</p>
@@ -134,26 +145,27 @@ export function BookingAlerts() {
                 {t("alerts.withStylist", { when: when(n.startsAt, timeZone, lang, clock), stylist: n.stylistName })}
                 {n.bookingNumber ? ` · #${n.bookingNumber}` : ""}
               </p>
-              {n.status === "cancelled" && <p className="mt-1 text-xs font-medium text-rose-600">{t("alerts.sinceCancelled")}</p>}
+              {n.status === "cancelled" && <p className="mt-1 text-xs font-semibold text-red-800">{t("alerts.sinceCancelled")}</p>}
             </div>
             {/* A phone's one row: View beside the text. */}
-            <Button size="sm" className="md:hidden" onClick={() => void view(n)}>
+            <Button size="sm" data-view={i === 0 ? n.id : undefined} className="md:hidden phone:h-11" onClick={() => void view(n)}>
               {t("alerts.view")}
             </Button>
             <Button
               variant="ghost"
               size="icon-sm"
+              className="phone:size-11"
               aria-label={t("alerts.closeAbout", { name: n.clientName })}
-              onClick={() => void close(n.id)}
+              onClick={() => close(n.id)}
             >
               <X className="h-4 w-4" />
             </Button>
           </div>
           <div className="mt-2.5 hidden gap-2 pl-6 md:flex">
-            <Button size="sm" onClick={() => void view(n)}>
+            <Button size="sm" data-view={n.id} onClick={() => void view(n)}>
               {t("alerts.view")}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => void close(n.id)}>
+            <Button size="sm" variant="outline" onClick={() => close(n.id)}>
               {t("alerts.close")}
             </Button>
           </div>
@@ -164,7 +176,7 @@ export function BookingAlerts() {
           <span className="text-muted-foreground">
             {more > 0 ? t("alerts.countShown", { n: total, shown: notices.length }) : t("alerts.count", { n: total })}
           </span>
-          <Button size="sm" variant="ghost" onClick={() => void close("all")}>
+          <Button size="sm" variant="ghost" className="phone:h-11" onClick={() => close("all")}>
             {t("alerts.closeAll")}
           </Button>
         </div>

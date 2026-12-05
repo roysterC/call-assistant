@@ -27,7 +27,8 @@ const ALSO_CHANGED = ["kikai:booking-notices-changed", "kikai:callbacks-changed"
 const EVERY_MS = 30_000;
 const SOUND_KEY = "kikai-notification-sound";
 
-type NotificationState = Notifications & { loaded: boolean };
+/** `failed`: the last look did not answer (what is showing, if anything, is older). */
+type NotificationState = Notifications & { loaded: boolean; failed: boolean };
 
 const EMPTY: NotificationState = {
   counts: { booking: 0, callback: 0, quote: 0 },
@@ -35,22 +36,24 @@ const EMPTY: NotificationState = {
   items: [],
   timeZone: "Europe/London",
   loaded: false,
+  failed: false,
 };
 
 /** Everything already heard (or waiting when the CRM opened): no chime for these. */
 const heard = new Set<string>();
 
 const store = polledStore<NotificationState>(EMPTY, {
-  async load() {
-    const res = await apiFetch("/api/notifications");
-    if (!res.ok) return undefined;
+  async load(): Promise<NotificationState> {
+    // A failed look keeps what is showing, and says so, so the panel can offer to try again.
+    const res = await apiFetch("/api/notifications").catch(() => null);
+    if (!res?.ok) return { ...store.get(), failed: true };
     const data = (await res.json()) as Notifications;
     const fresh = data.items.filter((i) => !heard.has(i.key));
     for (const i of data.items) heard.add(i.key);
     // The first look only learns what is already there. Read now, after the
     // fetch: a look that began before the first had answered is not the first.
     if (store.get().loaded && fresh.length > 0 && soundOn()) chime();
-    return { ...data, loaded: true };
+    return { ...data, loaded: true, failed: false };
   },
   everyMs: EVERY_MS,
   events: [CHANGED, ...ALSO_CHANGED],

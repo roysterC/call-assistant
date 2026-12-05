@@ -8,10 +8,12 @@
  * tab's title and on the app's icon.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, CalendarPlus, Images, PhoneCall } from "lucide-react";
+import { Bell, CalendarPlus, Images, PhoneCall, RotateCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useDialogs } from "@/components/providers/dialogs-provider";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
@@ -21,6 +23,7 @@ import { noticesChanged } from "@/lib/use-booking-notices";
 import { ago, when } from "@/components/notifications/booking-alerts";
 import { useT } from "@/components/providers/language-provider";
 import type { NotificationItem, NotificationKind } from "@/lib/notifications";
+import { NEW_BOOKING } from "@/lib/service-colours";
 
 /** "99+" past 99. */
 function countText(n: number): string {
@@ -46,6 +49,8 @@ export function NotificationsBell({ variant, collapsed = false }: { variant: "me
           onClick={() => setOpen(true)}
           title={collapsed ? label : undefined}
           aria-label={aria}
+          aria-haspopup="dialog"
+          aria-expanded={open}
           className="group relative flex h-[52px] w-full items-center gap-3 rounded-[14px] px-[17px] text-[15px] font-semibold whitespace-nowrap text-sidebar-strong transition-colors hover:bg-sidebar-hover"
         >
           <span className="relative shrink-0">
@@ -58,7 +63,7 @@ export function NotificationsBell({ variant, collapsed = false }: { variant: "me
           {total > 0 && !collapsed && (
             <span
               aria-hidden
-              className="ml-auto h-5 min-w-5 rounded-full bg-light-bronze-500 px-1.5 text-center text-[11px] leading-5 font-bold text-light-bronze-100 tabular-nums"
+              className="ml-auto h-5 min-w-5 rounded-full bg-light-bronze-500 px-1.5 text-center text-xs leading-5 font-bold text-light-bronze-100 tabular-nums"
             >
               {countText(total)}
             </span>
@@ -69,13 +74,15 @@ export function NotificationsBell({ variant, collapsed = false }: { variant: "me
           type="button"
           onClick={() => setOpen(true)}
           aria-label={aria}
+          aria-haspopup="dialog"
+          aria-expanded={open}
           className="relative flex h-11 w-11 items-center justify-center rounded-full text-sidebar-strong transition-colors hover:bg-sidebar-hover"
         >
           <Bell className="h-5 w-5" strokeWidth={1.75} />
           {total > 0 && (
             <span
               aria-hidden
-              className="absolute top-0.5 right-0 h-[18px] min-w-[18px] rounded-full bg-light-bronze-500 px-1 text-center text-[10px] leading-[18px] font-bold text-light-bronze-100 tabular-nums ring-2 ring-sidebar"
+              className="absolute top-0 -right-0.5 h-5 min-w-5 rounded-full bg-light-bronze-500 px-1 text-center text-xs leading-5 font-bold text-light-bronze-100 tabular-nums ring-2 ring-sidebar"
             >
               {countText(total)}
             </span>
@@ -99,6 +106,9 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
   const [sound, setSound] = useNotificationSound();
   const [alerts, setAlerts] = useState<PushState | null>(null);
   const pathname = usePathname();
+  const { notify } = useDialogs();
+  // Where focus starts: the title, not the first button (which was "Mark all seen").
+  const title = useRef<HTMLHeadingElement>(null);
 
   // Whether this device gets them when the CRM is closed: said once it is known.
   useEffect(() => {
@@ -119,27 +129,57 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
   }, [pathname]);
 
   async function markBookingsSeen() {
-    await apiFetch("/api/booking-notices", {
+    const res = await apiFetch("/api/booking-notices", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "dismiss" }),
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!res?.ok) notify(t("notif.markFailed"));
     noticesChanged();
     notificationsChanged();
   }
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 bg-background sm:max-w-md">
-        <div className="border-b border-border px-5 pt-5 pb-4">
-          <SheetTitle className="font-heading text-xl font-bold">
+      {/* The whole width on a phone; a column beside the page on a wider screen. */}
+      <SheetContent
+        side="right"
+        initialFocus={title}
+        className="gap-0 bg-background data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+      >
+        <div className="border-b border-border px-5 pt-5 pb-4 pr-14">
+          <SheetTitle ref={title} tabIndex={-1} className="font-heading text-xl font-semibold outline-none">
             {t("notif.title")}
-            {n.total > 0 && <span className="ml-2 text-base font-semibold text-muted-foreground tabular-nums">{n.total}</span>}
+            {n.total > 0 && (
+              <>
+                <span className="sr-only">, </span>
+                <span className="ml-2 text-base font-semibold text-muted-foreground tabular-nums">{n.total}</span>
+              </>
+            )}
           </SheetTitle>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          {n.loaded && n.total === 0 && (
+          {/* Not heard back yet: rows to come, said once. */}
+          {!n.loaded && !n.failed && (
+            <div role="status">
+              <span className="sr-only">{t("notif.loading")}</span>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="mb-2 h-16 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+              ))}
+            </div>
+          )}
+          {/* Could not look: say so (over anything older still showing), and offer again. */}
+          {n.failed && (
+            <div role="alert" className={cn("flex flex-col items-center gap-3 text-center", n.loaded ? "mb-4 rounded-xl bg-muted px-4 py-3" : "py-16")}>
+              <p className="text-sm font-medium">{n.loaded ? t("notif.refreshFailed") : t("notif.loadFailed")}</p>
+              <Button variant="outline" className="phone:h-11" onClick={() => notificationsChanged()}>
+                <RotateCw aria-hidden="true" />
+                {t("notif.tryAgain")}
+              </Button>
+            </div>
+          )}
+          {n.loaded && !n.failed && n.total === 0 && (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
                 <Bell className="h-5 w-5 text-muted-foreground" />
@@ -155,17 +195,17 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
             const more = count - items.length;
             return (
               <section key={kind} aria-labelledby={`notif-${kind}`} className="mb-6 last:mb-0">
-                <div className="mb-2 flex items-baseline gap-2">
-                  <h3 id={`notif-${kind}`} className="flex-1 text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase">
-                    {t(titleKey)} · {count}
+                <div className="mb-2 flex items-center gap-2">
+                  <h3 id={`notif-${kind}`} className="flex-1 text-sm font-semibold">
+                    {t(titleKey)} <span className="font-medium text-muted-foreground tabular-nums">· {count}</span>
                   </h3>
                   {kind === "booking" && (
-                    <button type="button" onClick={() => void markBookingsSeen()} className="text-[12.5px] font-semibold text-primary hover:underline">
+                    <button type="button" onClick={() => void markBookingsSeen()} className={LINK}>
                       {t("notif.markSeen")}
                     </button>
                   )}
                   {kind === "callback" && (
-                    <Link href={withAsOrg(page)} className="text-[12.5px] font-semibold text-primary hover:underline">
+                    <Link href={withAsOrg(page)} className={LINK}>
                       {t("notif.allCallbacks")}
                     </Link>
                   )}
@@ -178,7 +218,7 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
                   ))}
                 </ul>
                 {more > 0 && (
-                  <Link href={withAsOrg(page)} className="mt-1.5 block px-3 text-[12.5px] font-semibold text-primary hover:underline">
+                  <Link href={withAsOrg(page)} className={cn(LINK, "mt-1.5 px-3")}>
                     {t("notif.more", { n: more })}
                   </Link>
                 )}
@@ -202,13 +242,14 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
             />
             <span
               aria-hidden
-              className="relative h-6 w-11 shrink-0 rounded-full bg-muted-foreground/30 transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-5"
+              // Off has an outline as well as a fill, so it can be seen (3:1) on the panel.
+              className="relative h-6 w-11 shrink-0 rounded-full bg-muted ring-1 ring-inset ring-muted-foreground transition-colors peer-checked:ring-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-5"
             />
           </label>
           {alerts && alerts !== "on" && alerts !== "unsupported" && (
             <p className="text-xs text-muted-foreground">
               {t("notif.alertsHint")}{" "}
-              <Link href={withAsOrg("/settings/account")} className="font-semibold text-primary hover:underline">
+              <Link href={withAsOrg("/settings/account")} className="font-semibold whitespace-nowrap text-primary hover:underline">
                 {t("notif.account")}
               </Link>
             </p>
@@ -219,41 +260,56 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
   );
 }
 
-const ICONS: Record<NotificationKind, { icon: typeof Bell; tone: string }> = {
-  booking: { icon: CalendarPlus, tone: "bg-[#fbe7f1] text-[#b02a6b]" },
-  callback: { icon: PhoneCall, tone: "bg-papaya-whip-900 text-light-bronze-200" },
-  quote: { icon: Images, tone: "bg-tea-green-900 text-tea-green-200" },
+/** A link at the end of a section's title; a full tap on a phone. */
+const LINK =
+  "inline-flex items-center rounded-md text-[13px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring phone:min-h-11";
+
+/**
+ * A new booking in the diary's own new-booking colour; a callback in Waiting
+ * Bronze (a person waiting); a quote in sage. Tints strong enough to see.
+ */
+const ICONS: Record<NotificationKind, { icon: typeof Bell; tone: string; style?: React.CSSProperties }> = {
+  booking: { icon: CalendarPlus, tone: "", style: { background: NEW_BOOKING.fill, color: NEW_BOOKING.chip } },
+  callback: { icon: PhoneCall, tone: "bg-light-bronze-800 text-light-bronze-200" },
+  quote: { icon: Images, tone: "bg-tea-green-800 text-tea-green-200" },
 };
 
 function Row({ item, timeZone }: { item: NotificationItem; timeZone: string }) {
   const { t, lang, clock } = useT();
-  const { icon: Icon, tone } = ICONS[item.kind];
-  const detail =
+  const { icon: Icon, tone, style } = ICONS[item.kind];
+  // A booking: when and with whom first (what gets cut off last), the service under it.
+  const lines: string[] =
     item.kind === "booking" && item.startsAt
-      ? `${item.detail} · ${t("alerts.withStylist", { when: when(item.startsAt, timeZone, lang, clock), stylist: item.stylist ?? "" })}`
+      ? [t("alerts.withStylist", { when: when(item.startsAt, timeZone, lang, clock), stylist: item.stylist ?? "" }), item.detail ?? ""]
       : item.kind === "quote"
-        ? !item.designs
-          ? t("notif.wantsPrice", { channel: item.detail })
-          : item.designs === 1
-            ? t("notif.design", { channel: item.detail })
-            : t("notif.designs", { n: item.designs, channel: item.detail })
-        : item.detail;
+        ? [
+            !item.designs
+              ? t("notif.wantsPrice", { channel: item.detail })
+              : item.designs === 1
+                ? t("notif.design", { channel: item.detail })
+                : t("notif.designs", { n: item.designs, channel: item.detail }),
+          ]
+        : [item.detail ?? ""];
   return (
     <Link
       href={withAsOrg(item.href)}
       className="flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
-      <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full", tone)} aria-hidden>
+      <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full", tone)} style={style} aria-hidden>
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.name}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">{ago(item.at, t)}</span>
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{ago(item.at, t)}</span>
         </span>
-        {detail && <span className="block truncate text-[13px] text-muted-foreground">{detail}</span>}
+        {lines.filter(Boolean).map((line, i) => (
+          <span key={i} className={cn("block truncate text-[13px]", i === 0 && item.kind === "booking" ? "font-medium tabular-nums" : "text-muted-foreground")}>
+            {line}
+          </span>
+        ))}
         {item.notBooked && (
-          <span className="mt-1 inline-block rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+          <span className="mt-1 inline-block rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">
             {t("notif.notBooked")}
           </span>
         )}

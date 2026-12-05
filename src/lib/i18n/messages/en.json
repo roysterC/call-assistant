@@ -114,7 +114,7 @@
     "allClear": "Nothing waiting. You're all caught up.",
     "bookings": "New bookings",
     "callbacks": "Callbacks waiting",
-    "quotes": "Quotes waiting for a price",
+    "quotes": "Waiting for a price",
     "markSeen": "Mark all seen",
     "allCallbacks": "Open Callbacks",
     "more": "and {n} more",
@@ -125,7 +125,12 @@
     "sound": "Sound when something new arrives",
     "soundHint": "On this device",
     "alertsHint": "To get these on your phone when the CRM is closed, turn on alerts in Account.",
-    "account": "Account"
+    "account": "Account",
+    "loading": "Loading notifications",
+    "loadFailed": "Notifications couldn't be loaded.",
+    "refreshFailed": "Couldn't check for new ones. What's here may be out of date.",
+    "tryAgain": "Try again",
+    "markFailed": "Couldn't mark them seen. Try again."
   },
   "quoteAlert": {
     "region": "Quotes waiting",
