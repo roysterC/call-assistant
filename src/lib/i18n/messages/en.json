@@ -85,16 +85,18 @@
     "passwordTooShort": "New password must be at least 8 characters",
     "passwordMismatch": "New passwords do not match",
     "passwordFailed": "Failed to change password",
-    "passwordChanged": "Password changed successfully",
-    "signOut": "Sign out"
+    "passwordChanged": "Password changed.",
+    "signOut": "Sign out",
+    "passwordOffline": "Couldn't reach the server. Your password hasn't changed.",
+    "signOutHint": "Signs you out on this device only."
   },
   "push": {
-    "title": "Booking alerts on this device",
+    "title": "Alerts on this device",
     "unsupported": "This browser cannot show alerts. The pop-ups in the CRM still appear whenever it is open.",
     "needsHomeScreen": "On an iPhone or iPad, alerts come to the diary app on your home screen. In Safari, tap Share, then Add to Home Screen, open the diary from there and turn alerts on.",
     "blocked": "Alerts are blocked for this site. Allow notifications for it in the browser's settings, then come back here.",
-    "off": "Get a notification on this device when the receptionist books someone in, even with the CRM closed.",
-    "on": "On. This device gets a notification when the receptionist books someone in.",
+    "off": "Get a notification on this device for a new booking, a callback or a quote waiting, even with the CRM closed.",
+    "on": "On. This device is told about new bookings, callbacks and quotes waiting.",
     "checking": "Checking this device…",
     "turnOn": "Turn alerts on",
     "turnOff": "Turn off",
@@ -917,7 +919,11 @@
     "openingTime": "{day} opening time",
     "closingTime": "{day} closing time",
     "order": "Closing time must be after opening",
-    "lastSlot": "An appointment has to finish before closing time, so the last slot of the day depends on how long the service takes."
+    "lastSlot": "An appointment has to finish before closing time, so the last slot of the day depends on how long the service takes.",
+    "copy": "Copy to…",
+    "copyFrom": "Copy {day}'s hours to other days",
+    "copyTitle": "Copy {day}'s hours to",
+    "copyTo": "{n, plural, one {Copy to # day} other {Copy to # days}}"
   },
   "svc": {
     "name": "Service name",
@@ -936,11 +942,11 @@
     "colourPick": "Pick a colour"
   },
   "menu": {
-    "newService": "New service",
+    "newService": "New treatment",
     "edit": "Edit",
     "editTreatment": "Edit {name}",
-    "services1": "1 service",
-    "servicesN": "{n} services",
+    "services1": "1 treatment",
+    "servicesN": "{n} treatments",
     "finishes1": "1 finish",
     "finishesN": "{n} finishes",
     "extrasOn": "extras: {list}",
@@ -961,7 +967,7 @@
     "remove": "Remove {name}",
     "finishesTitle": "Finishes: the client picks one",
     "finishesHelp": "The first is what the price includes; the others add their price and minutes.",
-    "noFinishes": "None: each service is booked as it is.",
+    "noFinishes": "None: each treatment is booked as it is.",
     "addFinish": "Add a finish",
     "newFinish": "New finish",
     "extrasTitle": "Extras that go on it",
@@ -983,7 +989,11 @@
     "kindsTitleGroup": "Treatments, each with its own length and price",
     "addKindGroup": "Add a treatment",
     "noExtrasGeneral": "No extras yet: anything added on top of a treatment.",
-    "notePlaceholderGeneral": "What it covers"
+    "notePlaceholderGeneral": "What it covers",
+    "view": "View",
+    "undo": "Undo",
+    "groupDeleted": "{name} deleted",
+    "saveAfter": "Kept when you press Save at the bottom of the page."
   },
   "pick": {
     "all": "All services",
@@ -1026,14 +1036,22 @@
     "struck": "Struck-through days are ones the salon is closed. Change them under Opening hours.",
     "add": "Add {staff}",
     "takesBookings": "Takes bookings",
-    "takesBookingsOn": "Kikai and online booking can book her, and she has a column in the diary.",
-    "takesBookingsOff": "On the team, but never booked: no column in the diary, and Kikai will not offer her.",
+    "takesBookingsOn": "Kikai and online booking can book them, and they have a column in the diary.",
+    "takesBookingsOff": "On the team, but never booked: no column in the diary, and Kikai will not offer them.",
     "signsIn": "Signs in as",
     "noLogin": "Doesn't sign in",
     "loginTaken": "{login} (linked to someone else)",
-    "invite": "Invite her to sign in…",
+    "invite": "Invite them to sign in…",
     "loginHelp": "Kikai knows who is signed in, ready for what each person may see.",
-    "noLoginHelp": "No login of her own. Invite her under Team logins."
+    "noLoginHelp": "No login of their own. Invite them under Team logins.",
+    "anyOpenDay": "Any open day",
+    "notBooked": "On the team, not booked",
+    "noCalendar": "Not bookable yet: no calendar",
+    "everything": "all treatments",
+    "treatmentsN": "{n, plural, one {# treatment} other {# treatments}}",
+    "newPerson": "New team member",
+    "edit": "Edit {name}",
+    "view": "View {name}"
   },
   "pw": {
     "show": "Show password",
@@ -1593,7 +1611,7 @@
     "title": "Settings",
     "tab": {
       "salon": "Salon",
-      "services": "Services",
+      "services": "Price list",
       "team": "Team",
       "online": "Online booking",
       "chats": "Chats & texts",
@@ -1614,7 +1632,8 @@
       "start": "Set up your diary to take bookings",
       "almost": "Almost ready to take bookings",
       "done": "{done} of {total} done",
-      "messages": "Until then the receptionist and chats take messages instead of booking."
+      "messages": "Until then the receptionist and chats take messages instead of booking.",
+      "member": "Setup isn't finished yet, so nothing can be booked. Ask the salon's owner to finish it."
     },
     "details": {
       "title": "Salon details",
@@ -1623,7 +1642,8 @@
       "phone": "Contact number",
       "phoneHint": "Printed in confirmation and reminder texts, which clients cannot reply to.",
       "staffWord": "What you call your team",
-      "staffWordHint": "As clients hear it from the receptionist and read it on your website, and as these screens say it."
+      "staffWordHint": "As clients hear it from the receptionist and read it on your website, and as these screens say it.",
+      "phonePlaceholder": "e.g. 01234 567890"
     },
     "hours": {
       "title": "Opening hours",
@@ -1631,7 +1651,7 @@
     },
     "prices": {
       "title": "Your price list",
-      "description": "Each treatment has its prices and lengths, the finishes it comes in, and the extras that can go on it. Prices are quoted as “from”."
+      "description": "Each group holds its treatments, with their prices and lengths, the finishes they come in and the extras that can go on them. Prices are quoted as “from”."
     },
     "team": {
       "title": "Your {staffs}",
@@ -1673,7 +1693,7 @@
       "needDiary": "the diary cannot take bookings yet",
       "needDue": "no service has a \"due again after\" yet",
       "dueIn": "Set when each service is due again in",
-      "dueExample": ", e.g. an infill after 3 weeks. A new set can be rebooked as an infill."
+      "dueExample": ", e.g. a top-up after 3 weeks. A full treatment can be rebooked as its top-up."
     },
     "faq": {
       "title": "What the receptionist and chats know",
@@ -1681,6 +1701,14 @@
       "label": "Your answers to common questions",
       "placeholder": "Where are you? 47 Bridge Street, next to the florist.\nParking? Six spaces behind the salon; the Castle Street multi-storey is two minutes away.\nCancellations: please give 24 hours' notice.\nGift vouchers: yes, any amount, from the desk.",
       "hint": "A question and its answer per line is plenty. Prices come from Services, quoted as “from”."
+    },
+    "loadFailed": "Settings couldn't be loaded.",
+    "loadFailedHint": "Nothing has changed. Check your connection, then try again.",
+    "tryAgain": "Try again",
+    "loading": "Loading settings",
+    "problem": {
+      "name": "Give the salon a name before saving.",
+      "hours": "{day} closes before it opens: fix it to save."
     }
   },
   "chat": {

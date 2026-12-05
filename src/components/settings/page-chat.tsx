@@ -447,7 +447,7 @@ export function PageChat({
               {showPreview ? t("chat.hidePreview") : t("chat.showPreview")}
             </button>
             <div className={cn("space-y-2", !showPreview && "max-lg:hidden")}>
-              <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+              <span className="block text-xs font-semibold text-muted-foreground">
                 {t("chat.previewTitle")}
               </span>
               <div

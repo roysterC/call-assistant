@@ -86,15 +86,17 @@
     "passwordMismatch": "Mật khẩu mới không khớp",
     "passwordFailed": "Không đổi được mật khẩu",
     "passwordChanged": "Đã đổi mật khẩu",
-    "signOut": "Đăng xuất"
+    "signOut": "Đăng xuất",
+    "passwordOffline": "Không kết nối được máy chủ. Mật khẩu chưa thay đổi.",
+    "signOutHint": "Chỉ đăng xuất trên thiết bị này."
   },
   "push": {
-    "title": "Thông báo lịch hẹn trên thiết bị này",
+    "title": "Thông báo trên thiết bị này",
     "unsupported": "Trình duyệt này không hiển thị được thông báo. Cửa sổ báo trong CRM vẫn hiện khi CRM đang mở.",
     "needsHomeScreen": "Trên iPhone hoặc iPad, thông báo chỉ đến ứng dụng lịch hẹn trên màn hình chính. Trong Safari, chạm Chia sẻ, rồi Thêm vào Màn hình chính, mở lịch hẹn từ đó và bật thông báo.",
     "blocked": "Thông báo đang bị chặn cho trang này. Hãy cho phép thông báo trong cài đặt trình duyệt rồi quay lại đây.",
-    "off": "Nhận thông báo trên thiết bị này khi lễ tân đặt lịch cho khách, kể cả khi CRM đang đóng.",
-    "on": "Đang bật. Thiết bị này sẽ nhận thông báo khi lễ tân đặt lịch cho khách.",
+    "off": "Nhận thông báo trên thiết bị này khi có lịch mới, cuộc gọi lại hoặc báo giá đang chờ, kể cả khi CRM đang đóng.",
+    "on": "Đang bật. Thiết bị này được báo khi có lịch mới, cuộc gọi lại và báo giá đang chờ.",
     "checking": "Đang kiểm tra thiết bị…",
     "turnOn": "Bật thông báo",
     "turnOff": "Tắt",
@@ -917,7 +919,11 @@
     "openingTime": "Giờ mở cửa {day}",
     "closingTime": "Giờ đóng cửa {day}",
     "order": "Giờ đóng cửa phải sau giờ mở cửa",
-    "lastSlot": "Lịch hẹn phải xong trước giờ đóng cửa, nên lượt cuối trong ngày tuỳ vào thời lượng dịch vụ."
+    "lastSlot": "Lịch hẹn phải xong trước giờ đóng cửa, nên lượt cuối trong ngày tuỳ vào thời lượng dịch vụ.",
+    "copy": "Chép sang…",
+    "copyFrom": "Chép giờ {day} sang ngày khác",
+    "copyTitle": "Chép giờ {day} sang",
+    "copyTo": "Chép sang {n} ngày"
   },
   "svc": {
     "name": "Tên dịch vụ",
@@ -983,7 +989,11 @@
     "kindsTitleGroup": "Dịch vụ, mỗi dịch vụ có thời gian và giá riêng",
     "addKindGroup": "Thêm dịch vụ",
     "noExtrasGeneral": "Chưa có dịch vụ phụ: bất cứ gì làm thêm cho một dịch vụ.",
-    "notePlaceholderGeneral": "Gồm những gì"
+    "notePlaceholderGeneral": "Gồm những gì",
+    "view": "Xem",
+    "undo": "Hoàn tác",
+    "groupDeleted": "Đã xoá {name}",
+    "saveAfter": "Được giữ khi bạn nhấn Lưu ở cuối trang."
   },
   "pick": {
     "all": "Tất cả dịch vụ",
@@ -1033,7 +1043,15 @@
     "loginTaken": "{login} (đã gắn cho người khác)",
     "invite": "Mời người này đăng nhập…",
     "loginHelp": "Kikai biết ai đang đăng nhập, sẵn sàng cho việc mỗi người được xem gì.",
-    "noLoginHelp": "Chưa có tài khoản riêng. Mời ở mục Tài khoản nhân viên."
+    "noLoginHelp": "Chưa có tài khoản riêng. Mời ở mục Tài khoản nhân viên.",
+    "anyOpenDay": "Mọi ngày mở cửa",
+    "notBooked": "Trong nhóm, không nhận lịch",
+    "noCalendar": "Chưa đặt lịch được: chưa có lịch",
+    "everything": "mọi dịch vụ",
+    "treatmentsN": "{n} dịch vụ",
+    "newPerson": "Thành viên mới",
+    "edit": "Sửa {name}",
+    "view": "Xem {name}"
   },
   "pw": {
     "show": "Hiện mật khẩu",
@@ -1593,7 +1611,7 @@
     "title": "Cài đặt",
     "tab": {
       "salon": "Tiệm",
-      "services": "Dịch vụ",
+      "services": "Bảng giá",
       "team": "Nhân viên",
       "online": "Đặt lịch online",
       "chats": "Tin nhắn & SMS",
@@ -1614,7 +1632,8 @@
       "start": "Thiết lập sổ hẹn để nhận lịch",
       "almost": "Sắp sẵn sàng nhận lịch",
       "done": "Xong {done} / {total}",
-      "messages": "Cho đến lúc đó, lễ tân và chat sẽ ghi tin nhắn thay vì đặt lịch."
+      "messages": "Cho đến lúc đó, lễ tân và chat sẽ ghi tin nhắn thay vì đặt lịch.",
+      "member": "Thiết lập chưa xong nên chưa đặt lịch được. Hãy nhờ chủ tiệm hoàn tất."
     },
     "details": {
       "title": "Thông tin tiệm",
@@ -1623,7 +1642,8 @@
       "phone": "Số liên hệ",
       "phoneHint": "In trong tin nhắn xác nhận và nhắc lịch, khách không trả lời được các tin này.",
       "staffWord": "Cách gọi nhân viên",
-      "staffWordHint": "Từ khách nghe từ lễ tân và đọc trên trang web, và từ các màn hình này dùng."
+      "staffWordHint": "Từ khách nghe từ lễ tân và đọc trên trang web, và từ các màn hình này dùng.",
+      "phonePlaceholder": "ví dụ 01234 567890"
     },
     "hours": {
       "title": "Giờ mở cửa",
@@ -1673,7 +1693,7 @@
       "needDiary": "sổ hẹn chưa nhận được lịch",
       "needDue": "chưa dịch vụ nào có thời gian “quay lại sau”",
       "dueIn": "Đặt thời gian quay lại cho từng dịch vụ trong",
-      "dueExample": ", ví dụ đắp lại sau 3 tuần. Bộ móng mới có thể được mời đặt lại như đắp lại."
+      "dueExample": ", ví dụ dặm lại sau 3 tuần. Một dịch vụ đầy đủ có thể được mời đặt lại như dặm lại."
     },
     "faq": {
       "title": "Những gì lễ tân và chat biết",
@@ -1681,6 +1701,14 @@
       "label": "Câu trả lời cho các câu hỏi thường gặp",
       "placeholder": "Tiệm ở đâu? 47 Bridge Street, cạnh tiệm hoa.\nĐỗ xe? Sáu chỗ phía sau tiệm; bãi đỗ nhiều tầng Castle Street cách hai phút đi bộ.\nHuỷ lịch: vui lòng báo trước 24 giờ.\nPhiếu quà tặng: có, mọi mệnh giá, mua tại quầy.",
       "hint": "Mỗi dòng một câu hỏi và câu trả lời là đủ. Giá lấy từ Dịch vụ, báo là “từ”."
+    },
+    "loadFailed": "Không tải được cài đặt.",
+    "loadFailedHint": "Chưa có gì thay đổi. Hãy kiểm tra kết nối rồi thử lại.",
+    "tryAgain": "Thử lại",
+    "loading": "Đang tải cài đặt",
+    "problem": {
+      "name": "Hãy đặt tên tiệm trước khi lưu.",
+      "hours": "{day} đóng cửa trước giờ mở: sửa lại để lưu."
     }
   },
   "chat": {

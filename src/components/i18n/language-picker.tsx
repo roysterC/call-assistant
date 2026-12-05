@@ -20,7 +20,7 @@ export function LanguagePicker({ className }: { className?: string }) {
           lang={l}
           onClick={() => setLang(l)}
           className={cn(
-            "rounded-md px-3 py-1 text-sm transition-colors",
+            "rounded-md px-3 py-1 text-sm transition-colors phone:min-h-10",
             lang === l ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
           )}
         >
@@ -49,7 +49,7 @@ export function ClockPicker({ className }: { className?: string }) {
           aria-checked={clock === value}
           onClick={() => setClock(value)}
           className={cn(
-            "rounded-md px-3 py-1 text-sm transition-colors",
+            "rounded-md px-3 py-1 text-sm transition-colors phone:min-h-10",
             clock === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
           )}
         >

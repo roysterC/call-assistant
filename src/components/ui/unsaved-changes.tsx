@@ -33,11 +33,14 @@ export function SaveBar({
   saving,
   onSave,
   onDiscard,
+  problem,
 }: {
   dirty: boolean;
   saving: boolean;
   onSave: () => void;
   onDiscard: () => void;
+  /** What stops it saving (said in the bar, Save held back); pressing it goes there. */
+  problem?: { text: string; go: () => void } | null;
 }) {
   const { t } = useT();
   return (
@@ -61,12 +64,20 @@ export function SaveBar({
         )}
       >
         <p className="flex-1 text-sm font-medium" aria-live="polite">
-          {dirty ? t("unsaved.message") : ""}
+          {!dirty ? (
+            ""
+          ) : problem ? (
+            <button type="button" onClick={problem.go} className="text-left font-semibold text-red-800 underline-offset-2 hover:underline">
+              {problem.text}
+            </button>
+          ) : (
+            t("unsaved.message")
+          )}
         </p>
-        <Button type="button" variant="outline" size="sm" onClick={onDiscard} disabled={saving || !dirty} tabIndex={dirty ? 0 : -1}>
+        <Button type="button" variant="outline" size="sm" className="phone:h-11" onClick={onDiscard} disabled={saving || !dirty} tabIndex={dirty ? 0 : -1}>
           {t("unsaved.discard")}
         </Button>
-        <Button type="button" size="sm" onClick={onSave} disabled={saving || !dirty} tabIndex={dirty ? 0 : -1}>
+        <Button type="button" size="sm" className="phone:h-11" onClick={onSave} disabled={saving || !dirty || Boolean(problem)} tabIndex={dirty ? 0 : -1}>
           {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
           {saving ? t("common.saving") : t("unsaved.save")}
         </Button>

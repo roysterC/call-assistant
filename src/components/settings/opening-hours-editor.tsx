@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
 import { useT } from "@/components/providers/language-provider";
 import { minutesTime, type Clock, type MessageKey, type Translate } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -20,6 +23,9 @@ import type { DayHours } from "@/lib/business-hours";
  * is not used: squeezed into a row it cut "09:00 AM" to "09:00 AI", and on a
  * phone the row ran off the screen. A phone shows each day's hours as one
  * button that opens both times in a sheet.
+ *
+ * A day's hours can be copied to the others ("Copy to…"), so a new salon
+ * sets Monday once instead of seven times.
  */
 
 // Monday first — Sunday-first is a calendar convention, not how anyone
@@ -58,6 +64,30 @@ function lengthText(min: number, t: Translate): string {
   return m ? t("hours.lengthHM", { h, m: String(m).padStart(2, "0") }) : t("hours.lengthH", { h });
 }
 
+/** A day open with its closing time not after its opening time. */
+function wrongWay(d: DayHours): boolean {
+  const o = toMin(d.open);
+  const c = toMin(d.close);
+  return !d.closed && (o === null || c === null || o >= c);
+}
+
+/**
+ * The first day whose hours cannot be saved (closing before opening), or
+ * null. The page holds Save back while there is one, and names the day.
+ */
+export function hoursProblem(value: DayHours[]): number | null {
+  for (const day of DAY_ORDER) {
+    const d = value.find((x) => x.day === day);
+    if (d && wrongWay(d)) return day;
+  }
+  return null;
+}
+
+/** Whether any day is open with hours that make sense (what setup counts). */
+export function hoursSet(value: DayHours[]): boolean {
+  return value.some((d) => !d.closed && !wrongWay(d));
+}
+
 function show(hhmm: string, clock: Clock): string {
   const m = toMin(hhmm);
   return m === null ? "–" : minutesTime(m, clock);
@@ -74,6 +104,8 @@ export function OpeningHoursEditor({
   const dayName = (day: number) => t(`day.${day}` as MessageKey);
   // The day whose times are open in the phone's sheet.
   const [editing, setEditing] = useState<number | null>(null);
+  // The day whose hours are being copied to others.
+  const [copying, setCopying] = useState<number | null>(null);
 
   function dayOf(day: number): DayHours {
     return (
@@ -103,11 +135,12 @@ export function OpeningHoursEditor({
     });
   }
 
-  const wrongWay = (d: DayHours) => {
-    const o = toMin(d.open);
-    const c = toMin(d.close);
-    return o !== null && c !== null && o >= c;
-  };
+  /** One day's hours (open or closed) onto each of `days`. */
+  function copyTo(from: number, days: number[]) {
+    const src = dayOf(from);
+    const rest = value.filter((d) => !days.includes(d.day));
+    onChange([...rest, ...days.map((day) => ({ ...src, day }))].sort((a, b) => a.day - b.day));
+  }
 
   const sheetDay = editing === null ? null : dayOf(editing);
 
@@ -116,34 +149,39 @@ export function OpeningHoursEditor({
       <ul className="border-t border-border">
         {DAY_ORDER.map((day) => {
           const d = dayOf(day);
-          const bad = !d.closed && wrongWay(d);
+          const bad = wrongWay(d);
           const o = toMin(d.open);
           const c = toMin(d.close);
           return (
             <li key={day} className="flex min-h-14 items-center gap-3 border-b border-border md:min-h-[52px] md:gap-3.5">
-              <span className={cn("w-11 shrink-0 text-[15px] font-bold md:w-28 md:text-sm md:font-semibold", d.closed && "text-muted-foreground")}>
+              <span className={cn("w-11 shrink-0 text-[0.95rem] font-semibold md:w-28 md:text-sm", d.closed && "text-muted-foreground")}>
                 <span className="md:hidden">{t(`dayShort.${day}` as MessageKey)}</span>
                 <span className="phone:hidden">{dayName(day)}</span>
               </span>
 
+              {/* A 44px tap on a phone around the switch drawn inside it. */}
               <button
                 type="button"
                 role="switch"
                 aria-checked={!d.closed}
                 aria-label={t("hours.dayOpen", { day: dayName(day) })}
                 onClick={() => toggle(day)}
-                className={cn(
-                  "relative h-7 w-[46px] shrink-0 rounded-full transition-colors md:h-6 md:w-[42px]",
-                  d.closed ? "bg-tea-green-700" : "bg-primary"
-                )}
+                className="group flex shrink-0 items-center rounded-full focus-visible:outline-none phone:h-11 phone:w-[54px] phone:justify-center"
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-[left] md:h-[18px] md:w-[18px]",
-                    d.closed ? "left-[3px]" : "left-[21px]"
+                    "relative h-7 w-[46px] rounded-full ring-1 ring-inset transition-colors group-focus-visible:ring-3 group-focus-visible:ring-ring/50 md:h-6 md:w-[42px]",
+                    d.closed ? "bg-muted ring-muted-foreground" : "bg-primary ring-primary"
                   )}
-                />
+                >
+                  <span
+                    className={cn(
+                      "absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-[left] md:h-[18px] md:w-[18px]",
+                      d.closed ? "left-[3px]" : "left-[21px]"
+                    )}
+                  />
+                </span>
               </button>
 
               {d.closed ? (
@@ -168,10 +206,10 @@ export function OpeningHoursEditor({
                       clock={clock}
                     />
                     {bad ? (
-                      <span className="ml-1 text-[12.5px] font-semibold text-red-700">{t("hours.order")}</span>
+                      <span id={`hours-bad-${day}`} className="ml-1 text-xs font-semibold text-red-700">{t("hours.order")}</span>
                     ) : (
                       o !== null &&
-                      c !== null && <span className="ml-1 text-[12.5px] text-muted-foreground">{lengthText(c - o, t)}</span>
+                      c !== null && <span className="ml-1 text-xs text-muted-foreground tabular-nums">{lengthText(c - o, t)}</span>
                     )}
                   </div>
 
@@ -181,7 +219,7 @@ export function OpeningHoursEditor({
                     onClick={() => setEditing(day)}
                     aria-label={`${dayName(day)}: ${show(d.open, clock)} ${t("hours.to")} ${show(d.close, clock)}`}
                     className={cn(
-                      "ml-auto flex h-10 items-center gap-2 rounded-[11px] border-[1.5px] bg-card pl-3 pr-2 text-[14.5px] font-semibold tabular-nums md:hidden",
+                      "ml-auto flex h-11 items-center gap-2 rounded-[11px] border-[1.5px] bg-card pl-3 pr-2 text-sm font-semibold tabular-nums md:hidden",
                       bad ? "border-red-300 text-red-700" : "border-input"
                     )}
                   >
@@ -190,6 +228,19 @@ export function OpeningHoursEditor({
                   </button>
                 </>
               )}
+
+              {/* A wide screen: copy this day's hours to others. (A phone's is in its sheet.) */}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ml-auto hidden text-muted-foreground md:inline-flex"
+                onClick={() => setCopying(day)}
+                aria-label={t("hours.copyFrom", { day: dayName(day) })}
+              >
+                <Copy aria-hidden="true" />
+                {t("hours.copy")}
+              </Button>
             </li>
           );
         })}
@@ -197,16 +248,31 @@ export function OpeningHoursEditor({
 
       <p className="pt-3 text-xs text-muted-foreground">{t("hours.lastSlot")}</p>
 
-      {editing !== null && sheetDay && (
-        <HoursSheet
-          day={dayName(editing)}
-          hours={sheetDay}
-          clock={clock}
-          bad={wrongWay(sheetDay)}
-          onPick={(patch) => update(editing, patch)}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      <HoursSheet
+        open={editing !== null}
+        day={editing === null ? "" : dayName(editing)}
+        hours={sheetDay}
+        clock={clock}
+        bad={sheetDay ? wrongWay(sheetDay) : false}
+        onPick={(patch) => editing !== null && update(editing, patch)}
+        onCopy={() => {
+          const from = editing;
+          setEditing(null);
+          setCopying(from);
+        }}
+        onClose={() => setEditing(null)}
+      />
+
+      <CopyHours
+        from={copying}
+        dayName={dayName}
+        summary={(day) => {
+          const d = dayOf(day);
+          return d.closed ? t("hours.closed") : `${show(d.open, clock)} – ${show(d.close, clock)}`;
+        }}
+        onCopy={(days) => copying !== null && copyTo(copying, days)}
+        onClose={() => setCopying(null)}
+      />
     </div>
   );
 }
@@ -248,76 +314,83 @@ function TimeSelect({
   );
 }
 
-/** A phone: both of a day's times, in two columns of quarter hours. */
+/**
+ * A phone: both of a day's times, in two columns of quarter hours, in the
+ * app's own sheet (focus moves in and stays; Esc and a tap outside close it).
+ */
 function HoursSheet({
+  open,
   day,
   hours,
   clock,
   bad,
   onPick,
+  onCopy,
   onClose,
 }: {
+  open: boolean;
   day: string;
-  hours: DayHours;
+  hours: DayHours | null;
   clock: Clock;
   bad: boolean;
   onPick: (patch: Partial<DayHours>) => void;
+  onCopy: () => void;
   onClose: () => void;
 }) {
   const { t } = useT();
-  const o = toMin(hours.open);
-  const c = toMin(hours.close);
+  const o = hours ? toMin(hours.open) : null;
+  const c = hours ? toMin(hours.close) : null;
 
-  const column = (which: "open" | "close") => (
-    <div>
-      <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.05em] text-muted-foreground">
-        {t(which === "open" ? "hours.opens" : "hours.closes")}
-      </p>
-      <div role="listbox" aria-label={t(which === "open" ? "hours.openingTime" : "hours.closingTime", { day })} className="h-[230px] overflow-y-auto rounded-[14px] bg-muted p-1">
-        {choices(hours[which]).map((m) => {
-          const on = toMin(hours[which]) === m;
-          return (
-            <button
-              key={m}
-              type="button"
-              role="option"
-              aria-selected={on}
-              // The one chosen scrolls into view as the sheet opens.
-              ref={on ? (el) => el?.scrollIntoView({ block: "center" }) : undefined}
-              onClick={() => onPick({ [which]: toHHMM(m) })}
-              className={cn(
-                "h-10 w-full rounded-[10px] text-[15px] tabular-nums",
-                on ? "bg-foreground font-bold text-background" : "font-medium"
-              )}
-            >
-              {minutesTime(m, clock)}
-            </button>
-          );
-        })}
+  const column = (which: "open" | "close") =>
+    hours && (
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-muted-foreground">{t(which === "open" ? "hours.opens" : "hours.closes")}</p>
+        <div
+          role="listbox"
+          aria-label={t(which === "open" ? "hours.openingTime" : "hours.closingTime", { day })}
+          className="h-[230px] overflow-y-auto rounded-[14px] bg-muted p-1"
+        >
+          {choices(hours[which]).map((m) => {
+            const on = toMin(hours[which]) === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="option"
+                aria-selected={on}
+                // The one chosen scrolls into view as the sheet opens.
+                ref={on ? (el) => el?.scrollIntoView({ block: "center" }) : undefined}
+                onClick={() => onPick({ [which]: toHHMM(m) })}
+                className={cn("h-11 w-full rounded-[10px] text-[0.95rem] tabular-nums", on ? "bg-foreground font-semibold text-background" : "font-medium")}
+              >
+                {minutesTime(m, clock)}
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </div>
-  );
+    );
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-foreground/35 md:hidden" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={day}
-        className="rounded-t-3xl bg-card px-[18px] pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2"
-        onClick={(e) => e.stopPropagation()}
+    // Not closed while the times are the wrong way round: Done says what to fix.
+    <Sheet open={open} onOpenChange={(next) => !next && !bad && onClose()}>
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        className="gap-0 rounded-t-3xl bg-card px-[18px] pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:hidden"
       >
         <div className="mx-auto mb-2.5 h-1.5 w-10 rounded-full bg-tea-green-700" aria-hidden="true" />
         <div className="flex items-center gap-3">
-          <h3 className="font-heading text-xl font-extrabold">{day}</h3>
-          <span className={cn("ml-auto text-[13px] font-semibold", bad ? "text-red-700" : "text-muted-foreground")}>
+          <SheetTitle className="font-heading text-xl font-semibold">{day}</SheetTitle>
+          <span className={cn("ml-auto text-[13px] font-semibold tabular-nums", bad ? "text-red-700" : "text-muted-foreground")}>
             {bad ? t("hours.order") : o !== null && c !== null ? t("hours.openFor", { length: lengthText(c - o, t) }) : ""}
           </span>
           <button
             type="button"
             onClick={onClose}
+            disabled={bad}
             aria-label={t("hours.done")}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground"
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground disabled:opacity-60"
           >
             <X className="h-4 w-4" />
           </button>
@@ -326,15 +399,105 @@ function HoursSheet({
           {column("open")}
           {column("close")}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={bad}
-          className="mt-3.5 h-[50px] w-full rounded-[14px] bg-primary text-base font-bold text-primary-foreground disabled:bg-tea-green-700 disabled:text-tea-green-300"
-        >
-          {bad ? t("hours.fixOrder") : t("hours.done")}
-        </button>
-      </div>
-    </div>
+        <div className="mt-3.5 grid grid-cols-[auto_1fr] gap-2">
+          <Button type="button" variant="outline" className="h-[50px] rounded-[14px] px-4" disabled={bad} onClick={onCopy}>
+            <Copy aria-hidden="true" />
+            {t("hours.copy")}
+          </Button>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={bad}
+            className="h-[50px] w-full rounded-[14px] bg-primary text-base font-semibold text-primary-foreground disabled:bg-tea-green-700 disabled:text-tea-green-200"
+          >
+            {bad ? t("hours.fixOrder") : t("hours.done")}
+          </button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** "Copy Monday's hours to…": the other days, ticked, then copied. */
+function CopyHours({
+  from,
+  dayName,
+  summary,
+  onCopy,
+  onClose,
+}: {
+  from: number | null;
+  dayName: (day: number) => string;
+  /** "9:00am – 5:30pm", or "Closed". */
+  summary: (day: number) => string;
+  onCopy: (days: number[]) => void;
+  onClose: () => void;
+}) {
+  const { t } = useT();
+  const others = DAY_ORDER.filter((d) => d !== from);
+  // All the others ticked to start with: the usual wish is "the same every day".
+  const [picked, setPicked] = useState<number[]>([]);
+  const [forDay, setForDay] = useState<number | null>(null);
+  if (from !== forDay) {
+    setForDay(from);
+    setPicked(others);
+  }
+  const toggle = (d: number) => setPicked((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d]));
+
+  return (
+    <Dialog open={from !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className={cn("sm:max-w-sm", PHONE_SHEET)}>
+        {from !== null && (
+          <>
+            <DialogTitle className="font-heading text-lg font-semibold">{t("hours.copyTitle", { day: dayName(from) })}</DialogTitle>
+            <DialogDescription className="tabular-nums">{summary(from)}</DialogDescription>
+            <ul className="-mx-1">
+              {others.map((d) => {
+                const on = picked.includes(d);
+                return (
+                  <li key={d}>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={on}
+                      onClick={() => toggle(d)}
+                      className="flex min-h-11 w-full items-center gap-3 rounded-lg px-1 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-[1.5px]",
+                          on ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground"
+                        )}
+                      >
+                        {on && <Check className="h-3.5 w-3.5" />}
+                      </span>
+                      <span className="flex-1 text-sm font-medium">{dayName(d)}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">{summary(d)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <DialogFooter>
+              <Button type="button" variant="outline" className="phone:h-11" onClick={onClose}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="button"
+                className="phone:h-11"
+                disabled={picked.length === 0}
+                onClick={() => {
+                  onCopy(picked);
+                  onClose();
+                }}
+              >
+                {t("hours.copyTo", { n: picked.length })}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

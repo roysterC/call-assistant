@@ -9,6 +9,7 @@
  * reads them from the rest of Settings (src/lib/online-booking).
  */
 
+import { SwitchRow } from "@/components/ui/switch";
 import { useState } from "react";
 import { AlertTriangle, Check, Copy, ExternalLink } from "lucide-react";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -164,21 +165,15 @@ export function OnlineBookingSettings({
       }
     >
       <div className="space-y-6">
-        <label className="flex items-start gap-2.5">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-4 w-4 accent-primary"
-            checked={value.onlineBookingEnabled}
-            onChange={(e) => set({ onlineBookingEnabled: e.target.checked })}
-          />
-          <span>
-            <span className="font-medium">{t("online.take")}</span>
-            <span className="block text-xs text-muted-foreground">{t("online.takeHow")}</span>
-          </span>
-        </label>
+        <SwitchRow
+          checked={value.onlineBookingEnabled}
+          onChange={(on) => set({ onlineBookingEnabled: on })}
+          label={t("online.take")}
+          hint={t("online.takeHow")}
+        />
 
         {value.onlineBookingEnabled && notReady && (
-          <p role="status" className="flex items-start gap-2 text-xs text-papaya-whip-100">
+          <p role="status" className="flex items-start gap-2 text-xs font-semibold text-red-800">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{t("online.notReady")}</span>
           </p>

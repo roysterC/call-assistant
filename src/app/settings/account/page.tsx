@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { useSession, signIn } from "next-auth/react";
 import { signOutOfDevice } from "@/lib/push-client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { SettingsSection } from "@/components/settings/settings-section";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { CircleCheck, Languages, Lock, User as UserIcon, LogOut } from "lucide-react";
+import { CircleCheck, LogOut } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
 import { useMe } from "@/components/providers/me-provider";
 import { DeviceAlertsCard } from "@/components/notifications/device-alerts-card";
@@ -39,10 +41,7 @@ export default function AccountSettingsPage() {
     setMessage(null);
 
     if (newPassword.length < 8) {
-      setMessage({
-        type: "error",
-        text: t("account.passwordTooShort"),
-      });
+      setMessage({ type: "error", text: t("account.passwordTooShort") });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -58,16 +57,14 @@ export default function AccountSettingsPage() {
         body: JSON.stringify({ currentPassword, newPassword }),
       });
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         setMessage({ type: "error", text: err.error || t("account.passwordFailed") });
         return;
       }
       // Changing the password signed out every session, this one included;
       // sign back in with the new password so the user carries on.
       const email = session?.user?.email;
-      const again = email
-        ? await signIn("credentials", { email, password: newPassword, redirect: false })
-        : null;
+      const again = email ? await signIn("credentials", { email, password: newPassword, redirect: false }) : null;
       if (!again || again.error) {
         window.location.href = "/login";
         return;
@@ -76,137 +73,122 @@ export default function AccountSettingsPage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+    } catch {
+      // No connection: said, not swallowed.
+      setMessage({ type: "error", text: t("account.passwordOffline") });
     } finally {
       setSaving(false);
     }
   }
 
+  const fact = "text-xs font-semibold text-muted-foreground";
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{t("account.title")}</h1>
+    <div className="mx-auto max-w-4xl space-y-5 pb-12">
+      <PageHeader title={t("account.title")} />
 
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <UserIcon className="w-5 h-5" />
-            {t("account.profile")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <SettingsSection id="profile" title={t("account.profile")}>
+        <dl className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="text-xs font-medium text-muted-foreground">{t("account.name")}</label>
-            <p className="text-sm mt-1">{session?.user?.name || "—"}</p>
+            <dt className={fact}>{t("account.name")}</dt>
+            <dd className="mt-1">{session?.user?.name || "—"}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className={fact}>{t("account.email")}</dt>
+            <dd className="mt-1 break-words">{session?.user?.email || "—"}</dd>
           </div>
           <div>
-            <label className="text-xs font-medium text-muted-foreground">{t("account.email")}</label>
-            <p className="text-sm mt-1">{session?.user?.email || "—"}</p>
-            <EmailConfirmation />
+            <dt className={fact}>{t("account.role")}</dt>
+            <dd className="mt-1">{t(ROLE_LABEL[me?.role ?? session?.user?.role ?? "member"] ?? "account.roleMember")}</dd>
           </div>
-          <div>
-            <label className="text-xs font-medium text-muted-foreground">{t("account.role")}</label>
-            <p className="text-sm mt-1">
-              {t(ROLE_LABEL[me?.role ?? session?.user?.role ?? "member"] ?? "account.roleMember")}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+        </dl>
+        <EmailConfirmation />
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Languages className="w-5 h-5" />
-            {t("language.label")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <LanguagePicker />
-          <p className="text-xs text-muted-foreground">{t("language.hint")}</p>
-          <div className="space-y-3 border-t border-border pt-4">
-            <p className="text-sm font-medium">{t("clock.label")}</p>
-            <ClockPicker />
-            <p className="text-xs text-muted-foreground">{t("clock.hint")}</p>
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection id="language" title={t("language.label")} description={t("language.hint")}>
+        <LanguagePicker />
+        <div className="mt-5 space-y-2 border-t border-border pt-4">
+          <p className="font-medium">{t("clock.label")}</p>
+          <ClockPicker />
+          <p className="text-xs text-muted-foreground">{t("clock.hint")}</p>
+        </div>
+      </SettingsSection>
 
       <DeviceAlertsCard />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Lock className="w-5 h-5" />
-            {t("account.changePassword")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="text-sm font-medium">{t("account.currentPassword")}</label>
-              <Input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium">{t("account.newPassword")}</label>
-              <Input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                minLength={8}
-                className="mt-1"
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">
-                {t("account.minLength")}
-              </p>
-            </div>
-            <div>
-              <label className="text-sm font-medium">{t("account.confirmPassword")}</label>
-              <Input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                minLength={8}
-                className="mt-1"
-              />
-            </div>
+      <SettingsSection id="password" title={t("account.changePassword")}>
+        <form onSubmit={handleSubmit} className="max-w-sm space-y-4">
+          {/* A hidden username, so a password manager knows whose this is. */}
+          <input type="email" name="username" autoComplete="username" value={session?.user?.email ?? ""} readOnly hidden />
+          <div className="space-y-1.5">
+            <label htmlFor="current-password" className="text-sm font-medium">
+              {t("account.currentPassword")}
+            </label>
+            <Input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              required
+              className="h-11 md:h-9"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="new-password" className="text-sm font-medium">
+              {t("account.newPassword")}
+            </label>
+            <Input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+              minLength={8}
+              aria-describedby="new-password-hint"
+              className="h-11 md:h-9"
+            />
+            <p id="new-password-hint" className="text-xs text-muted-foreground">
+              {t("account.minLength")}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="confirm-password" className="text-sm font-medium">
+              {t("account.confirmPassword")}
+            </label>
+            <Input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength={8}
+              className="h-11 md:h-9"
+            />
+          </div>
 
-            {message && (
-              <p
-                className={`text-xs ${
-                  message.type === "success"
-                    ? "text-tea-green-200"
-                    : "text-rose-600"
-                }`}
-              >
-                {message.text}
-              </p>
-            )}
+          {message && (
+            <p
+              role={message.type === "error" ? "alert" : "status"}
+              className={cn("text-sm font-medium", message.type === "success" ? "text-tea-green-200" : "text-destructive")}
+            >
+              {message.text}
+            </p>
+          )}
 
-            <Button type="submit" disabled={saving}>
-              {saving ? t("account.saving") : t("account.changePassword")}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="pt-6">
-          <Button
-            variant="outline"
-            onClick={() => void signOutOfDevice()}
-          >
-            <LogOut className="w-4 h-4 mr-2" />
-            {t("account.signOut")}
+          <Button type="submit" disabled={saving} className="phone:h-11">
+            {saving ? t("account.saving") : t("account.changePassword")}
           </Button>
-        </CardContent>
-      </Card>
+        </form>
+      </SettingsSection>
+
+      <SettingsSection id="sign-out" title={t("account.signOut")} description={t("account.signOutHint")}>
+        <Button variant="outline" className="phone:h-11" onClick={() => void signOutOfDevice()}>
+          <LogOut aria-hidden="true" />
+          {t("account.signOut")}
+        </Button>
+      </SettingsSection>
     </div>
   );
 }
@@ -246,19 +228,19 @@ function EmailConfirmation() {
   if (verified === null) return null;
   if (verified) {
     return (
-      <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="email-confirmed">
+      <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="email-confirmed">
         <CircleCheck className="h-3.5 w-3.5 text-primary" aria-hidden />
         {t("account.emailConfirmed")}
       </p>
     );
   }
   return (
-    <div className="mt-2 space-y-2 rounded-lg border border-light-bronze-300 bg-light-bronze-900/40 p-3" data-testid="email-unconfirmed">
+    <div className="mt-4 space-y-2 rounded-lg border border-border bg-muted/50 p-3" data-testid="email-unconfirmed">
       <p className="text-xs">{t("account.emailUnconfirmed")}</p>
       {state === "sent" ? (
         <p className="text-xs font-medium" role="status">{t("account.confirmationSent")}</p>
       ) : (
-        <Button size="sm" variant="outline" onClick={send} disabled={state === "sending"}>
+        <Button size="sm" variant="outline" className="phone:h-11" onClick={send} disabled={state === "sending"}>
           {t("account.sendConfirmation")}
         </Button>
       )}

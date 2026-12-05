@@ -4,13 +4,14 @@ import { PlanBilling } from "@/components/settings/plan-billing";
 import { bookingReadiness } from "@/lib/booking/readiness";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Users } from "lucide-react";
+import { RotateCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { TextsStatus } from "@/lib/sms-sender";
 import { apiFetch } from "@/lib/api-fetch";
 import { PageHeader } from "@/components/ui/page-header";
 import { SaveBar, useLeaveGuard } from "@/components/ui/unsaved-changes";
 import { EmptyState } from "@/components/ui/empty-state";
-import { OpeningHoursEditor } from "@/components/settings/opening-hours-editor";
+import { OpeningHoursEditor, hoursProblem, hoursSet } from "@/components/settings/opening-hours-editor";
 import { PriceListEditor } from "@/components/settings/price-list-editor";
 import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
@@ -25,6 +26,7 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { ChatsTab, type PhoneNumber } from "@/components/settings/chats-tab";
 import { TeamLogins } from "@/components/settings/team-logins";
 import { cn } from "@/lib/utils";
+import type { MessageKey } from "@/lib/i18n";
 import { settingsTabs, setupSteps, tabFromHash, type SettingsTab, type SetupStep } from "@/lib/settings-tabs";
 import { VOICE_CHANNEL } from "@/lib/phone-channels";
 import {
@@ -132,6 +134,11 @@ export default function SettingsPage() {
   const [whatsappNumbers, setWhatsappNumbers] = useState<PhoneNumber[]>([]);
   const [voiceNumbers, setVoiceNumbers] = useState<PhoneNumber[]>([]);
   const [loading, setLoading] = useState(true);
+  // The settings could not be read: shown as an error, never as an empty
+  // salon that a Save would write over the real one.
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Bumped by Try again.
+  const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   // What was last loaded or saved: the page has unsaved changes while what is
   // on screen differs from it (see the save bar and the leave guard below).
@@ -151,8 +158,11 @@ export default function SettingsPage() {
 
   useEffect(() => {
     async function fetchAll() {
+      setLoading(true);
+      setLoadFailed(false);
       try {
         const res = await apiFetch("/api/settings");
+        if (!res.ok) throw new Error(`settings ${res.status}`);
         const data = await res.json();
         const s: Settings = {
           businessName: data.settings?.businessName || "",
@@ -209,12 +219,13 @@ export default function SettingsPage() {
         await Promise.allSettled(fetches);
       } catch (error) {
         console.error("Failed to fetch settings:", error);
+        setLoadFailed(true);
       } finally {
         setLoading(false);
       }
     }
     fetchAll();
-  }, []);
+  }, [attempt]);
 
   /** Whether it saved: a page is only left after a save that worked. */
   async function handleSave(): Promise<boolean> {
@@ -289,10 +300,31 @@ export default function SettingsPage() {
     return () => window.removeEventListener("hashchange", follow);
   }, []);
 
+  if (loadFailed && !settings) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-5">
+        <PageHeader title={t("settings.title")} />
+        <div role="alert">
+          <EmptyState
+            title={t("settings.loadFailed")}
+            hint={t("settings.loadFailedHint")}
+            action={
+              <Button variant="outline" className="phone:h-11" onClick={() => setAttempt((n) => n + 1)}>
+                <RotateCw aria-hidden="true" />
+                {t("settings.tryAgain")}
+              </Button>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
   if (loading || !settings) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
+      <div role="status" className="flex h-64 items-center justify-center">
+        <span className="sr-only">{t("settings.loading")}</span>
+        <div aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     );
   }
@@ -320,10 +352,23 @@ export default function SettingsPage() {
   const steps = setupSteps({
     serviceCount: settings.services.length,
     teamReady: usesGoogle ? settings.teamMembers.some((s) => s.googleCalendarId) : settings.teamMembers.length > 0,
-    hoursOpen: settings.businessHours.some((d) => !d.closed),
+    // Only hours that make sense: a day closing before it opens is not done.
+    hoursOpen: hoursSet(settings.businessHours),
     staffPlural: staffWordsOf(me?.staffWord).many,
   });
-  const todo = settings.hasDiary && !readiness.ready ? steps.filter((s) => !s.done) : [];
+  // An owner's to-do: a team member is told setup is not finished instead.
+  const todo = canEdit && settings.hasDiary && !readiness.ready ? steps.filter((s) => !s.done) : [];
+  const memberWaiting = !canEdit && settings.hasDiary && !readiness.ready;
+
+  // What stops a save: no name, or a day closing before it opens. Said in the
+  // save bar, which takes them to it.
+  const badDay = settings.hasDiary ? hoursProblem(settings.businessHours) : null;
+  const nameMissing = !settings.businessName.trim();
+  const problem = nameMissing
+    ? { text: t("settings.problem.name"), go: () => choose("salon", "details") }
+    : badDay !== null
+      ? { text: t("settings.problem.hours", { day: t(`day.${badDay}` as MessageKey) }), go: () => choose("salon", "hours") }
+      : null;
   const needs = (tb: SettingsTab) => todo.some((s) => s.tab === tb);
   const counts: Partial<Record<SettingsTab, number>> = settings.hasDiary
     ? { services: settings.services.length, team: settings.teamMembers.length }
@@ -345,6 +390,11 @@ export default function SettingsPage() {
       {/* What the diary still needs before the phone and chats can book,
           worked out from what is on screen, so it clears as they fill it in
           (booking/readiness.ts). Above the tabs, so it is seen on any of them. */}
+      {memberWaiting && (
+        <p role="status" className="rounded-xl bg-card px-4 py-3 text-sm shadow-surface ring-1 ring-border">
+          {t("settings.setup.member")}
+        </p>
+      )}
       {todo.length > 0 && (
         <SetupProgress
           steps={steps}
@@ -354,58 +404,64 @@ export default function SettingsPage() {
         />
       )}
 
-      <div
-        role="tablist"
-        aria-label={t("settings.tabsLabel")}
-        // Scrolls sideways on a phone, never up and down: the line under the
-        // tabs is drawn inside the bar (an inset shadow) rather than as a
-        // border the tabs overlap, which overflowed by a pixel and gave the
-        // bar a vertical scrollbar. The scrollbar itself is hidden; a swipe
-        // still scrolls it.
-        className="-mx-1 flex gap-1 overflow-x-auto overflow-y-hidden px-1 shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-          const i = tabs.indexOf(tab) + (e.key === "ArrowRight" ? 1 : -1);
-          const next = tabs[(i + tabs.length) % tabs.length];
-          choose(next);
-          document.getElementById(`tab-${next}`)?.focus();
-        }}
-      >
-        {tabs.map((tb) => (
-          <button
-            key={tb}
-            type="button"
-            role="tab"
-            id={`tab-${tb}`}
-            // The open tab in view on a phone, where the bar scrolls sideways
-            // (opened from a link to #plan, say).
-            ref={tb === tab ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
-            aria-selected={tb === tab}
-            aria-controls={`panel-${tb}`}
-            tabIndex={tb === tab ? 0 : -1}
-            onClick={() => choose(tb)}
-            className={cn(
-              "inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 text-sm transition-colors",
-              tb === tab
-                ? "border-primary font-semibold text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t(`settings.tab.${tb}`)}
-            {needs(tb) ? (
-              <span className="h-2 w-2 rounded-full bg-papaya-whip-400">
-                <span className="sr-only">{t("settings.needsDoing")}</span>
-              </span>
-            ) : counts[tb] !== undefined ? (
-              <span className="rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground">{counts[tb]}</span>
-            ) : null}
-          </button>
-        ))}
+      {/* On a phone the bar scrolls sideways: a fade at its edge says more tabs are there. */}
+      <div className="relative phone:after:pointer-events-none phone:after:absolute phone:after:inset-y-0 phone:after:right-0 phone:after:w-8 phone:after:bg-gradient-to-l phone:after:from-background phone:after:to-transparent">
+        <div
+          role="tablist"
+          aria-label={t("settings.tabsLabel")}
+          // Scrolls sideways on a phone, never up and down: the line under the
+          // tabs is drawn inside the bar (an inset shadow) rather than as a
+          // border the tabs overlap, which overflowed by a pixel and gave the
+          // bar a vertical scrollbar. The scrollbar itself is hidden; a swipe
+          // still scrolls it.
+          className="-mx-1 flex gap-1 overflow-x-auto overflow-y-hidden px-1 shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onKeyDown={(e) => {
+            if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+            e.preventDefault();
+            const i = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : tabs.indexOf(tab) + (e.key === "ArrowRight" ? 1 : -1);
+            const next = tabs[(i + tabs.length) % tabs.length];
+            choose(next);
+            document.getElementById(`tab-${next}`)?.focus();
+          }}
+        >
+          {tabs.map((tb) => (
+            <button
+              key={tb}
+              type="button"
+              role="tab"
+              id={`tab-${tb}`}
+              // The open tab in view on a phone, where the bar scrolls sideways
+              // (opened from a link to #plan, say).
+              ref={tb === tab ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
+              aria-selected={tb === tab}
+              aria-controls={`panel-${tb}`}
+              tabIndex={tb === tab ? 0 : -1}
+              onClick={() => choose(tb)}
+              className={cn(
+                "inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 text-sm transition-colors",
+                tb === tab
+                  ? "border-primary font-semibold text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {t(`settings.tab.${tb}`)}
+              {needs(tb) ? (
+                <span className="h-2 w-2 rounded-full bg-primary">
+                  <span className="sr-only">{t("settings.needsDoing")}</span>
+                </span>
+              ) : counts[tb] !== undefined ? (
+                <span className="rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground">{counts[tb]}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Everything a save changes. Disabled as one, so a member sees the
-          salon's setup but no control in it works. */}
-      <fieldset disabled={!canEdit} className="min-w-0">
+          salon's setup but no control in it works; the price list and the
+          team are read-only by themselves instead, so their drawers still
+          open to be read. */}
+      <fieldset disabled={!canEdit && tab !== "services" && tab !== "team"} className="min-w-0">
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-5">
           {tab === "salon" && (
             <>
@@ -419,14 +475,27 @@ export default function SettingsPage() {
                     <span className="text-sm font-medium">{t("settings.details.name")}</span>
                     <Input
                       value={settings.businessName}
+                      required
+                      aria-invalid={nameMissing || undefined}
+                      aria-describedby={nameMissing ? "name-missing" : undefined}
+                      className="phone:h-11"
                       onChange={(e) => setSettings({ ...settings, businessName: e.target.value })}
                     />
+                    {nameMissing && (
+                      <span id="name-missing" className="block text-xs font-semibold text-red-700">
+                        {t("settings.problem.name")}
+                      </span>
+                    )}
                   </label>
                   <label className="block space-y-1.5">
                     <span className="text-sm font-medium">{t("settings.details.phone")}</span>
                     <Input
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
                       value={settings.contactPhone ?? ""}
-                      placeholder="01234 567890"
+                      placeholder={t("settings.details.phonePlaceholder")}
+                      className="phone:h-11"
                       onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })}
                     />
                     {/* Texts go out from a one-way sender, so without this a client
@@ -440,7 +509,7 @@ export default function SettingsPage() {
                     <select
                       value={settings.staffWord}
                       onChange={(e) => setSettings({ ...settings, staffWord: e.target.value })}
-                      className="h-9 w-full rounded-lg border bg-background px-2 text-sm"
+                      className="h-9 w-full rounded-lg border bg-background px-2 text-sm phone:h-11 phone:text-base"
                     >
                       {STAFF_KINDS.map((k) => (
                         <option key={k} value={k}>
@@ -485,6 +554,7 @@ export default function SettingsPage() {
                 value={settings.menu}
                 onChange={(menu) => setSettings({ ...settings, menu, services: flattenMenu(menu) })}
                 rebook={settings.rebookTextsEnabled}
+                readOnly={!canEdit}
                 importer={
                   <ServicesImport
                     short
@@ -509,18 +579,12 @@ export default function SettingsPage() {
                   description={usesGoogle ? t("settings.team.descriptionGoogle") : t("settings.team.description")}
                   attention={needs("team")}
                 >
-                  {settings.teamMembers.length === 0 && (
-                    <EmptyState
-                      icon={Users}
-                      title={t("settings.team.empty")}
-                      hint={t("settings.team.emptyHint")}
-                    />
-                  )}
                   <StylistsEditor
                     value={settings.teamMembers}
                     services={settings.services}
                     businessHours={settings.businessHours}
                     usesGoogle={usesGoogle}
+                    readOnly={!canEdit}
                     logins={canEdit ? logins : null}
                     onInvite={() => document.getElementById("team-logins")?.scrollIntoView({ behavior: "smooth", block: "start" })}
                     onChange={(teamMembers) => setSettings({ ...settings, teamMembers })}
@@ -570,7 +634,7 @@ export default function SettingsPage() {
 
       {/* Comes up once something is changed; see unsaved-changes.tsx. One
           save for every tab, so a change on one is kept while looking at another. */}
-      {canEdit && <SaveBar dirty={dirty} saving={saving} onSave={() => void handleSave()} onDiscard={discard} />}
+      {canEdit && <SaveBar dirty={dirty} saving={saving} onSave={() => void handleSave()} onDiscard={discard} problem={problem} />}
       {leaveGuard}
     </div>
   );
@@ -594,7 +658,7 @@ function SetupProgress({
   const { t } = useT();
   const done = steps.filter((s) => s.done).length;
   return (
-    <div role="status" className="space-y-2 rounded-xl bg-card px-4 py-3 shadow-surface ring-1 ring-papaya-whip-400">
+    <div role="status" className="space-y-2 rounded-xl bg-card px-4 py-3 shadow-surface ring-2 ring-primary/60">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="font-medium">{done === 0 ? t("settings.setup.start") : t("settings.setup.almost")}</span>
         <span aria-hidden="true" className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
@@ -606,7 +670,7 @@ function SetupProgress({
         <button
           type="button"
           onClick={() => onGo(next)}
-          className="ml-auto text-sm font-semibold text-papaya-whip-100 underline-offset-4 hover:underline"
+          className="ml-auto inline-flex items-center text-sm font-semibold text-primary underline-offset-4 hover:underline phone:min-h-11"
         >
           {t(`settings.step.${next.key}`)} →
         </button>
