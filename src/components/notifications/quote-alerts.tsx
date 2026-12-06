@@ -9,7 +9,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { Images, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { onServiceWorkerMessage } from "@/lib/push-client";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
 import { Button } from "@/components/ui/button";
@@ -111,7 +112,8 @@ export function QuoteAlerts() {
   };
 
   const showing = quotes.filter((q) => !closed.includes(q.id));
-  if (showing.length === 0) return null;
+  // Always there, even empty: a live region that appears with its words in it is often not read out.
+  if (showing.length === 0) return <section aria-label={t("quoteAlert.region")} aria-live="polite" />;
   const q = showing[0];
   const n = q.items.length;
   const who = q.clientName ?? t("quoteAlert.aClient");
@@ -122,21 +124,28 @@ export function QuoteAlerts() {
       aria-label={t("quoteAlert.region")}
       aria-live="polite"
     >
-      <article className="flex items-center gap-3 rounded-2xl bg-[#2a2e22] p-3.5 text-white shadow-raised animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none">
-        <div className="flex shrink-0">
+      {/* The same card as a new booking's, so the corner speaks one language. */}
+      <article className="flex items-center gap-3 rounded-xl border-[1.5px] border-tea-green-400 bg-card p-3 shadow-raised animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none">
+        {/* Their designs, or the quote icon when they only asked. */}
+        {q.items.length === 0 && (
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tea-green-800 text-tea-green-200" aria-hidden="true">
+            <Images className="h-4 w-4" />
+          </span>
+        )}
+        <div className={cn("flex shrink-0", q.items.length === 0 && "hidden")}>
           {q.items.slice(0, 3).map((it) => (
             // eslint-disable-next-line @next/next/no-img-element -- a private, signed-in image
             <img
               key={it.photoId}
               src={withAsOrg(`/api/chat-photos/${it.photoId}`)}
               alt=""
-              className="-mr-2.5 h-11 w-9 rounded-[9px] border-2 border-[#2a2e22] bg-white/20 object-cover"
+              className="-mr-2.5 h-11 w-9 rounded-[9px] border-2 border-card bg-muted object-cover"
             />
           ))}
         </div>
-        <div className="min-w-0 flex-1 pl-2.5">
+        <div className={cn("min-w-0 flex-1", q.items.length > 0 && "pl-2.5")}>
           <p className="text-sm font-bold">{showing.length > 1 ? t("quoteAlert.titleMany", { n: showing.length }) : t("quoteAlert.title")}</p>
-          <p className="truncate text-[12.5px] opacity-80">
+          <p className="truncate text-xs text-muted-foreground md:whitespace-normal">
             {n === 0
               ? t("quoteAlert.wantsPrice", { name: who, channel })
               : n === 1
@@ -146,7 +155,7 @@ export function QuoteAlerts() {
         </div>
         <Button
           size="sm"
-          className="shrink-0 bg-tea-green-800 text-[#2a2e22] hover:bg-tea-green-700"
+          className="shrink-0 phone:h-11"
           onClick={() => {
             close(q.id);
             openQuote(q.channel, q.conversationId, pathname, router.push);
@@ -156,9 +165,13 @@ export function QuoteAlerts() {
         </Button>
         <button
           type="button"
-          onClick={() => close(q.id)}
+          onClick={() => {
+            close(q.id);
+            // Focus back to the page, not lost with the button.
+            requestAnimationFrame(() => document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true }));
+          }}
           aria-label={t("quoteAlert.close", { name: who })}
-          className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg opacity-70 hover:bg-white/10 hover:opacity-100"
+          className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 phone:size-11"
         >
           <X className="h-4 w-4" />
         </button>

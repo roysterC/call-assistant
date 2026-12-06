@@ -239,7 +239,7 @@ export function DataTable<T>({
                     className={cn(
                       "border-b border-border/40 transition-colors last:border-0",
                       open
-                        ? "cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none"
+                        ? "cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         : "hover:bg-accent/25",
                       rowClassName?.(row.original)
                     )}

@@ -1,18 +1,22 @@
 "use client";
 
 /**
- * The price list as a nail salon thinks of it (src/lib/price-menu.ts): each
- * treatment with its services, lengths and prices, the finishes they come in
- * and the extras that can go on them; then the extras themselves.
+ * The price list (src/lib/price-menu.ts) in two levels, one word each: a
+ * group, holding its treatments with their lengths and prices, the finishes
+ * they come in and the extras that can go on them; then the extras.
  *
  * A treatment opens in a drawer with every part of it in one place (a sheet
  * from the bottom on a phone); an extra in a smaller card of its own. What
  * the phone, the chats and the diary book is made from this when it is
  * saved, one service per service and finish ("Acrylic infill, French tip"),
  * which the drawer shows as it is edited.
+ *
+ * `readOnly` (a team member): the drawers still open, to read what a group
+ * holds, with nothing in them that changes it.
  */
 
 import { useState, type ReactNode } from "react";
+import { useDialogs } from "@/components/providers/dialogs-provider";
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
 import { useT } from "@/components/providers/language-provider";
@@ -41,9 +45,11 @@ function serviceLength(min: number): string {
 
 /** A drawer down the right on a wide screen, a sheet from the bottom on a phone. */
 const DRAWER = "md:m-0 md:ml-auto md:h-dvh md:max-h-dvh md:w-[460px] md:max-w-none md:rounded-none";
-const label = "text-[12.5px] font-bold text-muted-foreground";
+const label = "text-xs font-semibold text-muted-foreground";
+/** A column's name above its boxes. */
+const colHead = "text-xs font-semibold text-muted-foreground";
 const box =
-  "h-10 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-[15px] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
+  "h-10 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-[15px] phone:h-11 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 /** A group's diary colour: the one the salon picked, else grey. */
 function colourOf(t: MenuTreatment): string {
@@ -72,6 +78,7 @@ export function PriceListEditor({
   onChange,
   rebook = false,
   importer,
+  readOnly = false,
 }: {
   value: SalonMenu;
   onChange: (next: SalonMenu) => void;
@@ -79,8 +86,10 @@ export function PriceListEditor({
   rebook?: boolean;
   /** "Fill from a photo" (services-import.tsx), beside Add treatment. */
   importer?: ReactNode;
+  readOnly?: boolean;
 }) {
   const { t } = useT();
+  const { notify } = useDialogs();
   const [open, setOpen] = useState<{ type: "treatment" | "extra"; id: string } | null>(null);
 
   const setTreatment = (id: string, next: MenuTreatment) =>
@@ -118,8 +127,35 @@ export function PriceListEditor({
   const openTreatment = open?.type === "treatment" ? value.treatments.find((x) => x.id === open.id) ?? null : null;
   const openExtra = open?.type === "extra" ? value.extras.find((x) => x.id === open.id) ?? null : null;
 
+  /** Closed with nothing typed in it: a group or extra just added goes again. */
+  function close() {
+    if (openTreatment && !openTreatment.name.trim() && openTreatment.kinds.every((k) => !k.name.trim())) {
+      onChange({ ...value, treatments: value.treatments.filter((x) => x.id !== openTreatment.id) });
+    } else if (openExtra && !openExtra.name.trim()) {
+      onChange({ ...value, extras: value.extras.filter((x) => x.id !== openExtra.id) });
+    }
+    setOpen(null);
+  }
+
+  /** Gone from the list, with a moment to put it back where it was. */
+  function deleteTreatment(tr: MenuTreatment) {
+    const at = value.treatments.findIndex((x) => x.id === tr.id);
+    const before = value;
+    onChange({ ...value, treatments: value.treatments.filter((x) => x.id !== tr.id) });
+    setOpen(null);
+    notify(t("menu.groupDeleted", { name: tr.name || t("menu.newGroup") }), "success", {
+      label: t("menu.undo"),
+      onClick: () => {
+        const treatments = [...before.treatments];
+        if (!treatments.some((x) => x.id === tr.id)) treatments.splice(at, 0, tr);
+        onChange({ ...before, treatments });
+      },
+    });
+  }
+
   return (
     <div className="space-y-4">
+      {!readOnly && (
       <div className={cn("grid gap-2.5 md:max-w-[29rem]", importer ? "grid-cols-2" : "md:max-w-56")}>
         {importer}
         <button
@@ -131,6 +167,7 @@ export function PriceListEditor({
           {t("menu.addGroup")}
         </button>
       </div>
+      )}
 
       {value.treatments.length === 0 && <p className="text-sm text-muted-foreground">{t("menu.emptyGroups")}</p>}
 
@@ -151,26 +188,26 @@ export function PriceListEditor({
             >
               <span className="h-[11px] w-[11px] shrink-0 rounded-[3px]" style={{ background: colourOf(tr) }} aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className={cn("block truncate text-[15.5px] font-extrabold", !tr.name && "text-muted-foreground")}>
+                <span className={cn("block truncate text-[0.95rem] font-semibold", !tr.name && "text-muted-foreground")}>
                   {tr.name || t("menu.newGroup")}
                 </span>
-                <span className="block truncate text-[12.5px] text-muted-foreground">{counts}</span>
+                <span className="block truncate text-xs text-muted-foreground">{counts}</span>
               </span>
               <span className="flex shrink-0 items-center text-[13px] font-semibold text-tea-green-200">
-                {t("menu.edit")}
+                {readOnly ? t("menu.view") : t("menu.edit")}
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </span>
             </button>
             <ul>
               {tr.kinds.map((k, i) => (
                 <li key={i} className="flex min-h-[46px] items-center gap-2.5 border-t border-tea-green-900 px-4 py-2">
-                  <span className={cn("min-w-0 flex-1 truncate text-[14.5px] font-semibold", !k.name && "text-muted-foreground")}>
+                  <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", !k.name && "text-muted-foreground")}>
                     {k.name || t("menu.newService")}
                   </span>
                   <span className="w-16 shrink-0 text-right text-[13px] text-muted-foreground tabular-nums">{serviceLength(k.durationMinutes)}</span>
                   <span
                     className={cn(
-                      "w-16 shrink-0 text-right text-[14.5px] font-bold tabular-nums",
+                      "w-16 shrink-0 text-right text-sm font-semibold tabular-nums",
                       k.priceMinor === null && "text-[13px] font-semibold text-light-bronze-300"
                     )}
                   >
@@ -181,9 +218,9 @@ export function PriceListEditor({
             </ul>
             {tr.finishes.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 border-t border-tea-green-900 bg-background px-4 py-2.5">
-                <span className="mr-1 text-[11.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{t("menu.finishes")}</span>
+                <span className="mr-1 text-xs font-semibold text-muted-foreground">{t("menu.finishes")}</span>
                 {tr.finishes.map((f, i) => (
-                  <span key={i} className="rounded-full border border-border bg-card px-2.5 py-1 text-[12.5px]">
+                  <span key={i} className="rounded-full border border-border bg-card px-2.5 py-1 text-xs">
                     <strong className="font-semibold">{f.name}</strong>{" "}
                     <span className="text-muted-foreground">{i === 0 ? t("menu.included") : adds(f.priceMinor, f.minutes, t)}</span>
                   </span>
@@ -197,16 +234,18 @@ export function PriceListEditor({
       {/* Extras: on top of a treatment, never booked alone. */}
       <div className="pt-2">
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <h3 className="text-[15.5px] font-extrabold">{t("menu.extras")}</h3>
-          <span className="text-[12.5px] text-muted-foreground phone:order-last phone:w-full">{t("menu.extrasHint")}</span>
-          <button
-            type="button"
-            onClick={addExtra}
-            className="ml-auto flex h-8 items-center gap-1 rounded-[9px] border border-border bg-card px-3 text-[12.5px] font-semibold hover:bg-tea-green-900"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {t("menu.addExtra")}
-          </button>
+          <h3 className="text-[0.95rem] font-semibold">{t("menu.extras")}</h3>
+          <span className="text-xs text-muted-foreground phone:order-last phone:w-full">{t("menu.extrasHint")}</span>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={addExtra}
+              className="ml-auto flex h-9 items-center gap-1 rounded-[9px] border border-border bg-card px-3 text-[13px] font-semibold hover:bg-tea-green-900 phone:h-11"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("menu.addExtra")}
+            </button>
+          )}
         </div>
         {value.extras.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("menu.noExtrasGeneral")}</p>
@@ -221,20 +260,20 @@ export function PriceListEditor({
                   className="flex min-h-[52px] w-full items-center gap-2.5 px-4 py-1.5 text-left transition-colors hover:bg-tea-green-900"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block truncate text-[14.5px] font-semibold", !x.name && "text-muted-foreground")}>
+                    <span className={cn("block truncate text-sm font-medium", !x.name && "text-muted-foreground")}>
                       {x.name || t("menu.newExtra")}
                     </span>
-                    {x.note && <span className="block truncate text-[12.5px] text-muted-foreground">{x.note}</span>}
+                    {x.note && <span className="block truncate text-xs text-muted-foreground">{x.note}</span>}
                   </span>
                   {x.photo && (
-                    <span className="shrink-0 rounded-full bg-light-bronze-800 px-2 py-0.5 text-[11.5px] font-bold text-light-bronze-200 phone:hidden">
+                    <span className="shrink-0 rounded-full bg-tea-green-800 px-2 py-0.5 text-xs font-semibold text-tea-green-200 phone:hidden">
                       {t("menu.photoQuote")}
                     </span>
                   )}
                   <span className="w-16 shrink-0 text-right text-[13px] text-muted-foreground tabular-nums">+{serviceLength(x.durationMinutes)}</span>
                   <span
                     className={cn(
-                      "w-16 shrink-0 text-right text-[14.5px] font-bold tabular-nums",
+                      "w-16 shrink-0 text-right text-sm font-semibold tabular-nums",
                       x.priceMinor === null && "text-[13px] font-semibold text-light-bronze-300"
                     )}
                   >
@@ -248,36 +287,35 @@ export function PriceListEditor({
       </div>
 
       {clashes.length > 0 && (
-        <p role="alert" className="rounded-xl bg-light-bronze-900 px-3.5 py-2.5 text-[13px] font-semibold text-light-bronze-200">
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-semibold text-red-800">
           {t("menu.clash", { names: clashes.join("; ") })}
         </p>
       )}
       <p className="text-xs text-muted-foreground">{t("menu.help")}</p>
 
-      <Dialog open={openTreatment !== null} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={openTreatment !== null} onOpenChange={(o) => !o && close()}>
         <DialogContent className={cn("gap-0 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
           {openTreatment && (
             <TreatmentFields
               treatment={openTreatment}
               extras={value.extras}
               rebook={rebook}
+              readOnly={readOnly}
               onChange={(next) => setTreatment(openTreatment.id, next)}
-              onDelete={() => {
-                onChange({ ...value, treatments: value.treatments.filter((x) => x.id !== openTreatment.id) });
-                setOpen(null);
-              }}
-              onClose={() => setOpen(null)}
+              onDelete={() => deleteTreatment(openTreatment)}
+              onClose={close}
               t={t}
             />
           )}
         </DialogContent>
       </Dialog>
 
-      <Dialog open={openExtra !== null} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={openExtra !== null} onOpenChange={(o) => !o && close()}>
         <DialogContent className={cn("gap-0 p-0 sm:max-w-[26rem]", PHONE_SHEET)}>
           {openExtra && (
             <ExtraFields
               extra={openExtra}
+              readOnly={readOnly}
               onChange={(next) => setExtra(openExtra.id, next)}
               onDelete={() => {
                 onChange({
@@ -286,7 +324,7 @@ export function PriceListEditor({
                 });
                 setOpen(null);
               }}
-              onClose={() => setOpen(null)}
+              onClose={close}
               t={t}
             />
           )}
@@ -345,6 +383,7 @@ function TreatmentFields({
   treatment: tr,
   extras,
   rebook,
+  readOnly,
   onChange,
   onDelete,
   onClose,
@@ -353,6 +392,7 @@ function TreatmentFields({
   treatment: MenuTreatment;
   extras: MenuExtra[];
   rebook: boolean;
+  readOnly: boolean;
   onChange: (next: MenuTreatment) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -365,11 +405,13 @@ function TreatmentFields({
   const booked = named.flatMap((k) => (tr.finishes.length ? tr.finishes.filter((f) => f.name.trim()) : [null]).map((f) => bookedName(k, f)));
 
   return (
-    <div className="flex min-h-full flex-col gap-5 px-[18px] pb-5 pt-3 md:px-6 md:pt-5">
+    // min-w-0: inside the dialog's grid, so a long name truncates rather than widening the sheet.
+    // A team member's copy reads the same, with every control in it switched off.
+    <fieldset disabled={readOnly} className="flex min-h-full min-w-0 flex-col gap-5 px-[18px] pb-5 pt-3 md:px-6 md:pt-5">
       <div className="mx-auto h-1.5 w-10 rounded-full bg-tea-green-700 md:hidden" aria-hidden="true" />
-      <div className="flex items-center gap-2.5 pr-8">
+      <div className="flex min-w-0 items-center gap-2.5 pr-12">
         <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: colourOf(tr) }} aria-hidden="true" />
-        <DialogTitle className="min-w-0 truncate font-heading text-xl font-extrabold">
+        <DialogTitle className="min-w-0 truncate font-heading text-xl font-semibold">
           {tr.name || t("menu.newGroup")}
         </DialogTitle>
       </div>
@@ -387,10 +429,10 @@ function TreatmentFields({
       {/* The services, each a row: name, minutes, from-price. */}
       <div>
         <p className={cn(label, "mb-2")}>{t("menu.kindsTitleGroup")}</p>
-        <div className="grid grid-cols-[minmax(0,1fr)_64px_76px_28px] items-center gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground">{t("menu.colName")}</span>
-          <span className="text-right text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground">{t("menu.colLength")}</span>
-          <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground">{t("menu.colPrice")}</span>
+        <div className="grid grid-cols-[minmax(0,1fr)_64px_76px_40px] items-center gap-1.5">
+          <span className={colHead}>{t("menu.colName")}</span>
+          <span className={cn(colHead, "text-right")}>{t("menu.colLength")}</span>
+          <span className={colHead}>{t("menu.colPrice")}</span>
           <span />
           {tr.kinds.map((k, i) => (
             <KindRow
@@ -405,7 +447,7 @@ function TreatmentFields({
         <button
           type="button"
           onClick={() => onChange({ ...tr, kinds: [...tr.kinds, { name: "", durationMinutes: tr.kinds.at(-1)?.durationMinutes ?? 45, priceMinor: null }] })}
-          className="mt-1.5 flex h-8 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-tea-green-200 hover:underline"
+          className={cn("mt-1.5 flex h-9 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-tea-green-200 hover:underline phone:h-11", readOnly && "hidden")}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           {t("menu.addKindGroup")}
@@ -418,9 +460,9 @@ function TreatmentFields({
         {tr.finishes.length === 0 ? (
           <p className="text-[13px] text-muted-foreground">{t("menu.noFinishes")}</p>
         ) : (
-          <div className="grid grid-cols-[minmax(0,1fr)_76px_64px_28px] items-center gap-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground">{t("menu.colName")}</span>
-            <span className="col-span-2 text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground">{t("menu.colAdds")}</span>
+          <div className="grid grid-cols-[minmax(0,1fr)_76px_64px_40px] items-center gap-1.5">
+            <span className={colHead}>{t("menu.colName")}</span>
+            <span className={cn(colHead, "col-span-2")}>{t("menu.colAdds")}</span>
             <span />
             {tr.finishes.map((f, i) => (
               <FinishRow
@@ -437,7 +479,7 @@ function TreatmentFields({
         <button
           type="button"
           onClick={() => onChange({ ...tr, finishes: [...tr.finishes, { name: "", priceMinor: 0, minutes: 0 }] })}
-          className="mt-1.5 flex h-8 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-tea-green-200 hover:underline"
+          className={cn("mt-1.5 flex h-9 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-tea-green-200 hover:underline phone:h-11", readOnly && "hidden")}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           {t("menu.addFinish")}
@@ -513,18 +555,27 @@ function TreatmentFields({
       )}
 
       <div className="mt-auto flex flex-col gap-1 pt-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-[52px] rounded-[14px] bg-primary text-base font-bold text-primary-foreground md:h-11 md:text-[15px]"
-        >
-          {t("svc.done")}
-        </button>
-        <button type="button" onClick={onDelete} className="h-10 text-sm font-semibold text-red-700">
-          {t("menu.deleteGroup")}
-        </button>
+        {readOnly ? (
+          <p className="text-center text-xs text-muted-foreground">{t("settings.ownerOnly")}</p>
+        ) : (
+          <>
+            {/* Done closes the drawer; the page's Save keeps it. */}
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-[52px] rounded-[14px] bg-primary text-base font-semibold text-primary-foreground md:h-11 md:text-[0.95rem]"
+            >
+              {t("svc.done")}
+            </button>
+            <p className="text-center text-xs text-muted-foreground">{t("menu.saveAfter")}</p>
+            <button type="button" onClick={onDelete} className="flex h-11 items-center justify-center gap-1.5 text-sm font-semibold text-red-700">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              {t("menu.deleteGroup")}
+            </button>
+          </>
+        )}
       </div>
-    </div>
+    </fieldset>
   );
 }
 
@@ -556,7 +607,7 @@ function KindRow({
           type="button"
           onClick={onRemove}
           aria-label={t("menu.remove", { name })}
-          className="flex h-10 w-7 items-center justify-center rounded-lg text-muted-foreground hover:text-red-700"
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:text-red-700 disabled:hidden"
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -604,7 +655,7 @@ function FinishRow({
         type="button"
         onClick={onRemove}
         aria-label={t("menu.remove", { name })}
-        className="flex h-10 w-7 items-center justify-center rounded-lg text-muted-foreground hover:text-red-700"
+        className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:text-red-700 disabled:hidden"
       >
         <Trash2 className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -670,21 +721,23 @@ function RebookRow({
 
 function ExtraFields({
   extra: x,
+  readOnly,
   onChange,
   onDelete,
   onClose,
   t,
 }: {
   extra: MenuExtra;
+  readOnly: boolean;
   onChange: (next: MenuExtra) => void;
   onDelete: () => void;
   onClose: () => void;
   t: T;
 }) {
   return (
-    <div className="flex flex-col gap-4 px-[18px] pb-5 pt-3 md:px-6 md:pt-5">
+    <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4 px-[18px] pb-5 pt-3 md:px-6 md:pt-5">
       <div className="mx-auto h-1.5 w-10 rounded-full bg-tea-green-700 md:hidden" aria-hidden="true" />
-      <DialogTitle className="truncate pr-8 font-heading text-xl font-extrabold">{x.name || t("menu.newExtra")}</DialogTitle>
+      <DialogTitle className="truncate pr-12 font-heading text-xl font-semibold">{x.name || t("menu.newExtra")}</DialogTitle>
       <label className="flex flex-col gap-1.5">
         <span className={label}>{t("svc.name")}</span>
         <input value={x.name} onChange={(e) => onChange({ ...x, name: e.target.value })} placeholder={t("price.exampleExtraGeneral")} className={cn(box, "h-11")} />
@@ -728,16 +781,23 @@ function ExtraFields({
           />
         </button>
       </label>
-      <button
-        type="button"
-        onClick={onClose}
-        className="h-[52px] rounded-[14px] bg-primary text-base font-bold text-primary-foreground md:h-11 md:text-[15px]"
-      >
-        {t("svc.done")}
-      </button>
-      <button type="button" onClick={onDelete} className="-mt-1 h-10 text-sm font-semibold text-red-700">
-        {t("menu.deleteExtra")}
-      </button>
-    </div>
+      {readOnly ? (
+        <p className="text-center text-xs text-muted-foreground">{t("settings.ownerOnly")}</p>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-[52px] rounded-[14px] bg-primary text-base font-semibold text-primary-foreground md:h-11 md:text-[0.95rem]"
+          >
+            {t("svc.done")}
+          </button>
+          <button type="button" onClick={onDelete} className="-mt-1 flex h-11 items-center justify-center gap-1.5 text-sm font-semibold text-red-700">
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            {t("menu.deleteExtra")}
+          </button>
+        </>
+      )}
+    </fieldset>
   );
 }

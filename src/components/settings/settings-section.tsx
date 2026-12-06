@@ -32,7 +32,7 @@ export function SettingsSection({
       aria-labelledby={headingId}
       className={cn(
         "scroll-mt-6 rounded-xl bg-card text-sm text-card-foreground shadow-surface ring-1",
-        attention ? "ring-papaya-whip-400" : "ring-border",
+        attention ? "ring-2 ring-primary/60" : "ring-border",
         className
       )}
     >

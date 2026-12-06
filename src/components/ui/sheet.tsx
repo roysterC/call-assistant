@@ -4,6 +4,7 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "@animate-ui/react/primitives/base-ui/dialog"
 
 import { cn } from "@/lib/utils"
+import { keepTabInside } from "@/lib/keep-tab-inside"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { useT } from "@/components/providers/language-provider"
@@ -48,6 +49,7 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  onKeyDown,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: "top" | "right" | "bottom" | "left"
@@ -63,6 +65,10 @@ function SheetContent({
           "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-raised data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
           className
         )}
+        onKeyDown={(e) => {
+          keepTabInside(e)
+          onKeyDown?.(e)
+        }}
         {...props}
       >
         {children}
@@ -72,7 +78,7 @@ function SheetContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-3 right-3"
+                className="absolute top-3 right-3 phone:size-11"
                 size="icon-sm"
               />
             }

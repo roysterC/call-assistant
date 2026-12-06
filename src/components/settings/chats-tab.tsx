@@ -1,5 +1,6 @@
 "use client";
 
+import { SwitchRow } from "@/components/ui/switch";
 import { MessageCircle, MessageSquareText, Phone, Camera, Send, Globe } from "lucide-react";
 import type { TextsStatus } from "@/lib/sms-sender";
 import { Textarea } from "@/components/ui/textarea";
@@ -223,31 +224,23 @@ export function ChatsTab({
           }
         >
           <div className="space-y-3">
-            <label className="flex items-start gap-2.5">
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 accent-primary"
-                checked={settings.rebookTextsEnabled}
-                onChange={(e) => onChange({ rebookTextsEnabled: e.target.checked })}
-              />
-              <span>
-                <span className="font-medium">{t("settings.rebook.label")}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {t("settings.rebook.how", { chat: rebookChat ?? t("settings.rebook.eitherChat") })}
-                </span>
-              </span>
-            </label>
+            <SwitchRow
+              checked={settings.rebookTextsEnabled}
+              onChange={(on) => onChange({ rebookTextsEnabled: on })}
+              label={t("settings.rebook.label")}
+              hint={t("settings.rebook.how", { chat: rebookChat ?? t("settings.rebook.eitherChat") })}
+            />
             <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
               {rebookSample(settings.businessName)}
             </p>
             {settings.rebookTextsEnabled && rebookNeeds.length > 0 && (
-              <p role="status" className="rounded-lg bg-papaya-whip-700 px-3 py-2 text-xs text-papaya-whip-100">
+              <p role="status" className="rounded-lg border border-light-bronze-600 bg-card px-3 py-2 text-xs font-semibold text-light-bronze-200">
                 {t("settings.rebook.notSending", { reasons: rebookNeeds.join("; ") })}
               </p>
             )}
             <p className="text-xs text-muted-foreground">
               {t("settings.rebook.dueIn")}{" "}
-              <button type="button" className="font-medium underline underline-offset-2" onClick={() => choose("services", "price-list")}>
+              <button type="button" className="inline-flex items-center font-semibold text-primary underline underline-offset-2 phone:min-h-11" onClick={() => choose("services", "price-list")}>
                 {t("settings.tab.services")}
               </button>
               {t("settings.rebook.dueExample")}

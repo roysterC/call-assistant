@@ -73,8 +73,9 @@ export function MainWrapper({ children }: { children: React.ReactNode }) {
             bottom right, above the assistant's button; on a phone, just above
             the tab bar. At the top they covered each page's title, its
             filters and its own buttons (New booking) until closed. */}
-        <div className="pointer-events-none fixed inset-x-2 bottom-[calc(68px+1.25rem+max(0.75rem,env(safe-area-inset-bottom)))] z-50 flex flex-col gap-2 md:inset-x-auto md:bottom-24 md:right-6 md:w-[360px] [&>*]:pointer-events-auto">
-          {/* Clients waiting for a price on their designs. */}
+        <div className="pointer-events-none fixed inset-x-2 bottom-[calc(68px+1.25rem+max(0.75rem,env(safe-area-inset-bottom)))] z-50 flex flex-col gap-2 md:inset-x-auto md:bottom-24 md:right-6 md:w-[360px] [&>*]:pointer-events-auto phone:[&>section:not(:empty)~section]:hidden">
+          {/* Clients waiting for a price on their designs. On a phone, one
+              pop-up at a time: a quote's, then the bookings' once it is gone. */}
           <QuoteAlerts />
           {/* The receptionist's new bookings, until each is closed or opened. */}
           <BookingAlerts />
@@ -83,7 +84,8 @@ export function MainWrapper({ children }: { children: React.ReactNode }) {
         <NotificationsRuntime />
 
         {/* On a phone, clear of the tab bar along the bottom. */}
-        <main className="flex flex-1 flex-col overflow-auto min-w-0 bg-background md:m-3 md:rounded-[28px] md:shadow-raised phone:pb-[calc(68px+1.5rem+max(0.75rem,env(safe-area-inset-bottom)))]">
+        {/* Focusable from script only: where focus goes when a pop-up it was on closes. */}
+        <main tabIndex={-1} className="flex flex-1 outline-none flex-col overflow-auto min-w-0 bg-background md:m-3 md:rounded-[28px] md:shadow-raised phone:pb-[calc(68px+1.5rem+max(0.75rem,env(safe-area-inset-bottom)))]">
           {/* The trial ending, a failed payment, or the plan paused (src/lib/plan.ts). */}
           <PlanBanner />
           {isFullWidth ? (

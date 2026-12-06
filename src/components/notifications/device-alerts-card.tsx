@@ -6,8 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { BellRing } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-fetch";
 import { pushState, turnPushOff, turnPushOn, type PushState } from "@/lib/push-client";
@@ -74,34 +73,29 @@ export function DeviceAlertsCard() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg flex items-center gap-2">
-          <BellRing className="w-5 h-5" />
-          {t("push.title")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-sm text-muted-foreground">{state ? t(SAYS[state]) : t("push.checking")}</p>
-        <div className="flex flex-wrap gap-2">
-          {state === "off" && (
-            <Button onClick={on} disabled={busy}>
-              {t("push.turnOn")}
+    <SettingsSection id="device-alerts" title={t("push.title")} description={state ? t(SAYS[state]) : t("push.checking")}>
+      <div className="flex flex-wrap gap-2">
+        {state === "off" && (
+          <Button className="phone:h-11" onClick={on} disabled={busy}>
+            {t("push.turnOn")}
+          </Button>
+        )}
+        {state === "on" && (
+          <>
+            <Button variant="outline" className="phone:h-11" onClick={test} disabled={busy}>
+              {t("push.sendTest")}
             </Button>
-          )}
-          {state === "on" && (
-            <>
-              <Button variant="outline" onClick={test} disabled={busy}>
-                {t("push.sendTest")}
-              </Button>
-              <Button variant="ghost" onClick={off} disabled={busy}>
-                {t("push.turnOff")}
-              </Button>
-            </>
-          )}
-        </div>
-        {note && <p className={`text-xs ${note.ok ? "text-tea-green-200" : "text-rose-600"}`}>{note.text}</p>}
-      </CardContent>
-    </Card>
+            <Button variant="ghost" className="phone:h-11" onClick={off} disabled={busy}>
+              {t("push.turnOff")}
+            </Button>
+          </>
+        )}
+      </div>
+      {note && (
+        <p role={note.ok ? "status" : "alert"} className={`mt-3 text-sm font-medium ${note.ok ? "text-tea-green-200" : "text-destructive"}`}>
+          {note.text}
+        </p>
+      )}
+    </SettingsSection>
   );
 }

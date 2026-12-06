@@ -9,6 +9,7 @@
  * reads them from the rest of Settings (src/lib/online-booking).
  */
 
+import { SwitchRow } from "@/components/ui/switch";
 import { useState } from "react";
 import { AlertTriangle, Check, Copy, ExternalLink } from "lucide-react";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -164,21 +165,15 @@ export function OnlineBookingSettings({
       }
     >
       <div className="space-y-6">
-        <label className="flex items-start gap-2.5">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-4 w-4 accent-primary"
-            checked={value.onlineBookingEnabled}
-            onChange={(e) => set({ onlineBookingEnabled: e.target.checked })}
-          />
-          <span>
-            <span className="font-medium">{t("online.take")}</span>
-            <span className="block text-xs text-muted-foreground">{t("online.takeHow")}</span>
-          </span>
-        </label>
+        <SwitchRow
+          checked={value.onlineBookingEnabled}
+          onChange={(on) => set({ onlineBookingEnabled: on })}
+          label={t("online.take")}
+          hint={t("online.takeHow")}
+        />
 
         {value.onlineBookingEnabled && notReady && (
-          <p role="status" className="flex items-start gap-2 text-xs text-papaya-whip-100">
+          <p role="status" className="flex items-start gap-2 text-xs font-semibold text-red-800">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{t("online.notReady")}</span>
           </p>
@@ -236,6 +231,7 @@ export function OnlineBookingSettings({
               maxLength={SITE_HEADLINE_MAX}
               placeholder={t("online.headlineExample")}
               onChange={(e) => set({ siteHeadline: e.target.value })}
+              className="phone:h-11"
             />
           </label>
           <label className="block space-y-1.5">
@@ -268,7 +264,7 @@ export function OnlineBookingSettings({
                   aria-label={t("online.brandSwatch", { colour: c })}
                   aria-pressed={brand === c}
                   onClick={() => set({ siteBrandColor: c })}
-                  className={`h-8 w-8 rounded-full ring-offset-2 ${brand === c ? "ring-2 ring-foreground" : ""}`}
+                  className={`h-8 w-8 rounded-full ring-offset-2 phone:h-11 phone:w-11 ${brand === c ? "ring-2 ring-foreground" : ""}`}
                   style={{ background: c }}
                 />
               ))}
@@ -294,7 +290,7 @@ export function OnlineBookingSettings({
             <select
               value={value.onlineMaxDaysAhead}
               onChange={(e) => set({ onlineMaxDaysAhead: Number(e.target.value) })}
-              className="h-9 rounded-lg border bg-background px-2 text-sm"
+              className="h-9 rounded-lg border bg-background px-2 text-sm phone:h-11 phone:text-base"
             >
               {(AHEAD_CHOICES.includes(value.onlineMaxDaysAhead) ? AHEAD_CHOICES : [...AHEAD_CHOICES, value.onlineMaxDaysAhead]).map(
                 (days) => (
@@ -305,18 +301,12 @@ export function OnlineBookingSettings({
               )}
             </select>
           </label>
-          <label className="flex items-start gap-2.5">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 accent-primary"
-              checked={value.onlineStylistChoice}
-              onChange={(e) => set({ onlineStylistChoice: e.target.checked })}
-            />
-            <span>
-              <span className="font-medium">{t("online.chooseStylist")}</span>
-              <span className="block text-xs text-muted-foreground">{t("online.chooseStylistHint")}</span>
-            </span>
-          </label>
+          <SwitchRow
+            checked={value.onlineStylistChoice}
+            onChange={(on) => set({ onlineStylistChoice: on })}
+            label={t("online.chooseStylist")}
+            hint={t("online.chooseStylistHint")}
+          />
           {services.length > 0 && (
             <fieldset className="space-y-1.5">
               <legend className="text-xs font-medium text-muted-foreground">{t("online.services")}</legend>
