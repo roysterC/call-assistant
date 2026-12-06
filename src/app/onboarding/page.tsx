@@ -233,7 +233,9 @@ export default function OnboardingPage() {
   const d = draft!;
   const set = (patch: Partial<Draft>) => {
     setProblem(null);
-    setDraft({ ...d, ...patch });
+    // On the latest draft, not this render's: an Undo pressed later in an
+    // editor puts back its one item without reverting what changed since.
+    setDraft((cur) => (cur ? { ...cur, ...patch } : cur));
   };
 
   if (done) return <Finished salon={d.businessName} voiceEnabled={voiceEnabled} />;
@@ -339,7 +341,18 @@ export default function OnboardingPage() {
                 <p className="text-sm font-medium">{t("onb.orOwn")}</p>
                 <p className="text-xs text-muted-foreground">{t("onb.checkTimes")}</p>
               </div>
-              <PriceListEditor value={d.menu} onChange={(menu) => set({ menu, services: flattenMenu(menu) })} />
+              <PriceListEditor
+                value={d.menu}
+                onChange={(menu) => set({ menu, services: flattenMenu(menu) })}
+                // Undo on the latest draft (it is saved again with the step's Next).
+                update={(change) =>
+                  setDraft((cur) => {
+                    if (!cur) return cur;
+                    const menu = change(cur.menu);
+                    return { ...cur, menu, services: flattenMenu(menu) };
+                  })
+                }
+              />
             </>
           )}
 

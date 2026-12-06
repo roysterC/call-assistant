@@ -54,7 +54,16 @@ export default function CallbacksPage() {
   // A phone or an upright tablet shows the one picked in a sheet over the list.
   const [sheetOpen, setSheetOpen] = useState(false);
   const [forWho, setForWho] = useState(ALL);
-  const [note, setNote] = useState("");
+  // Each callback's note, as typed and not yet saved: switching between them
+  // (or a reload, a filter, an Undo) never moves one onto another.
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const noteFor = (id: string) => notes[id] ?? "";
+  const forget = (id: string) =>
+    setNotes((all) => {
+      const { [id]: _gone, ...rest } = all;
+      void _gone;
+      return rest;
+    });
   // What is being saved: an outcome's name, or "other" (no answer, an undo).
   const [busy, setBusy] = useState<string | null>(null);
   const [todoCount, setTodoCount] = useState<number | null>(null);
@@ -85,7 +94,7 @@ export default function CallbacksPage() {
       const open = openId.current;
       if (quiet && open) {
         if (list.some((r) => r.id === open)) setSelectedId((id) => id ?? open);
-        else setNote("");
+        else forget(open);
       }
       setRows(list);
       setTimeZone(data.timeZone ?? "Europe/London");
@@ -164,7 +173,6 @@ export default function CallbacksPage() {
 
   function pick(id: string) {
     setSelectedId(id);
-    setNote("");
     setSheetOpen(true);
   }
 
@@ -193,13 +201,14 @@ export default function CallbacksPage() {
     const i = shown.findIndex((r) => r.id === cb.id);
     const next = shown[i + 1] ?? shown[i - 1] ?? null;
     setRows((all) => all.filter((r) => r.id !== cb.id));
+    // Its note went with it.
+    forget(cb.id);
     setSelectedId(next?.id ?? null);
-    setNote("");
     setSheetOpen(false);
   }
 
   async function done(cb: CallbackRow, outcome: DoneOutcome) {
-    const saved = await patch(cb, { action: "done", outcome, note: note.trim() || undefined }, outcome);
+    const saved = await patch(cb, { action: "done", outcome, note: noteFor(cb.id).trim() || undefined }, outcome);
     if (!saved) return;
     removeAndMoveOn(cb);
     setTodoCount((n) => (n === null ? n : Math.max(0, n - 1)));
@@ -236,10 +245,10 @@ export default function CallbacksPage() {
   }
 
   async function noAnswer(cb: CallbackRow) {
-    if (!(await patch(cb, { action: "no_answer", note: note.trim() || undefined }, "no_answer"))) return;
+    if (!(await patch(cb, { action: "no_answer", note: noteFor(cb.id).trim() || undefined }, "no_answer"))) return;
     const at = new Date().toISOString();
     setRows((all) => all.map((r) => (r.id === cb.id ? { ...r, attempts: r.attempts + 1, lastAttemptAt: at } : r)));
-    setNote("");
+    forget(cb.id);
     setSheetOpen(false);
     notify(t("callbacks.triedNoted", { name: displayName(cb, t) }), "success");
   }
@@ -267,8 +276,8 @@ export default function CallbacksPage() {
         cb={selected}
         timeZone={timeZone}
         busy={busy}
-        note={note}
-        onNote={setNote}
+        note={noteFor(selected.id)}
+        onNote={(v) => setNotes((all) => ({ ...all, [selected.id]: v }))}
         onDone={(o) => void done(selected, o)}
         onNoAnswer={() => void noAnswer(selected)}
         onUndo={() => void undo(selected)}

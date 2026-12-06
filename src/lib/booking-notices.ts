@@ -64,9 +64,25 @@ export async function noticeNewBooking(organizationId: string, booking: NoticeBo
 /** How many open notices a pop-up stack shows before "and N more". */
 const SHOWN = 3;
 
-/** The pop-ups this person has not closed yet, newest first. */
-export async function openNotices(userId: string, organizationId: string, limit = SHOWN) {
-  const where = { userId, organizationId, dismissedAt: null };
+/**
+ * The pop-ups this person has not closed yet, newest first. `hidden`: what
+ * this browser tab has closed (its pop-ups only hide; the bell keeps them),
+ * left out before the newest few are taken, so older ones come up in turn
+ * and the count is of what is still to show.
+ */
+export async function openNotices(
+  userId: string,
+  organizationId: string,
+  limit = SHOWN,
+  hidden?: { ids: string[]; before: Date | null }
+) {
+  const where = {
+    userId,
+    organizationId,
+    dismissedAt: null,
+    ...(hidden?.ids.length ? { id: { notIn: hidden.ids } } : {}),
+    ...(hidden?.before ? { createdAt: { gt: hidden.before } } : {}),
+  };
   const [rows, total] = await Promise.all([
     prisma.bookingNotice.findMany({
       where,

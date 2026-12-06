@@ -117,7 +117,8 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
     // A new answer from the store: the retry is over, and a failure counted.
     setLastSeen(n);
     setRetrying(false);
-    if (n.failed) setFailures((f) => f + 1);
+    // Counted (and read out again) only as it starts failing, or after a Try again: not every poll.
+    if (n.failed && (!lastSeen.failed || retrying)) setFailures((f) => f + 1);
   }
 
   // Whether this device gets them when the CRM is closed: said once it is known.

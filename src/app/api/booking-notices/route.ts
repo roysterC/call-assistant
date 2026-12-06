@@ -1,7 +1,7 @@
 /**
  * The signed-in person's booking notices (src/lib/booking-notices.ts).
  *
- *   GET                                        the pop-ups still open
+ *   GET ?hide=<ids>&before=<iso>               the pop-ups still open, less those this tab hid
  *   POST { action: "dismiss", id? }            close one, or all of them
  *   POST { action: "seen", appointmentId }     the booking was opened
  */
@@ -15,7 +15,15 @@ export async function GET(req: NextRequest) {
   const ctx = await requireTenant(req, { members: true });
   if (isErrorResponse(ctx)) return ctx;
   try {
-    const [open, cfg] = await Promise.all([openNotices(ctx.userId, ctx.organizationId), getSalonConfig(ctx.organizationId)]);
+    const q = new URL(req.url).searchParams;
+    // What this tab has closed: at most the last 100, and a moment "Close all" was pressed.
+    const ids = (q.get("hide") ?? "").split(",").filter((x) => /^[\w-]{1,64}$/.test(x)).slice(-100);
+    const beforeRaw = q.get("before");
+    const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
+    const [open, cfg] = await Promise.all([
+      openNotices(ctx.userId, ctx.organizationId, undefined, { ids, before }),
+      getSalonConfig(ctx.organizationId),
+    ]);
     return NextResponse.json({ ...open, timeZone: cfg.timeZone });
   } catch (error) {
     console.error("[BOOKING NOTICES API] GET error:", error);

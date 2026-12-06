@@ -282,11 +282,16 @@ export function ClientProfile({
           patchTestAt: d.client.patchTestAt,
         },
       });
-      // Notes being typed are kept when something else is saved.
-      if (kind === "notes") setNotes(d.client.notes ?? "");
+      // Notes being typed are kept when something else is saved, and when
+      // more was typed while these saved.
+      if (kind === "notes") {
+        const sent = String(body.notes ?? "");
+        setNotes((cur) => (cur === sent ? (d.client.notes ?? "") : cur));
+      }
       if (kind === "details") setEditing(false);
       notify(kind === "notes" ? t("client.notesSaved") : kind === "test" ? t("client.testSaved") : t("client.detailsSaved"), "success");
-      onChanged();
+      // The list shows no notes: it is not reloaded (and scrolled back) for them.
+      if (kind !== "notes") onChanged();
     } catch {
       failed(t("client.saveFailed"));
     } finally {

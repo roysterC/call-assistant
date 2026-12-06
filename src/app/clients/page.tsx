@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 interface ClientRow {
   id: string;
   name: string | null;
+  /** What the A–Z list is sorted by: its letters come from it too. */
+  firstName: string | null;
   phone: string | null;
   email: string | null;
   patchTestAt: string | null;
@@ -322,8 +324,8 @@ export default function ClientsPage() {
                   const visit = c.lastVisit ? t("clients.lastIn", { date: shortDate(c.lastVisit, lang, timeZone) }) : t("clients.notInYet");
                   // In the A–Z list, a letter above the first name under it.
                   // (Only in a list long enough to need finding your way in.)
-                  const letter = group === "all" && total >= AZ_FROM ? letterOf(c.name, lang) : null;
-                  const newLetter = letter !== null && (i === 0 || letterOf(clients[i - 1].name, lang) !== letter);
+                  const letter = group === "all" && total >= AZ_FROM ? letterOf(c.firstName, lang) : null;
+                  const newLetter = letter !== null && (i === 0 || letterOf(clients[i - 1].firstName, lang) !== letter);
                   return (
                     <Fragment key={c.id}>
                       {/* Its own item, so it stays pinned while its names scroll under it. */}

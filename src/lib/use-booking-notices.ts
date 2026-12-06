@@ -59,33 +59,34 @@ function readHidden(): Hidden {
 
 function writeHidden(h: Hidden) {
   try {
-    // The last couple of hundred is plenty: older notices have long gone.
-    sessionStorage.setItem(HIDDEN_KEY, JSON.stringify({ ids: h.ids.slice(-200), before: h.before }));
+    // The last hundred (all the server is sent): older notices have long gone.
+    sessionStorage.setItem(HIDDEN_KEY, JSON.stringify({ ids: h.ids.slice(-100), before: h.before }));
   } catch {
     // Not kept past this page; the pop-up still goes now.
   }
 }
 
-/** The answer, less what this tab has closed. */
-export function withoutHidden(state: NoticeState, h: Hidden): NoticeState {
-  const hiddenId = new Set(h.ids);
-  const isHidden = (n: BookingNotice) => hiddenId.has(n.id) || (h.before !== null && n.createdAt <= h.before);
-  const shown = state.notices.filter((n) => !isHidden(n));
-  // Newest first: once one is hidden by "Close all", every older one beyond the few sent is too.
-  const allOlderHidden = h.before !== null && state.notices.some((n) => n.createdAt <= h.before!);
-  const total = allOlderHidden ? shown.length : Math.max(shown.length, state.total - (state.notices.length - shown.length));
-  return { ...state, notices: shown, total };
-}
-
 const store = polledStore<NoticeState>(EMPTY, {
   async load() {
-    const res = await apiFetch("/api/booking-notices");
+    // The server leaves out what this tab closed, so older ones come up in turn.
+    const h = readHidden();
+    const q = new URLSearchParams();
+    if (h.ids.length) q.set("hide", h.ids.slice(-100).join(","));
+    if (h.before) q.set("before", h.before);
+    const qs = q.toString();
+    const res = await apiFetch(`/api/booking-notices${qs ? `?${qs}` : ""}`);
     if (!res.ok) return undefined;
     const data = await res.json();
-    return withoutHidden(
-      { notices: data.notices ?? [], total: Number(data.total) || 0, timeZone: data.timeZone ?? EMPTY.timeZone },
-      readHidden()
-    );
+    // Closed while this was on its way: still hidden.
+    const now = readHidden();
+    const gone = (n: BookingNotice) => now.ids.includes(n.id) || (now.before !== null && n.createdAt <= now.before);
+    const notices: BookingNotice[] = data.notices ?? [];
+    const shown = notices.filter((n) => !gone(n));
+    return {
+      notices: shown,
+      total: Math.max(shown.length, (Number(data.total) || 0) - (notices.length - shown.length)),
+      timeZone: data.timeZone ?? EMPTY.timeZone,
+    };
   },
   everyMs: 30_000,
   events: [CHANGED],

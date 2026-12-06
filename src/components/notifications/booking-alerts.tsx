@@ -92,6 +92,8 @@ export function BookingAlerts() {
   function close(id: string | "all") {
     const next = id === "all" ? undefined : notices.find((n) => n.id !== id);
     hideNotice(id);
+    // Look again, so an older one comes up into the place it left.
+    noticesChanged();
     requestAnimationFrame(() => {
       // The phone's View or the desktop's, whichever is on screen.
       const target = next && [...(region.current?.querySelectorAll<HTMLElement>(`[data-view="${next.id}"]`) ?? [])].find((el) => el.offsetParent !== null);
@@ -180,7 +182,7 @@ export function BookingAlerts() {
           </div>
         </article>
       ))}
-      {total > 1 && (
+      {total > 1 && notices.length > 0 && (
         // A wider screen's count under the cards (a phone's is in its one card).
         <div className="hidden items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-raised md:flex">
           <span className="text-muted-foreground">

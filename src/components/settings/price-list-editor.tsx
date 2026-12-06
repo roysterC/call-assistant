@@ -79,6 +79,7 @@ export function PriceListEditor({
   rebook = false,
   importer,
   readOnly = false,
+  update,
 }: {
   value: SalonMenu;
   onChange: (next: SalonMenu) => void;
@@ -87,9 +88,16 @@ export function PriceListEditor({
   /** "Fill from a photo" (services-import.tsx), beside Add treatment. */
   importer?: ReactNode;
   readOnly?: boolean;
+  /**
+   * A change made to the list as it is when it runs (not as it was when
+   * this was drawn). Given, a deleted group offers Undo: it puts back that
+   * one group into whatever the list is by then.
+   */
+  update?: (change: (now: SalonMenu) => SalonMenu) => void;
 }) {
   const { t } = useT();
   const { notify } = useDialogs();
+
   const [open, setOpen] = useState<{ type: "treatment" | "extra"; id: string } | null>(null);
 
   const setTreatment = (id: string, next: MenuTreatment) =>
@@ -140,16 +148,23 @@ export function PriceListEditor({
   /** Gone from the list, with a moment to put it back where it was. */
   function deleteTreatment(tr: MenuTreatment) {
     const at = value.treatments.findIndex((x) => x.id === tr.id);
-    const before = value;
     onChange({ ...value, treatments: value.treatments.filter((x) => x.id !== tr.id) });
     setOpen(null);
+    if (!update) return;
     notify(t("menu.groupDeleted", { name: tr.name || t("menu.newGroup") }), "success", {
       label: t("menu.undo"),
-      onClick: () => {
-        const treatments = [...before.treatments];
-        if (!treatments.some((x) => x.id === tr.id)) treatments.splice(at, 0, tr);
-        onChange({ ...before, treatments });
-      },
+      onClick: () =>
+        update((now) => {
+          // Already back (the same group, or put back by Discard under its id and name).
+          const same = now.treatments.find((x) => x.id === tr.id);
+          if (now.treatments.includes(tr) || (same && same.name.trim() === tr.name.trim())) return now;
+          // A group added since may have been given its id: this one takes another.
+          const ids = now.treatments.map((x) => x.id);
+          const back = same ? { ...tr, id: uniqueId("treatment", ids) } : tr;
+          const treatments = [...now.treatments];
+          treatments.splice(Math.min(at, treatments.length), 0, back);
+          return { ...now, treatments };
+        }),
     });
   }
 

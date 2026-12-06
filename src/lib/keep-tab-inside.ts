@@ -11,6 +11,9 @@ const FOCUSABLE =
 
 export function keepTabInside(e: React.KeyboardEvent<HTMLElement>) {
   if (e.key !== "Tab") return;
+  // From a popup portaled out of this one (a select's menu, a dialog over a
+  // sheet): React still bubbles it here, but it is that popup's own Tab.
+  if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
   const all = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (el) => (el.offsetParent !== null || el === document.activeElement) && !el.closest("[inert], fieldset:disabled")
   );

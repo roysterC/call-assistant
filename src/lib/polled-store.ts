@@ -40,6 +40,9 @@ export function polledStore<T>(
   let state = empty;
   const listeners = new Set<() => void>();
   let stop: (() => void) | null = null;
+  // Each look numbered: an older answer arriving after a newer one is dropped.
+  let asked = 0;
+  let applied = 0;
 
   const set = (next: T) => {
     if (Object.is(next, state)) return;
@@ -48,8 +51,11 @@ export function polledStore<T>(
   };
 
   const refresh = async () => {
+    const mine = ++asked;
     try {
       const next = await o.load();
+      if (mine < applied) return;
+      applied = mine;
       if (next !== undefined) set(next);
     } catch {
       // Offline for a moment: keep what is showing rather than flash to empty.
