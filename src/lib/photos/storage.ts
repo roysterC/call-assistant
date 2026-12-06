@@ -95,6 +95,59 @@ export async function putPhoto(key: string, body: Uint8Array, contentType: strin
 export async function deletePhoto(key: string): Promise<void> {
   const cfg = r2Config();
   if (!cfg) return;
+  await deleteKey(cfg, key);
+}
+
+/** The folder holding every photo a salon has ever stored. */
+export function salonFolder(organizationId: string): string {
+  if (!/^[A-Za-z0-9_-]+$/.test(organizationId)) throw new Error("Bad organisation id for a photo folder.");
+  return `salons/${organizationId}/`;
+}
+
+/** The keys in one page of a bucket listing (S3 ListObjectsV2's XML), and where the next page starts. */
+export function parseListing(xml: string): { keys: string[]; next: string | null } {
+  const unescape = (v: string) =>
+    v.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  const keys = [...xml.matchAll(/<Key>([^<]*)<\/Key>/g)].map((m) => unescape(m[1]));
+  const truncated = /<IsTruncated>true<\/IsTruncated>/.test(xml);
+  const token = xml.match(/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/)?.[1];
+  return { keys, next: truncated && token ? unescape(token) : null };
+}
+
+/**
+ * Remove every file under a salon's folder: its photos, and anything an
+ * upload that failed part-way left behind. For a salon being deleted, whose
+ * photo rows go with it. Returns how many files went.
+ */
+export async function deleteSalonFolder(organizationId: string): Promise<number> {
+  const cfg = r2Config();
+  if (!cfg) return 0;
+  const prefix = salonFolder(organizationId);
+  const s3 = client(cfg);
+  const bucketUrl = `https://${cfg.accountId}.r2.cloudflarestorage.com/${encodeURIComponent(cfg.bucket)}`;
+  let removed = 0;
+  let token: string | null = null;
+  // A page at a time: listed, then deleted, then the next (the token marks
+  // the last key listed, so deleting behind it moves nothing).
+  for (let pages = 0; pages < 1000; pages++) {
+    const q = new URLSearchParams({ "list-type": "2", prefix, "max-keys": "1000" });
+    if (token) q.set("continuation-token", token);
+    const res = await s3.fetch(`${bucketUrl}?${q}`);
+    if (!res.ok) throw new Error(`Photo storage refused the listing (${res.status}).`);
+    const page = parseListing(await res.text());
+    // Only this salon's own files, whatever the listing says.
+    const keys = page.keys.filter((k) => k.startsWith(prefix));
+    for (let i = 0; i < keys.length; i += 20) {
+      await Promise.all(keys.slice(i, i + 20).map((k) => deleteKey(cfg, k)));
+    }
+    removed += keys.length;
+    if (!page.next) return removed;
+    token = page.next;
+  }
+  throw new Error("Photo storage listing did not end.");
+}
+
+async function deleteKey(cfg: R2Config, key: string): Promise<void> {
   const res = await client(cfg).fetch(objectUrl(cfg, key), { method: "DELETE" });
   if (!res.ok && res.status !== 404) throw new Error(`Photo storage refused the delete (${res.status}).`);
 }

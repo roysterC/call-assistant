@@ -16,9 +16,9 @@
  */
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, Info, LoaderCircle, MapPin, Search, X } from "lucide-react";
+import { ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, Info, LoaderCircle, MapPin, Plus, Search, X } from "lucide-react";
 import { formatMoneyShort } from "@/lib/money";
-import type { PublicSalon, PublicService } from "@/lib/online-booking/catalogue";
+import { canDoTogether, MAX_PER_VISIT, type PublicSalon, type PublicService } from "@/lib/online-booking/catalogue";
 import type { DaySlots, PublicSlot } from "@/lib/online-booking/slots";
 import { CREAM, INK, TEXT, displayStyle, salonFontVars } from "./fonts";
 import { brandStyle, durationText, periodOf, PERIODS, timeText, dayLabel, longDay, icsFor } from "./format";
@@ -46,6 +46,40 @@ interface Booked {
   skinTest: boolean;
 }
 
+/**
+ * What the client is booking: one treatment, or up to MAX_PER_VISIT done one
+ * after another by one person, as one appointment. Shaped like a service so
+ * the steps after the first need not care which.
+ */
+interface Visit extends PublicService {
+  parts: PublicService[];
+}
+
+function visitOf(parts: PublicService[]): Visit | null {
+  if (parts.length === 0) return null;
+  if (parts.length === 1) return { ...parts[0], parts };
+  const prices = parts.map((p) => p.priceMinor);
+  return {
+    // As the API takes it (pickPublicServices); the diary may list them longest first.
+    name: parts.map((p) => p.name).join(" + "),
+    durationMinutes: parts.reduce((n, p) => n + p.durationMinutes, 0),
+    priceMinor: prices.every((x) => x !== null) ? (prices as number[]).reduce((n, x) => n + x, 0) : null,
+    requiresPatchTest: parts.some((p) => p.requiresPatchTest),
+    stylists: parts[0].stylists.filter((n) => parts.every((p) => p.stylists.includes(n))),
+    doers: parts[0].doers.filter((d) => parts.every((p) => p.doers.includes(d))),
+    parts,
+  };
+}
+
+/** Why `s` can't join what's chosen, or null when it can. */
+function whyNot(s: PublicService, chosen: PublicService[]): string | null {
+  if (canDoTogether([...chosen, s])) return null;
+  const clash = chosen.find((c) => !canDoTogether([c, s]));
+  return clash
+    ? `Not with your ${clash.name}: nobody here does both. Book it on its own.`
+    : "Nobody here does all of these in one visit. Book it on its own.";
+}
+
 const DETAILS_KEY = "kikai-book-details";
 
 function readDetails(): { name: string; phone: string } {
@@ -64,6 +98,16 @@ function saveDetails(d: { name: string; phone: string }) {
   } catch {
     // As above.
   }
+}
+
+/**
+ * What's in the history entry already, kept beside the step: Next.js marks
+ * its own entries, and treats one without its mark as not its own and
+ * reloads the page on "back", which would lose everything chosen.
+ */
+function ownState(): Record<string, unknown> {
+  const s: unknown = window.history.state;
+  return s && typeof s === "object" ? (s as Record<string, unknown>) : {};
 }
 
 /** To the page around the embed, if there is one. */
@@ -101,7 +145,10 @@ export function BookingFlow({
     () => salon.services.find((s) => s.name.toLowerCase() === (initialService ?? "").toLowerCase()) ?? null,
     [salon.services, initialService]
   );
-  const [service, setService] = useState<PublicService | null>(preset);
+  const [chosen, setChosen] = useState<PublicService[]>(() => (preset ? [preset] : []));
+  const service = useMemo(() => visitOf(chosen), [chosen]);
+  // The first step again, to add a treatment to the ones chosen.
+  const [adding, setAdding] = useState(false);
   const [treatment, setTreatment] = useState<string | null>(() => {
     const t = (initialTreatment ?? "").trim().toLowerCase();
     return (t && salon.services.find((s) => s.treatment?.toLowerCase() === t)?.treatment) || null;
@@ -129,10 +176,11 @@ export function BookingFlow({
   // inside an embed that would take the salon's own page back a page.
   const depth = useRef(0);
   const isBooked = useRef(false);
-  const setStep = useCallback((next: Step) => {
+  const setStep = useCallback((next: Step, opts: { adding?: boolean } = {}) => {
     setStepState(next);
+    setAdding(Boolean(opts.adding));
     try {
-      window.history.pushState({ kikaiStep: next }, "");
+      window.history.pushState({ ...ownState(), kikaiStep: next, kikaiAdding: Boolean(opts.adding) }, "");
       depth.current += 1;
     } catch {
       // Some embeds refuse history; the on-screen back still works.
@@ -142,7 +190,7 @@ export function BookingFlow({
   }, []);
   useEffect(() => {
     try {
-      window.history.replaceState({ kikaiStep: step }, "");
+      window.history.replaceState({ ...ownState(), kikaiStep: step }, "");
     } catch {
       // As above.
     }
@@ -151,7 +199,10 @@ export function BookingFlow({
       // Once booked, going back must not bring the form up to book again.
       if (isBooked.current) return;
       const s = e.state?.kikaiStep as Step | undefined;
-      if (s && s !== "done") setStepState(s);
+      if (s && s !== "done") {
+        setStepState(s);
+        setAdding(Boolean(e.state?.kikaiAdding));
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -172,14 +223,30 @@ export function BookingFlow({
   }, [mode]);
 
   const pickService = (s: PublicService) => {
-    setService(s);
+    const next = adding ? [...chosen.filter((c) => c.name !== s.name), s] : [s];
+    const v = visitOf(next)!;
+    // Already asked "had this before?" for one already chosen: once is enough.
+    const asked = adding && Boolean(service?.requiresPatchTest);
+    setChosen(next);
     setSlot(null);
-    if (stylist && !s.stylists.includes(stylist)) setStylist(null);
-    setStep(s.requiresPatchTest ? "colour" : "time");
+    if (stylist && !v.stylists.includes(stylist)) setStylist(null);
+    setStep(v.requiresPatchTest && !asked ? "colour" : "time");
   };
 
+  const removeService = (name: string) => {
+    const next = chosen.filter((c) => c.name !== name);
+    setChosen(next);
+    setSlot(null);
+    if (next.length === 0) setStep("service");
+  };
+
+  const canAdd =
+    chosen.length > 0 &&
+    chosen.length < MAX_PER_VISIT &&
+    salon.services.some((s) => !chosen.includes(s) && canDoTogether([...chosen, s]));
+
   const back = () => {
-    if (step === "service") {
+    if (step === "service" && !adding) {
       if (mode === "popup") tellHost({ type: "close" });
       else if (homeHref) window.location.href = homeHref;
       return;
@@ -187,13 +254,14 @@ export function BookingFlow({
     if (depth.current === 0) {
       // Opened part-way in: a "Book" link for one service goes back to the
       // list, a "Next free" time back to the other times.
-      setStep(step === "details" ? "time" : "service");
+      setStep(step === "details" || adding ? "time" : "service");
       return;
     }
     window.history.back();
   };
 
-  const stepNumber = step === "service" ? 1 : step === "colour" || step === "time" ? 2 : 3;
+  const first = step === "service" && !adding;
+  const stepNumber = first ? 1 : step === "service" || step === "colour" || step === "time" ? 2 : 3;
 
   const root = `${salonFontVars} ${styles.root} antialiased ${mode === "inline" ? "" : "h-dvh overflow-y-auto"}`;
 
@@ -208,21 +276,21 @@ export function BookingFlow({
         {step !== "done" && (
           <header className="sticky top-0 z-10 border-b-[1.5px] border-[#16121A] bg-[#FFF4E8] px-2 pb-3 pt-2">
             <div className="flex items-center gap-1">
-              {step === "service" && mode === "inline" ? (
+              {first && mode === "inline" ? (
                 <span className="w-11" />
               ) : (
                 <button
                   type="button"
                   onClick={back}
-                  aria-label={step === "service" ? (mode === "popup" ? "Close" : `Back to ${salon.name}`) : "Back"}
+                  aria-label={first ? (mode === "popup" ? "Close" : `Back to ${salon.name}`) : "Back"}
                   className={ICON_BUTTON}
                 >
-                  {step === "service" && mode === "popup" ? <X className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
+                  {first && mode === "popup" ? <X className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
                 </button>
               )}
               <span className="flex-1 truncate font-bold">{salon.name}</span>
               <span className="pr-3 text-sm text-[#5A4F63]">Step {stepNumber} of 3</span>
-              {mode === "popup" && step !== "service" && (
+              {mode === "popup" && !first && (
                 <button
                   type="button"
                   onClick={() => tellHost({ type: "close" })}
@@ -249,7 +317,14 @@ export function BookingFlow({
           {!takesBookings ? (
             <NotTaking salon={salon} />
           ) : step === "service" ? (
-            <ServiceStep salon={salon} treatment={treatment} current={service} onAll={() => setTreatment(null)} onPick={pickService} />
+            <ServiceStep
+              salon={salon}
+              treatment={adding ? null : treatment}
+              current={chosen[chosen.length - 1] ?? null}
+              chosen={adding ? chosen : []}
+              onAll={() => setTreatment(null)}
+              onPick={pickService}
+            />
           ) : step === "colour" && service ? (
             <ColourStep
               service={service}
@@ -270,6 +345,8 @@ export function BookingFlow({
                 setSlot(null);
               }}
               onChangeService={() => setStep("service")}
+              onRemove={removeService}
+              onAdd={canAdd ? () => setStep("service", { adding: true }) : null}
               onPick={(s) => {
                 setSlot(s);
                 setStep("details");
@@ -284,7 +361,7 @@ export function BookingFlow({
               newClient={newClient}
               onSlot={setSlot}
               onChangeTime={back}
-              onChangeService={() => setStep("service")}
+              onChangeService={() => setStep(chosen.length > 1 ? "time" : "service")}
               onBooked={(b) => {
                 isBooked.current = true;
                 setBooked(b);
@@ -302,18 +379,26 @@ export function BookingFlow({
             <DoneStep
               salon={salon}
               booked={booked}
+              minutes={service?.durationMinutes ?? 60}
               onAgain={() => {
                 isBooked.current = false;
                 setBooked(null);
                 setSlot(null);
-                setService(null);
+                setChosen([]);
                 setTreatment(null);
                 setStep("service");
               }}
               onClose={mode === "popup" ? () => tellHost({ type: "close" }) : undefined}
             />
           ) : (
-            <ServiceStep salon={salon} treatment={treatment} current={service} onAll={() => setTreatment(null)} onPick={pickService} />
+            <ServiceStep
+              salon={salon}
+              treatment={adding ? null : treatment}
+              current={chosen[chosen.length - 1] ?? null}
+              chosen={adding ? chosen : []}
+              onAll={() => setTreatment(null)}
+              onPick={pickService}
+            />
           )}
         </main>
 
@@ -348,6 +433,7 @@ function ServiceStep({
   salon,
   treatment,
   current,
+  chosen,
   onAll,
   onPick,
 }: {
@@ -356,6 +442,8 @@ function ServiceStep({
   treatment: string | null;
   /** The one chosen before, coming back to change it: its group starts open. */
   current: PublicService | null;
+  /** Adding to these: each is marked added, and what can't go with them is greyed out. */
+  chosen: PublicService[];
   onAll: () => void;
   onPick: (s: PublicService) => void;
 }) {
@@ -368,6 +456,12 @@ function ServiceStep({
   const shown = pool.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()));
   // Headed by treatment while browsing; a search lists what matches as one.
   const headed = !treatment && !q.trim() && shown.some((s) => s.treatment);
+  const item = (s: PublicService) =>
+    chosen.length > 0 ? (
+      <AddCard service={s} added={chosen.includes(s)} off={chosen.includes(s) ? null : whyNot(s, chosen)} onAdd={onPick} />
+    ) : (
+      <ServiceButton service={s} onPick={onPick} />
+    );
   if (treatment) {
     return (
       <div className="space-y-4">
@@ -378,7 +472,7 @@ function ServiceStep({
         <ul className="space-y-2">
           {pool.map((s) => (
             <li key={s.name}>
-              <ServiceButton service={s} onPick={onPick} />
+              {item(s)}
             </li>
           ))}
         </ul>
@@ -397,7 +491,17 @@ function ServiceStep({
   }
   return (
     <div className="space-y-4">
-      <h1 className="m-0 text-[40px]" style={displayStyle}>What are you booking?</h1>
+      {chosen.length > 0 ? (
+        <div className="space-y-1">
+          <h1 className="m-0 text-[40px]" style={displayStyle}>Add a treatment</h1>
+          <p className="m-0 text-[#3D3447]">
+            With your <b className="text-[#16121A]">{listText(chosen.map((c) => c.name))}</b>. It&rsquo;ll be one
+            visit, one after the other.
+          </p>
+        </div>
+      ) : (
+        <h1 className="m-0 text-[40px]" style={displayStyle}>What are you booking?</h1>
+      )}
       {salon.services.length > 8 && (
         <label className="flex h-12 items-center gap-2.5 rounded-xl border-[1.5px] border-[#16121A] bg-white px-3.5">
           <Search className="h-4 w-4 text-[#5A4F63]" aria-hidden="true" />
@@ -453,7 +557,7 @@ function ServiceStep({
                 >
                   {g.services.map((s) => (
                     <li key={s.name}>
-                      <ServiceButton service={s} onPick={onPick} />
+                      {item(s)}
                     </li>
                   ))}
                 </ul>
@@ -468,7 +572,7 @@ function ServiceStep({
             <ul className="space-y-2">
               {g.services.map((s) => (
                 <li key={s.name}>
-                  <ServiceButton service={s} onPick={onPick} />
+                  {item(s)}
                 </li>
               ))}
             </ul>
@@ -536,6 +640,84 @@ function ServiceButton({ service: s, onPick }: { service: PublicService; onPick:
   );
 }
 
+/**
+ * One service on the way to adding it to a visit: "+ Add", "Added" for one
+ * already in it, or greyed out with why when one person can't do it as well.
+ */
+function AddCard({
+  service: s,
+  added,
+  off,
+  onAdd,
+}: {
+  service: PublicService;
+  added: boolean;
+  off: string | null;
+  onAdd: (s: PublicService) => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      className={`rounded-[20px] border-[1.5px] ${
+        off ? "border-dashed border-[#A89BB4] text-[#6F6479]" : added ? "border-transparent" : "border-[#D9CCE3] bg-white"
+      }`}
+      style={added ? { background: "color-mix(in srgb, var(--brand) 14%, #fff)" } : undefined}
+    >
+      <div className="flex min-h-[68px] items-center gap-3 py-2.5 pl-4 pr-3">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-semibold">{s.name}</span>
+          <span className={`text-sm ${off ? "leading-snug" : "tabular-nums text-[#5A4F63]"}`}>
+            {off ??
+              `${durationText(s.durationMinutes)}${s.priceMinor !== null ? ` · ${formatMoneyShort(s.priceMinor)}` : ""}${
+                s.requiresPatchTest ? " · patch test for new clients" : ""
+              }`}
+          </span>
+        </span>
+        {added ? (
+          <span className="inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3.5 text-[15px] font-semibold">
+            <Check className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" /> Added
+          </span>
+        ) : off ? null : (
+          <button
+            type="button"
+            onClick={() => onAdd(s)}
+            aria-label={`Add ${s.name}`}
+            className={`${PRESS_FILL} inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-[#16121A] pl-3 pr-3.5 text-[15px] font-semibold hover:bg-[#16121A] hover:text-[#FFF4E8]`}
+          >
+            <Plus className="h-[18px] w-[18px]" aria-hidden="true" /> Add
+          </button>
+        )}
+      </div>
+      {s.details && !off && (
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => setOpen(!open)}
+            className={`${TEXT_BUTTON} -mt-2 mb-1 ml-3 gap-1.5 text-sm text-[#5A4F63] underline decoration-1 underline-offset-[3px]`}
+          >
+            {open ? "Hide details" : "Details"}
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+            />
+          </button>
+          <p id={id} hidden={!open} className="m-0 max-w-[62ch] px-4 pb-3.5 text-sm leading-relaxed text-[#3D3447]">
+            {s.details}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** "A", "A and B", "A, B and C". */
+function listText(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 function ColourStep({ service, onAnswer }: { service: PublicService; onAnswer: (isNew: boolean) => void }) {
   return (
     <div className="space-y-4">
@@ -576,14 +758,19 @@ function TimeStep({
   stylist,
   onStylist,
   onChangeService,
+  onRemove,
+  onAdd,
   onPick,
 }: {
   salon: PublicSalon;
-  service: PublicService;
+  service: Visit;
   newClient: boolean;
   stylist: string | null;
   onStylist: (s: string | null) => void;
   onChangeService: () => void;
+  onRemove: (name: string) => void;
+  /** Null when there's nothing more to add: the most for one visit, or nothing goes with them. */
+  onAdd: (() => void) | null;
   onPick: (s: PublicSlot) => void;
 }) {
   const [from, setFrom] = useState<string | null>(null);
@@ -603,7 +790,8 @@ function TimeStep({
 
   useEffect(() => {
     let live = true;
-    const p = new URLSearchParams({ service: service.name });
+    const p = new URLSearchParams();
+    for (const part of service.parts) p.append("service", part.name);
     if (stylist) p.set("stylist", stylist);
     if (from) p.set("from", from);
     if (newClient) p.set("newClient", "1");
@@ -632,22 +820,71 @@ function TimeStep({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: "var(--brand)", color: "var(--brand-fg)" }}>
-        <span className="flex flex-1 flex-col">
-          <span className="font-semibold">{service.name}</span>
-          <span className="text-sm tabular-nums">
-            {durationText(service.durationMinutes)}
-            {service.priceMinor !== null ? ` · ${formatMoneyShort(service.priceMinor)}` : ""}
-          </span>
-        </span>
-        <button type="button" onClick={onChangeService} className={`${TEXT_BUTTON} px-2 font-bold underline underline-offset-4 [--ring:var(--brand-fg)]`}>
-          Change
-        </button>
+      <div className="flex flex-col gap-3">
+        <ul
+          aria-label="Your treatments"
+          className="m-0 flex list-none flex-col rounded-[18px] p-1 pl-4"
+          style={{ background: "var(--brand)", color: "var(--brand-fg)" }}
+        >
+          {service.parts.map((p) => (
+            <li key={p.name} className="flex min-h-14 items-center gap-2.5 border-current/25 [&+&]:border-t-[1.5px]">
+              <span className="flex min-w-0 flex-1 flex-col py-1.5">
+                <span className="font-semibold">{p.name}</span>
+                <span className="text-sm tabular-nums opacity-85">
+                  {durationText(p.durationMinutes)}
+                  {p.priceMinor !== null ? ` · ${formatMoneyShort(p.priceMinor)}` : ""}
+                </span>
+              </span>
+              {service.parts.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => onRemove(p.name)}
+                  aria-label={`Remove ${p.name}`}
+                  className={`${PRESS} flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-current/15 [--ring:var(--brand-fg)]`}
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              ) : (
+                <button type="button" onClick={onChangeService} className={`${TEXT_BUTTON} px-3 font-bold underline underline-offset-4 [--ring:var(--brand-fg)]`}>
+                  Change
+                </button>
+              )}
+            </li>
+          ))}
+          {service.parts.length > 1 && (
+            <li className="flex justify-between gap-3 border-t-[1.5px] border-current py-2.5 pr-3 text-[15px] font-bold tabular-nums">
+              <span>Together</span>
+              <span>
+                {durationText(service.durationMinutes)}
+                {service.priceMinor !== null ? ` · ${formatMoneyShort(service.priceMinor)}` : ""}
+              </span>
+            </li>
+          )}
+        </ul>
+        {onAdd ? (
+          <button
+            type="button"
+            onClick={onAdd}
+            className={`${PRESS_FILL} inline-flex min-h-11 items-center gap-2 self-start rounded-full border-[1.5px] border-[#16121A] pl-3 pr-4 text-[15px] font-semibold hover:bg-[#16121A] hover:text-[#FFF4E8]`}
+          >
+            <Plus className="h-[18px] w-[18px]" aria-hidden="true" /> Add another treatment
+          </button>
+        ) : service.parts.length >= MAX_PER_VISIT ? (
+          <p className="m-0 text-sm text-[#5A4F63]">That&rsquo;s the most for one booking. Ring us to book more.</p>
+        ) : null}
       </div>
 
       <h1 className="m-0 text-[40px]" style={displayStyle}>When suits you?</h1>
 
-      {salon.stylistChoice && service.stylists.length > 1 && <WhoWith salon={salon} people={service.stylists} stylist={stylist} onStylist={onStylist} />}
+      {salon.stylistChoice && service.stylists.length > 1 && (
+        <WhoWith
+          salon={salon}
+          people={service.stylists}
+          stylist={stylist}
+          onStylist={onStylist}
+          note={service.parts.length > 1 ? "Only people who do all of them, one after the other." : null}
+        />
+      )}
 
       {error ? (
         <p role="alert" className="rounded-2xl border border-orange-300 bg-orange-50 p-4 text-sm">
@@ -796,17 +1033,21 @@ function WhoWith({
   people,
   stylist,
   onStylist,
+  note,
 }: {
   salon: PublicSalon;
   people: string[];
   stylist: string | null;
   onStylist: (s: string | null) => void;
+  /** Said under the row when choosing "Anyone". */
+  note?: string | null;
 }) {
   const member = (name: string) => salon.team.find((m) => m.name === name);
   const faces = people.some((n) => member(n)?.photo);
   if (!faces) {
     return (
-      <div role="group" aria-label="Who with" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1.5">
+      <div className="flex flex-col gap-1.5">
+        <div role="group" aria-label="Who with" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1.5">
         {[null, ...people].map((s) => {
           const on = stylist === s;
           return (
@@ -823,12 +1064,14 @@ function WhoWith({
             </button>
           );
         })}
+        </div>
+        {note && !stylist && <p className="m-0 text-sm text-[#5A4F63]">{note}</p>}
       </div>
     );
   }
   const chosen = stylist ? member(stylist) : null;
   const about = !stylist
-    ? "Every free time, with whoever is in."
+    ? (note ?? "Every free time, with whoever is in.")
     : [stylist, chosen?.role].filter(Boolean).join(" · ") + (chosen?.bio ? `. ${chosen.bio}` : "");
   return (
     <div className="flex flex-col gap-1.5">
@@ -914,7 +1157,7 @@ function DetailsStep({
   onBooked,
 }: {
   salon: PublicSalon;
-  service: PublicService;
+  service: Visit;
   slot: PublicSlot;
   stylist: string | null;
   newClient: boolean;
@@ -948,7 +1191,7 @@ function DetailsStep({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          service: service.name,
+          service: service.parts.length > 1 ? service.parts.map((p) => p.name) : service.name,
           start: slot.start,
           stylist: stylist ?? slot.stylist,
           name,
@@ -1032,9 +1275,9 @@ function DetailsStep({
           </div>
           <div className="flex items-center gap-3 py-3">
             <span className="flex flex-1 flex-col">
-              <span className="text-sm text-[#5A4F63]">Service</span>
+              <span className="text-sm text-[#5A4F63]">{service.parts.length > 1 ? "Treatments" : "Service"}</span>
               <span className="font-semibold">
-                {service.name}
+                {listText(service.parts.map((p) => p.name))}
                 {who ? ` with ${who}` : ""}
               </span>
               <span className="text-sm text-[#5A4F63]">
@@ -1144,18 +1387,21 @@ function shortDay(iso: string, wanted: string, timeZone: string): string {
 function DoneStep({
   salon,
   booked,
+  minutes,
   onAgain,
   onClose,
 }: {
   salon: PublicSalon;
   booked: Booked;
+  /** How long it all takes, for the calendar. */
+  minutes: number;
   onAgain: () => void;
   onClose?: () => void;
 }) {
   const first = booked.name.split(/\s+/)[0];
   const ics = icsFor({
     start: booked.start,
-    durationMinutes: salon.services.find((s) => s.name === booked.service)?.durationMinutes ?? 60,
+    durationMinutes: minutes,
     title: `${booked.service} at ${salon.name}`,
     location: salon.address,
     description: booked.bookingNumber ? `Booking ${booked.bookingNumber}` : "",
@@ -1188,7 +1434,7 @@ function DoneStep({
             {timeText(booked.start, salon.timeZone)}
           </p>
           <p>
-            {booked.service}
+            {listText(booked.service.split(" + "))}
             {booked.stylist ? ` with ${booked.stylist}` : ""}
           </p>
           {salon.address && <p className="text-sm text-[#5A4F63]">{salon.address}</p>}

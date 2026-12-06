@@ -220,3 +220,60 @@ describe("bookOnline", () => {
     expect(res.ok === false && res.error).toMatch(/01234 567890/);
   });
 });
+
+describe("several treatments in one visit", () => {
+  const rota = () =>
+    online({
+      stylists: [
+        { name: "Jo", bookable: true, workingDays: [], services: ["Cut", "Root colour"] },
+        { name: "Sam", bookable: true, workingDays: [], services: ["Cut"] },
+      ],
+    });
+
+  it("asks for one appointment of both, with only those who do both", async () => {
+    const res = await onlineAvailability(rota(), { service: ["Cut", "root colour"], stylist: "Sam", from: "2026-11-12" }, NOW);
+    expect(res.ok).toBe(true);
+    // Sam doesn't colour: not someone to pick for both.
+    expect(getAvailability).toHaveBeenLastCalledWith(
+      expect.objectContaining({ serviceName: "Cut + Root colour", stylistName: undefined, clientType: "returning" })
+    );
+    await onlineAvailability(rota(), { service: ["Cut", "Root colour"], stylist: "Jo" }, NOW);
+    expect(getAvailability).toHaveBeenLastCalledWith(expect.objectContaining({ stylistName: "Jo" }));
+  });
+
+  it("books them as one appointment", async () => {
+    handleBookAppointment.mockResolvedValue({ success: true, bookingNumber: 7, service: "Root colour + Cut", stylist: "Jo" });
+    const res = await bookOnline(rota(), { ...request, service: ["Cut", "Root colour"], stylist: "Jo", newClient: true }, NOW);
+    expect(res).toMatchObject({ ok: true, service: "Root colour + Cut", stylist: "Jo" });
+    expect(handleBookAppointment).toHaveBeenCalledWith(
+      "org1",
+      expect.objectContaining({ service: "Cut + Root colour", stylist: "Jo", clientType: "new" }),
+      { source: "website" }
+    );
+  });
+
+  it("refuses more than four, the same twice, a hidden one, or ones nobody does together", async () => {
+    const two = online({
+      stylists: [
+        { name: "Jo", bookable: true, workingDays: [], services: ["Root colour"] },
+        { name: "Sam", bookable: true, workingDays: [], services: ["Cut"] },
+      ],
+    });
+    expect(await onlineAvailability(two, { service: ["Cut", "Root colour"] }, NOW)).toMatchObject({ ok: false, status: 409 });
+    expect(await onlineAvailability(rota(), { service: ["Cut", "Consultation"] }, NOW)).toMatchObject({ ok: false, status: 404 });
+    expect(await onlineAvailability(rota(), { service: ["Cut", "Cut", "Cut", "Cut", "Cut"] }, NOW)).toMatchObject({ ok: false });
+    // The same one twice is just the one.
+    await onlineAvailability(rota(), { service: ["Cut", "cut"] }, NOW);
+    expect(getAvailability).toHaveBeenLastCalledWith(expect.objectContaining({ serviceName: "Cut" }));
+    expect(await bookOnline(two, { ...request, service: ["Cut", "Root colour"] }, NOW)).toMatchObject({ ok: false, code: "service" });
+    expect(handleBookAppointment).not.toHaveBeenCalled();
+  });
+
+  it("tells the page who can do what without naming anyone", () => {
+    const s = online({ stylistChoice: false }).salon;
+    expect(s.services.map((x) => [x.name, x.stylists, x.doers])).toEqual([
+      ["Cut", [], [0, 1]],
+      ["Root colour", [], [0]],
+    ]);
+  });
+});

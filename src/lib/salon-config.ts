@@ -555,14 +555,18 @@ export function isBookable(stylist: Stylist): boolean {
 
 /** Stylists who can perform `service` and are bookable at all. */
 export function stylistsForService(
-  service: SalonService,
+  service: SalonService | CombinedService,
   stylists: Stylist[]
 ): Stylist[] {
+  // Several services in one appointment (combineServices): one person does
+  // the lot, so only someone who does every part. Matched on the combined
+  // name, only those set to "all services" ever qualified.
+  const parts = "parts" in service && service.parts.length > 1 ? service.parts : [service];
   return stylists.filter((s) => {
     if (!isBookable(s)) return false;
     if (s.services.length === 0) return true; // empty means "all services"
-    return s.services.some(
-      (name) => normalise(name) === normalise(service.name)
+    return parts.every((part) =>
+      s.services.some((name) => normalise(name) === normalise(part.name))
     );
   });
 }

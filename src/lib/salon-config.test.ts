@@ -12,6 +12,7 @@ import {
   parseServices,
   parseStylists,
   serviceIsStaffedOn,
+  stylistsForService,
 } from "./salon-config";
 
 const SERVICES = parseServices([
@@ -377,6 +378,22 @@ describe("combineServices", () => {
     // total is worse than no total.
     const withUnpriced = matchServices("balayage and a fringe trim", priced).matched;
     expect(combineServices(withUnpriced).priceMinor).toBeNull();
+  });
+});
+
+describe("stylistsForService, several in one appointment", () => {
+  const team = parseStylists([
+    { name: "Jo", services: ["Cut and finish", "Balayage"] },
+    { name: "Sam", services: ["Cut and finish"] },
+    { name: "Kim" }, // every service
+  ]).map((s) => ({ ...s, bookable: true }));
+  const who = (spoken: string) =>
+    stylistsForService(combineServices(matchServices(spoken, SERVICES).matched), team).map((s) => s.name);
+
+  it("offers only those who do every part, not just those set to do everything", () => {
+    expect(who("cut and finish and balayage")).toEqual(["Jo", "Kim"]);
+    expect(who("cut and finish")).toEqual(["Jo", "Sam", "Kim"]);
+    expect(who("gents cut and balayage")).toEqual(["Kim"]);
   });
 });
 
