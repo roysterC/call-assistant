@@ -236,6 +236,7 @@ export function Logins({ org, onChanged }: { org: Org; onChanged: () => Promise<
             <div>
               <label className="text-xs font-medium">Role</label>
               <Select
+                items={{ admin: "Admin (owner)", member: "Member (staff)" }}
                 value={userForm.role}
                 onValueChange={(v) =>
                   setUserForm({ ...userForm, role: String(v) })

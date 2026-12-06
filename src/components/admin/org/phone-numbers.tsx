@@ -140,6 +140,7 @@ export function PhoneNumbers({ org, onChanged }: { org: Org; onChanged: () => Pr
             <div>
               <label className="text-xs font-medium">Channel</label>
               <Select
+                items={{ [WHATSAPP_CHANNEL]: "WhatsApp", [VOICE_CHANNEL]: "Voice (our receptionist)" }}
                 value={phoneForm.channel}
                 onValueChange={(v) =>
                   setPhoneForm({ ...phoneForm, channel: String(v) })
