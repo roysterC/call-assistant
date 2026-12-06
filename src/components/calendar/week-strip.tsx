@@ -82,7 +82,7 @@ export function WeekStrip({
               )}
             >
               <span className="max-w-full truncate px-1 text-[11px] font-semibold opacity-80 md:text-xs">{name(date)}</span>
-              <span className="text-[17px] font-extrabold leading-none tabular-nums">{Number(date.slice(8))}</span>
+              <span className="text-[17px] font-semibold leading-none tabular-nums">{Number(date.slice(8))}</span>
               <span
                 aria-hidden="true"
                 className={cn(

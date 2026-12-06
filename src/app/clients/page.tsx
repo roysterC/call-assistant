@@ -11,6 +11,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Contact, RotateCw, Search } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
+import { FilterChip } from "@/components/ui/filter-chip";
 import { Button } from "@/components/ui/button";
 import { ClientProfile } from "@/components/clients/client-profile";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
@@ -111,6 +113,8 @@ export default function ClientsPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [failed, setFailed] = useState(false);
+  // A Try again was pressed: if it fails too, focus stays on the button.
+  const [retried, setRetried] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   // Whether the salon offers anything needing a patch test (the group shows then).
   const [patchTests, setPatchTests] = useState(false);
@@ -261,22 +265,17 @@ export default function ClientsPage() {
                 group === g ||
                 (g === "duplicates" ? (counts?.duplicates ?? 0) > 0 : g === "patch" ? patchTests || (counts?.patch ?? 0) > 0 : true)
             ).map((g) => (
-              <button
+              <FilterChip
                 key={g}
-                type="button"
-                aria-pressed={group === g}
+                on={group === g}
                 onClick={() => {
                   setGroup(g);
                   setOpenId(null);
                 }}
-                className={cn(
-                  "h-8 shrink-0 rounded-full border px-3 text-[13px] font-semibold transition-colors phone:h-11 phone:px-4",
-                  group === g ? "border-foreground bg-foreground text-background" : "border-tea-green-700 bg-card hover:bg-tea-green-900"
-                )}
               >
                 {t(`clients.group.${g}`)}
-                {counts && <span className="ml-1 font-medium tabular-nums opacity-70">{counts[g] ?? 0}</span>}
-              </button>
+                {counts && <span className="font-medium tabular-nums opacity-70">{counts[g] ?? 0}</span>}
+              </FilterChip>
             ))}
           </div>
           {group !== "all" && <p className="mt-2 text-xs leading-snug text-muted-foreground">{t(`clients.groupHint.${group}`)}</p>}
@@ -284,16 +283,14 @@ export default function ClientsPage() {
 
         <div className="min-h-0 flex-1 overflow-y-auto border-t border-border">
           {failed ? (
-            <EmptyState
+            <LoadError
               icon={Contact}
               title={t("clients.loadFailed")}
-              hint={t("clients.loadFailedHint")}
-              action={
-                <Button variant="outline" className="phone:h-11" onClick={() => void load()}>
-                  <RotateCw aria-hidden="true" />
-                  {t("clients.tryAgain")}
-                </Button>
-              }
+              retried={retried}
+              onRetry={() => {
+                setRetried(true);
+                void load();
+              }}
             />
           ) : loading ? (
             <div role="status">

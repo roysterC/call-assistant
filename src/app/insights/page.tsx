@@ -11,10 +11,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Minus, RotateCw, TrendingDown, TrendingUp } from "lucide-react";
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
+import { FilterChip } from "@/components/ui/filter-chip";
 import { bookingHref } from "@/lib/booking-link";
 import { withAsOrg } from "@/lib/api-fetch";
 import { useT } from "@/components/providers/language-provider";
@@ -195,22 +196,17 @@ export default function InsightsPage() {
         actions={
           <div role="group" aria-label={t("insights.period")} className="flex gap-1.5">
             {PERIODS.map((p) => (
-              <button
+              <FilterChip
                 key={p}
-                type="button"
-                aria-pressed={period === p}
+                on={period === p}
                 onClick={() => {
                   setPeriod(p);
                   setAllBookings(false);
                 }}
-                className={cn(
-                  "h-8 shrink-0 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 phone:h-11 phone:px-4",
-                  period === p ? "border-foreground bg-foreground text-background" : "border-tea-green-700 bg-card hover:bg-tea-green-900"
-                )}
               >
                 <span className="md:hidden">{periodLabel(p, true)}</span>
                 <span className="phone:hidden">{periodLabel(p, false)}</span>
-              </button>
+              </FilterChip>
             ))}
           </div>
         }
@@ -222,18 +218,7 @@ export default function InsightsPage() {
       </span>
 
       {failed ? (
-        <div role="alert">
-          <EmptyState
-            title={t("insights.loadFailed")}
-            hint={t("insights.loadFailedHint")}
-            action={
-              <Button variant="outline" className="phone:h-11" autoFocus={attempt > 0} onClick={() => setAttempt((a) => a + 1)}>
-                <RotateCw aria-hidden="true" />
-                {t("insights.tryAgain")}
-              </Button>
-            }
-          />
-        </div>
+        <LoadError title={t("insights.loadFailed")} retried={attempt > 0} onRetry={() => setAttempt((a) => a + 1)} />
       ) : (
         <>
           {/* The number, and what to set it against. */}

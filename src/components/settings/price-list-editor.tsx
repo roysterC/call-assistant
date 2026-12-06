@@ -223,7 +223,7 @@ export function PriceListEditor({
                   <span
                     className={cn(
                       "w-16 shrink-0 text-right text-sm font-semibold tabular-nums",
-                      k.priceMinor === null && "text-[13px] font-semibold text-light-bronze-300"
+                      k.priceMinor === null && "text-[13px] font-semibold text-primary"
                     )}
                   >
                     {k.priceMinor === null ? t("svc.setPrice") : formatMoneyShort(k.priceMinor)}
@@ -289,7 +289,7 @@ export function PriceListEditor({
                   <span
                     className={cn(
                       "w-16 shrink-0 text-right text-sm font-semibold tabular-nums",
-                      x.priceMinor === null && "text-[13px] font-semibold text-light-bronze-300"
+                      x.priceMinor === null && "text-[13px] font-semibold text-primary"
                     )}
                   >
                     {x.priceMinor === null ? t("svc.setPrice") : `+${formatMoneyShort(x.priceMinor)}`}

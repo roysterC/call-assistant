@@ -4,13 +4,11 @@ import { PlanBilling } from "@/components/settings/plan-billing";
 import { bookingReadiness } from "@/lib/booking/readiness";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { RotateCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { TextsStatus } from "@/lib/sms-sender";
 import { apiFetch } from "@/lib/api-fetch";
 import { PageHeader } from "@/components/ui/page-header";
 import { SaveBar, useLeaveGuard } from "@/components/ui/unsaved-changes";
-import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { OpeningHoursEditor, hoursProblem, hoursSet } from "@/components/settings/opening-hours-editor";
 import { PriceListEditor } from "@/components/settings/price-list-editor";
 import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
@@ -326,24 +324,12 @@ export default function SettingsPage() {
     return (
       <div className="mx-auto max-w-4xl space-y-5">
         <PageHeader title={t("settings.title")} />
-        <div role="alert">
-          <EmptyState
-            title={t("settings.loadFailed")}
-            hint={t("settings.loadFailedHint")}
-            action={
-              <Button
-                variant="outline"
-                className="phone:h-11"
-                // After a Try again that failed too: focus back on it, not lost.
-                autoFocus={attempt > 0}
-                onClick={() => setAttempt((n) => n + 1)}
-              >
-                <RotateCw aria-hidden="true" />
-                {t("settings.tryAgain")}
-              </Button>
-            }
-          />
-        </div>
+        <LoadError
+          title={t("settings.loadFailed")}
+          hint={t("settings.loadFailedHint")}
+          retried={attempt > 0}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       </div>
     );
   }

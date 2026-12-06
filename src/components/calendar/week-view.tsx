@@ -16,6 +16,7 @@ import { clientLabel, type CalendarAppointment } from "@/components/calendar/day
 import type { ServiceTone } from "@/lib/service-colours";
 import { toneFor } from "@/lib/service-colours";
 import { cn } from "@/lib/utils";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 const ALL = "";
 
@@ -62,18 +63,9 @@ export function WeekView({
       {stylists.length > 1 && (
         <div role="group" aria-label={t("diary.stylist")} className="flex shrink-0 flex-wrap gap-1.5 pb-3">
           {[ALL, ...stylists].map((s) => (
-            <button
-              key={s || "all"}
-              type="button"
-              aria-pressed={who === s}
-              onClick={() => setWho(s)}
-              className={cn(
-                "h-8 rounded-full border px-3 text-[13px] font-semibold transition-colors",
-                who === s ? "border-foreground bg-foreground text-background" : "border-tea-green-700 bg-card hover:bg-muted"
-              )}
-            >
+            <FilterChip key={s || "all"} on={who === s} onClick={() => setWho(s)}>
               {s || t("diary.everyone")}
-            </button>
+            </FilterChip>
           ))}
         </div>
       )}
@@ -88,7 +80,7 @@ export function WeekView({
               type="button"
               onClick={() => onOpenDay(date)}
               className={cn(
-                "flex min-h-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl border p-2.5 text-left transition-colors hover:border-tea-green-500",
+                "flex min-h-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl border p-2.5 text-left transition-colors hover:border-tea-green-500 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 date === selected ? "border-foreground" : "border-border",
                 shut ? "bg-muted" : "bg-card"
               )}
@@ -97,7 +89,7 @@ export function WeekView({
                 <span className="text-[13px] font-bold">
                   {new Date(`${date}T12:00:00Z`).toLocaleDateString(INTL_LOCALE[lang], { weekday: "short", timeZone: "UTC" })}
                 </span>
-                <span className={cn("text-lg font-extrabold tabular-nums", date === today && "text-primary")}>{Number(date.slice(8))}</span>
+                <span className={cn("text-lg font-semibold tabular-nums", date === today && "text-primary")}>{Number(date.slice(8))}</span>
                 {list.length > 0 && (
                   <span className="ml-auto truncate text-[11.5px] text-muted-foreground">
                     {list.length}

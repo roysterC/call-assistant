@@ -164,9 +164,9 @@ export function ClientPicker({
     <div className="flex shrink-0 items-start gap-4 px-6 pb-4 pt-6 phone:px-4 phone:pt-4">
       <div className="grid min-w-0 flex-1 gap-2.5">
         {kicker && (
-          <span className="text-xs font-bold uppercase tracking-[0.07em] text-tea-green-200">{kicker}</span>
+          <span className="text-xs font-semibold text-tea-green-200">{kicker}</span>
         )}
-        <DialogTitle className="font-heading text-[26px] font-extrabold leading-tight phone:text-[22px]">
+        <DialogTitle className="font-heading text-[26px] font-semibold leading-tight phone:text-[22px]">
           {mode === "new" ? t("picker.newClient") : title}
         </DialogTitle>
         {context}
@@ -206,7 +206,7 @@ export function ClientPicker({
 
       <div
         aria-live="polite"
-        className="shrink-0 px-6 pb-1.5 pt-4 text-xs font-bold uppercase tracking-[0.07em] text-muted-foreground phone:px-4"
+        className="shrink-0 px-6 pb-1.5 pt-4 text-xs font-semibold text-muted-foreground phone:px-4"
       >
         {error ?? (loading ? t("picker.searching") : typed ? t("picker.matches") : t("picker.recent"))}
       </div>

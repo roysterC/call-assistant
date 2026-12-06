@@ -249,7 +249,7 @@ export function AppointmentSheet({
         <div className="flex items-center gap-3 px-6 pt-3 phone:px-4 phone:pt-2">
           <ClientAvatar name={name} regular={a.clientType !== "new"} className="h-12 w-12 text-base phone:hidden" />
           <div className="min-w-0 flex-1">
-            <DialogTitle className="truncate font-heading text-[22px] font-extrabold leading-tight">{name}</DialogTitle>
+            <DialogTitle className="truncate font-heading text-[22px] font-semibold leading-tight">{name}</DialogTitle>
             {phone && <p className="mt-0.5 text-[13.5px] tabular-nums text-muted-foreground">{speakablePhone(phone)}</p>}
           </div>
           {tel && (

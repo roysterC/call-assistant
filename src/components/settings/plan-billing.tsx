@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bot, CalendarCheck, MessageCircle, Phone, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { useT } from "@/components/providers/language-provider";
 import { useDialogs } from "@/components/providers/dialogs-provider";
@@ -56,7 +57,7 @@ export function PlanBilling() {
     return () => clearTimeout(timer);
   }, [load, notify, t]);
 
-  if (failed) return <p className="text-sm text-muted-foreground">{t("plan.loadFailed")}</p>;
+  if (failed) return <LoadError title={t("plan.loadFailed")} onRetry={load} />;
   if (!b) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
 
   const { plan } = b;

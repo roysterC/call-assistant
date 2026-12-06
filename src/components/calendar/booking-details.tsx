@@ -327,7 +327,7 @@ export function BookingDetails({
         )}
         <ClientAvatar name={client?.name ?? null} regular={!isNew} className="h-11 w-11 phone:hidden" />
         <div className="min-w-0 flex-1">
-          <span className="block text-[11.5px] font-bold uppercase tracking-[0.07em] text-tea-green-200">{kicker}</span>
+          <span className="block text-xs font-semibold text-tea-green-200">{kicker}</span>
           {client ? (
             <>
               <DialogTitle className="truncate text-base font-bold">
@@ -682,7 +682,7 @@ export function BookingDetails({
             (combined.priceMinor === null ? (
               <span className="shrink-0 text-[13px] font-semibold text-muted-foreground">{t("form.notPriced")}</span>
             ) : (
-              <span className="shrink-0 font-heading text-2xl font-extrabold tabular-nums phone:text-xl">
+              <span className="shrink-0 font-heading text-2xl font-semibold tabular-nums phone:text-xl">
                 {formatMoney(combined.priceMinor)}
               </span>
             ))}
