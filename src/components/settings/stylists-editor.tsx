@@ -69,6 +69,7 @@ export function StylistsEditor({
   businessHours,
   usesGoogle = false,
   readOnly = false,
+  updateTeam,
   logins,
   onInvite,
   onChange,
@@ -85,6 +86,12 @@ export function StylistsEditor({
   /** A team member: read, not changed. */
   readOnly?: boolean;
   /**
+   * A change made to the team as it is when it runs. Given, removing
+   * someone offers Undo: it puts back that one person into the team as it
+   * is by then.
+   */
+  updateTeam?: (change: (now: Stylist[]) => Stylist[]) => void;
+  /**
    * The salon's logins, for "Signs in as" (the owner, in Settings). Not
    * given, the choice is not shown.
    */
@@ -95,6 +102,7 @@ export function StylistsEditor({
 }) {
   const { t } = useT();
   const { notify } = useDialogs();
+
   // Nobody works a day the salon is shut. With hours unconfigured every day
   // stays selectable: the alternative is an editor that silently refuses
   // every button before opening hours have been filled in.
@@ -115,14 +123,19 @@ export function StylistsEditor({
   /** Off the team, with a moment to put them back where they were. */
   function remove(index: number) {
     const gone = value[index];
-    const before = value;
     onChange(value.filter((_, j) => j !== index));
     setConfirmRemove(null);
     setOpen(null);
-    if (gone.name.trim() || gone.id) {
+    if (updateTeam && (gone.name.trim() || gone.id)) {
       notify(t("sty.removed", { name: gone.name || t("sty.newPerson") }), "success", {
         label: t("menu.undo"),
-        onClick: () => onChange(before),
+        onClick: () =>
+          updateTeam((now) => {
+            if (now.includes(gone) || (gone.id && now.some((s) => s.id === gone.id))) return now;
+            const next = [...now];
+            next.splice(Math.min(index, next.length), 0, gone);
+            return next;
+          }),
       });
     }
   }

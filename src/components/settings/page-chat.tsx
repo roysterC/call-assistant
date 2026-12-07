@@ -455,7 +455,7 @@ export function PageChat({
                 className="relative h-[380px] overflow-hidden rounded-2xl border bg-white text-[#1c1917]"
               >
                 <div className="px-4 py-4 text-white" style={{ background: brand }}>
-                  <p className="font-heading text-base font-extrabold">{businessName || PREVIEW.salon}</p>
+                  <p className="font-heading text-base font-semibold">{businessName || PREVIEW.salon}</p>
                   <p className="mt-0.5 truncate text-xs opacity-85">{headline || PREVIEW.headline}</p>
                 </div>
                 <div className="space-y-2 p-4">

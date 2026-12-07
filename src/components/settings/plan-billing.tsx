@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bot, CalendarCheck, MessageCircle, Phone, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { useT } from "@/components/providers/language-provider";
 import { useDialogs } from "@/components/providers/dialogs-provider";
@@ -18,6 +19,7 @@ import { INTL_LOCALE } from "@/lib/i18n";
 import { ADDONS, addonsNeeding, addonsWith, formatPence, SELF_SERVE_ADDONS, type Addon } from "@/lib/plan";
 import type { BillingSummary } from "@/lib/billing";
 import { cn } from "@/lib/utils";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 
 type Summary = BillingSummary & { cardPayments: boolean };
 
@@ -56,8 +58,14 @@ export function PlanBilling() {
     return () => clearTimeout(timer);
   }, [load, notify, t]);
 
-  if (failed) return <p className="text-sm text-muted-foreground">{t("plan.loadFailed")}</p>;
-  if (!b) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (failed) return <LoadError title={t("plan.loadFailed")} onRetry={load} />;
+  if (!b)
+    return (
+      <Loading label={t("common.loading")} className="flex flex-col gap-3">
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-16 rounded-2xl" />
+      </Loading>
+    );
 
   const { plan } = b;
   const money = (pence: number) => formatPence(pence, INTL_LOCALE[lang]);

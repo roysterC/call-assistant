@@ -28,6 +28,7 @@ import { INVITE_DAYS, inviteStatus, type InviteStatus } from "@/lib/invite-statu
 import { LanguageFlags } from "@/components/i18n/language-flags";
 import { Textarea } from "@/components/ui/textarea";
 import type { Lang } from "@/lib/i18n";
+import { Loading, SkeletonRows } from "@/components/ui/skeleton";
 
 export function inviteLink(token: string): string {
   return `${window.location.origin}/invite/${token}`;
@@ -186,7 +187,9 @@ export function InvitationsSection({ orgId, onChange }: { orgId: string; onChang
       </div>
 
       {invitations === null ? (
-        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading" />
+        <Loading label="Loading">
+          <SkeletonRows count={2} avatar={false} />
+        </Loading>
       ) : invitations.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No invitations. Invite the owner and they make their own login, then set up their salon.

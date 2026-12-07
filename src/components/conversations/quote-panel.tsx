@@ -133,7 +133,7 @@ export function QuotePanel({
         {/* eslint-disable-next-line @next/next/no-img-element -- a private, signed-in image */}
         <img src={withAsOrg(`/api/chat-photos/${it.photoId}`)} alt="" className="h-full w-full object-cover" />
         {size === "md" && (
-          <span className="absolute left-1.5 top-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white/90 text-xs font-bold text-[#2a2e22]">
+          <span className="absolute left-1.5 top-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white/90 text-xs font-bold text-foreground">
             {i + 1}
           </span>
         )}
@@ -141,7 +141,7 @@ export function QuotePanel({
           className={cn(
             "absolute inset-x-1.5 bottom-1.5 flex items-center justify-center rounded-lg font-bold",
             size === "md" ? "h-[26px] text-[12.5px]" : "h-5 text-xs",
-            priced ? "bg-primary text-primary-foreground" : "bg-white/90 text-[#2a2e22]"
+            priced ? "bg-primary text-primary-foreground" : "bg-white/90 text-foreground"
           )}
         >
           {label}
@@ -163,8 +163,8 @@ export function QuotePanel({
         <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-tea-green-700 md:hidden" aria-hidden="true" />
         <div className="flex items-start gap-2.5 px-4 pt-3 md:px-5 md:pt-[18px]">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-[0.07em] text-tea-green-200">{t("qp.quoteFor", { name })}</p>
-            <h2 className="font-heading text-xl font-extrabold">
+            <p className="text-xs font-semibold text-tea-green-200">{t("qp.quoteFor", { name })}</p>
+            <h2 className="font-heading text-xl font-semibold">
               <span className="md:hidden">{many ? t("qp.designOf", { n: sel + 1, total: quote.items.length }) : t("qp.theirDesign")}</span>
               <span className="phone:hidden">
                 {t("qp.priced", { done, total: quote.items.length })}
@@ -285,7 +285,7 @@ export function QuotePanel({
           </div>
 
           <div className="mx-4 mb-4 mt-3.5 rounded-[14px] border border-dashed border-tea-green-600 px-3.5 py-3 text-[13px] leading-normal md:mx-5">
-            <p className="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <p className="mb-1 text-xs font-semibold text-muted-foreground">
               {quote.clientName ? t("qp.willGet", { name: quote.clientName }) : t("qp.theyWillGet")}
             </p>
             {preview ? (

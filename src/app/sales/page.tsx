@@ -15,8 +15,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Receipt, RotateCw } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Receipt } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
+import { FilterChip } from "@/components/ui/filter-chip";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { apiFetch } from "@/lib/api-fetch";
@@ -36,6 +38,7 @@ import {
   shiftPeriod,
   type PeriodKind,
 } from "@/lib/sales-period";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface SaleRow {
   id: string;
@@ -235,18 +238,9 @@ export default function SalesPage() {
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label={t("sales.periodLabel")} className="flex gap-1.5">
           {PERIOD_KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setKind(k)}
-              aria-pressed={kind === k}
-              className={cn(
-                "h-8 shrink-0 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 phone:h-11 phone:px-4",
-                kind === k ? "border-foreground bg-foreground text-background" : "border-tea-green-700 bg-card hover:bg-tea-green-900"
-              )}
-            >
+            <FilterChip key={k} on={kind === k} onClick={() => setKind(k)}>
               {t(`sales.period.${k}`)}
-            </button>
+            </FilterChip>
           ))}
         </div>
 
@@ -285,30 +279,19 @@ export default function SalesPage() {
       {truncated && !loading && <p className="text-xs text-muted-foreground">{t("sales.truncated")}</p>}
 
       {failed ? (
-        <div role="alert">
-          <EmptyState
-            icon={Receipt}
-            title={t("sales.loadFailed")}
-            hint={failed === "offline" ? t("sales.loadFailedHint") : t("sales.serverFailedHint")}
-            action={
-              <Button
-                variant="outline"
-                className="phone:h-11"
-                // The button goes with the error: focus lands on the period it loaded.
-                onClick={() => void load().then(() => periodHeading.current?.focus())}
-              >
-                <RotateCw aria-hidden="true" />
-                {t("sales.tryAgain")}
-              </Button>
-            }
-          />
-        </div>
+        <LoadError
+          icon={Receipt}
+          title={t("sales.loadFailed")}
+          hint={failed === "offline" ? t("sales.loadFailedHint") : t("sales.serverFailedHint")}
+          // The button goes with the error: focus lands on the period it loaded.
+          onRetry={() => void load().then(() => periodHeading.current?.focus())}
+        />
       ) : (
         <>
           {/* While a period loads its tiles wait as placeholders, never showing the last one's figures. */}
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4" aria-busy={loading || undefined}>
             {loading || !totals ? (
-              [0, 1, 2, 3].map((i) => <div key={i} className="h-[104px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />)
+              [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[104px] rounded-2xl" />)
             ) : (
               <>
                 <Tile label={t("sales.taken")} value={formatMoneyShort(totals.takenMinor)} strong>

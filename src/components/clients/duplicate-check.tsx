@@ -156,11 +156,11 @@ export function DuplicateCheck({
               <span aria-hidden="true" className={cn("flex h-[18px] w-[18px] items-center justify-center rounded-full border-2", on ? "border-primary" : "border-tea-green-600")}>
                 <span className={cn("h-2 w-2 rounded-full", on && "bg-primary")} />
               </span>
-              <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
+              <span className="text-xs font-semibold text-muted-foreground">
                 {on ? t("dup.keepThis") : side === "match" ? t("dup.onFile") : t("dup.flagged")}
               </span>
             </span>
-            <span className="font-heading text-base font-extrabold">{side === "match" ? matchName : name}</span>
+            <span className="font-heading text-base font-semibold">{side === "match" ? matchName : name}</span>
             {facts(card, t, lang, timeZone, side === "this").map(([k, v]) => (
               <span key={k} className="flex gap-2 text-[13px]">
                 <span className="w-20 shrink-0 text-muted-foreground">{k}</span>
@@ -231,7 +231,7 @@ export function DuplicateCheck({
 
       <Dialog open={sheet} onOpenChange={setSheet}>
         <DialogContent className={cn("sm:max-w-lg", PHONE_SHEET)}>
-          <DialogTitle className="font-heading text-lg font-extrabold">{t("dup.confirmTitle", { name: keepName })}</DialogTitle>
+          <DialogTitle className="font-heading text-lg font-semibold">{t("dup.confirmTitle", { name: keepName })}</DialogTitle>
           <DialogDescription>{t("dup.unsure", { name: matchName })}</DialogDescription>
           {choose}
           {moves}

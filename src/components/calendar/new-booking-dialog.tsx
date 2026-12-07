@@ -240,7 +240,7 @@ export function NewBookingDialog({
               <Check className="h-8 w-8" strokeWidth={2.6} aria-hidden="true" />
             </span>
             <div>
-              <DialogTitle className="font-heading text-[26px] font-extrabold">{t("new.booked")}</DialogTitle>
+              <DialogTitle className="font-heading text-[26px] font-semibold">{t("new.booked")}</DialogTitle>
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("new.bookingNumber")}{" "}
                 <strong className="text-base text-foreground tabular-nums">

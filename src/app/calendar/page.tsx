@@ -12,7 +12,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarDays, ChevronDown, Phone, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
+import { FilterChip, radioKeys } from "@/components/ui/filter-chip";
 import { WeekStrip, weekOf } from "@/components/calendar/week-strip";
 import { WeekView } from "@/components/calendar/week-view";
 import { usePendingCallbacks } from "@/lib/use-pending-callbacks";
@@ -69,6 +72,7 @@ import {
 } from "@/lib/salon-config";
 import { flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { addCalendarDays } from "@/lib/business-hours";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 
 interface Stylist {
   id?: string;
@@ -254,6 +258,8 @@ export default function CalendarPage() {
   const [bookingFor, setBookingFor] = useState<ClientRow | null>(null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // The day's bookings could not be loaded: said so, not shown as a free day.
+  const [dayFailed, setDayFailed] = useState(false);
   // Until settings arrive we know nothing about the team, and "no stylists
   // configured" would be a false statement rather than an empty one.
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -325,6 +331,7 @@ export default function CalendarPage() {
         apiFetch(`/api/time-blocks?from=${from}&to=${to}`),
       ]);
       if (mine !== dayRequest.current || (quiet && !res.ok)) return;
+      if (!res.ok) throw new Error(`appointments ${res.status}`);
       const data = await res.json();
       setAppointments(data.appointments ?? []);
       const blockData = blockRes.ok ? await blockRes.json() : {};
@@ -343,10 +350,12 @@ export default function CalendarPage() {
           )
         )
       );
+      setDayFailed(false);
     } catch {
       if (quiet || mine !== dayRequest.current) return;
       setAppointments([]);
       setBlocks([]);
+      setDayFailed(true);
     } finally {
       if (!quiet && mine === dayRequest.current) {
         setLoading(false);
@@ -670,7 +679,7 @@ export default function CalendarPage() {
       <div className="hidden md:flex h-12 shrink-0 items-center gap-2.5">
         {/* "Today" is worked out on the server too, which may be either side
             of midnight from the browser; the browser's is the one that counts. */}
-        <h1 suppressHydrationWarning className="min-w-0 flex-1 truncate font-heading text-[23px] font-extrabold tracking-tight">
+        <h1 suppressHydrationWarning className="min-w-0 flex-1 truncate font-heading text-[1.65rem] font-semibold tracking-tight">
           {title}
         </h1>
         {/* What is waiting, where there is room for it beside the controls
@@ -697,20 +706,11 @@ export default function CalendarPage() {
         <Button variant="outline" className="h-9 shrink-0 px-3" onClick={() => pickDay(today)} disabled={selected === today && mode === "day"}>
           {t("diary.today")}
         </Button>
-        <div role="tablist" aria-label={t("diary.view")} className="flex shrink-0 rounded-[11px] bg-muted p-[3px]">
+        <div role="radiogroup" aria-label={t("diary.view")} className="flex shrink-0 gap-1.5" onKeyDown={radioKeys(["day", "week"] as const, mode, setMode)}>
           {(["day", "week"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => setMode(m)}
-              className={`h-[30px] rounded-lg px-3.5 text-[13px] font-semibold transition-colors ${
-                mode === m ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
+            <FilterChip key={m} radio data-value={m} on={mode === m} onClick={() => setMode(m)}>
               {t(m === "day" ? "diary.dayView" : "diary.weekView")}
-            </button>
+            </FilterChip>
           ))}
         </div>
         <Button
@@ -748,7 +748,7 @@ export default function CalendarPage() {
             onClick={() => setShowMonth((v) => !v)}
             aria-expanded={showMonth}
             aria-label={t("diary.month")}
-            className="flex min-h-11 min-w-0 items-center gap-1 font-heading text-[19px] font-extrabold tracking-tight"
+            className="flex min-h-11 min-w-0 items-center gap-1 font-heading text-[19px] font-semibold tracking-tight"
           >
             <span suppressHydrationWarning className="truncate">{phoneTitle}</span>
             <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showMonth ? "rotate-180" : ""}`} />
@@ -838,14 +838,23 @@ export default function CalendarPage() {
       ) : (
       <div className="flex gap-4 flex-1 min-h-0 overflow-hidden flex-col-reverse lg:flex-row">
         {!settingsLoaded ? (
-          <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground py-16">
-            {t("diary.loadingDiary")}
-          </div>
+          <Loading label={t("diary.loadingDiary")} className="flex flex-1">
+            <Skeleton className="min-h-64 flex-1 rounded-2xl" />
+          </Loading>
         ) : columns.length === 0 ? (
-          <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground gap-2 py-16">
-            <CalendarDays className="h-4 w-4" />
-            {t("diary.noStylists")}
-          </div>
+          <EmptyState
+            className="flex-1"
+            icon={CalendarDays}
+            title={t("diary.noStylists")}
+            hint={t("diary.noStylistsHint")}
+            action={
+              <Link href={withAsOrg("/settings#team")} className={buttonVariants({ variant: "outline", className: "phone:h-11" })}>
+                {t("diary.addTeam")}
+              </Link>
+            }
+          />
+        ) : dayFailed ? (
+          <LoadError className="flex-1" icon={CalendarDays} title={t("diary.dayFailed")} onRetry={() => void loadDay()} />
         ) : (
           <DayGrid
             date={selected}

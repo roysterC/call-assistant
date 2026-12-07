@@ -189,7 +189,8 @@
     "noServer": "Could not reach the server.",
     "offline": "Couldn't reach Kikai. Check your connection and try again.",
     "tooMany": "Too many tries. Wait a few minutes and try again.",
-    "nothingYet": "Nothing here yet."
+    "nothingYet": "Nothing here yet.",
+    "loadFailedHint": "Check your connection. If it's fine, it's on our side: try again in a moment."
   },
   "error": {
     "title": "This page didn't load",
@@ -285,7 +286,10 @@
     "closed": "closed",
     "loading": "loading…",
     "loadingDiary": "Loading the diary…",
-    "noStylists": "No {staffs} configured yet — add your team in Settings.",
+    "noStylists": "No {staffs} yet",
+    "noStylistsHint": "The diary has a column for each {staff} who takes bookings. Add your team in Settings.",
+    "addTeam": "Add your team",
+    "dayFailed": "This day couldn't be loaded.",
     "stylist": "{Staff}",
     "services": "Services"
   },
@@ -660,7 +664,6 @@
     "showing": "Showing {n} of {total}",
     "pickOne": "Pick a client to see their profile.",
     "groupEmpty": "Nobody here right now",
-    "loadFailedHint": "Check your connection, then try again.",
     "tryAgain": "Try again",
     "loading": "Loading clients",
     "moreFailed": "More clients couldn't be loaded.",
@@ -834,8 +837,6 @@
     "actions": "Actions",
     "missed": "Missed",
     "show": "Show",
-    "loadFailedHint": "Check your connection, then try again.",
-    "tryAgain": "Try again",
     "loading": "Loading callbacks",
     "undoFailed": "Couldn't undo that. Try again from Done.",
     "undoChanged": "Someone has changed it since, so it was left as it is."
@@ -1309,8 +1310,6 @@
     "unpricedMany": "{n} more had no price yet, so they aren't in the total.",
     "loadFailed": "The figures couldn't be loaded.",
     "loading": "Loading the figures",
-    "loadFailedHint": "Check your connection, then try again.",
-    "tryAgain": "Try again",
     "lastWeek": "last week",
     "lastYear": "last year",
     "up": "{amount} more than {before} at this point",
@@ -1553,7 +1552,6 @@
     "dealtDone": "Marked as dealt with. It comes back here if they write again.",
     "dealtFailed": "Couldn't mark it dealt with. Try again.",
     "loadFailed": "Couldn't load your conversations",
-    "loadFailedHint": "Check the connection, then try again.",
     "chatFailed": "Couldn't open this conversation",
     "starFailed": "Couldn't star it. Try again.",
     "clearFilters": "Clear filters",
@@ -1614,7 +1612,6 @@
     "noun": "appointments",
     "footnote": "A figure in brackets is the list price, not money taken: the appointment has not been marked done with an amount. Only real amounts are counted in the total.",
     "loadFailedHint": "Check your connection, then try again.",
-    "tryAgain": "Try again",
     "periodLabel": "Period",
     "notClosed": "{n, plural, one {# past appointment not marked done} other {# past appointments not marked done}}",
     "notClosedHint": "Their money isn't in Taken yet. Show them, then open each to record what they paid.",
@@ -1722,7 +1719,6 @@
     },
     "loadFailed": "Settings couldn't be loaded.",
     "loadFailedHint": "Nothing has changed. Check your connection, then try again.",
-    "tryAgain": "Try again",
     "loading": "Loading settings",
     "problem": {
       "name": "Give the salon a name before saving.",
@@ -1813,7 +1809,7 @@
   },
   "plan": {
     "cardAdded": "Card added. Thank you!",
-    "loadFailed": "Could not load your plan. Reload the page to try again.",
+    "loadFailed": "Your plan couldn't be loaded.",
     "stripeFailed": "Could not open the card page. Try again in a minute.",
     "retryFailed": "The payment did not go through. Check your card, then try again.",
     "retryDone": "Paid. Thank you!",

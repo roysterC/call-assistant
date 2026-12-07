@@ -13,13 +13,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, RotateCw } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
 import { callbacksChanged, usePendingCallbacks } from "@/lib/use-pending-callbacks";
 import { useT } from "@/components/providers/language-provider";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
+import { FilterChip, radioKeys } from "@/components/ui/filter-chip";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   CallbackCard,
@@ -29,8 +30,8 @@ import {
   type CallbackRow,
   type DoneOutcome,
 } from "@/components/callbacks/callback-parts";
-import { cn } from "@/lib/utils";
 import { useIsOnePane } from "@/lib/use-is-phone";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type View = "todo" | "done";
 /** How often an open Callbacks page checks for new ones. */
@@ -50,11 +51,22 @@ export default function CallbacksPage() {
   const [timeZone, setTimeZone] = useState("Europe/London");
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // A Try again was pressed: if it fails too, focus stays on the button.
+  const [retried, setRetried] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // A phone or an upright tablet shows the one picked in a sheet over the list.
   const [sheetOpen, setSheetOpen] = useState(false);
   const [forWho, setForWho] = useState(ALL);
-  const [note, setNote] = useState("");
+  // Each callback's note, as typed and not yet saved: switching between them
+  // (or a reload, a filter, an Undo) never moves one onto another.
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const noteFor = (id: string) => notes[id] ?? "";
+  const forget = (id: string) =>
+    setNotes((all) => {
+      const { [id]: _gone, ...rest } = all;
+      void _gone;
+      return rest;
+    });
   // What is being saved: an outcome's name, or "other" (no answer, an undo).
   const [busy, setBusy] = useState<string | null>(null);
   const [todoCount, setTodoCount] = useState<number | null>(null);
@@ -85,7 +97,7 @@ export default function CallbacksPage() {
       const open = openId.current;
       if (quiet && open) {
         if (list.some((r) => r.id === open)) setSelectedId((id) => id ?? open);
-        else setNote("");
+        else forget(open);
       }
       setRows(list);
       setTimeZone(data.timeZone ?? "Europe/London");
@@ -164,7 +176,6 @@ export default function CallbacksPage() {
 
   function pick(id: string) {
     setSelectedId(id);
-    setNote("");
     setSheetOpen(true);
   }
 
@@ -193,13 +204,14 @@ export default function CallbacksPage() {
     const i = shown.findIndex((r) => r.id === cb.id);
     const next = shown[i + 1] ?? shown[i - 1] ?? null;
     setRows((all) => all.filter((r) => r.id !== cb.id));
+    // Its note went with it.
+    forget(cb.id);
     setSelectedId(next?.id ?? null);
-    setNote("");
     setSheetOpen(false);
   }
 
   async function done(cb: CallbackRow, outcome: DoneOutcome) {
-    const saved = await patch(cb, { action: "done", outcome, note: note.trim() || undefined }, outcome);
+    const saved = await patch(cb, { action: "done", outcome, note: noteFor(cb.id).trim() || undefined }, outcome);
     if (!saved) return;
     removeAndMoveOn(cb);
     setTodoCount((n) => (n === null ? n : Math.max(0, n - 1)));
@@ -236,10 +248,10 @@ export default function CallbacksPage() {
   }
 
   async function noAnswer(cb: CallbackRow) {
-    if (!(await patch(cb, { action: "no_answer", note: note.trim() || undefined }, "no_answer"))) return;
+    if (!(await patch(cb, { action: "no_answer", note: noteFor(cb.id).trim() || undefined }, "no_answer"))) return;
     const at = new Date().toISOString();
     setRows((all) => all.map((r) => (r.id === cb.id ? { ...r, attempts: r.attempts + 1, lastAttemptAt: at } : r)));
-    setNote("");
+    forget(cb.id);
     setSheetOpen(false);
     notify(t("callbacks.triedNoted", { name: displayName(cb, t) }), "success");
   }
@@ -267,8 +279,8 @@ export default function CallbacksPage() {
         cb={selected}
         timeZone={timeZone}
         busy={busy}
-        note={note}
-        onNote={setNote}
+        note={noteFor(selected.id)}
+        onNote={(v) => setNotes((all) => ({ ...all, [selected.id]: v }))}
         onDone={(o) => void done(selected, o)}
         onNoAnswer={() => void noAnswer(selected)}
         onUndo={() => void undo(selected)}
@@ -290,55 +302,41 @@ export default function CallbacksPage() {
               aria-label={t("callbacks.show")}
               className="flex shrink-0 gap-1.5"
               // Arrows move between the two, as radios do; Tab stops on the chosen one.
-              onKeyDown={(e) => {
-                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-                e.preventDefault();
-                const next: View = view === "todo" ? "done" : "todo";
-                switchView(next);
-                e.currentTarget.querySelector<HTMLElement>(`[data-view="${next}"]`)?.focus();
-              }}
+              onKeyDown={radioKeys(["todo", "done"] as const, view, switchView)}
             >
               {(["todo", "done"] as const).map((v) => (
-                <Chip
-                  key={v}
-                  radio
-                  view={v}
-                  on={view === v}
-                  onClick={() => switchView(v)}
-                >
+                <FilterChip key={v} radio data-value={v} on={view === v} onClick={() => switchView(v)}>
                   {t(`callbacks.tab.${v}`)}
-                  {v === "todo" && todoCount !== null && <span className="ml-1 font-medium tabular-nums opacity-70">{todoCount}</span>}
-                </Chip>
+                  {v === "todo" && todoCount !== null && <span className="font-medium tabular-nums opacity-70">{todoCount}</span>}
+                </FilterChip>
               ))}
             </div>
             {/* Who it is for: a stylist can see just theirs; again to see everyone's. */}
             {people.length > 0 && <span className="mx-0.5 w-px shrink-0 self-stretch bg-border" aria-hidden="true" />}
             {people.map((p) => (
-              <Chip key={p} on={forWho === p} onClick={() => setForWho(forWho === p ? ALL : p)}>
+              <FilterChip key={p} on={forWho === p} onClick={() => setForWho(forWho === p ? ALL : p)}>
                 {t("callbacks.for", { name: p })}
-              </Chip>
+              </FilterChip>
             ))}
           </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 md:px-5">
           {failed ? (
-            <EmptyState
+            <LoadError
               icon={CalendarClock}
               title={t("callbacks.loadFailed")}
-              hint={t("callbacks.loadFailedHint")}
-              action={
-                <Button variant="outline" className="phone:h-11" onClick={() => void load(view)}>
-                  <RotateCw aria-hidden="true" />
-                  {t("callbacks.tryAgain")}
-                </Button>
-              }
+              retried={retried}
+              onRetry={() => {
+                setRetried(true);
+                void load(view);
+              }}
             />
           ) : loading ? (
             <div className="flex flex-col gap-2.5" role="status">
               <span className="sr-only">{t("callbacks.loading")}</span>
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-[104px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />
+                <Skeleton key={i} className="h-[104px] rounded-2xl" />
               ))}
             </div>
           ) : shown.length === 0 ? (
@@ -383,37 +381,5 @@ export default function CallbacksPage() {
         </SheetContent>
       </Sheet>
     </div>
-  );
-}
-
-function Chip({
-  on,
-  onClick,
-  radio,
-  view,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  radio?: boolean;
-  view?: View;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      data-view={view}
-      tabIndex={radio && !on ? -1 : undefined}
-      role={radio ? "radio" : undefined}
-      aria-checked={radio ? on : undefined}
-      aria-pressed={radio ? undefined : on}
-      onClick={onClick}
-      className={cn(
-        "h-8 shrink-0 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 phone:h-11 phone:px-4",
-        on ? "border-foreground bg-foreground text-background" : "border-tea-green-700 bg-card hover:bg-tea-green-900"
-      )}
-    >
-      {children}
-    </button>
   );
 }

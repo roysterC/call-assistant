@@ -27,6 +27,7 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
 import { useLanguage, useT } from "@/components/providers/language-provider";
 import type { Lang } from "@/lib/i18n";
 import { INVITE_DAYS } from "@/lib/invite-status";
+import { Loading, SkeletonRows } from "@/components/ui/skeleton";
 
 interface Login {
   id: string;
@@ -163,9 +164,9 @@ export function TeamLogins({ salon }: { salon: string }) {
       </CardHeader>
       <CardContent className="p-0">
         {!data ? (
-          <div className="flex justify-center py-6">
-            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label={t("common.loading")} />
-          </div>
+          <Loading label={t("common.loading")}>
+            <SkeletonRows count={2} className="px-3" />
+          </Loading>
         ) : (
           <ul className="divide-y divide-border">
             {data.users.map((u) => (

@@ -189,7 +189,8 @@
     "noServer": "Không kết nối được máy chủ.",
     "offline": "Không kết nối được với Kikai. Kiểm tra mạng rồi thử lại.",
     "tooMany": "Thử quá nhiều lần. Hãy đợi vài phút rồi thử lại.",
-    "nothingYet": "Chưa có gì ở đây."
+    "nothingYet": "Chưa có gì ở đây.",
+    "loadFailedHint": "Hãy kiểm tra kết nối. Nếu kết nối ổn, lỗi ở phía chúng tôi: thử lại sau giây lát."
   },
   "error": {
     "title": "Trang này không tải được",
@@ -285,7 +286,10 @@
     "closed": "nghỉ",
     "loading": "đang tải…",
     "loadingDiary": "Đang tải lịch hẹn…",
-    "noStylists": "Chưa có {staffs} nào — hãy thêm nhân viên trong Cài đặt.",
+    "noStylists": "Chưa có {staffs} nào",
+    "noStylistsHint": "Lịch có một cột cho mỗi {staff} nhận lịch hẹn. Hãy thêm nhân viên trong Cài đặt.",
+    "addTeam": "Thêm nhân viên",
+    "dayFailed": "Không tải được lịch của ngày này.",
     "stylist": "{Staff}",
     "services": "Dịch vụ"
   },
@@ -660,7 +664,6 @@
     "showing": "Đang hiện {n} trên {total}",
     "pickOne": "Chọn một khách để xem hồ sơ.",
     "groupEmpty": "Hiện chưa có ai ở đây",
-    "loadFailedHint": "Hãy kiểm tra kết nối rồi thử lại.",
     "tryAgain": "Thử lại",
     "loading": "Đang tải danh sách khách",
     "moreFailed": "Không tải thêm được khách.",
@@ -834,8 +837,6 @@
     "actions": "Thao tác",
     "missed": "Bỏ lỡ",
     "show": "Hiển thị",
-    "loadFailedHint": "Hãy kiểm tra kết nối rồi thử lại.",
-    "tryAgain": "Thử lại",
     "loading": "Đang tải danh sách gọi lại",
     "undoFailed": "Không hoàn tác được. Hãy thử lại trong mục Đã xong.",
     "undoChanged": "Đã có người thay đổi mục này, nên giữ nguyên."
@@ -1309,8 +1310,6 @@
     "unpricedMany": "Còn {n} lịch hẹn chưa có giá nên chưa được tính.",
     "loadFailed": "Không tải được số liệu.",
     "loading": "Đang tải số liệu",
-    "loadFailedHint": "Hãy kiểm tra kết nối rồi thử lại.",
-    "tryAgain": "Thử lại",
     "lastWeek": "tuần trước",
     "lastYear": "năm trước",
     "up": "nhiều hơn {before} {amount} vào thời điểm này",
@@ -1553,7 +1552,6 @@
     "dealtDone": "Đã đánh dấu là đã xử lý. Nếu khách nhắn tiếp, cuộc trò chuyện sẽ hiện lại ở đây.",
     "dealtFailed": "Không đánh dấu được. Hãy thử lại.",
     "loadFailed": "Không tải được các cuộc trò chuyện",
-    "loadFailedHint": "Hãy kiểm tra kết nối rồi thử lại.",
     "chatFailed": "Không mở được cuộc trò chuyện này",
     "starFailed": "Không gắn sao được. Hãy thử lại.",
     "clearFilters": "Bỏ bộ lọc",
@@ -1614,7 +1612,6 @@
     "noun": "lịch hẹn",
     "footnote": "Số trong ngoặc là giá niêm yết, chưa phải tiền đã thu: lịch hẹn chưa được đánh dấu xong kèm số tiền. Chỉ số tiền thật mới được tính vào tổng.",
     "loadFailedHint": "Hãy kiểm tra kết nối rồi thử lại.",
-    "tryAgain": "Thử lại",
     "periodLabel": "Khoảng thời gian",
     "notClosed": "{n} lịch hẹn đã qua chưa đánh dấu xong",
     "notClosedHint": "Tiền của các lịch này chưa tính vào Đã thu. Xem danh sách rồi mở từng lịch để ghi số tiền khách trả.",
@@ -1722,7 +1719,6 @@
     },
     "loadFailed": "Không tải được cài đặt.",
     "loadFailedHint": "Chưa có gì thay đổi. Hãy kiểm tra kết nối rồi thử lại.",
-    "tryAgain": "Thử lại",
     "loading": "Đang tải cài đặt",
     "problem": {
       "name": "Hãy đặt tên tiệm trước khi lưu.",
@@ -1813,7 +1809,7 @@
   },
   "plan": {
     "cardAdded": "Đã thêm thẻ. Cảm ơn bạn!",
-    "loadFailed": "Không tải được gói của bạn. Hãy tải lại trang để thử lại.",
+    "loadFailed": "Không tải được gói dịch vụ của bạn.",
     "stripeFailed": "Không mở được trang thẻ. Hãy thử lại sau một phút.",
     "retryFailed": "Thanh toán không thành công. Hãy kiểm tra thẻ rồi thử lại.",
     "retryDone": "Đã thanh toán. Cảm ơn bạn!",

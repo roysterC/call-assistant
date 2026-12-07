@@ -233,7 +233,7 @@ export function AppointmentSheet({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className={cn(PHONE_SHEET, "gap-0 overflow-visible rounded-3xl p-0 sm:max-w-[480px] phone:rounded-b-none phone:pb-0")}
+        className={cn(PHONE_SHEET, "grid-cols-[minmax(0,1fr)] gap-0 overflow-visible rounded-3xl p-0 sm:max-w-[480px] phone:rounded-b-none phone:pb-0")}
       >
         <div className="flex items-center gap-2.5 pl-6 pr-5 pt-[18px] phone:px-4 phone:pt-3">
           <span className={cn("inline-flex h-[26px] items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-bold", pill[phase].className)}>
@@ -249,7 +249,7 @@ export function AppointmentSheet({
         <div className="flex items-center gap-3 px-6 pt-3 phone:px-4 phone:pt-2">
           <ClientAvatar name={name} regular={a.clientType !== "new"} className="h-12 w-12 text-base phone:hidden" />
           <div className="min-w-0 flex-1">
-            <DialogTitle className="truncate font-heading text-[22px] font-extrabold leading-tight">{name}</DialogTitle>
+            <DialogTitle className="truncate font-heading text-[22px] font-semibold leading-tight">{name}</DialogTitle>
             {phone && <p className="mt-0.5 text-[13.5px] tabular-nums text-muted-foreground">{speakablePhone(phone)}</p>}
           </div>
           {tel && (

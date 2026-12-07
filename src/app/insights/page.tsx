@@ -11,10 +11,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Minus, RotateCw, TrendingDown, TrendingUp } from "lucide-react";
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
+import { FilterChip } from "@/components/ui/filter-chip";
 import { bookingHref } from "@/lib/booking-link";
 import { withAsOrg } from "@/lib/api-fetch";
 import { useT } from "@/components/providers/language-provider";
@@ -24,6 +25,7 @@ import { formatMoneyShort } from "@/lib/money";
 import type { MessageKey } from "@/lib/i18n";
 import type { BookedChannel, BookedValue } from "@/lib/booked-value";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Period = "week" | "month" | "year" | "all";
 const PERIODS: Period[] = ["week", "month", "year", "all"];
@@ -195,22 +197,17 @@ export default function InsightsPage() {
         actions={
           <div role="group" aria-label={t("insights.period")} className="flex gap-1.5">
             {PERIODS.map((p) => (
-              <button
+              <FilterChip
                 key={p}
-                type="button"
-                aria-pressed={period === p}
+                on={period === p}
                 onClick={() => {
                   setPeriod(p);
                   setAllBookings(false);
                 }}
-                className={cn(
-                  "h-8 shrink-0 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 phone:h-11 phone:px-4",
-                  period === p ? "border-foreground bg-foreground text-background" : "border-tea-green-700 bg-card hover:bg-tea-green-900"
-                )}
               >
                 <span className="md:hidden">{periodLabel(p, true)}</span>
                 <span className="phone:hidden">{periodLabel(p, false)}</span>
-              </button>
+              </FilterChip>
             ))}
           </div>
         }
@@ -222,25 +219,14 @@ export default function InsightsPage() {
       </span>
 
       {failed ? (
-        <div role="alert">
-          <EmptyState
-            title={t("insights.loadFailed")}
-            hint={t("insights.loadFailedHint")}
-            action={
-              <Button variant="outline" className="phone:h-11" autoFocus={attempt > 0} onClick={() => setAttempt((a) => a + 1)}>
-                <RotateCw aria-hidden="true" />
-                {t("insights.tryAgain")}
-              </Button>
-            }
-          />
-        </div>
+        <LoadError title={t("insights.loadFailed")} retried={attempt > 0} onRetry={() => setAttempt((a) => a + 1)} />
       ) : (
         <>
           {/* The number, and what to set it against. */}
           <section aria-busy={!shown} className="rounded-2xl bg-tea-green-100 px-[22px] pb-5 pt-6 text-white md:px-12 md:pb-9 md:pt-10">
             <p className="text-sm font-semibold text-tea-green-500 md:text-[0.95rem]">{t("insights.kicker")}</p>
             <p className="mt-1.5 font-heading text-[62px] font-semibold leading-none tracking-[-0.03em] tabular-nums md:text-[112px]">
-              {shown ? pounds(total) : <span className="inline-block h-[62px] w-56 animate-pulse rounded-2xl bg-white/10 md:h-[112px] md:w-[26rem]" />}
+              {shown ? pounds(total) : <span className="inline-block h-[62px] w-56 animate-pulse rounded-2xl bg-white/10 motion-reduce:animate-none md:h-[112px] md:w-[26rem]" />}
             </p>
             <p className="mt-2 min-h-6 text-[0.95rem] font-semibold text-tea-green-800 first-letter:uppercase md:mt-3 md:text-lg">
               {shown &&
@@ -283,7 +269,7 @@ export default function InsightsPage() {
           {(!shown || facts.length > 0) && (
             <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3.5">
               {!shown
-                ? [0, 1, 2].map((i) => <div key={i} className={cn("h-[96px] animate-pulse rounded-2xl bg-muted", i === 2 && "phone:hidden")} aria-hidden="true" />)
+                ? [0, 1, 2].map((i) => <Skeleton key={i} className={cn("h-[96px] rounded-2xl", i === 2 && "phone:hidden")} />)
                 : facts.map((f) => (
                     // A third on a phone takes the whole row rather than half of one.
                     <div key={f.small} className="rounded-2xl bg-card p-3.5 ring-1 ring-border md:px-5 md:py-4 [&:nth-child(3)]:col-span-2 md:[&:nth-child(3)]:col-span-1">
@@ -297,8 +283,8 @@ export default function InsightsPage() {
           {/* Placeholders for the sections below, so a period change doesn't shrink the page. */}
           {!shown && (
             <>
-              <div className="h-[170px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />
-              <div className="h-[260px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />
+              <Skeleton className="h-[170px] rounded-2xl" />
+              <Skeleton className="h-[260px] rounded-2xl" />
             </>
           )}
 

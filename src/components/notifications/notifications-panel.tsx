@@ -24,6 +24,7 @@ import { ago, when } from "@/components/notifications/booking-alerts";
 import { useT } from "@/components/providers/language-provider";
 import type { NotificationItem, NotificationKind } from "@/lib/notifications";
 import { NEW_BOOKING } from "@/lib/service-colours";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /** "99+" past 99. */
 function countText(n: number): string {
@@ -117,7 +118,8 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
     // A new answer from the store: the retry is over, and a failure counted.
     setLastSeen(n);
     setRetrying(false);
-    if (n.failed) setFailures((f) => f + 1);
+    // Counted (and read out again) only as it starts failing, or after a Try again: not every poll.
+    if (n.failed && (!lastSeen.failed || retrying)) setFailures((f) => f + 1);
   }
 
   // Whether this device gets them when the CRM is closed: said once it is known.
@@ -175,7 +177,7 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
             <div role="status">
               <span className="sr-only">{t("notif.loading")}</span>
               {[0, 1, 2].map((i) => (
-                <div key={i} className="mb-2 h-16 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+                <Skeleton key={i} className="mb-2 h-16 rounded-xl" />
               ))}
             </div>
           )}

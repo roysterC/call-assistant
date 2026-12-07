@@ -259,7 +259,7 @@ export function ClientPanel({
               <span className="block text-xs font-bold">
                 {day(client.next.startsAt, "EEE")}
               </span>
-              <span className="block text-xl font-extrabold leading-tight tabular-nums">{format(new Date(client.next.startsAt), "d")}</span>
+              <span className="block text-xl font-semibold leading-tight tabular-nums">{format(new Date(client.next.startsAt), "d")}</span>
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold opacity-80">
@@ -324,7 +324,7 @@ export function ClientPanel({
         )}
 
         {otherNumber && (
-          <p role="note" className="rounded-xl border border-papaya-whip-400 bg-papaya-whip-800 px-3 py-2 text-[13px] leading-snug text-papaya-whip-100">
+          <p role="note" className="rounded-xl border border-border bg-muted px-3 py-2 text-[13px] leading-snug text-foreground">
             <strong>{t("panel.otherNumberStrong", { phone: displayPhone(otherNumber) })}</strong>{" "}
             {t("panel.otherNumberRest", { onFile: displayPhone(onFile!) })}
           </p>
@@ -486,10 +486,10 @@ function Notes({ clientId, notes, onSaved }: { clientId: string; notes: string |
   }
 
   return (
-    <section className="flex flex-col gap-1 rounded-[14px] border border-papaya-whip-400 bg-cornsilk-700 px-3.5 py-3">
+    <section className="flex flex-col gap-1 rounded-[14px] border border-border bg-tea-green-900 px-3.5 py-3">
       <div className="flex items-center gap-1.5">
-        <Pencil className="h-3.5 w-3.5 text-light-bronze-300" aria-hidden />
-        <h3 className="flex-1 text-xs font-bold text-light-bronze-300">{t("panel.notes")}</h3>
+        <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+        <h3 className="flex-1 text-xs font-semibold text-muted-foreground">{t("panel.notes")}</h3>
         {!editing && (
           <button
             type="button"
@@ -497,7 +497,7 @@ function Notes({ clientId, notes, onSaved }: { clientId: string; notes: string |
               setDraft(notes ?? "");
               setEditing(true);
             }}
-            className="text-xs font-semibold text-light-bronze-300 hover:underline"
+            className="text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded-sm"
           >
             {notes ? t("common.edit") : t("panel.add")}
           </button>
@@ -511,7 +511,7 @@ function Notes({ clientId, notes, onSaved }: { clientId: string; notes: string |
             rows={4}
             autoFocus
             aria-label={t("panel.notesLabel")}
-            className="mt-1 w-full resize-y rounded-lg border border-papaya-whip-400 bg-card px-2.5 py-2 text-[13.5px] leading-normal focus:outline-none focus:ring-3 focus:ring-ring/40"
+            className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-2.5 py-2 text-[13.5px] leading-normal focus:outline-none focus:ring-3 focus:ring-ring/40"
           />
           <div className="mt-1.5 flex justify-end gap-2">
             <button

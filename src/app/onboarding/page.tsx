@@ -43,6 +43,7 @@ import {
   stepsFor,
   type OnboardingStep,
 } from "@/lib/onboarding";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 
 interface Draft {
   businessName: string;
@@ -210,9 +211,11 @@ export default function OnboardingPage() {
   if (loaded === "loading" || (loaded === "owner" && !draft)) {
     return (
       <Shell>
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label={t("common.loading")} />
-        </div>
+        <Loading label={t("common.loading")} className="flex flex-col gap-4">
+          <Skeleton className="h-6 w-56 rounded-lg" />
+          <Skeleton className="h-4 w-80 max-w-full rounded-md" />
+          <Skeleton className="h-40 rounded-2xl" />
+        </Loading>
       </Shell>
     );
   }
@@ -233,7 +236,9 @@ export default function OnboardingPage() {
   const d = draft!;
   const set = (patch: Partial<Draft>) => {
     setProblem(null);
-    setDraft({ ...d, ...patch });
+    // On the latest draft, not this render's: an Undo pressed later in an
+    // editor puts back its one item without reverting what changed since.
+    setDraft((cur) => (cur ? { ...cur, ...patch } : cur));
   };
 
   if (done) return <Finished salon={d.businessName} voiceEnabled={voiceEnabled} />;
@@ -339,7 +344,18 @@ export default function OnboardingPage() {
                 <p className="text-sm font-medium">{t("onb.orOwn")}</p>
                 <p className="text-xs text-muted-foreground">{t("onb.checkTimes")}</p>
               </div>
-              <PriceListEditor value={d.menu} onChange={(menu) => set({ menu, services: flattenMenu(menu) })} />
+              <PriceListEditor
+                value={d.menu}
+                onChange={(menu) => set({ menu, services: flattenMenu(menu) })}
+                // Undo on the latest draft (it is saved again with the step's Next).
+                update={(change) =>
+                  setDraft((cur) => {
+                    if (!cur) return cur;
+                    const menu = change(cur.menu);
+                    return { ...cur, menu, services: flattenMenu(menu) };
+                  })
+                }
+              />
             </>
           )}
 

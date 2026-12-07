@@ -32,6 +32,7 @@ import {
 import { ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/providers/language-provider";
+import { Skeleton } from "@/components/ui/skeleton";
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -206,7 +207,7 @@ export function DataTable<T>({
               Array.from({ length: 3 }, (_, i) => (
                 <tr key={`loading-${i}`} className="border-b border-border/40 last:border-0">
                   <td colSpan={columnCount} className="px-5 py-4">
-                    <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+                    <Skeleton className="h-4 w-2/3 rounded" />
                   </td>
                 </tr>
               ))

@@ -16,7 +16,6 @@ import {
   Phone,
   ExternalLink,
   Check,
-  RotateCw,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/lib/use-is-phone";
@@ -36,9 +35,12 @@ import { MessageBubble } from "@/components/conversations/message-bubble";
 import { apiFetch } from "@/lib/api-fetch";
 import { useMe } from "@/components/providers/me-provider";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
+import { FilterChip } from "@/components/ui/filter-chip";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { CHANNEL_META, avatarColorFor, channelLabel, initialsFor } from "@/lib/channels";
 import type { ConversationGroup, ConversationState } from "@/lib/conversation-state";
+import { Loading, Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 
 interface ConversationSummary {
   id: string;
@@ -707,21 +709,10 @@ export default function ConversationsPage() {
                 const on = channelFilter === tab.value;
                 const meta = tab.value === "all" ? null : CHANNEL_META[tab.value];
                 return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => setChannelFilter(tab.value)}
-                    aria-pressed={on}
-                    className={cn(
-                      "inline-flex h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[12.5px] transition-colors phone:h-11 phone:px-4 phone:text-sm",
-                      on
-                        ? "border-primary bg-primary font-semibold text-primary-foreground"
-                        : "border-border bg-card font-medium text-muted-foreground hover:text-foreground"
-                    )}
-                  >
+                  <FilterChip key={tab.value} on={on} onClick={() => setChannelFilter(tab.value)}>
                     {meta && <span className={cn("h-2 w-2 rounded-full", meta.bg)} aria-hidden />}
                     {tab.value === "all" ? t("convs.all") : channelLabel(tab.value, t)}
-                  </button>
+                  </FilterChip>
                 );
               })}
             </div>
@@ -730,22 +721,11 @@ export default function ConversationsPage() {
 
         <div className="flex-1 overflow-y-auto px-2 pb-4">
           {loading ? (
-            <div role="status" className="flex items-center justify-center py-12">
-              <span className="sr-only">{t("convs.loadingList")}</span>
-              <div className="animate-spin w-5 h-5 border-2 border-primary border-t-transparent rounded-full" />
-            </div>
+            <Loading label={t("convs.loadingList")}>
+              <SkeletonRows count={6} />
+            </Loading>
           ) : listFailed ? (
-            <EmptyState
-              icon={MessageCircle}
-              title={t("convs.loadFailed")}
-              hint={t("convs.loadFailedHint")}
-              action={
-                <Button variant="outline" onClick={() => fetchConversations()}>
-                  <RotateCw className="h-4 w-4" aria-hidden />
-                  {t("common.tryAgain")}
-                </Button>
-              }
-            />
+            <LoadError icon={MessageCircle} title={t("convs.loadFailed")} onRetry={() => fetchConversations()} />
           ) : conversations.length === 0 ? (
             search || filter !== "all" || channelFilter !== "all" ? (
               <EmptyState
@@ -775,7 +755,7 @@ export default function ConversationsPage() {
                 <h2
                   id={`group-${group.id}`}
                   className={cn(
-                    "flex items-center gap-2 px-2.5 pb-1 pt-3 text-xs font-bold uppercase tracking-[0.07em]",
+                    "flex items-center gap-2 px-2.5 pb-1 pt-3 text-xs font-semibold",
                     group.ink
                   )}
                 >
@@ -831,9 +811,21 @@ export default function ConversationsPage() {
             />
           </div>
         ) : loadingDetail ? (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
-          </div>
+          // The shape of a chat: its header, then messages either side.
+          <Loading label={t("common.loading")} className="flex flex-1 flex-col">
+            <div className="flex items-center gap-2.5 border-b border-border bg-card px-3 py-3 md:px-5">
+              <Skeleton className="h-10 w-10 rounded-full" />
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-3.5 w-36 rounded-md" />
+                <Skeleton className="h-3 w-24 rounded-md" />
+              </div>
+            </div>
+            <div className="flex flex-1 flex-col gap-3 p-4 md:p-6">
+              {[66, 50, 60, 40].map((w, i) => (
+                <Skeleton key={i} style={{ width: `${w}%` }} className={cn("h-14 max-w-md rounded-2xl", i % 2 === 1 && "self-end")} />
+              ))}
+            </div>
+          </Loading>
         ) : chatFailed ? (
           <div className="flex flex-1 flex-col">
             <div className="border-b border-border bg-card px-3 py-3 lg:hidden">
@@ -842,17 +834,7 @@ export default function ConversationsPage() {
               </Button>
             </div>
             <div className="flex flex-1 items-center justify-center">
-              <EmptyState
-                icon={MessageCircle}
-                title={t("convs.chatFailed")}
-                hint={t("convs.loadFailedHint")}
-                action={
-                  <Button variant="outline" onClick={() => selectConversation(selectedId, selectedChannel)}>
-                    <RotateCw className="h-4 w-4" aria-hidden />
-                    {t("common.tryAgain")}
-                  </Button>
-                }
-              />
+              <LoadError icon={MessageCircle} title={t("convs.chatFailed")} onRetry={() => selectConversation(selectedId, selectedChannel)} />
             </div>
           </div>
         ) : activeConversation ? (

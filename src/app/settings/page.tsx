@@ -2,15 +2,13 @@
 
 import { PlanBilling } from "@/components/settings/plan-billing";
 import { bookingReadiness } from "@/lib/booking/readiness";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { RotateCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { TextsStatus } from "@/lib/sms-sender";
 import { apiFetch } from "@/lib/api-fetch";
 import { PageHeader } from "@/components/ui/page-header";
 import { SaveBar, useLeaveGuard } from "@/components/ui/unsaved-changes";
-import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { OpeningHoursEditor, hoursProblem, hoursSet } from "@/components/settings/opening-hours-editor";
 import { PriceListEditor } from "@/components/settings/price-list-editor";
 import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
@@ -35,6 +33,7 @@ import {
   onlineSettingsFrom,
   type OnlineSettings,
 } from "@/components/settings/online-booking-settings";
+import { Loading, Skeleton, SkeletonChips, SkeletonTitle } from "@/components/ui/skeleton";
 
 interface Settings {
   businessName: string;
@@ -228,9 +227,27 @@ export default function SettingsPage() {
     fetchAll();
   }, [attempt]);
 
+  // The settings on screen now: a save that ends with them changed since
+  // (an Undo pressed while it ran) has not saved everything.
+  const onScreen = useRef(settings);
+  useEffect(() => {
+    onScreen.current = settings;
+  });
+
   /** Whether it saved: a page is only left after a save that worked. */
   async function handleSave(): Promise<boolean> {
     if (!settings) return false;
+    // The same checks that hold the save bar's Save back, for a save from
+    // the leave guard too: an impossible day is never stored.
+    if (!settings.businessName.trim()) {
+      notify(t("settings.problem.name"));
+      return false;
+    }
+    const wrongDay = settings.hasDiary ? hoursProblem(settings.businessHours) : null;
+    if (wrongDay !== null) {
+      notify(t("settings.problem.hours", { day: t(`day.${wrongDay}` as MessageKey) }));
+      return false;
+    }
     setSaving(true);
     try {
       // Only send the fields the settings page actually edits. The API
@@ -270,12 +287,16 @@ export default function SettingsPage() {
         // As stored: blank text cleared, the colour checked.
         online: onlineSettingsFrom(data.settings),
       };
-      setSettings(stored);
+      // Shown as stored, unless something changed while it saved (an Undo):
+      // that stays on screen, as a change still to save.
+      setSettings((cur) => (cur === settings ? stored : cur));
       setSaved(editable(stored));
+      const changedSince = onScreen.current !== settings;
       // The word for the team shows on every screen: have them read it again.
       if (stored.staffWord !== staffKindOf(me?.staffWord)) window.dispatchEvent(new Event(ME_CHANGED));
       notify(t("settings.saved"), "success");
-      return true;
+      // Not everything on screen is saved: the leave guard asks again.
+      return !changedSince;
     } catch (error) {
       console.error("Failed to save settings:", error);
       notify(t("settings.offline"));
@@ -305,34 +326,25 @@ export default function SettingsPage() {
     return (
       <div className="mx-auto max-w-4xl space-y-5">
         <PageHeader title={t("settings.title")} />
-        <div role="alert">
-          <EmptyState
-            title={t("settings.loadFailed")}
-            hint={t("settings.loadFailedHint")}
-            action={
-              <Button
-                variant="outline"
-                className="phone:h-11"
-                // After a Try again that failed too: focus back on it, not lost.
-                autoFocus={attempt > 0}
-                onClick={() => setAttempt((n) => n + 1)}
-              >
-                <RotateCw aria-hidden="true" />
-                {t("settings.tryAgain")}
-              </Button>
-            }
-          />
-        </div>
+        <LoadError
+          title={t("settings.loadFailed")}
+          hint={t("settings.loadFailedHint")}
+          retried={attempt > 0}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       </div>
     );
   }
 
   if (loading || !settings) {
     return (
-      <div role="status" className="flex h-64 items-center justify-center">
-        <span className="sr-only">{t("settings.loading")}</span>
-        <div aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      // The page as it will be: title, the tabs, then a section or two.
+      <Loading label={t("settings.loading")} className="mx-auto flex max-w-4xl flex-col gap-5">
+        <SkeletonTitle />
+        <SkeletonChips count={4} />
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-32 rounded-2xl" />
+      </Loading>
     );
   }
 
@@ -359,7 +371,7 @@ export default function SettingsPage() {
         const at = document.getElementById(anchor);
         at?.scrollIntoView({ behavior: "smooth", block: "start" });
         // To the field that needs fixing (else the section's first), not just near it.
-        at?.querySelector<HTMLElement>('[aria-invalid="true"], input, select, button')?.focus({ preventScroll: true });
+        (at?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? at?.querySelector<HTMLElement>("input, select, button"))?.focus({ preventScroll: true });
       });
   };
 
@@ -568,7 +580,16 @@ export default function SettingsPage() {
             >
               <PriceListEditor
                 value={settings.menu}
-                onChange={(menu) => setSettings({ ...settings, menu, services: flattenMenu(menu) })}
+                // On the latest settings, not this render's: an Undo pressed after
+                // other changes (or from another tab) keeps them.
+                onChange={(menu) => setSettings((cur) => (cur ? { ...cur, menu, services: flattenMenu(menu) } : cur))}
+                update={(change) =>
+                  setSettings((cur) => {
+                    if (!cur) return cur;
+                    const menu = change(cur.menu);
+                    return { ...cur, menu, services: flattenMenu(menu) };
+                  })
+                }
                 rebook={settings.rebookTextsEnabled}
                 readOnly={!canEdit}
                 importer={
@@ -603,7 +624,8 @@ export default function SettingsPage() {
                     readOnly={!canEdit}
                     logins={canEdit ? logins : null}
                     onInvite={() => document.getElementById("team-logins")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                    onChange={(teamMembers) => setSettings({ ...settings, teamMembers })}
+                    onChange={(teamMembers) => setSettings((cur) => (cur ? { ...cur, teamMembers } : cur))}
+                    updateTeam={(change) => setSettings((cur) => (cur ? { ...cur, teamMembers: change(cur.teamMembers) } : cur))}
                   />
                 </SettingsSection>
               )}

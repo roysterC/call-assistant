@@ -16,6 +16,7 @@ import { FeaturesCard } from "@/components/admin/org/features-card";
 import { PhoneNumbers } from "@/components/admin/org/phone-numbers";
 import { Logins } from "@/components/admin/org/logins";
 import { orgBody, settingsBody, snapshot, withEdits, type Org } from "@/components/admin/org/types";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 
 /** The onboarding steps (src/lib/onboarding.ts), as the admin reads them. */
 const ONBOARDING_STEP_NAMES: Record<string, string> = {
@@ -161,9 +162,11 @@ export default function OrganizationDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
-      </div>
+      <Loading label="Loading" className="flex flex-col gap-5">
+        <Skeleton className="h-8 w-64 rounded-xl" />
+        <Skeleton className="h-40 rounded-2xl" />
+        <Skeleton className="h-40 rounded-2xl" />
+      </Loading>
     );
   }
 

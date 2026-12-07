@@ -234,7 +234,7 @@ export function ChatsTab({
               {rebookSample(settings.businessName)}
             </p>
             {settings.rebookTextsEnabled && rebookNeeds.length > 0 && (
-              <p role="status" className="rounded-lg border border-light-bronze-600 bg-card px-3 py-2 text-xs font-semibold text-light-bronze-200">
+              <p role="status" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
                 {t("settings.rebook.notSending", { reasons: rebookNeeds.join("; ") })}
               </p>
             )}

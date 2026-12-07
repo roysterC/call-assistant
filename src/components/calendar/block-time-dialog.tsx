@@ -291,10 +291,10 @@ export function BlockTimeDialog({
           <div className="shrink-0 border-b border-tea-green-800 px-6 pb-4 pt-5 phone:px-4 phone:pt-4">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <span className="block text-[11.5px] font-bold uppercase tracking-[0.07em] text-tea-green-200">
+                <span className="block text-xs font-semibold text-tea-green-200">
                   {editing ? (weekly ? t("block.kickerEditWeekly") : t("block.titleEdit")) : t("block.titleNew")}
                 </span>
-                <DialogTitle className="mt-0.5 truncate font-heading text-2xl font-extrabold phone:text-[22px]">
+                <DialogTitle className="mt-0.5 truncate font-heading text-2xl font-semibold phone:text-[22px]">
                   {editing && form.label.trim() ? form.label : t("block.whatFor")}
                 </DialogTitle>
               </div>

@@ -10,6 +10,18 @@ import { channelOf, summariseBooked } from "@/lib/booked-value";
 const PERIODS = ["week", "month", "year", "all"] as const;
 type Period = (typeof PERIODS)[number];
 
+/** The most bookings summed for a period. */
+const CAP = 50000;
+const SELECT = {
+  id: true,
+  createdAt: true,
+  startsAt: true,
+  serviceText: true,
+  amountMinor: true,
+  notes: true,
+  lead: { select: { name: true, anonymisedAt: true } },
+} as const;
+
 /**
  * What Kikai has booked the salon this week, month or year, or ever:
  * the bookings the receptionist made on a call or in a chat, by when they
@@ -45,17 +57,9 @@ export async function GET(req: NextRequest) {
           status: { not: "cancelled" },
           ...(from && to ? { createdAt: { gte: from, lt: to } } : {}),
         },
-        select: {
-          id: true,
-          createdAt: true,
-          startsAt: true,
-          serviceText: true,
-          amountMinor: true,
-          notes: true,
-          lead: { select: { name: true, anonymisedAt: true } },
-        },
+        select: SELECT,
         orderBy: { createdAt: "asc" },
-        take: 50000,
+        take: CAP,
       });
 
     // The one before, cut at the same point: how far into this one we are.
@@ -68,6 +72,22 @@ export async function GET(req: NextRequest) {
       before && beforeTo ? booked(new Date(before.from), beforeTo) : Promise.resolve(null),
     ]);
     const priceOf = listPriceLookup(cfg);
+    // The newest fifty: from the end of the list, unless it was cut short at
+    // its cap, when the end is not the newest and they are asked for apart.
+    const newest =
+      rows.length < CAP
+        ? rows.slice(-50).reverse()
+        : await prisma.appointment.findMany({
+            where: {
+              organizationId: orgId,
+              source: "voice",
+              status: { not: "cancelled" },
+              ...(window ? { createdAt: { gte: new Date(window.from), lt: new Date(window.to) } } : {}),
+            },
+            select: SELECT,
+            orderBy: { createdAt: "desc" },
+            take: 50,
+          });
 
     return NextResponse.json({
       period,
@@ -82,10 +102,7 @@ export async function GET(req: NextRequest) {
           ? { totalMinor: summariseBooked({ rows: earlier, priceOf, hours: [], timeZone: cfg.timeZone }).totalMinor, from: before.firstDate }
           : null,
       // The newest bookings behind the number, to check it against.
-      recent: rows
-        .slice(-50)
-        .reverse()
-        .map((r) => ({
+      recent: newest.map((r) => ({
           id: r.id,
           bookedAt: r.createdAt.toISOString(),
           startsAt: r.startsAt.toISOString(),
