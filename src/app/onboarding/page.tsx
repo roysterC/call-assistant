@@ -43,6 +43,7 @@ import {
   stepsFor,
   type OnboardingStep,
 } from "@/lib/onboarding";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 
 interface Draft {
   businessName: string;
@@ -210,9 +211,11 @@ export default function OnboardingPage() {
   if (loaded === "loading" || (loaded === "owner" && !draft)) {
     return (
       <Shell>
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label={t("common.loading")} />
-        </div>
+        <Loading label={t("common.loading")} className="flex flex-col gap-4">
+          <Skeleton className="h-6 w-56 rounded-lg" />
+          <Skeleton className="h-4 w-80 max-w-full rounded-md" />
+          <Skeleton className="h-40 rounded-2xl" />
+        </Loading>
       </Shell>
     );
   }

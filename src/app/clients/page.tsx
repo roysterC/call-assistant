@@ -21,6 +21,7 @@ import { avatarColorFor, initialsFor } from "@/lib/channels";
 import { INTL_LOCALE, type Clock, type Lang, type Translate } from "@/lib/i18n";
 import type { VisitSummaryJson } from "@/lib/client-summary";
 import { cn } from "@/lib/utils";
+import { Loading, SkeletonRows } from "@/components/ui/skeleton";
 
 interface ClientRow {
   id: string;
@@ -293,15 +294,9 @@ export default function ClientsPage() {
               }}
             />
           ) : loading ? (
-            <div role="status">
-              <span className="sr-only">{t("clients.loading")}</span>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <div key={i} className="flex items-center gap-3 border-b border-border px-5 py-3" aria-hidden="true">
-                  <div className="h-10 w-10 animate-pulse rounded-full bg-muted" />
-                  <div className="h-9 flex-1 animate-pulse rounded-lg bg-muted" />
-                </div>
-              ))}
-            </div>
+            <Loading label={t("clients.loading")}>
+              <SkeletonRows count={6} className="px-2" />
+            </Loading>
           ) : clients.length === 0 ? (
             <EmptyState
               icon={Contact}

@@ -31,6 +31,7 @@ import {
   type DoneOutcome,
 } from "@/components/callbacks/callback-parts";
 import { useIsOnePane } from "@/lib/use-is-phone";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type View = "todo" | "done";
 /** How often an open Callbacks page checks for new ones. */
@@ -335,7 +336,7 @@ export default function CallbacksPage() {
             <div className="flex flex-col gap-2.5" role="status">
               <span className="sr-only">{t("callbacks.loading")}</span>
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-[104px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />
+                <Skeleton key={i} className="h-[104px] rounded-2xl" />
               ))}
             </div>
           ) : shown.length === 0 ? (

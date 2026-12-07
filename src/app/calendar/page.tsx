@@ -72,6 +72,7 @@ import {
 } from "@/lib/salon-config";
 import { flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { addCalendarDays } from "@/lib/business-hours";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 
 interface Stylist {
   id?: string;
@@ -837,9 +838,9 @@ export default function CalendarPage() {
       ) : (
       <div className="flex gap-4 flex-1 min-h-0 overflow-hidden flex-col-reverse lg:flex-row">
         {!settingsLoaded ? (
-          <div role="status" className="flex-1 flex items-center justify-center text-sm text-muted-foreground py-16">
-            {t("diary.loadingDiary")}
-          </div>
+          <Loading label={t("diary.loadingDiary")} className="flex flex-1">
+            <Skeleton className="min-h-64 flex-1 rounded-2xl" />
+          </Loading>
         ) : columns.length === 0 ? (
           <EmptyState
             className="flex-1"

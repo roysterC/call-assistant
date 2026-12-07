@@ -32,6 +32,7 @@ import {
   onlineSettingsFrom,
   type OnlineSettings,
 } from "@/components/settings/online-booking-settings";
+import { Loading, Skeleton, SkeletonChips, SkeletonTitle } from "@/components/ui/skeleton";
 
 interface Settings {
   businessName: string;
@@ -336,10 +337,13 @@ export default function SettingsPage() {
 
   if (loading || !settings) {
     return (
-      <div role="status" className="flex h-64 items-center justify-center">
-        <span className="sr-only">{t("settings.loading")}</span>
-        <div aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      // The page as it will be: title, the tabs, then a section or two.
+      <Loading label={t("settings.loading")} className="mx-auto flex max-w-4xl flex-col gap-5">
+        <SkeletonTitle />
+        <SkeletonChips count={4} />
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-32 rounded-2xl" />
+      </Loading>
     );
   }
 

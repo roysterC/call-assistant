@@ -40,6 +40,7 @@ import { FilterChip } from "@/components/ui/filter-chip";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { CHANNEL_META, avatarColorFor, channelLabel, initialsFor } from "@/lib/channels";
 import type { ConversationGroup, ConversationState } from "@/lib/conversation-state";
+import { Loading, Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 
 interface ConversationSummary {
   id: string;
@@ -720,10 +721,9 @@ export default function ConversationsPage() {
 
         <div className="flex-1 overflow-y-auto px-2 pb-4">
           {loading ? (
-            <div role="status" className="flex items-center justify-center py-12">
-              <span className="sr-only">{t("convs.loadingList")}</span>
-              <div className="animate-spin w-5 h-5 border-2 border-primary border-t-transparent rounded-full" />
-            </div>
+            <Loading label={t("convs.loadingList")}>
+              <SkeletonRows count={6} />
+            </Loading>
           ) : listFailed ? (
             <LoadError icon={MessageCircle} title={t("convs.loadFailed")} onRetry={() => fetchConversations()} />
           ) : conversations.length === 0 ? (
@@ -811,9 +811,21 @@ export default function ConversationsPage() {
             />
           </div>
         ) : loadingDetail ? (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
-          </div>
+          // The shape of a chat: its header, then messages either side.
+          <Loading label={t("common.loading")} className="flex flex-1 flex-col">
+            <div className="flex items-center gap-2.5 border-b border-border bg-card px-3 py-3 md:px-5">
+              <Skeleton className="h-10 w-10 rounded-full" />
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-3.5 w-36 rounded-md" />
+                <Skeleton className="h-3 w-24 rounded-md" />
+              </div>
+            </div>
+            <div className="flex flex-1 flex-col gap-3 p-4 md:p-6">
+              {[66, 50, 60, 40].map((w, i) => (
+                <Skeleton key={i} style={{ width: `${w}%` }} className={cn("h-14 max-w-md rounded-2xl", i % 2 === 1 && "self-end")} />
+              ))}
+            </div>
+          </Loading>
         ) : chatFailed ? (
           <div className="flex flex-1 flex-col">
             <div className="border-b border-border bg-card px-3 py-3 lg:hidden">

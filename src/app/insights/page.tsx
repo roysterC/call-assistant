@@ -25,6 +25,7 @@ import { formatMoneyShort } from "@/lib/money";
 import type { MessageKey } from "@/lib/i18n";
 import type { BookedChannel, BookedValue } from "@/lib/booked-value";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Period = "week" | "month" | "year" | "all";
 const PERIODS: Period[] = ["week", "month", "year", "all"];
@@ -225,7 +226,7 @@ export default function InsightsPage() {
           <section aria-busy={!shown} className="rounded-2xl bg-tea-green-100 px-[22px] pb-5 pt-6 text-white md:px-12 md:pb-9 md:pt-10">
             <p className="text-sm font-semibold text-tea-green-500 md:text-[0.95rem]">{t("insights.kicker")}</p>
             <p className="mt-1.5 font-heading text-[62px] font-semibold leading-none tracking-[-0.03em] tabular-nums md:text-[112px]">
-              {shown ? pounds(total) : <span className="inline-block h-[62px] w-56 animate-pulse rounded-2xl bg-white/10 md:h-[112px] md:w-[26rem]" />}
+              {shown ? pounds(total) : <span className="inline-block h-[62px] w-56 animate-pulse rounded-2xl bg-white/10 motion-reduce:animate-none md:h-[112px] md:w-[26rem]" />}
             </p>
             <p className="mt-2 min-h-6 text-[0.95rem] font-semibold text-tea-green-800 first-letter:uppercase md:mt-3 md:text-lg">
               {shown &&
@@ -268,7 +269,7 @@ export default function InsightsPage() {
           {(!shown || facts.length > 0) && (
             <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3.5">
               {!shown
-                ? [0, 1, 2].map((i) => <div key={i} className={cn("h-[96px] animate-pulse rounded-2xl bg-muted", i === 2 && "phone:hidden")} aria-hidden="true" />)
+                ? [0, 1, 2].map((i) => <Skeleton key={i} className={cn("h-[96px] rounded-2xl", i === 2 && "phone:hidden")} />)
                 : facts.map((f) => (
                     // A third on a phone takes the whole row rather than half of one.
                     <div key={f.small} className="rounded-2xl bg-card p-3.5 ring-1 ring-border md:px-5 md:py-4 [&:nth-child(3)]:col-span-2 md:[&:nth-child(3)]:col-span-1">
@@ -282,8 +283,8 @@ export default function InsightsPage() {
           {/* Placeholders for the sections below, so a period change doesn't shrink the page. */}
           {!shown && (
             <>
-              <div className="h-[170px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />
-              <div className="h-[260px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />
+              <Skeleton className="h-[170px] rounded-2xl" />
+              <Skeleton className="h-[260px] rounded-2xl" />
             </>
           )}
 

@@ -19,6 +19,7 @@ import { INTL_LOCALE } from "@/lib/i18n";
 import { ADDONS, addonsNeeding, addonsWith, formatPence, SELF_SERVE_ADDONS, type Addon } from "@/lib/plan";
 import type { BillingSummary } from "@/lib/billing";
 import { cn } from "@/lib/utils";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 
 type Summary = BillingSummary & { cardPayments: boolean };
 
@@ -58,7 +59,13 @@ export function PlanBilling() {
   }, [load, notify, t]);
 
   if (failed) return <LoadError title={t("plan.loadFailed")} onRetry={load} />;
-  if (!b) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (!b)
+    return (
+      <Loading label={t("common.loading")} className="flex flex-col gap-3">
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-16 rounded-2xl" />
+      </Loading>
+    );
 
   const { plan } = b;
   const money = (pence: number) => formatPence(pence, INTL_LOCALE[lang]);

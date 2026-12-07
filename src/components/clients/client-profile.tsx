@@ -47,6 +47,7 @@ import { avatarColorFor, channelLabel, initialsFor } from "@/lib/channels";
 import { DATE_FNS_LOCALE, INTL_LOCALE, clockTime, type Clock, type Lang, type Translate } from "@/lib/i18n";
 import type { VisitSummaryJson } from "@/lib/client-summary";
 import { DuplicateCheck } from "@/components/clients/duplicate-check";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const STATUS_KEYS = ["booked", "completed", "cancelled", "no_show"] as const;
 const OUTCOMES = ["booked", "sorted", "not_needed", "converted", "no_answer", "not_interested", "follow_up", "other"] as const;
@@ -350,9 +351,9 @@ export function ClientProfile({
           ) : (
             <div className="space-y-3" role="status">
               <span className="sr-only">{t("common.loading")}</span>
-              <div className="h-14 w-2/3 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
-              <div className="h-20 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
-              <div className="h-32 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+              <Skeleton className="h-14 w-2/3 rounded-xl" />
+              <Skeleton className="h-20 rounded-xl" />
+              <Skeleton className="h-32 rounded-xl" />
             </div>
           )}
         </div>

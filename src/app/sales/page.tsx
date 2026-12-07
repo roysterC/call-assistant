@@ -38,6 +38,7 @@ import {
   shiftPeriod,
   type PeriodKind,
 } from "@/lib/sales-period";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface SaleRow {
   id: string;
@@ -290,7 +291,7 @@ export default function SalesPage() {
           {/* While a period loads its tiles wait as placeholders, never showing the last one's figures. */}
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4" aria-busy={loading || undefined}>
             {loading || !totals ? (
-              [0, 1, 2, 3].map((i) => <div key={i} className="h-[104px] animate-pulse rounded-2xl bg-muted" aria-hidden="true" />)
+              [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[104px] rounded-2xl" />)
             ) : (
               <>
                 <Tile label={t("sales.taken")} value={formatMoneyShort(totals.takenMinor)} strong>
