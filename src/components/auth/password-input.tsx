@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/components/providers/language-provider";
+import { cn } from "@/lib/utils";
 
 export function PasswordInput({
   id,
@@ -16,12 +17,22 @@ export function PasswordInput({
   onChange,
   autoFocus,
   autoComplete = "new-password",
+  readOnly,
+  invalid,
+  describedBy,
+  className,
 }: {
   id: string;
   value: string;
   onChange: (v: string) => void;
   autoFocus?: boolean;
   autoComplete?: string;
+  /** While the form is sending: kept focusable, not editable. */
+  readOnly?: boolean;
+  invalid?: boolean;
+  /** Ids of the hint and any error under the field. */
+  describedBy?: string;
+  className?: string;
 }) {
   const { t } = useT();
   const [shown, setShown] = useState(false);
@@ -36,16 +47,19 @@ export function PasswordInput({
         autoFocus={autoFocus}
         minLength={8}
         required
-        className="pr-11"
+        readOnly={readOnly}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className={cn("pr-11 phone:pr-12", className)}
       />
       <button
         type="button"
         onClick={() => setShown((s) => !s)}
         aria-label={shown ? t("pw.hide") : t("pw.show")}
         aria-pressed={shown}
-        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 phone:w-11"
       >
-        {shown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        {shown ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
       </button>
     </div>
   );
