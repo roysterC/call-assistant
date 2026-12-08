@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { LogIn } from "lucide-react";
+import { CircleCheck, LogIn } from "lucide-react";
 import { AuthCard } from "@/components/auth/auth-card";
 import { safeCallbackUrl } from "@/lib/safe-redirect";
 import { useT } from "@/components/providers/language-provider";
@@ -39,25 +39,38 @@ function LoginForm() {
   const justMade = searchParams.get("new") === "1";
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // A key, said at render: switching language switches it too.
+  const [error, setError] = useState<MessageKey | null>(null);
   const { t } = useT();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim() || !password) return;
+    if (loading) return;
+    // Said here, in the salon's language, not by the browser in its own.
+    if (!email.trim() || !password) {
+      setError("login.errorMissing");
+      document.getElementById(email.trim() ? "password" : "email")?.focus();
+      return;
+    }
     setLoading(true);
     setError(null);
 
-    const res = await signIn("credentials", {
-      email: email.trim(),
-      password,
-      redirect: false,
-    });
+    // A dropped connection throws: say so, rather than "Signing in…" for ever.
+    let res: Awaited<ReturnType<typeof signIn>> | null = null;
+    try {
+      res = await signIn("credentials", {
+        email: email.trim(),
+        password,
+        redirect: false,
+      });
+    } catch {
+      setError("common.offline");
+      setLoading(false);
+      return;
+    }
 
-    if (res?.error) {
-      setError(
-        res.code === "too_many_attempts" ? t("login.errorTooMany") : t("login.errorCredentials")
-      );
+    if (!res || res.error) {
+      setError(res?.code === "too_many_attempts" ? "login.errorTooMany" : res ? "login.errorCredentials" : "common.offline");
       setLoading(false);
       return;
     }
@@ -68,18 +81,16 @@ function LoginForm() {
     router.refresh();
   }
 
-  const message =
-    error ||
-    (urlError
-      ? t(ERROR_MESSAGES[urlError] ?? "login.errorGeneric")
-      : null);
+  const message = error ? t(error) : urlError ? t(ERROR_MESSAGES[urlError] ?? "login.errorGeneric") : null;
 
   return (
-    <AuthCard panel title={t("login.welcome")} intro={t("login.subtitle")}>
+    // Someone whose salon was made a moment ago is not "back".
+    <AuthCard panel="login" title={t(justMade ? "login.readyTitle" : "login.welcome")} intro={t("login.subtitle")}>
       {/* Straight from sign-up, when signing in on the way did not work: the
           salon is made, so say so rather than leave them wondering. */}
       {justMade && !message && (
-        <p role="status" className="mb-5 rounded-xl border border-tea-green-600 bg-tea-green-900 px-3.5 py-2.5 text-sm font-medium">
+        <p role="status" className="mb-5 flex items-start gap-2.5 rounded-xl border border-tea-green-400 bg-tea-green-800 px-3.5 py-2.5 text-sm font-medium">
+          <CircleCheck className="mt-px h-4 w-4 shrink-0 text-primary" aria-hidden />
           {t("login.newSalon")}
         </p>
       )}
@@ -96,7 +107,7 @@ function LoginForm() {
           </Button>
         </div>
       )}
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate aria-busy={loading} className="space-y-4">
         {/*
           htmlFor/id and autoComplete. The labels were unassociated, so
           tapping one did nothing — on a phone that is a real miss — and
@@ -111,6 +122,7 @@ function LoginForm() {
             id="email"
             name="email"
             type="email"
+            inputMode="email"
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
@@ -119,10 +131,10 @@ function LoginForm() {
             placeholder="you@company.co.uk"
             required
             autoFocus={!email}
-            disabled={loading}
+            readOnly={loading}
             aria-invalid={message ? true : undefined}
             aria-describedby={message ? "login-error" : undefined}
-            className="mt-1.5 h-10 phone:h-11"
+            className="mt-1.5 h-10 phone:h-11 read-only:bg-muted read-only:text-muted-foreground"
           />
         </div>
 
@@ -147,10 +159,10 @@ function LoginForm() {
             onChange={(e) => setPassword(e.target.value)}
             required
             autoFocus={!!email}
-            disabled={loading}
+            readOnly={loading}
             aria-invalid={message ? true : undefined}
             aria-describedby={message ? "login-error" : undefined}
-            className="mt-1.5 h-10 phone:h-11"
+            className="mt-1.5 h-10 phone:h-11 read-only:bg-muted read-only:text-muted-foreground"
           />
         </div>
 
@@ -165,7 +177,8 @@ function LoginForm() {
           </p>
         )}
 
-        <Button type="submit" disabled={loading} className="h-10 w-full phone:h-11">
+        {/* aria-disabled rather than disabled while signing in: focus stays on it. */}
+        <Button type="submit" aria-disabled={loading || undefined} className="h-10 w-full phone:h-11">
           <LogIn className="mr-2 h-4 w-4" aria-hidden />
           {loading ? t("login.signingIn") : t("login.signIn")}
         </Button>

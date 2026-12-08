@@ -52,7 +52,9 @@
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "noAccount": "Work at a salon on Kikai? Your salon's owner invites you.",
-    "newSalon": "Your salon is set up. Sign in to carry on.",
+    "newSalon": "Sign in with the password you just chose.",
+    "readyTitle": "Your salon is ready",
+    "errorMissing": "Enter your email and password.",
     "legal": "Legal",
     "privacy": "Privacy",
     "terms": "Terms",
@@ -1063,7 +1065,7 @@
     "show": "Show password",
     "hide": "Hide password",
     "hint": "At least 8 characters.",
-    "short": "Password must be at least 8 characters"
+    "short": "Password must be at least 8 characters."
   },
   "inv": {
     "welcome": "Welcome to Kikai",
@@ -1932,6 +1934,9 @@
     "termsLink": "terms",
     "privacyLink": "privacy policy",
     "and": "and",
+    "panelHeadline": "Your salon's front desk, under your own name.",
+    "panelBooking": "Clients book online with your salon, with no commission",
+    "panelSite": "Your own website, ready in a few minutes",
     "haveLogin": "Already have a login?",
     "signIn": "Sign in",
     "newHere": "New to Kikai?",
@@ -1941,7 +1946,8 @@
       "name": "Enter your name.",
       "email": "That email address doesn't look right.",
       "taken": "That email already has a login.",
-      "tooMany": "Too many tries. Wait a while and try again."
+      "tooMany": "Too many tries. Wait a while and try again.",
+      "maybeMade": "Your salon may already be set up from your last try. Sign in with this email."
     }
   }
 }

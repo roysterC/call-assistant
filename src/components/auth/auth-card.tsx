@@ -4,7 +4,7 @@
  * The frame for the pages someone sees before or without signing in:
  * signing in, joining, forgot password, reset password, confirm email. The
  * brand, the language flags, a heading, and one thing to do. `panel`: what
- * Kikai is, beside the form on a laptop (login and sign-up).
+ * Kikai is, beside the form on a laptop (login and sign-up, each its own lines).
  *
  * The column starts a fixed way down rather than in the middle, so a message
  * appearing under a field does not shift the whole form.
@@ -18,12 +18,13 @@ import { cn } from "@/lib/utils";
 export function AuthCard({
   title,
   intro,
-  panel = false,
+  panel,
   children,
 }: {
   title?: string;
   intro?: React.ReactNode;
-  panel?: boolean;
+  /** What Kikai is, beside the form on a laptop: login's lines or sign-up's. */
+  panel?: "login" | "signup";
   children?: React.ReactNode;
 }) {
   const column = (
@@ -46,8 +47,8 @@ export function AuthCard({
   if (!panel) return column;
   return (
     <div className="grid min-h-dvh bg-background lg:grid-cols-[1fr_minmax(0,560px)]">
-      <BrandPanel />
       {column}
+      <BrandPanel variant={panel} />
     </div>
   );
 }

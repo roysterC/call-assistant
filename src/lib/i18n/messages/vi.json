@@ -52,7 +52,9 @@
     "signIn": "Đăng nhập",
     "signingIn": "Đang đăng nhập…",
     "noAccount": "Bạn làm ở tiệm dùng Kikai? Chủ tiệm sẽ mời bạn.",
-    "newSalon": "Tiệm của bạn đã được tạo. Hãy đăng nhập để tiếp tục.",
+    "newSalon": "Hãy đăng nhập bằng mật khẩu bạn vừa chọn.",
+    "readyTitle": "Tiệm của bạn đã sẵn sàng",
+    "errorMissing": "Hãy nhập email và mật khẩu.",
     "legal": "Pháp lý",
     "privacy": "Quyền riêng tư",
     "terms": "Điều khoản",
@@ -1063,7 +1065,7 @@
     "show": "Hiện mật khẩu",
     "hide": "Ẩn mật khẩu",
     "hint": "Ít nhất 8 ký tự.",
-    "short": "Mật khẩu phải có ít nhất 8 ký tự"
+    "short": "Mật khẩu phải có ít nhất 8 ký tự."
   },
   "inv": {
     "welcome": "Chào mừng đến với Kikai",
@@ -1932,6 +1934,9 @@
     "termsLink": "điều khoản",
     "privacyLink": "chính sách quyền riêng tư của chúng tôi",
     "and": "và",
+    "panelHeadline": "Quầy lễ tân của tiệm, mang tên của chính bạn.",
+    "panelBooking": "Khách đặt lịch trực tuyến với tiệm của bạn, không mất hoa hồng",
+    "panelSite": "Trang web riêng của tiệm, sẵn sàng trong vài phút",
     "haveLogin": "Đã có tài khoản?",
     "signIn": "Đăng nhập",
     "newHere": "Mới dùng Kikai?",
@@ -1941,7 +1946,8 @@
       "name": "Hãy nhập tên của bạn.",
       "email": "Địa chỉ email có vẻ không đúng.",
       "taken": "Email này đã có tài khoản.",
-      "tooMany": "Thử quá nhiều lần. Hãy đợi một lúc rồi thử lại."
+      "tooMany": "Thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.",
+      "maybeMade": "Có thể tiệm của bạn đã được tạo từ lần thử trước. Hãy đăng nhập bằng email này."
     }
   }
 }
