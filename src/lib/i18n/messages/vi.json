@@ -1141,6 +1141,13 @@
     "eachDay": "Giờ từng ngày"
   },
   "onbs": {
+    "min": "{n} phút",
+    "h": "{h} giờ",
+    "hm": "{h} giờ {m}",
+    "newService": "Dịch vụ mới",
+    "price": "Giá",
+    "badPrice": "Đây không phải là giá: hãy dùng số, ví dụ 12.50.",
+    "removed": "Đã xoá {name}",
     "nameOf": "Dịch vụ {n}: tên",
     "remove": "Xoá {name}",
     "kindTitle": "Tiệm của bạn làm gì?",
@@ -1156,11 +1163,13 @@
     "listHint": "Đánh dấu dịch vụ bạn làm, rồi đặt giá.",
     "type": "Tự nhập",
     "typeHint": "Mỗi dịch vụ: tên, thời gian và giá.",
-    "later": "Có thể thêm dịch vụ khác bất cứ lúc nào trong Cài đặt. Bạn đã có thể nhận lịch hẹn.",
+    "later": "Có thể thêm dịch vụ khác bất cứ lúc nào trong Cài đặt.",
     "morePhoto": "Từ ảnh",
     "moreList": "Từ danh sách"
   },
   "onbt": {
+    "dropTitle": "Bỏ {n} người khác khỏi danh sách?",
+    "dropConfirm": "Chỉ mình tôi",
     "me": "Chỉ mình tôi",
     "meHint": "Bạn nhận mọi lịch hẹn.",
     "team": "Tôi và nhân viên",
@@ -1168,8 +1177,10 @@
     "menu": "Menu"
   },
   "onb": {
+    "noPrice": "{n} chưa có giá",
+    "pageAt": "Địa chỉ trang: {url}",
     "details": {
-      "hint": "Số in trong tin nhắn đặt lịch: khách không trả lời được tin nhắn đó.",
+      "hint": "Khách gọi số này về lịch hẹn: tin nhắn của chúng tôi không nhận trả lời.",
       "title": "Cách khách liên hệ với bạn"
     },
     "checkTimesShort": "Kiểm tra thời gian mỗi dịch vụ: nó quyết định lịch hẹn chiếm bao nhiêu chỗ trên sổ.",
@@ -1209,7 +1220,7 @@
       "hint": "Những gì lễ tân và tin nhắn có thể trả lời khi khách hỏi. Bạn có thể bổ sung sau trong Cài đặt."
     },
     "ready": {
-      "title": "Xong chưa?",
+      "title": "Sẵn sàng chưa?",
       "hint": "Xem lại lần cuối trước khi bắt đầu."
     },
     "salonName": "Tên tiệm",

@@ -1141,6 +1141,13 @@
     "eachDay": "Hours for each day"
   },
   "onbs": {
+    "min": "{n} min",
+    "h": "{h} h",
+    "hm": "{h} h {m}",
+    "newService": "New service",
+    "price": "Price",
+    "badPrice": "That isn't a price: use numbers, like 12.50.",
+    "removed": "{name} removed",
     "nameOf": "Service {n}: name",
     "remove": "Remove {name}",
     "kindTitle": "What kind of salon?",
@@ -1156,11 +1163,13 @@
     "listHint": "Tick what you do, then set your prices.",
     "type": "Type them in",
     "typeHint": "A name, a length and a price for each.",
-    "later": "Add the rest any time, in Settings. You can take bookings now.",
+    "later": "Add the rest any time, in Settings.",
     "morePhoto": "From a photo",
     "moreList": "From a list"
   },
   "onbt": {
+    "dropTitle": "Take the other {n} off the team?",
+    "dropConfirm": "Just me",
     "me": "Just me",
     "meHint": "You take every booking.",
     "team": "Me and my team",
@@ -1168,8 +1177,10 @@
     "menu": "Menu"
   },
   "onb": {
+    "noPrice": "{n} without a price",
+    "pageAt": "It will be at {url}",
     "details": {
-      "hint": "The number booking texts give: clients can't reply to the texts themselves.",
+      "hint": "Clients ring this number about their bookings: our texts can't take replies.",
       "title": "How clients reach you"
     },
     "checkTimesShort": "Check how long each takes: it decides how much of the diary a booking fills.",

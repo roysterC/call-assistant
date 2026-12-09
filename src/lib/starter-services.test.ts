@@ -10,9 +10,12 @@ describe("starter services", () => {
       for (const s of STARTER_SERVICES[kind]) {
         expect(s.minutes, s.name.en).toBeGreaterThan(0);
         for (const lang of LANGUAGE_CODES) expect(s.name[lang]?.trim(), `${s.name.en} ${lang}`).toBeTruthy();
-        // Two the same would become one on the price list.
-        expect(names.has(s.name.en.toLowerCase()), s.name.en).toBe(false);
-        names.add(s.name.en.toLowerCase());
+        // Two the same would become one on the price list, in either language.
+        for (const lang of LANGUAGE_CODES) {
+          const key = `${lang}:${s.name[lang].toLowerCase()}`;
+          expect(names.has(key), key).toBe(false);
+          names.add(key);
+        }
       }
     }
   });

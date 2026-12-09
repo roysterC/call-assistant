@@ -10,7 +10,9 @@
  * Needs Playwright with Chromium (not a dependency of the app; `npx playwright
  * install chromium` where it is missing) and the app running (BASE_URL,
  * default http://localhost:3000). The account must be an owner whose salon
- * has not finished setting up. It saves the steps as it goes, as Next does.
+ * has not finished setting up. It saves the steps as it goes, as Next does,
+ * so the second size sees services already listed (the ways in are measured
+ * at the first). A step whose Next is refused fails the run.
  */
 
 import { createRequire } from "node:module";
@@ -66,18 +68,24 @@ for (const size of SIZES) {
     if (over > 0 && size.must && !allowed) failed = true;
     if (await page.getByTestId("services-ways").count()) {
       await page.getByRole("button", { name: /Start from a list|Chọn từ danh sách/ }).click();
-      await page.locator("[role=dialog] button").nth(0).click();
-      await page.locator("[role=dialog] [role=checkbox]").first().click();
-      await page.locator("[role=dialog] button.h-12").click();
+      await page.getByTestId("starter-kind-nails").click();
+      await page.getByTestId("starter-item").first().click();
+      await page.getByTestId("starter-add").click();
       await page.waitForTimeout(300);
       continue;
     }
-    if (await page.getByRole("radio", { name: /Just me|Chỉ mình tôi/ }).count()) {
-      await page.getByRole("radio", { name: /Just me|Chỉ mình tôi/ }).click();
-    }
+    // A team: "Just me" when nobody is on it yet (it keeps anyone already added).
+    const justMe = page.getByRole("button", { name: /^(Just me|Chỉ mình tôi)/ });
+    if ((await justMe.count()) && !(await page.locator("main ul li").count())) await justMe.click();
     if (await page.locator("#salon-name").count()) break; // the summary: measured, not finished
     await page.click("#onboarding-next");
     await page.waitForTimeout(700);
+    // Next refused: the steps after it would go unmeasured, so that is a failure.
+    if (((await page.textContent("h1"))?.trim() ?? "?") === title) {
+      results.push({ size: size.name, step: `${title} (Next refused: stopped here)`, over: 1, allowed: false });
+      failed = true;
+      break;
+    }
   }
   await context.close();
 }

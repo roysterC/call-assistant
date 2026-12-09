@@ -19,12 +19,15 @@ export function AuthCard({
   title,
   intro,
   panel,
+  corner,
   children,
 }: {
   title?: string;
   intro?: React.ReactNode;
   /** What Kikai is, beside the form on a laptop: login's lines or sign-up's. */
   panel?: "login" | "signup";
+  /** Beside the flags in the top row (sign-up's "Sign in"), so it is in sight on a small phone. */
+  corner?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const column = (
@@ -40,6 +43,7 @@ export function AuthCard({
             <span className="font-heading text-xl font-semibold">Kikai</span>
           </span>
           <LanguageFlags className="ml-auto" />
+          {corner}
         </div>
         {title && <h1 className="font-heading text-[22px] font-semibold leading-tight sm:text-2xl">{title}</h1>}
         {intro && <div className="mt-1.5 text-sm text-muted-foreground">{intro}</div>}

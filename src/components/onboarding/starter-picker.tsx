@@ -10,7 +10,7 @@ import { useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
 import { useLanguage, useT } from "@/components/providers/language-provider";
-import { serviceLength } from "@/components/settings/price-list-editor";
+import { lengthText } from "@/components/onboarding/quick-services";
 import { STARTER_KINDS, STARTER_KIND_NAMES, STARTER_SERVICES, type StarterKind } from "@/lib/starter-services";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +39,9 @@ export function StarterPicker({
     }
   };
   const list = kind ? STARTER_SERVICES[kind] : [];
-  const fresh = picked.filter((i) => !have.has(list[i].name[lang].toLowerCase()));
+  // Already on the list, in either language (added in English, looked at in Vietnamese).
+  const isHad = (i: number) => Object.values(list[i].name).some((n) => have.has(n.toLowerCase()));
+  const fresh = picked.filter((i) => !isHad(i));
 
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -53,7 +55,12 @@ export function StarterPicker({
                 <button
                   key={k}
                   type="button"
-                  onClick={() => setKind(k)}
+                  data-testid={`starter-kind-${k}`}
+                  onClick={() => {
+                    setKind(k);
+                    // On to the list: its first tick box, not the sheet itself.
+                    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=starter-item]")?.focus());
+                  }}
                   className="flex h-14 items-center justify-center rounded-xl border-[1.5px] border-input bg-card px-3 text-base font-semibold hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {STARTER_KIND_NAMES[k][lang]}
@@ -80,13 +87,14 @@ export function StarterPicker({
             <p className="-mt-2 text-sm text-muted-foreground">{t("onbs.tickHint")}</p>
             <ul className="divide-y divide-border rounded-xl border bg-card">
               {list.map((s, i) => {
-                const already = have.has(s.name[lang].toLowerCase());
+                const already = isHad(i);
                 const on = already || picked.includes(i);
                 return (
                   <li key={i}>
                     <button
                       type="button"
                       role="checkbox"
+                      data-testid="starter-item"
                       aria-checked={on}
                       aria-disabled={already || undefined}
                       onClick={() => !already && setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))}
@@ -95,7 +103,7 @@ export function StarterPicker({
                       <span
                         aria-hidden
                         className={cn(
-                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px]",
+                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border-[1.5px]",
                           on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card",
                           already && "opacity-60"
                         )}
@@ -104,24 +112,28 @@ export function StarterPicker({
                       </span>
                       <span className="min-w-0 flex-1 text-[15px] font-medium">{s.name[lang]}</span>
                       <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
-                        {already ? t("onbs.added") : serviceLength(s.minutes)}
+                        {already ? t("onbs.added") : lengthText(s.minutes, t)}
                       </span>
                     </button>
                   </li>
                 );
               })}
             </ul>
+            {/* Always in sight under a long list, so a tick is never left without its button. */}
+            <div className="sticky -bottom-5 -mx-5 -mb-5 bg-popover px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 phone:-bottom-4">
             <button
               type="button"
+              data-testid="starter-add"
               disabled={fresh.length === 0}
               onClick={() => {
                 onAdd(kind, fresh);
                 close(false);
               }}
-              className="h-12 rounded-[14px] bg-primary text-base font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+              className="h-12 w-full rounded-[14px] bg-primary text-base font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
             >
               {fresh.length === 0 ? t("onbs.tickFirst") : fresh.length === 1 ? t("onbs.add1") : t("onbs.addN", { n: fresh.length })}
             </button>
+            </div>
           </>
         )}
       </DialogContent>

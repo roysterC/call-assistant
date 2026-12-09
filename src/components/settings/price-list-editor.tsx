@@ -654,7 +654,8 @@ function TreatmentFields({
         </div>
       )}
 
-      <div className="mt-auto flex flex-col gap-1 pt-2">
+      {/* Done kept in sight at the bottom, however long the drawer. */}
+      <div className="sticky -bottom-5 z-10 -mx-[18px] -mb-5 mt-auto flex flex-col gap-1 bg-popover px-[18px] pb-5 pt-2 md:-mx-6 md:px-6">
         {readOnly ? (
           <p className="text-center text-xs text-muted-foreground">{t("settings.ownerOnly")}</p>
         ) : (

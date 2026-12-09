@@ -37,7 +37,7 @@ import { QuickServices } from "@/components/onboarding/quick-services";
 import { StarterPicker } from "@/components/onboarding/starter-picker";
 import { startersAsServices } from "@/lib/starter-services";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
+import { addServicesToMenu, clashingNames, flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { ServicesImport } from "@/components/settings/services-import";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { LanguageFlags } from "@/components/i18n/language-flags";
@@ -54,6 +54,7 @@ import {
   type OnboardingStep,
 } from "@/lib/onboarding";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
+import { useDialogs } from "@/components/providers/dialogs-provider";
 
 interface Draft {
   businessName: string;
@@ -84,7 +85,7 @@ interface Site {
 
 /** The long steps' work, kept in this browser until the step is saved. */
 const draftKey = (userId: string | null) => `kikai:onboarding:${userId ?? "owner"}`;
-type Kept = Partial<Pick<Draft, "menu" | "teamMembers">>;
+type Kept = Partial<Pick<Draft, "menu" | "teamMembers" | "businessHours" | "contactPhone">>;
 function readKept(userId: string | null): Kept {
   try {
     return JSON.parse(localStorage.getItem(draftKey(userId)) ?? "{}") as Kept;
@@ -110,6 +111,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const { t } = useT();
   const { clock, lang } = useLanguage();
+  const { confirm } = useDialogs();
   const [loaded, setLoaded] = useState<"loading" | "owner" | "staff" | "failed">("loading");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [answersCustomers, setAnswersCustomers] = useState(false);
@@ -125,6 +127,7 @@ export default function OnboardingPage() {
   // Services: "Type them in" chosen; the "Start from a list" sheet open.
   const [typing, setTyping] = useState(false);
   const [starters, setStarters] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   // Team: "Me and my team" chosen, so the list shows (before anyone is in it).
   const [teamOpen, setTeamOpen] = useState(false);
   const [savedName, setSavedName] = useState("");
@@ -159,8 +162,8 @@ export default function OnboardingPage() {
         const menu: SalonMenu = kept.menu ?? st.menu ?? { treatments: [], extras: [] };
         const d: Draft = {
           businessName: st.businessName || o.name || "",
-          contactPhone: st.contactPhone ?? "",
-          businessHours: st.businessHours?.length ? st.businessHours : STARTER_WEEK,
+          contactPhone: kept.contactPhone ?? st.contactPhone ?? "",
+          businessHours: kept.businessHours ?? (st.businessHours?.length ? st.businessHours : STARTER_WEEK),
           services: kept.menu ? flattenMenu(menu) : (st.services ?? []),
           menu,
           teamMembers: kept.teamMembers ?? st.teamMembers ?? [],
@@ -204,7 +207,8 @@ export default function OnboardingPage() {
     setReturning(Boolean(opts?.returning));
     moved.current = true;
     setStep(next);
-    document.getElementById("onboarding-top")?.scrollIntoView({ block: "start" });
+    // The page's own top, not the old step's: under the sticky bar otherwise.
+    document.querySelector("main")?.parentElement?.scrollTo({ top: 0 });
   }
 
   // A new step: its heading takes focus, so the next Tab starts there and a
@@ -248,13 +252,21 @@ export default function OnboardingPage() {
     switch (step) {
       case "salon":
         return Boolean(await put("/api/onboarding", { name: d.businessName }));
-      case "hours":
-        return Boolean(await put("/api/settings", { businessHours: d.businessHours }));
-      case "details":
+      case "hours": {
+        const ok = Boolean(await put("/api/settings", { businessHours: d.businessHours }));
+        if (ok) forget("businessHours");
+        return ok;
+      }
+      case "details": {
         // Sent empty too, so a number taken out is taken out.
-        return Boolean(await put("/api/settings", { contactPhone: d.contactPhone }));
+        const ok = Boolean(await put("/api/settings", { contactPhone: d.contactPhone }));
+        if (ok) forget("contactPhone");
+        return ok;
+      }
       case "services": {
-        const ok = Boolean(await put("/api/settings", { menu: d.menu }));
+        // Groups emptied by removing their rows are not kept (one with finishes is: Settings made it).
+        const menu = { ...d.menu, treatments: d.menu.treatments.filter((tr) => tr.kinds.length || tr.finishes.length) };
+        const ok = Boolean(await put("/api/settings", { menu }));
         if (ok) forget("menu");
         return ok;
       }
@@ -282,23 +294,45 @@ export default function OnboardingPage() {
   // A check's message goes once what it asked for is done (the hours put
   // right, someone added), rather than staying to contradict the page.
   useEffect(() => {
-    if (problem?.check && draft && stepProblem(step, draft) === null) setProblem(null);
+    const clash = step === "services" && draft ? clashingNames(draft.menu).length > 0 : false;
+    if (problem?.check && draft && stepProblem(step, draft) === null && !clash) setProblem(null);
   }, [problem, draft, step]);
 
   // The price list and team as typed, kept until their step is saved.
   useEffect(() => {
-    if (!draft || (step !== "services" && step !== "team")) return;
-    const kept = readKept(ownerUserId);
-    writeKept(ownerUserId, step === "services" ? { ...kept, menu: draft.menu } : { ...kept, teamMembers: draft.teamMembers });
+    if (!draft) return;
+    const part: Kept | null =
+      step === "services"
+        ? { menu: draft.menu }
+        : step === "team"
+          ? { teamMembers: draft.teamMembers }
+          : step === "hours"
+            ? { businessHours: draft.businessHours }
+            : step === "details"
+              ? { contactPhone: draft.contactPhone }
+              : null;
+    if (part) writeKept(ownerUserId, { ...readKept(ownerUserId), ...part });
   }, [draft, step, ownerUserId]);
 
   async function next() {
     if (!draft || busy) return;
+    // Two services with one name: only one could be booked; said, not saved.
+    if (step === "services" && clashingNames(draft.menu).length) {
+      show({ text: t("menu.clash", { names: clashingNames(draft.menu).join("; ") }), at: "step", check: true });
+      return;
+    }
     const wrong = stepProblem(step, draft);
     if (wrong) {
       const day = wrong === "hoursOrder" ? wrongWayDay(draft.businessHours) : null;
+      // Several days wrong at once: the usual times, as the screen shows them.
+      const several = draft.businessHours.filter((h) => !h.closed && h.open && h.close && toMinutes(h.open) >= toMinutes(h.close)).length > 1;
       show({
-        text: day !== null ? t("onb.err.hoursOrder", { day: t(`day.${day}` as MessageKey) }) : t(`onb.err.${wrong}` as MessageKey),
+        text:
+          day !== null && several
+            ? t("onbh.wrongWay")
+            : day !== null
+              ? t("onb.err.hoursOrder", { day: t(`day.${day}` as MessageKey) })
+              : t(`onb.err.${wrong}` as MessageKey),
         at: wrong === "name" ? "name" : "step",
         check: true,
       });
@@ -402,7 +436,26 @@ export default function OnboardingPage() {
   const meInTeam = ownerName ? d.teamMembers.some(isOwner) : true;
   /** The owner as a team member: their saved record (with its id) if there is one. */
   const ownerMember = (): Stylist =>
+    d.teamMembers.find(isOwner) ??
     savedTeam.current.find(isOwner) ?? { name: ownerName ?? "", role: "", workingDays: [], services: [], ...(ownerUserId ? { userId: ownerUserId } : {}) };
+  /** "Just me": the owner alone. Anyone else already added goes only once that is confirmed. */
+  async function chooseJustMe() {
+    const others = d.teamMembers.filter((m) => !isOwner(m) && m.name.trim());
+    if (
+      others.length &&
+      !(await confirm({
+        title: t("onbt.dropTitle", { n: others.length }),
+        body: others.map((m) => m.name).join(", "),
+        confirmLabel: t("onbt.dropConfirm"),
+        destructive: true,
+      }))
+    )
+      return;
+    setTeamOpen(false);
+    set({ teamMembers: [ownerMember()] });
+    // Chosen: on to Next.
+    requestAnimationFrame(() => document.getElementById("onboarding-next")?.focus());
+  }
   // "Just me" is the owner alone; anything else is a team.
   const justMe = d.teamMembers.length === 1 && isOwner(d.teamMembers[0]);
   const showTeam = !ownerName || teamOpen || (d.teamMembers.length > 0 && !justMe);
@@ -462,14 +515,7 @@ export default function OnboardingPage() {
               {choosing ? (
                 // Three ways in, all on one screen: a photo, a list to tick, or typing.
                 <div className="space-y-2.5" data-testid="services-ways">
-                  <ServicesImport
-                    services={d.services}
-                    onApply={(services) => {
-                      const menu = addServicesToMenu(d.menu, services);
-                      set({ menu, services: flattenMenu(menu) });
-                    }}
-                    trigger={(open) => (
-                      <button type="button" onClick={open} className={cn(choice, "border-primary")}>
+                  <button type="button" onClick={() => setPhotoOpen(true)} className={cn(choice, "border-primary")}>
                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                           <Camera className="h-5 w-5" aria-hidden />
                         </span>
@@ -478,8 +524,6 @@ export default function OnboardingPage() {
                           <span className="block text-[13px] text-muted-foreground">{t("onbs.photoHint")}</span>
                         </span>
                       </button>
-                    )}
-                  />
                   <button type="button" onClick={() => setStarters(true)} className={cn(choice, "border-input")}>
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-tea-green-900 text-tea-green-200">
                       <ListChecks className="h-5 w-5" aria-hidden />
@@ -505,22 +549,20 @@ export default function OnboardingPage() {
                     menu={d.menu}
                     startTyping={typing}
                     onChange={(menu) => set({ menu, services: flattenMenu(menu) })}
+                    update={(change) =>
+                      setDraft((cur) => {
+                        if (!cur) return cur;
+                        const menu = change(cur.menu);
+                        return { ...cur, menu, services: flattenMenu(menu) };
+                      })
+                    }
                   />
                   {/* The other ways in, still to hand once the list has begun. */}
                   <div className="flex flex-wrap gap-x-4">
-                    <ServicesImport
-                      services={d.services}
-                      onApply={(services) => {
-                        const menu = addServicesToMenu(d.menu, services);
-                        set({ menu, services: flattenMenu(menu) });
-                      }}
-                      trigger={(open) => (
-                        <button type="button" onClick={open} className="inline-flex h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <button type="button" onClick={() => setPhotoOpen(true)} className="inline-flex h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                           <Camera className="h-4 w-4" aria-hidden />
                           {t("onbs.morePhoto")}
                         </button>
-                      )}
-                    />
                     <button type="button" onClick={() => setStarters(true)} className="inline-flex h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                       <ListChecks className="h-4 w-4" aria-hidden />
                       {t("onbs.moreList")}
@@ -529,18 +571,32 @@ export default function OnboardingPage() {
                   {named.length > 0 && <p className="text-xs text-muted-foreground">{t("onbs.later")}</p>}
                 </>
               )}
+              {/* One photo dialog for both ways to it: it stays open while the list it fills appears. */}
+              <ServicesImport
+                open={photoOpen}
+                onOpenChange={setPhotoOpen}
+                trigger={() => null}
+                services={d.services}
+                onApply={(services) => {
+                  const menu = addServicesToMenu(d.menu, services);
+                  set({ menu, services: flattenMenu(menu) });
+                }}
+              />
               <StarterPicker
                 open={starters}
                 onOpenChange={setStarters}
                 have={have}
                 onAdd={(kind, picked) => {
-                  const menu = addServicesToMenu(d.menu, startersAsServices(kind, picked, lang));
+                  const added = startersAsServices(kind, picked, lang);
+                  const menu = addServicesToMenu(d.menu, added);
                   set({ menu, services: flattenMenu(menu) });
-                  // The prices come next: to the first price box of what was added.
+                  // The prices come next: to the price of the first one just added,
+                  // after the sheet has closed and handed focus back.
+                  const names = new Set(added.map((x) => x.name.toLowerCase()));
                   setTimeout(() => {
-                    const empty = [...document.querySelectorAll<HTMLInputElement>("input[id^=price-]")].find((x) => !x.value);
-                    empty?.focus();
-                  }, 80);
+                    const row = [...document.querySelectorAll<HTMLInputElement>("input[id^=name-]")].find((x) => names.has(x.value.trim().toLowerCase()));
+                    if (row) document.getElementById(row.id.replace("name-", "price-"))?.focus();
+                  }, 260);
                 }}
               />
             </>
@@ -549,17 +605,11 @@ export default function OnboardingPage() {
           {step === "team" && (
             <>
               {ownerName && (
-                <div role="radiogroup" aria-label={t("onb.team.title")} className="grid gap-2.5">
+                <div role="group" aria-label={t("onb.team.title")} className="grid gap-2.5">
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={justMe && !teamOpen}
-                    onClick={() => {
-                      setTeamOpen(false);
-                      set({ teamMembers: [ownerMember()] });
-                      // Chosen: on to Next.
-                      requestAnimationFrame(() => document.getElementById("onboarding-next")?.focus());
-                    }}
+                    aria-pressed={justMe && !teamOpen}
+                    onClick={() => void chooseJustMe()}
                     className={cn(choice, justMe && !teamOpen ? "border-primary bg-tea-green-900" : "border-input")}
                   >
                     <UserRound className="h-5 w-5 shrink-0 text-tea-green-200" aria-hidden />
@@ -571,8 +621,7 @@ export default function OnboardingPage() {
                   </button>
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={showTeam}
+                    aria-pressed={showTeam}
                     onClick={() => setTeamOpen(true)}
                     className={cn(choice, showTeam ? "border-primary bg-tea-green-900" : "border-input")}
                   >
@@ -624,6 +673,7 @@ export default function OnboardingPage() {
                 type="tel"
                 autoComplete="tel"
                 inputMode="tel"
+                placeholder="07700 900123"
                 value={d.contactPhone}
                 onChange={(e) => set({ contactPhone: e.target.value })}
                 aria-invalid={problem?.at === "contact" || undefined}
@@ -689,9 +739,13 @@ export default function OnboardingPage() {
                     [
                       "services",
                       named.length === 1 ? t("onb.servicesCount1") : t("onb.servicesCount", { n: named.length }),
-                      [named.map((s) => s.name).slice(0, 4).join(", "), named.length > 4 ? t("onb.more", { n: named.length - 4 }) : ""]
+                      [
+                        [named.map((s) => s.name).slice(0, 4).join(", "), named.length > 4 ? t("onb.more", { n: named.length - 4 }) : ""].filter(Boolean).join(" "),
+                        // Prices are optional, but worth a look before clients see the list.
+                        named.some((s) => s.priceMinor === null) ? t("onb.noPrice", { n: named.filter((s) => s.priceMinor === null).length }) : "",
+                      ]
                         .filter(Boolean)
-                        .join(" "),
+                        .join(" · "),
                     ],
                     [
                       "team",
@@ -819,7 +873,10 @@ function Finished({ salon, voiceEnabled, site, teamSize }: { salon: string; voic
             body: (
               <>
                 <span role="status" className="block">{live ? t("done.bookingLive") : t("done.bookingOff")}</span>
-                {live && <span className="mt-1.5 block break-all font-medium text-foreground">{url}</span>}
+                {/* The address either way: before it is live, so "here" points at something. */}
+                <span className={cn("mt-1.5 block break-all font-medium", live ? "text-foreground" : "text-muted-foreground")}>
+                  {live ? url : t("onb.pageAt", { url })}
+                </span>
                 {failed && (
                   <span role="alert" className="mt-1.5 block text-[13px] font-medium text-destructive">
                     {t("done.bookingFailed")}
@@ -945,7 +1002,8 @@ function Shell({
     "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
   return (
     // scroll-pb: a field tabbed to is never left under the fixed bar at the bottom.
-    <div className="h-dvh scroll-pb-28 overflow-y-auto bg-background">
+    // scroll-pt: nothing focused is hidden under the bar at the top.
+    <div className="h-dvh scroll-pb-28 scroll-pt-14 overflow-y-auto bg-background">
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
         <div className="mx-auto flex h-12 w-full max-w-2xl items-center gap-2 px-2">
           {onBack ? (
@@ -962,7 +1020,7 @@ function Shell({
               {Array.from({ length: progress.total }, (_, i) => (
                 <li
                   key={i}
-                  className={cn("h-1.5 flex-1 rounded-full", i <= progress.at ? "bg-primary" : "bg-muted")}
+                  className={cn("h-1.5 flex-1 rounded-full", i <= progress.at ? "bg-primary" : "bg-tea-green-700")}
                   aria-current={i === progress.at ? "step" : undefined}
                 />
               ))}

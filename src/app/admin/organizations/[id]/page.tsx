@@ -24,6 +24,7 @@ const ONBOARDING_STEP_NAMES: Record<string, string> = {
   hours: "opening hours",
   services: "services",
   team: "the team",
+  details: "how clients reach the salon",
   about: "about the salon",
   ready: "the last check, before Finish",
 };

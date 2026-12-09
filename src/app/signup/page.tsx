@@ -179,7 +179,19 @@ export default function SignupPage() {
   }
 
   return (
-    <AuthCard panel="signup" title={t("signup.title")} intro={t("signup.intro")}>
+    <AuthCard
+      panel="signup"
+      title={t("signup.title")}
+      intro={t("signup.intro")}
+      corner={
+        <Link
+          href={EMAIL.test(values.email.trim()) ? `/login?email=${encodeURIComponent(values.email.trim())}` : "/login"}
+          className="inline-flex h-11 items-center rounded-lg px-1 text-sm font-semibold text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {t("signup.signIn")}
+        </Link>
+      }
+    >
       {/* noValidate: the browser's own bubbles come in the browser's language, not the salon's. */}
       <form onSubmit={submit} noValidate aria-busy={busy} className="space-y-3.5">
         <div className="space-y-1.5">
@@ -234,19 +246,8 @@ export default function SignupPage() {
           {t("signup.and")}{" "}
           <Link href="/privacy-policy" className="underline underline-offset-2 hover:text-foreground">{t("signup.privacyLink")}</Link>.
         </p>
-        <div className="space-y-1 border-t border-border pt-3">
-          <p className="text-sm text-muted-foreground">
-            {t("signup.haveLogin")}{" "}
-            <Link
-              href={EMAIL.test(values.email.trim()) ? `/login?email=${encodeURIComponent(values.email.trim())}` : "/login"}
-              className="inline-flex font-medium text-foreground underline underline-offset-2 phone:min-h-11 phone:items-center"
-            >
-              {t("signup.signIn")}
-            </Link>
-          </p>
-          {/* Staff do not sign up: their owner invites them. */}
-          <p className="text-xs text-muted-foreground">{t("login.noAccount")}</p>
-        </div>
+        {/* Staff do not sign up: their owner invites them. ("Sign in" is in the top row.) */}
+        <p className="border-t border-border pt-3 text-xs text-muted-foreground">{t("login.noAccount")}</p>
       </form>
     </AuthCard>
   );
