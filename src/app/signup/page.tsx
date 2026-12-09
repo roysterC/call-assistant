@@ -181,7 +181,7 @@ export default function SignupPage() {
   return (
     <AuthCard panel="signup" title={t("signup.title")} intro={t("signup.intro")}>
       {/* noValidate: the browser's own bubbles come in the browser's language, not the salon's. */}
-      <form onSubmit={submit} noValidate aria-busy={busy} className="space-y-5">
+      <form onSubmit={submit} noValidate aria-busy={busy} className="space-y-3.5">
         <div className="space-y-1.5">
           <label htmlFor="salon" className="text-sm font-medium">{t("signup.salon")}</label>
           <Input id="salon" value={values.salon} onChange={(e) => set("salon", e.target.value)} autoComplete="organization" maxLength={80} autoFocus required readOnly={busy} className={INPUT} {...aria("salon")} />
@@ -234,7 +234,7 @@ export default function SignupPage() {
           {t("signup.and")}{" "}
           <Link href="/privacy-policy" className="underline underline-offset-2 hover:text-foreground">{t("signup.privacyLink")}</Link>.
         </p>
-        <div className="space-y-1.5 border-t border-border pt-5">
+        <div className="space-y-1 border-t border-border pt-3">
           <p className="text-sm text-muted-foreground">
             {t("signup.haveLogin")}{" "}
             <Link

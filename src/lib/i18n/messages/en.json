@@ -1128,7 +1128,50 @@
     "verifiedIntro": "{email} is confirmed. If you ever forget your password, you can reset it from the sign-in page.",
     "goToKikai": "Go to Kikai"
   },
+  "onbh": {
+    "days": "Days you open",
+    "dayOpen": "{day}: open",
+    "dayClosed": "{day}: closed",
+    "opens": "Opens",
+    "closes": "Closes",
+    "wrongWay": "Closing time must be after opening.",
+    "different": "Different: {list}",
+    "someDays": "Different hours on some days?",
+    "changeDays": "Change those days",
+    "eachDay": "Hours for each day"
+  },
+  "onbs": {
+    "nameOf": "Service {n}: name",
+    "remove": "Remove {name}",
+    "kindTitle": "What kind of salon?",
+    "kindHint": "Pick one. You can add from another list after.",
+    "tickHint": "Tick what you do. Lengths are typical; set your own prices.",
+    "added": "Added",
+    "tickFirst": "Tick what you do",
+    "add1": "Add 1 service",
+    "addN": "Add {n} services",
+    "photo": "Snap your price list",
+    "photoHint": "A photo or PDF. We fill it in for you to check.",
+    "list": "Start from a list",
+    "listHint": "Tick what you do, then set your prices.",
+    "type": "Type them in",
+    "typeHint": "A name, a length and a price for each.",
+    "later": "Add the rest any time, in Settings. You can take bookings now.",
+    "morePhoto": "From a photo",
+    "moreList": "From a list"
+  },
+  "onbt": {
+    "me": "Just me",
+    "meHint": "You take every booking.",
+    "team": "Me and my team",
+    "teamHint": "Add who else can be booked.",
+    "menu": "Menu"
+  },
   "onb": {
+    "details": {
+      "hint": "The number booking texts give: clients can't reply to the texts themselves.",
+      "title": "How clients reach you"
+    },
     "checkTimesShort": "Check how long each takes: it decides how much of the diary a booking fills.",
     "more": "+{n} more",
     "phoneOptional": "Salon phone number (optional)",
@@ -1151,15 +1194,15 @@
     },
     "hours": {
       "title": "Opening hours",
-      "hint": "When clients can book. The receptionist tells callers these too."
+      "hint": "A typical week is filled in. Change anything that's different."
     },
     "services": {
       "title": "Your services",
-      "hint": "What you offer and how long each takes."
+      "hint": "What you do, how long each takes, and the price."
     },
     "team": {
-      "title": "Your team",
-      "hint": "Who can be booked, the days they work and what they do."
+      "title": "Who takes bookings?",
+      "hint": "You can add more people any time."
     },
     "about": {
       "title": "About the salon",

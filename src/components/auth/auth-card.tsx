@@ -28,18 +28,22 @@ export function AuthCard({
   children?: React.ReactNode;
 }) {
   const column = (
-    <main className="relative flex min-h-dvh justify-center bg-background p-6 pt-20 sm:px-10 sm:pt-[max(5rem,14vh)]">
-      <LanguageFlags className="absolute top-4 right-4" />
+    <main className="relative flex min-h-dvh justify-center bg-background px-6 pb-6 pt-4 sm:px-10 sm:pt-[max(3rem,10vh)]">
       <div className="w-full max-w-sm">
-        {/* The panel carries the logo when it shows. The word beside the
-            mark names it: no alt, or "Kikai" is read twice. */}
-        <div className={cn("mb-8 flex items-center gap-3", panel && "lg:hidden")}>
-          <BrandMark size="lg" alt="" />
-          <span className="font-heading text-xl font-semibold">Kikai</span>
+        {/* The flags share the logo's row rather than a strip of their own, so
+            a phone shows the whole form. The panel carries the logo when it
+            shows. The word beside the mark names it: no alt, or "Kikai" is
+            read twice. */}
+        <div className="mb-5 flex items-center gap-3">
+          <span className={cn("flex items-center gap-3", panel && "lg:invisible")}>
+            <BrandMark size="lg" alt="" />
+            <span className="font-heading text-xl font-semibold">Kikai</span>
+          </span>
+          <LanguageFlags className="ml-auto" />
         </div>
-        {title && <h1 className="font-heading text-2xl font-semibold">{title}</h1>}
+        {title && <h1 className="font-heading text-[22px] font-semibold leading-tight sm:text-2xl">{title}</h1>}
         {intro && <div className="mt-1.5 text-sm text-muted-foreground">{intro}</div>}
-        {children && <div className={title || intro ? "mt-6" : undefined}>{children}</div>}
+        {children && <div className={title || intro ? "mt-4" : undefined}>{children}</div>}
       </div>
     </main>
   );

@@ -46,6 +46,7 @@ export function ServicesImport({
   short = false,
   primary = false,
   label,
+  trigger,
   className,
 }: {
   services: SalonService[];
@@ -56,6 +57,8 @@ export function ServicesImport({
   primary?: boolean;
   /** The button's words, when not the usual. */
   label?: string;
+  /** Its own way to open it (setting up's choice card), in place of the button. */
+  trigger?: (open: () => void) => React.ReactNode;
   className?: string;
 }) {
   const { t } = useT();
@@ -132,6 +135,7 @@ export function ServicesImport({
 
   return (
     <>
+      {trigger ? trigger(() => setOpen(true)) : (
       <Button
         type="button"
         variant={primary ? "default" : "outline"}
@@ -142,6 +146,7 @@ export function ServicesImport({
         <Camera className="h-4 w-4 mr-1" aria-hidden />
         {label ?? (short ? t("import.buttonShort") : t("import.button"))}
       </Button>
+      )}
 
       <Dialog
         open={open}

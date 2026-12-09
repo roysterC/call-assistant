@@ -1128,7 +1128,50 @@
     "verifiedIntro": "{email} đã được xác nhận. Nếu quên mật khẩu, bạn có thể đặt lại từ trang đăng nhập.",
     "goToKikai": "Vào Kikai"
   },
+  "onbh": {
+    "days": "Ngày mở cửa",
+    "dayOpen": "{day}: mở cửa",
+    "dayClosed": "{day}: đóng cửa",
+    "opens": "Mở cửa",
+    "closes": "Đóng cửa",
+    "wrongWay": "Giờ đóng cửa phải sau giờ mở cửa.",
+    "different": "Khác: {list}",
+    "someDays": "Có ngày giờ khác?",
+    "changeDays": "Sửa những ngày đó",
+    "eachDay": "Giờ từng ngày"
+  },
+  "onbs": {
+    "nameOf": "Dịch vụ {n}: tên",
+    "remove": "Xoá {name}",
+    "kindTitle": "Tiệm của bạn làm gì?",
+    "kindHint": "Chọn một. Có thể thêm từ danh sách khác sau.",
+    "tickHint": "Đánh dấu dịch vụ bạn làm. Thời gian là thông thường; hãy đặt giá của bạn.",
+    "added": "Đã thêm",
+    "tickFirst": "Đánh dấu dịch vụ bạn làm",
+    "add1": "Thêm 1 dịch vụ",
+    "addN": "Thêm {n} dịch vụ",
+    "photo": "Chụp bảng giá",
+    "photoHint": "Ảnh hoặc PDF. Chúng tôi điền sẵn để bạn kiểm tra.",
+    "list": "Chọn từ danh sách",
+    "listHint": "Đánh dấu dịch vụ bạn làm, rồi đặt giá.",
+    "type": "Tự nhập",
+    "typeHint": "Mỗi dịch vụ: tên, thời gian và giá.",
+    "later": "Có thể thêm dịch vụ khác bất cứ lúc nào trong Cài đặt. Bạn đã có thể nhận lịch hẹn.",
+    "morePhoto": "Từ ảnh",
+    "moreList": "Từ danh sách"
+  },
+  "onbt": {
+    "me": "Chỉ mình tôi",
+    "meHint": "Bạn nhận mọi lịch hẹn.",
+    "team": "Tôi và nhân viên",
+    "teamHint": "Thêm những người khác có thể được đặt lịch.",
+    "menu": "Menu"
+  },
   "onb": {
+    "details": {
+      "hint": "Số in trong tin nhắn đặt lịch: khách không trả lời được tin nhắn đó.",
+      "title": "Cách khách liên hệ với bạn"
+    },
     "checkTimesShort": "Kiểm tra thời gian mỗi dịch vụ: nó quyết định lịch hẹn chiếm bao nhiêu chỗ trên sổ.",
     "more": "+{n} nữa",
     "phoneOptional": "Số điện thoại của tiệm (không bắt buộc)",
@@ -1151,15 +1194,15 @@
     },
     "hours": {
       "title": "Giờ mở cửa",
-      "hint": "Khi nào khách có thể đặt lịch. Lễ tân cũng báo giờ này cho người gọi đến."
+      "hint": "Đã điền sẵn một tuần thông thường. Hãy sửa nếu tiệm khác."
     },
     "services": {
       "title": "Dịch vụ của bạn",
-      "hint": "Tiệm làm những gì và mỗi dịch vụ mất bao lâu."
+      "hint": "Bạn làm gì, mất bao lâu và giá bao nhiêu."
     },
     "team": {
-      "title": "Nhân viên",
-      "hint": "Ai có thể được đặt lịch, làm những ngày nào và làm dịch vụ gì."
+      "title": "Ai nhận lịch hẹn?",
+      "hint": "Có thể thêm người bất cứ lúc nào."
     },
     "about": {
       "title": "Về tiệm",

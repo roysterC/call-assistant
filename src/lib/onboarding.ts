@@ -5,7 +5,9 @@
  *
  *   hours    opening hours, and the number texts tell clients to ring
  *   services what it offers, how long each takes, and prices
- *   team     who works there, which days, doing what
+ *   team     who works there, which days, doing what ("Just me" in a tap)
+ *   details  how clients reach the salon: the number booking texts give.
+ *            Optional; its own step so each step fits one phone screen.
  *   about    address, parking, policies: for the receptionist and chats.
  *            Optional, and only when the salon has either.
  *   ready    a last look (the salon's name is changed here), then Finish
@@ -21,7 +23,7 @@ import { bookingReadiness } from "@/lib/booking/readiness";
 import type { DayHours } from "@/lib/business-hours";
 import type { SalonService, Stylist } from "@/lib/salon-config";
 
-export const ONBOARDING_STEPS = ["salon", "hours", "services", "team", "about", "ready"] as const;
+export const ONBOARDING_STEPS = ["salon", "hours", "services", "team", "details", "about", "ready"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /** The steps this salon goes through: "about" only when something answers customers. */
@@ -74,6 +76,7 @@ export function stepProblem(step: OnboardingStep, d: OnboardingDraft): StepProbl
     }
     case "team":
       return d.teamMembers.some((m) => m.name.trim()) ? null : "team";
+    case "details":
     case "about":
       return null;
     case "ready":
@@ -86,5 +89,22 @@ export function stepProblem(step: OnboardingStep, d: OnboardingDraft): StepProbl
 
 /** The first step still to do: where someone coming back picks up. */
 export function resumeAt(steps: readonly OnboardingStep[], d: OnboardingDraft): OnboardingStep {
-  return steps.find((s) => s !== "about" && stepProblem(s, d) !== null) ?? "ready";
+  return steps.find((s) => s !== "about" && s !== "details" && stepProblem(s, d) !== null) ?? "ready";
+}
+
+/**
+ * The hours most open days keep (what setting up's one pair of times shows
+ * and sets), or nine till half five when no day is open yet.
+ */
+export function usualHours(value: readonly DayHours[]): { open: string; close: string } {
+  const count = new Map<string, number>();
+  for (const d of value) {
+    if (d.closed || !d.open || !d.close) continue;
+    const key = `${d.open}-${d.close}`;
+    count.set(key, (count.get(key) ?? 0) + 1);
+  }
+  const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!top) return { open: "09:00", close: "17:30" };
+  const [open, close] = top.split("-");
+  return { open, close };
 }

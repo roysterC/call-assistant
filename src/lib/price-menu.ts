@@ -399,7 +399,12 @@ export function addServicesToMenu(menu: SalonMenu, services: SalonService[]): Sa
       };
       next.treatments.push(g);
     }
-    g.kinds.push({ name: s.name, durationMinutes: s.durationMinutes, priceMinor: s.priceMinor });
+    g.kinds.push({
+      name: s.name,
+      durationMinutes: s.durationMinutes,
+      priceMinor: s.priceMinor,
+      ...(s.requiresPatchTest ? { requiresPatchTest: true } : {}),
+    });
     places.set(s.name.toLowerCase(), { type: "treatment", treatmentId: g.id, kind: g.kinds.length - 1, finish: -1 });
   }
   return next;

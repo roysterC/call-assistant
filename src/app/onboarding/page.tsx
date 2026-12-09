@@ -25,15 +25,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays, Camera, Check, Copy, ExternalLink, Globe, Loader2, Pencil, PhoneCall, Smartphone, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Camera, Check, Copy, ExternalLink, Globe, Keyboard, ListChecks, Loader2, LogOut, MoreHorizontal, Pencil, PhoneCall, Smartphone, UserPlus, UserRound, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BrandMark } from "@/components/dashboard/sidebar";
-import { OpeningHoursEditor } from "@/components/settings/opening-hours-editor";
-import { PriceListEditor } from "@/components/settings/price-list-editor";
+import { WeekHours } from "@/components/onboarding/week-hours";
+import { QuickServices } from "@/components/onboarding/quick-services";
+import { StarterPicker } from "@/components/onboarding/starter-picker";
+import { startersAsServices } from "@/lib/starter-services";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { ServicesImport } from "@/components/settings/services-import";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
@@ -106,7 +109,7 @@ const STARTER_WEEK: DayHours[] = [0, 1, 2, 3, 4, 5, 6].map((day) =>
 export default function OnboardingPage() {
   const router = useRouter();
   const { t } = useT();
-  const { clock } = useLanguage();
+  const { clock, lang } = useLanguage();
   const [loaded, setLoaded] = useState<"loading" | "owner" | "staff" | "failed">("loading");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [answersCustomers, setAnswersCustomers] = useState(false);
@@ -119,6 +122,11 @@ export default function OnboardingPage() {
   const [problem, setProblem] = useState<Problem | null>(null);
   // Came from the last look's "Change": Next saves and goes back there.
   const [returning, setReturning] = useState(false);
+  // Services: "Type them in" chosen; the "Start from a list" sheet open.
+  const [typing, setTyping] = useState(false);
+  const [starters, setStarters] = useState(false);
+  // Team: "Me and my team" chosen, so the list shows (before anyone is in it).
+  const [teamOpen, setTeamOpen] = useState(false);
   const [savedName, setSavedName] = useState("");
   const [site, setSite] = useState<Site>({ slug: null, bookingOrigin: null, salonSite: null, live: false });
   const heading = useRef<HTMLHeadingElement>(null);
@@ -241,8 +249,10 @@ export default function OnboardingPage() {
       case "salon":
         return Boolean(await put("/api/onboarding", { name: d.businessName }));
       case "hours":
+        return Boolean(await put("/api/settings", { businessHours: d.businessHours }));
+      case "details":
         // Sent empty too, so a number taken out is taken out.
-        return Boolean(await put("/api/settings", { businessHours: d.businessHours, contactPhone: d.contactPhone }));
+        return Boolean(await put("/api/settings", { contactPhone: d.contactPhone }));
       case "services": {
         const ok = Boolean(await put("/api/settings", { menu: d.menu }));
         if (ok) forget("menu");
@@ -387,15 +397,25 @@ export default function OnboardingPage() {
       .map(({ from, to }) => `${short(from)}${from === to ? "" : `–${short(to)}`} ${time(from.open)}–${time(from.close)}`)
       .join(", ");
   };
-  const meInTeam = ownerName
-    ? d.teamMembers.some((m) => m.name.trim().toLowerCase() === ownerName.trim().toLowerCase())
-    : true;
+  const isOwner = (m: Stylist) =>
+    Boolean((ownerUserId && m.userId === ownerUserId) || (ownerName && m.name.trim().toLowerCase() === ownerName.trim().toLowerCase()));
+  const meInTeam = ownerName ? d.teamMembers.some(isOwner) : true;
+  /** The owner as a team member: their saved record (with its id) if there is one. */
+  const ownerMember = (): Stylist =>
+    savedTeam.current.find(isOwner) ?? { name: ownerName ?? "", role: "", workingDays: [], services: [], ...(ownerUserId ? { userId: ownerUserId } : {}) };
+  // "Just me" is the owner alone; anything else is a team.
+  const justMe = d.teamMembers.length === 1 && isOwner(d.teamMembers[0]);
+  const showTeam = !ownerName || teamOpen || (d.teamMembers.length > 0 && !justMe);
+  // Services: the three ways in until there is something to list.
+  const hasRows = d.menu.treatments.some((tr) => tr.kinds.length > 0);
+  const choosing = !hasRows && !typing;
+  const have = new Set(d.services.map((s) => s.name.trim().toLowerCase()));
 
-  // Enter in a box goes on, as it does in a form (not in a text area, and
-  // not in a drawer, which has its own Done).
+  // Enter in a box goes on, as it does in a form (not in a text area, not in
+  // a drawer, which has its own Done, and not where the box used it itself).
   const enterGoesOn = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const el = e.target as HTMLElement;
-    if (e.key !== "Enter" || e.shiftKey || el.tagName !== "INPUT" || (el as HTMLInputElement).type === "checkbox") return;
+    if (e.defaultPrevented || e.key !== "Enter" || e.shiftKey || el.tagName !== "INPUT" || (el as HTMLInputElement).type === "checkbox") return;
     // Not on the last look: Enter in the name there would finish setting up.
     if (step === "ready") return;
     if (el.closest("[role=dialog]")) return;
@@ -403,22 +423,13 @@ export default function OnboardingPage() {
     void next();
   };
 
-  const tall = "phone:h-11";
+  const choice =
+    "flex w-full items-center gap-3 rounded-2xl border-[1.5px] bg-card px-4 py-3 text-left transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
   return (
-    <Shell>
-      <div id="onboarding-top" className="mx-auto w-full max-w-2xl px-4 pb-36 pt-6 md:pt-10" onKeyDown={enterGoesOn}>
-        <ol className="mb-6 flex gap-1.5" aria-label={t("onb.step", { n: at + 1, total: steps.length })}>
-          {steps.map((s, i) => (
-            <li
-              key={s}
-              className={cn("h-1.5 flex-1 rounded-full", i <= at ? "bg-primary" : "bg-muted")}
-              aria-current={s === step ? "step" : undefined}
-            />
-          ))}
-        </ol>
-        <p className="text-xs font-medium text-muted-foreground">{t("onb.step", { n: at + 1, total: steps.length })}</p>
-        <h1 ref={heading} tabIndex={-1} className="mt-1 font-heading text-2xl font-semibold outline-none">
+    <Shell progress={{ at, total: steps.length, label: t("onb.step", { n: at + 1, total: steps.length }) }} onBack={at > 0 && !returning && !busy ? () => go(steps[at - 1]) : undefined}>
+      <div id="onboarding-top" className="mx-auto w-full max-w-2xl px-4 pb-28 pt-4 md:pt-8" onKeyDown={enterGoesOn}>
+        <h1 ref={heading} tabIndex={-1} className="font-heading text-[22px] font-semibold leading-tight outline-none md:text-2xl">
           {t(`onb.${step}.title` as MessageKey)}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{t(`onb.${step}.hint` as MessageKey)}</p>
@@ -430,141 +441,201 @@ export default function OnboardingPage() {
             id="step-error"
             role="alert"
             tabIndex={-1}
-            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800 outline-none"
+            className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800 outline-none"
           >
             {problem.text}
           </p>
         )}
 
-        <div className="mt-6 space-y-5">
+        <div className="mt-5 space-y-5">
           {step === "salon" && (
             <div>
               <label htmlFor="salon-name" className="text-sm font-medium">{t("onb.salonName")}</label>
-              <Input
-                id="salon-name"
-                value={d.businessName}
-                onChange={(e) => set({ businessName: e.target.value })}
-                autoComplete="organization"
-                className={cn("mt-1", tall)}
-                autoFocus
-              />
+              <Input id="salon-name" value={d.businessName} onChange={(e) => set({ businessName: e.target.value })} autoComplete="organization" className="mt-1 h-11" />
             </div>
           )}
 
-          {step === "hours" && (
-            <>
-              <p className="rounded-xl border border-tea-green-600 bg-tea-green-900 px-4 py-3 text-sm" data-testid="hours-prompt">
-                {t("onb.hoursPrompt")}
-              </p>
-              <OpeningHoursEditor value={d.businessHours} onChange={(businessHours) => set({ businessHours })} />
-              <div>
-                <label htmlFor="contact" className="text-sm font-medium">{t("onb.phoneOptional")}</label>
-                <Input
-                  id="contact"
-                  type="tel"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  value={d.contactPhone}
-                  onChange={(e) => set({ contactPhone: e.target.value })}
-                  aria-invalid={problem?.at === "contact" || undefined}
-                  aria-describedby={problem?.at === "contact" ? "contact-error contact-hint" : "contact-hint"}
-                  className={cn("mt-1", tall)}
-                />
-                {problem?.at === "contact" && (
-                  <p id="contact-error" className="mt-1.5 text-[13px] font-medium text-destructive">
-                    {problem.text}
-                  </p>
-                )}
-                <p id="contact-hint" className="mt-1 text-xs text-muted-foreground">{t("onb.phoneHint")}</p>
-              </div>
-            </>
-          )}
+          {step === "hours" && <WeekHours value={d.businessHours} onChange={(businessHours) => set({ businessHours })} />}
 
           {step === "services" && (
             <>
-              {/* The quickest way through, and so the first thing: a photo of the price list. */}
-              <div className="rounded-2xl border bg-card p-4 sm:p-5" data-testid="price-list-photo">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tea-green-900 text-tea-green-200">
-                    <Camera className="h-5 w-5" aria-hidden />
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-3">
-                    <div>
-                      <h2 className="font-medium">{t("onb.photoTitle")}</h2>
-                      <p className="text-sm text-muted-foreground">{t("onb.photoIntro")}</p>
-                    </div>
+              {choosing ? (
+                // Three ways in, all on one screen: a photo, a list to tick, or typing.
+                <div className="space-y-2.5" data-testid="services-ways">
+                  <ServicesImport
+                    services={d.services}
+                    onApply={(services) => {
+                      const menu = addServicesToMenu(d.menu, services);
+                      set({ menu, services: flattenMenu(menu) });
+                    }}
+                    trigger={(open) => (
+                      <button type="button" onClick={open} className={cn(choice, "border-primary")}>
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                          <Camera className="h-5 w-5" aria-hidden />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{t("onbs.photo")}</span>
+                          <span className="block text-[13px] text-muted-foreground">{t("onbs.photoHint")}</span>
+                        </span>
+                      </button>
+                    )}
+                  />
+                  <button type="button" onClick={() => setStarters(true)} className={cn(choice, "border-input")}>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-tea-green-900 text-tea-green-200">
+                      <ListChecks className="h-5 w-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{t("onbs.list")}</span>
+                      <span className="block text-[13px] text-muted-foreground">{t("onbs.listHint")}</span>
+                    </span>
+                  </button>
+                  <button type="button" onClick={() => setTyping(true)} className={cn(choice, "border-input")}>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-tea-green-900 text-tea-green-200">
+                      <Keyboard className="h-5 w-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{t("onbs.type")}</span>
+                      <span className="block text-[13px] text-muted-foreground">{t("onbs.typeHint")}</span>
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <QuickServices
+                    menu={d.menu}
+                    startTyping={typing}
+                    onChange={(menu) => set({ menu, services: flattenMenu(menu) })}
+                  />
+                  {/* The other ways in, still to hand once the list has begun. */}
+                  <div className="flex flex-wrap gap-x-4">
                     <ServicesImport
-                      primary
-                      label={t("onb.photoAction")}
                       services={d.services}
                       onApply={(services) => {
                         const menu = addServicesToMenu(d.menu, services);
                         set({ menu, services: flattenMenu(menu) });
                       }}
+                      trigger={(open) => (
+                        <button type="button" onClick={open} className="inline-flex h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                          <Camera className="h-4 w-4" aria-hidden />
+                          {t("onbs.morePhoto")}
+                        </button>
+                      )}
                     />
+                    <button type="button" onClick={() => setStarters(true)} className="inline-flex h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                      <ListChecks className="h-4 w-4" aria-hidden />
+                      {t("onbs.moreList")}
+                    </button>
                   </div>
-                </div>
-              </div>
-              <section aria-labelledby="price-list-heading" className="space-y-3">
-                <h2 id="price-list-heading" className="sr-only">{t("onb.priceList")}</h2>
-                <p className="text-sm font-medium">{t("onb.orOwnSimple")}</p>
-                <PriceListEditor
-                  simple
-                  keptNote={t("onb.keptOnNext")}
-                  value={d.menu}
-                  onChange={(menu) => set({ menu, services: flattenMenu(menu) })}
-                  // Undo on the latest draft (it is saved again with the step's Next).
-                  update={(change) =>
-                    setDraft((cur) => {
-                      if (!cur) return cur;
-                      const menu = change(cur.menu);
-                      return { ...cur, menu, services: flattenMenu(menu) };
-                    })
-                  }
-                />
-                {named.length > 0 && <p className="text-xs text-muted-foreground">{t("onb.checkTimesShort")}</p>}
-              </section>
+                  {named.length > 0 && <p className="text-xs text-muted-foreground">{t("onbs.later")}</p>}
+                </>
+              )}
+              <StarterPicker
+                open={starters}
+                onOpenChange={setStarters}
+                have={have}
+                onAdd={(kind, picked) => {
+                  const menu = addServicesToMenu(d.menu, startersAsServices(kind, picked, lang));
+                  set({ menu, services: flattenMenu(menu) });
+                  // The prices come next: to the first price box of what was added.
+                  setTimeout(() => {
+                    const empty = [...document.querySelectorAll<HTMLInputElement>("input[id^=price-]")].find((x) => !x.value);
+                    empty?.focus();
+                  }, 80);
+                }}
+              />
             </>
           )}
 
           {step === "team" && (
             <>
-              {!meInTeam && ownerName && (
-                <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4" data-testid="add-me">
-                  <Users className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-                  <p className="min-w-0 flex-1 text-sm font-medium">{t("onb.addMeQ")}</p>
-                  <Button
+              {ownerName && (
+                <div role="radiogroup" aria-label={t("onb.team.title")} className="grid gap-2.5">
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    className={tall}
+                    role="radio"
+                    aria-checked={justMe && !teamOpen}
                     onClick={() => {
-                      const before = savedTeam.current.find(
-                        (m) => (ownerUserId && m.userId === ownerUserId) || m.name.trim().toLowerCase() === ownerName.trim().toLowerCase()
-                      );
-                      set({
-                        teamMembers: [
-                          before ?? { name: ownerName, role: "", workingDays: [], services: [], ...(ownerUserId ? { userId: ownerUserId } : {}) },
-                          ...d.teamMembers,
-                        ],
-                      });
-                      // The button goes once they are in: focus on to the next thing to do.
+                      setTeamOpen(false);
+                      set({ teamMembers: [ownerMember()] });
+                      // Chosen: on to Next.
                       requestAnimationFrame(() => document.getElementById("onboarding-next")?.focus());
                     }}
+                    className={cn(choice, justMe && !teamOpen ? "border-primary bg-tea-green-900" : "border-input")}
                   >
-                    <UserPlus className="mr-1.5 h-4 w-4" aria-hidden />
-                    {t("onb.addMe", { name: ownerName })}
-                  </Button>
+                    <UserRound className="h-5 w-5 shrink-0 text-tea-green-200" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{t("onbt.me")}</span>
+                      <span className="block text-[13px] text-muted-foreground">{t("onbt.meHint")}</span>
+                    </span>
+                    {justMe && !teamOpen && <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden />}
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={showTeam}
+                    onClick={() => setTeamOpen(true)}
+                    className={cn(choice, showTeam ? "border-primary bg-tea-green-900" : "border-input")}
+                  >
+                    <Users className="h-5 w-5 shrink-0 text-tea-green-200" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{t("onbt.team")}</span>
+                      <span className="block text-[13px] text-muted-foreground">{t("onbt.teamHint")}</span>
+                    </span>
+                    {showTeam && <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden />}
+                  </button>
                 </div>
               )}
-              <StylistsEditor
-                value={d.teamMembers}
-                services={d.services}
-                businessHours={d.businessHours}
-                keptNote={t("onb.keptOnNext")}
-                onChange={(teamMembers) => set({ teamMembers })}
-              />
+              {showTeam && (
+                <>
+                  {!meInTeam && ownerName && (
+                    <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3" data-testid="add-me">
+                      <p className="min-w-0 flex-1 text-sm font-medium">{t("onb.addMeQ")}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11"
+                        onClick={() => {
+                          set({ teamMembers: [ownerMember(), ...d.teamMembers] });
+                          requestAnimationFrame(() => document.getElementById("onboarding-next")?.focus());
+                        }}
+                      >
+                        <UserPlus className="mr-1.5 h-4 w-4" aria-hidden />
+                        {t("onb.addMe", { name: ownerName })}
+                      </Button>
+                    </div>
+                  )}
+                  <StylistsEditor
+                    value={d.teamMembers}
+                    services={d.services}
+                    businessHours={d.businessHours}
+                    keptNote={t("onb.keptOnNext")}
+                    onChange={(teamMembers) => set({ teamMembers })}
+                  />
+                </>
+              )}
             </>
+          )}
+
+          {step === "details" && (
+            <div>
+              <label htmlFor="contact" className="text-sm font-medium">{t("onb.phoneOptional")}</label>
+              <Input
+                id="contact"
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                value={d.contactPhone}
+                onChange={(e) => set({ contactPhone: e.target.value })}
+                aria-invalid={problem?.at === "contact" || undefined}
+                aria-describedby={problem?.at === "contact" ? "contact-error" : undefined}
+                className="mt-1 h-11"
+              />
+              {problem?.at === "contact" && (
+                <p id="contact-error" className="mt-1.5 text-[13px] font-medium text-destructive">
+                  {problem.text}
+                </p>
+              )}
+            </div>
           )}
 
           {step === "about" && (
@@ -573,10 +644,10 @@ export default function OnboardingPage() {
                 aria-label={t("onb.aboutLabel")}
                 value={d.salonFaq}
                 maxLength={SALON_FAQ_MAX}
-                rows={8}
+                rows={7}
                 placeholder={t("onb.aboutPlaceholder")}
                 onChange={(e) => set({ salonFaq: e.target.value })}
-                className="min-h-40"
+                className="min-h-36"
               />
               <p className="text-xs text-muted-foreground">{t("onb.aboutHint")}</p>
             </div>
@@ -595,7 +666,7 @@ export default function OnboardingPage() {
                   maxLength={100}
                   aria-invalid={problem?.at === "name" || undefined}
                   aria-describedby={problem?.at === "name" ? "name-error" : undefined}
-                  className={cn("mt-1", tall)}
+                  className="mt-1 h-11"
                 />
                 {problem?.at === "name" && (
                   <p id="name-error" className="mt-1.5 text-[13px] font-medium text-destructive">
@@ -613,7 +684,7 @@ export default function OnboardingPage() {
                         : openDays.length === 1
                           ? t("onb.openDay1")
                           : t("onb.openDays", { n: openDays.length }),
-                      [weekSummary(), d.contactPhone.trim() || t("onb.contactNone")].join(" · "),
+                      weekSummary(),
                     ],
                     [
                       "services",
@@ -627,6 +698,7 @@ export default function OnboardingPage() {
                       d.teamMembers.length === 1 ? t("onb.teamCount1") : t("onb.teamCount", { n: d.teamMembers.length }),
                       d.teamMembers.map((m) => m.name).join(", "),
                     ],
+                    ["details", t("onb.details.title"), d.contactPhone.trim() || t("onb.contactNone")],
                     ...(answersCustomers
                       ? [
                           [
@@ -640,16 +712,14 @@ export default function OnboardingPage() {
                       : []),
                   ] as [OnboardingStep, string, string][]
                 ).map(([s, head, detail]) => (
-                  <li key={s} className="flex items-center gap-3 px-4 py-3">
-                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  <li key={s} className="flex items-center gap-2 py-1 pl-4 pr-1">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{head}</p>
                       {detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
                     </div>
                     <Button
-                      size="sm"
                       variant="ghost"
-                      className={tall}
+                      className="h-11"
                       onClick={() => go(s, { returning: true })}
                       aria-label={`${t("onb.change")}: ${t(`onb.${s}.title` as MessageKey)}`}
                     >
@@ -664,23 +734,15 @@ export default function OnboardingPage() {
         </div>
       </div>
 
-      {/* Always in reach, however long the step: on a phone, under a thumb. */}
+      {/* Always in reach, however long the step: full width, under a thumb. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {/* Changing one thing from the last look: Next takes it back there. */}
-          {at > 0 && !returning ? (
-            <Button variant="outline" className={tall} onClick={() => go(steps[at - 1])} disabled={busy}>
-              <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden />
-              {t("common.back")}
-            </Button>
-          ) : null}
-          <span className="flex-1" />
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5">
           {step === "about" && !d.salonFaq.trim() && !returning ? (
-            <Button variant="ghost" className={tall} onClick={() => go(steps[at + 1])} disabled={busy}>
+            <Button variant="ghost" className="h-12" onClick={() => go(steps[at + 1])} disabled={busy}>
               {t("onb.skip")}
             </Button>
           ) : null}
-          <Button id="onboarding-next" className={tall} onClick={next} aria-disabled={busy || undefined}>
+          <Button id="onboarding-next" className="h-12 flex-1 text-base" onClick={next} aria-disabled={busy || undefined}>
             {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden />}
             {step === "ready" ? t("onb.finish") : returning ? t("onb.saveBack") : t("onb.next")}
             {step !== "ready" && !busy && <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />}
@@ -864,22 +926,66 @@ function Finished({ salon, voiceEnabled, site, teamSize }: { salon: string; voic
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+/**
+ * The frame: one slim bar (back, how far along, the language, and a menu with
+ * Sign out), so a step has the screen to itself. The flags stay in sight:
+ * someone who reads English badly never has to look for them.
+ */
+function Shell({
+  children,
+  progress,
+  onBack,
+}: {
+  children: React.ReactNode;
+  progress?: { at: number; total: number; label: string };
+  onBack?: () => void;
+}) {
   const { t } = useT();
+  const square =
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
   return (
     // scroll-pb: a field tabbed to is never left under the fixed bar at the bottom.
     <div className="h-dvh scroll-pb-28 overflow-y-auto bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex h-14 w-full max-w-2xl items-center gap-3 px-4">
-          <BrandMark size="sm" alt="" />
-          <span className="flex-1 font-heading font-semibold">Kikai</span>
+      <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
+        <div className="mx-auto flex h-12 w-full max-w-2xl items-center gap-2 px-2">
+          {onBack ? (
+            <button type="button" onClick={onBack} aria-label={t("common.back")} className={square}>
+              <ArrowLeft className="h-5 w-5" aria-hidden />
+            </button>
+          ) : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center">
+              <BrandMark size="sm" alt="Kikai" />
+            </span>
+          )}
+          {progress ? (
+            <ol className="flex min-w-0 flex-1 gap-1" aria-label={progress.label}>
+              {Array.from({ length: progress.total }, (_, i) => (
+                <li
+                  key={i}
+                  className={cn("h-1.5 flex-1 rounded-full", i <= progress.at ? "bg-primary" : "bg-muted")}
+                  aria-current={i === progress.at ? "step" : undefined}
+                />
+              ))}
+            </ol>
+          ) : (
+            <span className="flex-1 font-heading font-semibold">Kikai</span>
+          )}
           <LanguageFlags />
-          <Button variant="ghost" size="sm" className="phone:h-11" onClick={() => signOut({ callbackUrl: "/login" })}>
-            {t("onb.signOut")}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label={t("onbt.menu")} className={square}>
+              <MoreHorizontal className="h-5 w-5" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem className="h-11" onClick={() => signOut({ callbackUrl: "/login" })}>
+                <LogOut aria-hidden />
+                {t("onb.signOut")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
       <main>{children}</main>
     </div>
   );
 }
+
