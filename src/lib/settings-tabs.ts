@@ -32,6 +32,8 @@ export function settingsTabs(s: { hasDiary: boolean; canEdit: boolean }): Settin
 const ANCHORS: Record<string, SettingsTab> = {
   hours: "salon",
   "team-logins": "team",
+  // The plan's AI tools, where the receptionist is asked for (onboarding's last screen).
+  "ai-tools": "plan",
 };
 
 /** The tab "#team", "#team-logins" or "#hours" opens on; the first tab for anything else. */

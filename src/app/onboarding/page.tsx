@@ -67,6 +67,8 @@ interface Draft {
 interface Problem {
   text: string;
   at: "step" | "contact" | "name";
+  /** The step's own check (not the server's): it goes once the step passes. */
+  check?: boolean;
 }
 
 /** The salon's public pages, from /api/settings, for the last screen's link. */
@@ -120,6 +122,9 @@ export default function OnboardingPage() {
   const [savedName, setSavedName] = useState("");
   const [site, setSite] = useState<Site>({ slug: null, bookingOrigin: null, salonSite: null, live: false });
   const heading = useRef<HTMLHeadingElement>(null);
+  // The team as saved: "Add me" after taking yourself out puts back that
+  // same record (with its id), not a new one the server cannot match.
+  const savedTeam = useRef<Stylist[]>([]);
   const stepError = useRef<HTMLParagraphElement>(null);
   // Not on the first load: the page's own first focus is fine there.
   const moved = useRef(false);
@@ -154,6 +159,7 @@ export default function OnboardingPage() {
           salonFaq: st.salonFaq ?? "",
         };
         setSavedName(d.businessName);
+        savedTeam.current = st.teamMembers ?? [];
         setSite({
           slug: s.organizationSlug ?? null,
           bookingOrigin: s.bookingOrigin ?? null,
@@ -221,6 +227,8 @@ export default function OnboardingPage() {
       if (data.code === "contactPhone") show({ text: t("onb.err.phone"), at: "contact" });
       else if (data.code === "hoursOrder" && typeof data.day === "number")
         show({ text: t("onb.err.hoursOrder", { day: t(`day.${data.day}` as MessageKey) }), at: "step" });
+      // The team changed under this page (another tab, or Settings): only a reload sorts it.
+      else if (res.status === 409) show({ text: t("onb.err.reload"), at: "step" });
       else show({ text: t("onb.err.save"), at: "step" });
       return null;
     }
@@ -241,8 +249,10 @@ export default function OnboardingPage() {
         return ok;
       }
       case "team": {
-        const ok = Boolean(await put("/api/settings", { teamMembers: d.teamMembers.filter((m) => m.name.trim()) }));
+        const sent = d.teamMembers.filter((m) => m.name.trim());
+        const ok = Boolean(await put("/api/settings", { teamMembers: sent }));
         if (ok) forget("teamMembers");
+        if (ok) savedTeam.current = sent;
         return ok;
       }
       case "about":
@@ -259,6 +269,12 @@ export default function OnboardingPage() {
     writeKept(ownerUserId, kept);
   }
 
+  // A check's message goes once what it asked for is done (the hours put
+  // right, someone added), rather than staying to contradict the page.
+  useEffect(() => {
+    if (problem?.check && draft && stepProblem(step, draft) === null) setProblem(null);
+  }, [problem, draft, step]);
+
   // The price list and team as typed, kept until their step is saved.
   useEffect(() => {
     if (!draft || (step !== "services" && step !== "team")) return;
@@ -274,6 +290,7 @@ export default function OnboardingPage() {
       show({
         text: day !== null ? t("onb.err.hoursOrder", { day: t(`day.${day}` as MessageKey) }) : t(`onb.err.${wrong}` as MessageKey),
         at: wrong === "name" ? "name" : "step",
+        check: true,
       });
       return;
     }
@@ -353,7 +370,7 @@ export default function OnboardingPage() {
     setDraft((cur) => (cur ? { ...cur, ...patch } : cur));
   };
 
-  if (done) return <Finished salon={d.businessName} voiceEnabled={voiceEnabled} site={site} />;
+  if (done) return <Finished salon={d.businessName} voiceEnabled={voiceEnabled} site={site} teamSize={d.teamMembers.length} />;
 
   const openDays = d.businessHours.filter((h) => !h.closed).sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7));
   const named = d.services.filter((s) => s.name.trim());
@@ -379,6 +396,8 @@ export default function OnboardingPage() {
   const enterGoesOn = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const el = e.target as HTMLElement;
     if (e.key !== "Enter" || e.shiftKey || el.tagName !== "INPUT" || (el as HTMLInputElement).type === "checkbox") return;
+    // Not on the last look: Enter in the name there would finish setting up.
+    if (step === "ready") return;
     if (el.closest("[role=dialog]")) return;
     e.preventDefault();
     void next();
@@ -439,14 +458,13 @@ export default function OnboardingPage() {
               </p>
               <OpeningHoursEditor value={d.businessHours} onChange={(businessHours) => set({ businessHours })} />
               <div>
-                <label htmlFor="contact" className="text-sm font-medium">{t("onb.phone")}</label>
+                <label htmlFor="contact" className="text-sm font-medium">{t("onb.phoneOptional")}</label>
                 <Input
                   id="contact"
                   type="tel"
                   autoComplete="tel"
                   inputMode="tel"
                   value={d.contactPhone}
-                  placeholder="01234 567890"
                   onChange={(e) => set({ contactPhone: e.target.value })}
                   aria-invalid={problem?.at === "contact" || undefined}
                   aria-describedby={problem?.at === "contact" ? "contact-error contact-hint" : "contact-hint"}
@@ -504,7 +522,7 @@ export default function OnboardingPage() {
                     })
                   }
                 />
-                {named.length > 0 && <p className="text-xs text-muted-foreground">{t("onb.checkTimes")}</p>}
+                {named.length > 0 && <p className="text-xs text-muted-foreground">{t("onb.checkTimesShort")}</p>}
               </section>
             </>
           )}
@@ -521,9 +539,12 @@ export default function OnboardingPage() {
                     size="sm"
                     className={tall}
                     onClick={() => {
+                      const before = savedTeam.current.find(
+                        (m) => (ownerUserId && m.userId === ownerUserId) || m.name.trim().toLowerCase() === ownerName.trim().toLowerCase()
+                      );
                       set({
                         teamMembers: [
-                          { name: ownerName, role: "", workingDays: [], services: [], ...(ownerUserId ? { userId: ownerUserId } : {}) },
+                          before ?? { name: ownerName, role: "", workingDays: [], services: [], ...(ownerUserId ? { userId: ownerUserId } : {}) },
                           ...d.teamMembers,
                         ],
                       });
@@ -597,7 +618,9 @@ export default function OnboardingPage() {
                     [
                       "services",
                       named.length === 1 ? t("onb.servicesCount1") : t("onb.servicesCount", { n: named.length }),
-                      named.map((s) => s.name).slice(0, 4).join(", "),
+                      [named.map((s) => s.name).slice(0, 4).join(", "), named.length > 4 ? t("onb.more", { n: named.length - 4 }) : ""]
+                        .filter(Boolean)
+                        .join(" "),
                     ],
                     [
                       "team",
@@ -677,7 +700,7 @@ function siteUrl(site: Site): string | null {
 }
 
 /** After Finish: what to do next, so the end of setting up is a beginning. */
-function Finished({ salon, voiceEnabled, site }: { salon: string; voiceEnabled: boolean; site: Site }) {
+function Finished({ salon, voiceEnabled, site, teamSize }: { salon: string; voiceEnabled: boolean; site: Site; teamSize: number }) {
   const { t } = useT();
   const [live, setLive] = useState(site.live);
   const [turning, setTurning] = useState(false);
@@ -685,7 +708,9 @@ function Finished({ salon, voiceEnabled, site }: { salon: string; voiceEnabled: 
   const [copied, setCopied] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const url = siteUrl(site);
-  const address = typeof window === "undefined" ? "" : window.location.host;
+  // Which address to open on a phone: said on a computer, not to someone already on one.
+  const address =
+    typeof window === "undefined" || window.matchMedia("(pointer: coarse)").matches ? "" : window.location.host;
 
   // The end of setting up is a new page: its heading takes focus.
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
@@ -699,8 +724,11 @@ function Finished({ salon, voiceEnabled, site }: { salon: string; voiceEnabled: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ onlineBookingEnabled: true }),
       });
-      if (res.ok) setLive(true);
-      else setFailed(true);
+      if (res.ok) {
+        setLive(true);
+        // The button is gone: focus on to Copy, the next thing to do.
+        requestAnimationFrame(() => document.getElementById("copy-booking-link")?.focus());
+      } else setFailed(true);
     } catch {
       setFailed(true);
     } finally {
@@ -728,7 +756,7 @@ function Finished({ salon, voiceEnabled, site }: { salon: string; voiceEnabled: 
             title: t("done.booking"),
             body: (
               <>
-                <span className="block">{live ? t("done.bookingLive") : t("done.bookingOff")}</span>
+                <span role="status" className="block">{live ? t("done.bookingLive") : t("done.bookingOff")}</span>
                 {live && <span className="mt-1.5 block break-all font-medium text-foreground">{url}</span>}
                 {failed && (
                   <span role="alert" className="mt-1.5 block text-[13px] font-medium text-destructive">
@@ -739,7 +767,7 @@ function Finished({ salon, voiceEnabled, site }: { salon: string; voiceEnabled: 
             ),
             action: live ? (
               <div className="flex gap-2">
-                <Button type="button" variant="outline" className={tall} onClick={copy}>
+                <Button id="copy-booking-link" type="button" variant="outline" className={tall} onClick={copy}>
                   {copied ? <Check className="mr-1.5 h-4 w-4" aria-hidden /> : <Copy className="mr-1.5 h-4 w-4" aria-hidden />}
                   {copied ? t("online.copied") : t("online.copy")}
                 </Button>
@@ -779,16 +807,21 @@ function Finished({ salon, voiceEnabled, site }: { salon: string; voiceEnabled: 
         </>
       ),
     },
-    {
-      icon: Users,
-      title: t("done.team"),
-      body: t("done.teamHint"),
-      action: (
-        <Link href="/settings#team-logins" className={buttonVariants({ variant: "outline", className: tall })}>
-          {t("done.team")}
-        </Link>
-      ),
-    },
+    // Logins for the team: only when there is a team besides the owner.
+    ...(teamSize > 1
+      ? [
+          {
+            icon: Users,
+            title: t("done.team"),
+            body: t("done.teamHint"),
+            action: (
+              <Link href="/settings#team-logins" className={buttonVariants({ variant: "outline", className: tall })}>
+                {t("done.team")}
+              </Link>
+            ),
+          },
+        ]
+      : []),
     ...(voiceEnabled
       ? []
       : [
@@ -797,7 +830,7 @@ function Finished({ salon, voiceEnabled, site }: { salon: string; voiceEnabled: 
             title: t("done.line"),
             body: t("done.lineHint"),
             action: (
-              <Link href="/settings#plan" className={buttonVariants({ variant: "outline", className: tall })}>
+              <Link href="/settings#ai-tools" className={buttonVariants({ variant: "outline", className: tall })}>
                 {t("done.lineLink")}
               </Link>
             ),
@@ -834,7 +867,8 @@ function Finished({ salon, voiceEnabled, site }: { salon: string; voiceEnabled: 
 function Shell({ children }: { children: React.ReactNode }) {
   const { t } = useT();
   return (
-    <div className="h-dvh overflow-y-auto bg-background">
+    // scroll-pb: a field tabbed to is never left under the fixed bar at the bottom.
+    <div className="h-dvh scroll-pb-28 overflow-y-auto bg-background">
       <header className="border-b">
         <div className="mx-auto flex h-14 w-full max-w-2xl items-center gap-3 px-4">
           <BrandMark size="sm" alt="" />

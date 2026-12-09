@@ -949,6 +949,9 @@
     "colourPick": "Pick a colour"
   },
   "menu": {
+    "addService": "Add a service",
+    "addAnother": "Add another",
+    "simpleTitle": "Your services",
     "defaultGroup": "Services",
     "groupOptional": "Group (optional)",
     "moreLater": "Finishes, extras and colours can be added any time, in Settings → Price list.",
@@ -1126,6 +1129,9 @@
     "goToKikai": "Go to Kikai"
   },
   "onb": {
+    "checkTimesShort": "Check how long each takes: it decides how much of the diary a booking fills.",
+    "more": "+{n} more",
+    "phoneOptional": "Salon phone number (optional)",
     "pageTitle": "Set up your salon",
     "keptOnNext": "Kept when you press Next.",
     "saveBack": "Save and go back",
@@ -1194,6 +1200,7 @@
       "team": "Add at least one {staff}.",
       "notReady": "Your diary can't take bookings yet. Check your hours, services and team.",
       "save": "Couldn't save. Try again.",
+      "reload": "Your team was changed somewhere else. Reload the page, then try again.",
       "hoursOrder": "{day} closes before it opens. Check its hours.",
       "phone": "That phone number doesn't look right. Check it, or leave it empty for now."
     },
@@ -1412,7 +1419,7 @@
     }
   },
   "price": {
-    "exampleGroup": "Facials",
+    "exampleGroup": "Nails, Facials…",
     "exampleExtraGeneral": "Extra 15 minutes"
   },
   "channel": {

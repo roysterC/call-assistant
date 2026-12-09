@@ -49,7 +49,7 @@ const label = "text-xs font-semibold text-muted-foreground";
 /** A column's name above its boxes. */
 const colHead = "text-xs font-semibold text-muted-foreground";
 const box =
-  "h-10 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-[15px] phone:h-11 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
+  "h-10 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-base placeholder:text-muted-foreground phone:h-11 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 /** A group's diary colour: the one the salon picked, else grey. */
 function colourOf(t: MenuTreatment): string {
@@ -114,7 +114,23 @@ export function PriceListEditor({
     onChange({ ...value, treatments: value.treatments.map((x) => (x.id === id ? next : x)) });
   const setExtra = (id: string, next: MenuExtra) => onChange({ ...value, extras: value.extras.map((x) => (x.id === id ? next : x)) });
 
+  /** A new row's name box, once the drawer is open: where typing starts. */
+  const focusNewRow = () =>
+    setTimeout(() => {
+      const rows = document.querySelectorAll<HTMLInputElement>("[role=dialog] input[data-kind-name]");
+      rows[rows.length - 1]?.focus();
+    }, 60);
+
   function addTreatment() {
+    // Setting up: one list. Another service goes on the end of it, rather
+    // than becoming a group of its own (each a "Services" in a new colour).
+    const last = simple ? value.treatments.at(-1) : undefined;
+    if (last) {
+      setTreatment(last.id, { ...last, kinds: [...last.kinds, { name: "", durationMinutes: last.kinds.at(-1)?.durationMinutes ?? 45, priceMinor: null }] });
+      setOpen({ type: "treatment", id: last.id });
+      focusNewRow();
+      return;
+    }
     const id = uniqueId("treatment", value.treatments.map((x) => x.id));
     onChange({
       ...value,
@@ -122,7 +138,7 @@ export function PriceListEditor({
         ...value.treatments,
         {
           id,
-          name: "",
+          name: simple ? t("menu.defaultGroup") : "",
           // A new group starts with the next colour no group has yet.
           colour: nextGroupColour(value.treatments.map((x) => x.colour)),
           kinds: [{ name: "", durationMinutes: 45, priceMinor: null }],
@@ -132,6 +148,7 @@ export function PriceListEditor({
       ],
     });
     setOpen({ type: "treatment", id });
+    if (simple) focusNewRow();
   }
 
   function addExtra() {
@@ -147,12 +164,17 @@ export function PriceListEditor({
 
   /** Closed with nothing typed in it: a group or extra just added goes again. */
   function close() {
-    if (openTreatment && !openTreatment.name.trim() && openTreatment.kinds.every((k) => !k.name.trim())) {
+    const named = openTreatment ? openTreatment.kinds.filter((k) => k.name.trim()) : [];
+    if (openTreatment && named.length === 0 && (simple || !openTreatment.name.trim())) {
       onChange({ ...value, treatments: value.treatments.filter((x) => x.id !== openTreatment.id) });
-    } else if (openTreatment && !openTreatment.name.trim()) {
-      // Treatments with no group named: a group without a name is not kept
-      // (parseMenu), so it is given one rather than lost with them.
-      setTreatment(openTreatment.id, { ...openTreatment, name: t("menu.defaultGroup") });
+    } else if (openTreatment && (!openTreatment.name.trim() || (simple && named.length !== openTreatment.kinds.length))) {
+      // A group without a name is given one rather than left to the server;
+      // setting up, a row opened and left empty goes.
+      setTreatment(openTreatment.id, {
+        ...openTreatment,
+        name: openTreatment.name.trim() || t("menu.defaultGroup"),
+        kinds: simple ? named : openTreatment.kinds,
+      });
     } else if (openExtra && !openExtra.name.trim()) {
       onChange({ ...value, extras: value.extras.filter((x) => x.id !== openExtra.id) });
     }
@@ -199,7 +221,7 @@ export function PriceListEditor({
           )}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          {simple ? t("menu.addKindGroup") : t("menu.addGroup")}
+          {simple ? t("menu.addService") : t("menu.addGroup")}
         </button>
       </div>
       )}
@@ -401,6 +423,13 @@ function MoneyBox({
   plus?: boolean;
 }) {
   const [text, setText] = useState(minorToInput(minor));
+  // A price changed from outside (Undo, a photo filled in): shown, unless it
+  // is just what is being typed ("12." is 1200 too, and stays as typed).
+  const [seen, setSeen] = useState(minor);
+  if (minor !== seen) {
+    setSeen(minor);
+    if (parseMoney(text) !== minor) setText(minorToInput(minor));
+  }
   return (
     <span className="relative block">
       <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">{plus ? "+£" : "£"}</span>
@@ -408,8 +437,12 @@ function MoneyBox({
         inputMode="decimal"
         value={text}
         placeholder="—"
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => onChange(parseMoney(text))}
+        // Kept as it is typed, not on leaving the box: a drawer closed with
+        // the cursor in here (Esc) would otherwise write a stale copy late.
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(parseMoney(e.target.value));
+        }}
         aria-label={aria}
         className={cn(box, "tabular-nums", plus ? "pl-7" : "pl-6")}
       />
@@ -482,7 +515,7 @@ function TreatmentFields({
         <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: colourOf(tr) }} aria-hidden="true" />
         <DialogTitle className="min-w-0 truncate font-heading text-xl font-semibold">
           {/* Setting up, there is no group to speak of yet: it is the treatment being added. */}
-          {simple ? tr.name || tr.kinds[0]?.name || t("menu.newService") : tr.name || t("menu.newGroup")}
+          {simple ? t("menu.simpleTitle") : tr.name || t("menu.newGroup")}
         </DialogTitle>
       </div>
 
@@ -512,7 +545,7 @@ function TreatmentFields({
           className={cn("mt-1.5 flex h-9 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-tea-green-200 hover:underline phone:h-11", readOnly && "hidden")}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("menu.addKindGroup")}
+          {simple ? t("menu.addAnother") : t("menu.addKindGroup")}
         </button>
       </div>
 
@@ -661,6 +694,7 @@ function KindRow({
   return (
     <>
       <input
+        data-kind-name
         value={kind.name}
         onChange={(e) => onChange({ name: e.target.value })}
         placeholder={t("menu.newService")}
@@ -668,7 +702,7 @@ function KindRow({
         className={box}
       />
       <MinutesBox minutes={kind.durationMinutes} onChange={(durationMinutes) => onChange({ durationMinutes })} label={`${name}: ${t("menu.colLength")}`} />
-      <MoneyBox key={String(kind.priceMinor)} minor={kind.priceMinor} onChange={(priceMinor) => onChange({ priceMinor })} label={`${name}: ${t("menu.colPrice")}`} />
+      <MoneyBox minor={kind.priceMinor} onChange={(priceMinor) => onChange({ priceMinor })} label={`${name}: ${t("menu.colPrice")}`} />
       {onRemove ? (
         <button
           type="button"
@@ -714,7 +748,7 @@ function FinishRow({
         </span>
       ) : (
         <>
-          <MoneyBox key={String(finish.priceMinor)} plus minor={finish.priceMinor} onChange={(m) => onChange({ priceMinor: m ?? 0 })} label={`${name}: ${t("menu.colAdds")}`} />
+          <MoneyBox plus minor={finish.priceMinor} onChange={(m) => onChange({ priceMinor: m ?? 0 })} label={`${name}: ${t("menu.colAdds")}`} />
           <MinutesBox minutes={finish.minutes} onChange={(minutes) => onChange({ minutes })} label={`${name}: ${t("menu.minutes")}`} />
         </>
       )}
@@ -827,7 +861,7 @@ function ExtraFields({
         </label>
         <label className="flex flex-col gap-1.5">
           <span className={label}>{t("svc.priceFrom")}</span>
-          <MoneyBox key={String(x.priceMinor)} plus minor={x.priceMinor} onChange={(priceMinor) => onChange({ ...x, priceMinor })} label={t("svc.price")} />
+          <MoneyBox plus minor={x.priceMinor} onChange={(priceMinor) => onChange({ ...x, priceMinor })} label={t("svc.price")} />
         </label>
       </div>
       <label className="flex items-center gap-3 rounded-[14px] bg-tea-green-900 px-3.5 py-3">

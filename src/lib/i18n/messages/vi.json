@@ -949,6 +949,9 @@
     "colourPick": "Chọn màu"
   },
   "menu": {
+    "addService": "Thêm dịch vụ",
+    "addAnother": "Thêm dịch vụ khác",
+    "simpleTitle": "Dịch vụ của bạn",
     "defaultGroup": "Dịch vụ",
     "groupOptional": "Nhóm (không bắt buộc)",
     "moreLater": "Có thể thêm kiểu hoàn thiện, dịch vụ phụ và màu bất cứ lúc nào, trong Cài đặt → Bảng giá.",
@@ -1126,6 +1129,9 @@
     "goToKikai": "Vào Kikai"
   },
   "onb": {
+    "checkTimesShort": "Kiểm tra thời gian mỗi dịch vụ: nó quyết định lịch hẹn chiếm bao nhiêu chỗ trên sổ.",
+    "more": "+{n} nữa",
+    "phoneOptional": "Số điện thoại của tiệm (không bắt buộc)",
     "pageTitle": "Thiết lập tiệm",
     "keptOnNext": "Được giữ khi bạn nhấn Tiếp.",
     "saveBack": "Lưu và quay lại",
@@ -1194,6 +1200,7 @@
       "team": "Hãy thêm ít nhất một {staff}.",
       "notReady": "Sổ hẹn chưa nhận lịch được. Hãy kiểm tra giờ mở cửa, dịch vụ và nhân viên.",
       "save": "Không lưu được. Hãy thử lại.",
+      "reload": "Danh sách nhân viên đã được đổi ở nơi khác. Tải lại trang rồi thử lại.",
       "hoursOrder": "{day} đóng cửa trước giờ mở cửa. Hãy kiểm tra lại giờ.",
       "phone": "Số điện thoại có vẻ không đúng. Kiểm tra lại, hoặc để trống."
     },
@@ -1412,7 +1419,7 @@
     }
   },
   "price": {
-    "exampleGroup": "Chăm sóc da",
+    "exampleGroup": "Làm móng, Chăm sóc da…",
     "exampleExtraGeneral": "Thêm 15 phút"
   },
   "channel": {
