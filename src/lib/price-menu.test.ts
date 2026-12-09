@@ -93,6 +93,17 @@ describe("bookedName", () => {
 });
 
 describe("parseMenu", () => {
+  it("names a group typed without a name rather than dropping its treatments", () => {
+    const menu = parseMenu({
+      treatments: [
+        { id: "treatment-1", name: "", kinds: [{ name: "Gel manicure", durationMinutes: 45, priceMinor: 2500 }] },
+        { id: "treatment-2", name: "", kinds: [] },
+      ],
+      extras: [],
+    });
+    expect(menu?.treatments.map((t) => [t.name, t.kinds.map((k) => k.name)])).toEqual([["Services", ["Gel manicure"]]]);
+  });
+
   it("is null for no menu, so the flat list is used", () => {
     expect(parseMenu(null)).toBeNull();
     expect(parseMenu([])).toBeNull();

@@ -949,6 +949,14 @@
     "colourPick": "Chọn màu"
   },
   "menu": {
+    "addService": "Thêm dịch vụ",
+    "addAnother": "Thêm dịch vụ khác",
+    "simpleTitle": "Dịch vụ của bạn",
+    "defaultGroup": "Dịch vụ",
+    "groupOptional": "Nhóm (không bắt buộc)",
+    "moreLater": "Có thể thêm kiểu hoàn thiện, dịch vụ phụ và màu bất cứ lúc nào, trong Cài đặt → Bảng giá.",
+    "moreOptions": "Thêm tuỳ chọn",
+    "moreOptionsHint": "Hoàn thiện, dịch vụ phụ, màu",
     "newService": "Dịch vụ mới",
     "edit": "Sửa",
     "editTreatment": "Sửa {name}",
@@ -991,7 +999,7 @@
     "addGroup": "Thêm nhóm",
     "newGroup": "Nhóm mới",
     "groupName": "Nhóm",
-    "emptyGroups": "Chưa có nhóm nào. Thêm một nhóm (Chăm sóc da, Tẩy lông, Massage…) rồi liệt kê dịch vụ trong đó, hoặc điền từ ảnh bảng giá.",
+    "emptyGroups": "Chưa có nhóm nào. Thêm một nhóm (Làm móng, Nối mi, Chăm sóc da…) rồi liệt kê dịch vụ trong đó, hoặc điền từ ảnh bảng giá.",
     "deleteGroup": "Xóa nhóm này",
     "kindsTitleGroup": "Dịch vụ, mỗi dịch vụ có thời gian và giá riêng",
     "addKindGroup": "Thêm dịch vụ",
@@ -1121,6 +1129,17 @@
     "goToKikai": "Vào Kikai"
   },
   "onb": {
+    "checkTimesShort": "Kiểm tra thời gian mỗi dịch vụ: nó quyết định lịch hẹn chiếm bao nhiêu chỗ trên sổ.",
+    "more": "+{n} nữa",
+    "phoneOptional": "Số điện thoại của tiệm (không bắt buộc)",
+    "pageTitle": "Thiết lập tiệm",
+    "keptOnNext": "Được giữ khi bạn nhấn Tiếp.",
+    "saveBack": "Lưu và quay lại",
+    "backToSummary": "Quay lại phần tóm tắt",
+    "contactNone": "Chưa có số điện thoại tiệm",
+    "photoAction": "Điền từ ảnh",
+    "orOwnSimple": "Hoặc thêm từng dịch vụ:",
+    "priceList": "Bảng giá của bạn",
     "step": "Bước {n}/{total}",
     "signOut": "Đăng xuất",
     "next": "Tiếp",
@@ -1180,24 +1199,34 @@
       "duration": "Hãy nhập thời lượng cho mọi dịch vụ.",
       "team": "Hãy thêm ít nhất một {staff}.",
       "notReady": "Sổ hẹn chưa nhận lịch được. Hãy kiểm tra giờ mở cửa, dịch vụ và nhân viên.",
-      "save": "Không lưu được. Hãy thử lại."
+      "save": "Không lưu được. Hãy thử lại.",
+      "reload": "Danh sách nhân viên đã được đổi ở nơi khác. Tải lại trang rồi thử lại.",
+      "hoursOrder": "{day} đóng cửa trước giờ mở cửa. Hãy kiểm tra lại giờ.",
+      "phone": "Số điện thoại có vẻ không đúng. Kiểm tra lại, hoặc để trống."
     },
     "loadFailed": "Không tải được thông tin tiệm. Kiểm tra mạng rồi tải lại trang.",
     "staffTitle": "Tiệm đang được thiết lập",
     "staffBody": "Chủ tiệm đang nhập giờ mở cửa, dịch vụ và nhân viên. Bạn sẽ dùng được Kikai ngay khi họ hoàn tất."
   },
   "done": {
+    "booking": "Trang đặt lịch của bạn",
+    "bookingOff": "Khách đặt lịch trực tuyến với tiệm ở đây, dưới tên tiệm của bạn. Bật lên khi bạn sẵn sàng: có thể tắt bất cứ lúc nào.",
+    "bookingOn": "Bật trang",
+    "bookingLive": "Đã bật. Gửi cho khách, hoặc thêm vào tiểu sử Instagram.",
+    "bookingFailed": "Không bật được. Thử lại, hoặc bật trong Cài đặt → Đặt lịch trực tuyến.",
+    "phoneAt": "Mở {address} trên điện thoại, rồi:",
+    "lineLink": "Gói và thanh toán",
     "title": "Đã thiết lập xong",
     "intro": "{salon} đã sẵn sàng. Bước tiếp theo:",
     "diary": "Mở sổ hẹn",
     "diaryHint": "Xem lịch tuần và thêm lịch hẹn đầu tiên.",
     "phone": "Thêm Kikai vào điện thoại",
-    "phoneIos": "iPhone: mở Kikai bằng Safari, bấm Chia sẻ, rồi Thêm vào MH chính.",
+    "phoneIos": "iPhone: mở Kikai bằng Safari, bấm Chia sẻ, rồi Thêm vào Màn hình chính.",
     "phoneAndroid": "Android: mở Kikai bằng Chrome, bấm menu ⋮, rồi Thêm vào màn hình chính.",
     "team": "Mời nhân viên",
     "teamHint": "Tạo tài khoản riêng cho từng nhân viên trong Cài đặt.",
     "line": "Đường dây điện thoại",
-    "lineHint": "Chúng tôi sẽ liên hệ để thiết lập đường dây và lễ tân tự động."
+    "lineHint": "Lễ tân tự động có thể nghe máy và đặt lịch cho tiệm. Yêu cầu trong mục Gói và thanh toán."
   },
   "logins": {
     "title": "Tài khoản nhân viên",
@@ -1390,7 +1419,7 @@
     }
   },
   "price": {
-    "exampleGroup": "Chăm sóc da",
+    "exampleGroup": "Làm móng, Chăm sóc da…",
     "exampleExtraGeneral": "Thêm 15 phút"
   },
   "channel": {

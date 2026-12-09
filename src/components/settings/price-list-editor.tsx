@@ -49,7 +49,7 @@ const label = "text-xs font-semibold text-muted-foreground";
 /** A column's name above its boxes. */
 const colHead = "text-xs font-semibold text-muted-foreground";
 const box =
-  "h-10 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-[15px] phone:h-11 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
+  "h-10 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-base placeholder:text-muted-foreground phone:h-11 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 /** A group's diary colour: the one the salon picked, else grey. */
 function colourOf(t: MenuTreatment): string {
@@ -80,6 +80,8 @@ export function PriceListEditor({
   importer,
   readOnly = false,
   update,
+  simple = false,
+  keptNote,
 }: {
   value: SalonMenu;
   onChange: (next: SalonMenu) => void;
@@ -94,6 +96,14 @@ export function PriceListEditor({
    * one group into whatever the list is by then.
    */
   update?: (change: (now: SalonMenu) => SalonMenu) => void;
+  /**
+   * Setting up (onboarding): the first thing is a treatment, not a group to
+   * name; finishes, extras and colour wait under "More options", and the
+   * price list's extras and help are left for Settings.
+   */
+  simple?: boolean;
+  /** Under the drawer's Done: when what is typed is kept (default: the page's Save). */
+  keptNote?: string;
 }) {
   const { t } = useT();
   const { notify } = useDialogs();
@@ -104,7 +114,23 @@ export function PriceListEditor({
     onChange({ ...value, treatments: value.treatments.map((x) => (x.id === id ? next : x)) });
   const setExtra = (id: string, next: MenuExtra) => onChange({ ...value, extras: value.extras.map((x) => (x.id === id ? next : x)) });
 
+  /** A new row's name box, once the drawer is open: where typing starts. */
+  const focusNewRow = () =>
+    setTimeout(() => {
+      const rows = document.querySelectorAll<HTMLInputElement>("[role=dialog] input[data-kind-name]");
+      rows[rows.length - 1]?.focus();
+    }, 60);
+
   function addTreatment() {
+    // Setting up: one list. Another service goes on the end of it, rather
+    // than becoming a group of its own (each a "Services" in a new colour).
+    const last = simple ? value.treatments.at(-1) : undefined;
+    if (last) {
+      setTreatment(last.id, { ...last, kinds: [...last.kinds, { name: "", durationMinutes: last.kinds.at(-1)?.durationMinutes ?? 45, priceMinor: null }] });
+      setOpen({ type: "treatment", id: last.id });
+      focusNewRow();
+      return;
+    }
     const id = uniqueId("treatment", value.treatments.map((x) => x.id));
     onChange({
       ...value,
@@ -112,7 +138,7 @@ export function PriceListEditor({
         ...value.treatments,
         {
           id,
-          name: "",
+          name: simple ? t("menu.defaultGroup") : "",
           // A new group starts with the next colour no group has yet.
           colour: nextGroupColour(value.treatments.map((x) => x.colour)),
           kinds: [{ name: "", durationMinutes: 45, priceMinor: null }],
@@ -122,6 +148,7 @@ export function PriceListEditor({
       ],
     });
     setOpen({ type: "treatment", id });
+    if (simple) focusNewRow();
   }
 
   function addExtra() {
@@ -137,8 +164,17 @@ export function PriceListEditor({
 
   /** Closed with nothing typed in it: a group or extra just added goes again. */
   function close() {
-    if (openTreatment && !openTreatment.name.trim() && openTreatment.kinds.every((k) => !k.name.trim())) {
+    const named = openTreatment ? openTreatment.kinds.filter((k) => k.name.trim()) : [];
+    if (openTreatment && named.length === 0 && (simple || !openTreatment.name.trim())) {
       onChange({ ...value, treatments: value.treatments.filter((x) => x.id !== openTreatment.id) });
+    } else if (openTreatment && (!openTreatment.name.trim() || (simple && named.length !== openTreatment.kinds.length))) {
+      // A group without a name is given one rather than left to the server;
+      // setting up, a row opened and left empty goes.
+      setTreatment(openTreatment.id, {
+        ...openTreatment,
+        name: openTreatment.name.trim() || t("menu.defaultGroup"),
+        kinds: simple ? named : openTreatment.kinds,
+      });
     } else if (openExtra && !openExtra.name.trim()) {
       onChange({ ...value, extras: value.extras.filter((x) => x.id !== openExtra.id) });
     }
@@ -176,15 +212,21 @@ export function PriceListEditor({
         <button
           type="button"
           onClick={addTreatment}
-          className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          className={cn(
+            "flex h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            // Setting up, the photo is the main way in; this is the other.
+            simple
+              ? "border border-tea-green-700 bg-card text-foreground hover:bg-tea-green-900"
+              : "bg-primary text-primary-foreground hover:bg-primary/90"
+          )}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          {t("menu.addGroup")}
+          {simple ? t("menu.addService") : t("menu.addGroup")}
         </button>
       </div>
       )}
 
-      {value.treatments.length === 0 && <p className="text-sm text-muted-foreground">{t("menu.emptyGroups")}</p>}
+      {value.treatments.length === 0 && !simple && <p className="text-sm text-muted-foreground">{t("menu.emptyGroups")}</p>}
 
       {value.treatments.map((tr) => {
         const on = shortNames(tr.extras.map(extraName).filter(Boolean) as string[]);
@@ -246,7 +288,8 @@ export function PriceListEditor({
         );
       })}
 
-      {/* Extras: on top of a treatment, never booked alone. */}
+      {/* Extras: on top of a treatment, never booked alone. Left for Settings when setting up. */}
+      {!simple && (
       <div className="pt-2">
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <h3 className="text-[0.95rem] font-semibold">{t("menu.extras")}</h3>
@@ -300,13 +343,14 @@ export function PriceListEditor({
           </ul>
         )}
       </div>
+      )}
 
       {clashes.length > 0 && (
         <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-semibold text-red-800">
           {t("menu.clash", { names: clashes.join("; ") })}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">{t("menu.help")}</p>
+      <p className="text-xs text-muted-foreground">{simple ? t("menu.moreLater") : t("menu.help")}</p>
 
       <Dialog open={openTreatment !== null} onOpenChange={(o) => !o && close()}>
         <DialogContent className={cn("gap-0 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
@@ -319,6 +363,8 @@ export function PriceListEditor({
               onChange={(next) => setTreatment(openTreatment.id, next)}
               onDelete={() => deleteTreatment(openTreatment)}
               onClose={close}
+              simple={simple}
+              keptNote={keptNote}
               t={t}
             />
           )}
@@ -349,6 +395,21 @@ export function PriceListEditor({
   );
 }
 
+/** The drawer's less-used parts, folded away while setting up; as they were otherwise. */
+function MoreOptions({ simple, t, children }: { simple: boolean; t: T; children: ReactNode }) {
+  if (!simple) return <>{children}</>;
+  return (
+    <details className="group rounded-xl border border-border">
+      <summary className="flex h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden="true" />
+        {t("menu.moreOptions")}
+        <span className="ml-auto text-xs font-normal text-muted-foreground">{t("menu.moreOptionsHint")}</span>
+      </summary>
+      <div className="flex flex-col gap-5 border-t border-border px-3.5 pb-4 pt-4">{children}</div>
+    </details>
+  );
+}
+
 /** A price typed as the person types it, read into pence as they leave the box. */
 function MoneyBox({
   minor,
@@ -362,6 +423,13 @@ function MoneyBox({
   plus?: boolean;
 }) {
   const [text, setText] = useState(minorToInput(minor));
+  // A price changed from outside (Undo, a photo filled in): shown, unless it
+  // is just what is being typed ("12." is 1200 too, and stays as typed).
+  const [seen, setSeen] = useState(minor);
+  if (minor !== seen) {
+    setSeen(minor);
+    if (parseMoney(text) !== minor) setText(minorToInput(minor));
+  }
   return (
     <span className="relative block">
       <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">{plus ? "+£" : "£"}</span>
@@ -369,8 +437,12 @@ function MoneyBox({
         inputMode="decimal"
         value={text}
         placeholder="—"
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => onChange(parseMoney(text))}
+        // Kept as it is typed, not on leaving the box: a drawer closed with
+        // the cursor in here (Esc) would otherwise write a stale copy late.
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(parseMoney(e.target.value));
+        }}
         aria-label={aria}
         className={cn(box, "tabular-nums", plus ? "pl-7" : "pl-6")}
       />
@@ -402,6 +474,8 @@ function TreatmentFields({
   onChange,
   onDelete,
   onClose,
+  simple,
+  keptNote,
   t,
 }: {
   treatment: MenuTreatment;
@@ -411,11 +485,24 @@ function TreatmentFields({
   onChange: (next: MenuTreatment) => void;
   onDelete: () => void;
   onClose: () => void;
+  simple: boolean;
+  keptNote?: string;
   t: T;
 }) {
   const setKind = (i: number, patch: Partial<MenuKind>) =>
     onChange({ ...tr, kinds: tr.kinds.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
   const named = tr.kinds.filter((k) => k.name.trim());
+  const groupField = (
+    <label className="flex flex-col gap-1.5">
+      <span className={label}>{simple ? t("menu.groupOptional") : t("menu.groupName")}</span>
+      <input
+        value={tr.name}
+        onChange={(e) => onChange({ ...tr, name: e.target.value })}
+        placeholder={t("price.exampleGroup")}
+        className={cn(box, "h-11")}
+      />
+    </label>
+  );
   // What the phone and the diary will book, as it is typed.
   const booked = named.flatMap((k) => (tr.finishes.length ? tr.finishes.filter((f) => f.name.trim()) : [null]).map((f) => bookedName(k, f)));
 
@@ -427,19 +514,12 @@ function TreatmentFields({
       <div className="flex min-w-0 items-center gap-2.5 pr-12">
         <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: colourOf(tr) }} aria-hidden="true" />
         <DialogTitle className="min-w-0 truncate font-heading text-xl font-semibold">
-          {tr.name || t("menu.newGroup")}
+          {/* Setting up, there is no group to speak of yet: it is the treatment being added. */}
+          {simple ? t("menu.simpleTitle") : tr.name || t("menu.newGroup")}
         </DialogTitle>
       </div>
 
-      <label className="flex flex-col gap-1.5">
-        <span className={label}>{t("menu.groupName")}</span>
-        <input
-          value={tr.name}
-          onChange={(e) => onChange({ ...tr, name: e.target.value })}
-          placeholder={t("price.exampleGroup")}
-          className={cn(box, "h-11")}
-        />
-      </label>
+      {!simple && groupField}
 
       {/* The services, each a row: name, minutes, from-price. */}
       <div>
@@ -465,10 +545,14 @@ function TreatmentFields({
           className={cn("mt-1.5 flex h-9 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-tea-green-200 hover:underline phone:h-11", readOnly && "hidden")}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("menu.addKindGroup")}
+          {simple ? t("menu.addAnother") : t("menu.addKindGroup")}
         </button>
       </div>
 
+      {simple && groupField}
+
+      {/* Setting up: the rest can wait, and is there for anyone who wants it. */}
+      <MoreOptions simple={simple} t={t}>
       {/* Finishes: the first included, the others add to it. */}
       <div>
         <p className={cn(label, "mb-2")}>{t("menu.finishesTitle")}</p>
@@ -549,6 +633,7 @@ function TreatmentFields({
           <span className="font-mono text-xs text-muted-foreground">{colourOf(tr)}</span>
         </label>
       </div>
+      </MoreOptions>
 
       {rebook && named.length > 0 && (
         <div className="flex flex-col gap-2 rounded-[14px] bg-tea-green-900 px-3.5 py-3">
@@ -582,10 +667,10 @@ function TreatmentFields({
             >
               {t("svc.done")}
             </button>
-            <p className="text-center text-xs text-muted-foreground">{t("menu.saveAfter")}</p>
+            <p className="text-center text-xs text-muted-foreground">{keptNote ?? t("menu.saveAfter")}</p>
             <button type="button" onClick={onDelete} className="flex h-11 items-center justify-center gap-1.5 text-sm font-semibold text-red-700">
               <Trash2 className="h-4 w-4" aria-hidden="true" />
-              {t("menu.deleteGroup")}
+              {simple ? t("common.delete") : t("menu.deleteGroup")}
             </button>
           </>
         )}
@@ -609,6 +694,7 @@ function KindRow({
   return (
     <>
       <input
+        data-kind-name
         value={kind.name}
         onChange={(e) => onChange({ name: e.target.value })}
         placeholder={t("menu.newService")}
@@ -616,7 +702,7 @@ function KindRow({
         className={box}
       />
       <MinutesBox minutes={kind.durationMinutes} onChange={(durationMinutes) => onChange({ durationMinutes })} label={`${name}: ${t("menu.colLength")}`} />
-      <MoneyBox key={String(kind.priceMinor)} minor={kind.priceMinor} onChange={(priceMinor) => onChange({ priceMinor })} label={`${name}: ${t("menu.colPrice")}`} />
+      <MoneyBox minor={kind.priceMinor} onChange={(priceMinor) => onChange({ priceMinor })} label={`${name}: ${t("menu.colPrice")}`} />
       {onRemove ? (
         <button
           type="button"
@@ -662,7 +748,7 @@ function FinishRow({
         </span>
       ) : (
         <>
-          <MoneyBox key={String(finish.priceMinor)} plus minor={finish.priceMinor} onChange={(m) => onChange({ priceMinor: m ?? 0 })} label={`${name}: ${t("menu.colAdds")}`} />
+          <MoneyBox plus minor={finish.priceMinor} onChange={(m) => onChange({ priceMinor: m ?? 0 })} label={`${name}: ${t("menu.colAdds")}`} />
           <MinutesBox minutes={finish.minutes} onChange={(minutes) => onChange({ minutes })} label={`${name}: ${t("menu.minutes")}`} />
         </>
       )}
@@ -775,7 +861,7 @@ function ExtraFields({
         </label>
         <label className="flex flex-col gap-1.5">
           <span className={label}>{t("svc.priceFrom")}</span>
-          <MoneyBox key={String(x.priceMinor)} plus minor={x.priceMinor} onChange={(priceMinor) => onChange({ ...x, priceMinor })} label={t("svc.price")} />
+          <MoneyBox plus minor={x.priceMinor} onChange={(priceMinor) => onChange({ ...x, priceMinor })} label={t("svc.price")} />
         </label>
       </div>
       <label className="flex items-center gap-3 rounded-[14px] bg-tea-green-900 px-3.5 py-3">

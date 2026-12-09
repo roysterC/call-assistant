@@ -44,12 +44,18 @@ export function ServicesImport({
   services,
   onApply,
   short = false,
+  primary = false,
+  label,
   className,
 }: {
   services: SalonService[];
   onApply: (next: SalonService[]) => void;
   /** "Fill from a photo", for beside the price list's Add service. */
   short?: boolean;
+  /** The main way in (setting up): a full-size filled button. */
+  primary?: boolean;
+  /** The button's words, when not the usual. */
+  label?: string;
   className?: string;
 }) {
   const { t } = useT();
@@ -126,9 +132,15 @@ export function ServicesImport({
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)} className={className}>
-        <Camera className="h-4 w-4 mr-1" />
-        {short ? t("import.buttonShort") : t("import.button")}
+      <Button
+        type="button"
+        variant={primary ? "default" : "outline"}
+        size={primary ? "default" : "sm"}
+        onClick={() => setOpen(true)}
+        className={cn(primary && "h-11 px-4", className)}
+      >
+        <Camera className="h-4 w-4 mr-1" aria-hidden />
+        {label ?? (short ? t("import.buttonShort") : t("import.button"))}
       </Button>
 
       <Dialog

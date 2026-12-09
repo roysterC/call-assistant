@@ -25,6 +25,9 @@
 import { nextGroupColour, parseColour } from "@/lib/colour";
 import { parseServices, REBOOK_WEEKS_MAX, REBOOK_WEEKS_MIN, type SalonService } from "@/lib/salon-config";
 
+/** What a group typed without a name is called (the screens name it in the reader's language first). */
+export const UNNAMED_GROUP = "Services";
+
 /** One kind of a treatment, with its own length and price: "Full set", "Infill". */
 export interface MenuKind {
   /** In full, as it is booked: "Acrylic infill". */
@@ -131,8 +134,7 @@ export function parseMenu(raw: unknown): SalonMenu | null {
     if (!t || typeof t !== "object") continue;
     const x = t as Record<string, unknown>;
     const id = String(x.id ?? "");
-    const name = text(x.name);
-    if (!ID_RE.test(id) || !name || treatments.some((o) => o.id === id)) continue;
+    if (!ID_RE.test(id) || treatments.some((o) => o.id === id)) continue;
 
     const kinds: MenuKind[] = [];
     for (const k of Array.isArray(x.kinds) ? x.kinds : []) {
@@ -155,6 +157,11 @@ export function parseMenu(raw: unknown): SalonMenu | null {
         ...(details ? { details } : {}),
       });
     }
+    // A group with treatments but no name is named, not dropped with them:
+    // its treatments were typed, and losing them without a word is worse.
+    const name = text(x.name) || (kinds.length ? UNNAMED_GROUP : "");
+    if (!name) continue;
+
     // A rebook pointing at a kind since removed points at nothing.
     for (const k of kinds) {
       if (k.rebookAs && !kinds.some((o) => o.name.toLowerCase() === k.rebookAs!.toLowerCase())) delete k.rebookAs;
