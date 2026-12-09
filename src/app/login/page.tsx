@@ -6,11 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { CalendarDays, LogIn, PhoneCall, Receipt } from "lucide-react";
-import { BrandMark } from "@/components/dashboard/sidebar";
+import { CircleCheck, LogIn } from "lucide-react";
+import { AuthCard } from "@/components/auth/auth-card";
 import { safeCallbackUrl } from "@/lib/safe-redirect";
 import { useT } from "@/components/providers/language-provider";
-import { LanguageFlags } from "@/components/i18n/language-flags";
 import type { MessageKey } from "@/lib/i18n";
 
 /**
@@ -34,28 +33,44 @@ function LoginForm() {
   const signedInAs =
     status === "authenticated" ? session.user?.name || session.user?.email : null;
 
-  const [email, setEmail] = useState("");
+  // From sign-up ("that email already has a login", or a new salon whose
+  // sign-in on the way did not work): the email is filled in.
+  const [email, setEmail] = useState(searchParams.get("email") ?? "");
+  const justMade = searchParams.get("new") === "1";
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // A key, said at render: switching language switches it too.
+  const [error, setError] = useState<MessageKey | null>(null);
   const { t } = useT();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim() || !password) return;
+    if (loading) return;
+    // Said here, in the salon's language, not by the browser in its own.
+    if (!email.trim() || !password) {
+      setError("login.errorMissing");
+      document.getElementById(email.trim() ? "password" : "email")?.focus();
+      return;
+    }
     setLoading(true);
     setError(null);
 
-    const res = await signIn("credentials", {
-      email: email.trim(),
-      password,
-      redirect: false,
-    });
+    // A dropped connection throws: say so, rather than "Signing in…" for ever.
+    let res: Awaited<ReturnType<typeof signIn>> | null = null;
+    try {
+      res = await signIn("credentials", {
+        email: email.trim(),
+        password,
+        redirect: false,
+      });
+    } catch {
+      setError("common.offline");
+      setLoading(false);
+      return;
+    }
 
-    if (res?.error) {
-      setError(
-        res.code === "too_many_attempts" ? t("login.errorTooMany") : t("login.errorCredentials")
-      );
+    if (!res || res.error) {
+      setError(res?.code === "too_many_attempts" ? "login.errorTooMany" : res ? "login.errorCredentials" : "common.offline");
       setLoading(false);
       return;
     }
@@ -66,176 +81,135 @@ function LoginForm() {
     router.refresh();
   }
 
-  const message =
-    error ||
-    (urlError
-      ? t(ERROR_MESSAGES[urlError] ?? "login.errorGeneric")
-      : null);
+  const message = error ? t(error) : urlError ? t(ERROR_MESSAGES[urlError] ?? "login.errorGeneric") : null;
 
   return (
-    // dvh rather than vh: on a phone, 100vh is the viewport with the browser
-    // chrome hidden, so the form sits slightly below centre until you scroll.
-    <div className="min-h-dvh grid lg:grid-cols-[1fr_minmax(0,560px)] bg-background">
-      {/* The brand panel: what the product is, for the first screen anyone
-          sees. Hidden on a phone, where the form is the whole point. */}
-      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-tea-green-100 p-12 text-cornsilk-500">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-tea-green-200/40 blur-3xl"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-40 -left-24 h-[26rem] w-[26rem] rounded-full bg-light-bronze-300/25 blur-3xl"
-        />
-        <div className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a fixed SVG; nothing for next/image to optimise */}
-          <img src="/brand/kikai-logo-on-dark.svg" alt="Kikai" width={470} height={144} className="h-9 w-auto" />
+    // Someone whose salon was made a moment ago is not "back".
+    <AuthCard panel="login" title={t(justMade ? "login.readyTitle" : "login.welcome")} intro={t("login.subtitle")}>
+      {/* Straight from sign-up, when signing in on the way did not work: the
+          salon is made, so say so rather than leave them wondering. */}
+      {justMade && !message && (
+        <p role="status" className="mb-5 flex items-start gap-2.5 rounded-xl border border-tea-green-400 bg-tea-green-800 px-3.5 py-2.5 text-sm font-medium">
+          <CircleCheck className="mt-px h-4 w-4 shrink-0 text-primary" aria-hidden />
+          {t("login.newSalon")}
+        </p>
+      )}
+      {signedInAs && (
+        <div className="mb-6 rounded-lg border bg-card p-3 text-sm">
+          <p className="text-muted-foreground">{t("login.signedInAs", { name: signedInAs })}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-2 w-full phone:h-11"
+            onClick={() => router.replace(callbackUrl)}
+          >
+            {t("login.continueAs", { name: signedInAs })}
+          </Button>
         </div>
-        <div className="relative max-w-md">
-          <h2 className="font-heading text-4xl font-semibold leading-[1.15]">
-            {t("login.panelHeadline")}
-          </h2>
-          <ul className="mt-10 space-y-5 text-tea-green-700">
-            {[
-              { icon: CalendarDays, text: t("login.panelDiary") },
-              { icon: PhoneCall, text: t("login.panelCalls") },
-              { icon: Receipt, text: t("login.panelTakings") },
-            ].map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-3.5">
-                <span className="w-9 h-9 shrink-0 rounded-lg bg-tea-green-200 text-cornsilk-500 flex items-center justify-center">
-                  <Icon className="w-[18px] h-[18px]" />
-                </span>
-                <span className="text-[0.95rem]">{text}</span>
-              </li>
-            ))}
-          </ul>
+      )}
+      <form onSubmit={handleSubmit} noValidate aria-busy={loading} className="space-y-4">
+        {/*
+          htmlFor/id and autoComplete. The labels were unassociated, so
+          tapping one did nothing — on a phone that is a real miss — and
+          without autoComplete a password manager has to guess at the
+          fields, which on a two-field form it often gets wrong.
+        */}
+        <div>
+          <label htmlFor="email" className="text-sm font-medium">
+            {t("login.email")}
+          </label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.co.uk"
+            required
+            autoFocus={!email}
+            readOnly={loading}
+            aria-invalid={message ? true : undefined}
+            aria-describedby={message ? "login-error" : undefined}
+            className="mt-1.5 h-10 phone:h-11 read-only:bg-muted read-only:text-muted-foreground"
+          />
         </div>
-        <p className="relative text-xs text-tea-green-400">© Kikai</p>
-      </aside>
 
-      <main className="relative flex items-center justify-center p-6 pt-16 sm:p-10">
-        <LanguageFlags className="absolute top-4 right-4" />
-        <div className="w-full max-w-sm">
-          <div className="flex items-center gap-3 mb-8">
-            <BrandMark size="lg" />
-            <div className="min-w-0">
-              <h1 className="font-heading text-xl font-semibold">
-                {t("login.welcome")}
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                {t("login.subtitle")}
-              </p>
-            </div>
+        <div>
+          <div className="flex items-baseline justify-between gap-3">
+            <label htmlFor="password" className="text-sm font-medium">
+              {t("login.password")}
+            </label>
+            <Link
+              href={email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : "/forgot-password"}
+              className="inline-flex text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline phone:min-h-11 phone:items-center"
+            >
+              {t("login.forgot")}
+            </Link>
           </div>
-          {signedInAs && (
-            <div className="mb-6 rounded-lg border bg-card p-3 text-sm">
-              <p className="text-muted-foreground">{t("login.signedInAs", { name: signedInAs })}</p>
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-2 w-full"
-                onClick={() => router.replace(callbackUrl)}
-              >
-                {t("login.continueAs", { name: signedInAs })}
-              </Button>
-            </div>
-          )}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/*
-              htmlFor/id and autoComplete. The labels were unassociated, so
-              tapping one did nothing — on a phone that is a real miss — and
-              without autoComplete a password manager has to guess at the
-              fields, which on a two-field form it often gets wrong.
-            */}
-            <div>
-              <label htmlFor="email" className="text-sm font-medium">
-                {t("login.email")}
-              </label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.co.uk"
-                required
-                autoFocus
-                disabled={loading}
-                aria-invalid={message ? true : undefined}
-                className="mt-1.5 h-10"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-baseline justify-between gap-3">
-                <label htmlFor="password" className="text-sm font-medium">
-                  {t("login.password")}
-                </label>
-                <Link
-                  href={email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : "/forgot-password"}
-                  className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                >
-                  {t("login.forgot")}
-                </Link>
-              </div>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={loading}
-                aria-invalid={message ? true : undefined}
-                className="mt-1.5 h-10"
-              />
-            </div>
-
-            {/*
-              role="alert" so the failure is announced. It was a plain <p>:
-              a screen-reader user pressed Sign in, heard nothing, and had no
-              way to know the attempt had been rejected.
-            */}
-            {message && (
-              <p role="alert" className="text-xs text-red-600">
-                {message}
-              </p>
-            )}
-
-            <Button type="submit" disabled={loading} className="w-full h-10">
-              <LogIn className="w-4 h-4 mr-2" />
-              {loading ? t("login.signingIn") : t("login.signIn")}
-            </Button>
-          </form>
-
-          {/* A salon signs itself up (src/app/signup); staff are invited by their owner. */}
-          <p className="text-sm text-muted-foreground mt-8 text-center">
-            {t("signup.newHere")}{" "}
-            <Link href="/signup" className="font-medium text-foreground underline underline-offset-2">
-              {t("signup.start")}
-            </Link>
-          </p>
-          <p className="text-xs text-muted-foreground mt-2 text-center">{t("login.noAccount")}</p>
-          {/* The public legal pages. Meta's app review and callers reach them
-              by address; this is the one place in the app that links them. */}
-          <nav aria-label={t("login.legal")} className="mt-6 flex justify-center gap-3 text-xs text-muted-foreground">
-            <Link href="/privacy-policy" className="hover:text-foreground hover:underline">
-              {t("login.privacy")}
-            </Link>
-            <span aria-hidden>&middot;</span>
-            <Link href="/terms-of-service" className="hover:text-foreground hover:underline">
-              {t("login.terms")}
-            </Link>
-            <span aria-hidden>&middot;</span>
-            <Link href="/data-deletion" className="hover:text-foreground hover:underline">
-              {t("login.dataDeletion")}
-            </Link>
-          </nav>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            autoFocus={!!email}
+            readOnly={loading}
+            aria-invalid={message ? true : undefined}
+            aria-describedby={message ? "login-error" : undefined}
+            className="mt-1.5 h-10 phone:h-11 read-only:bg-muted read-only:text-muted-foreground"
+          />
         </div>
-      </main>
-    </div>
+
+        {/*
+          role="alert" so the failure is announced. It was a plain <p>:
+          a screen-reader user pressed Sign in, heard nothing, and had no
+          way to know the attempt had been rejected.
+        */}
+        {message && (
+          <p id="login-error" role="alert" className="text-[13px] font-medium text-destructive">
+            {message}
+          </p>
+        )}
+
+        {/* aria-disabled rather than disabled while signing in: focus stays on it. */}
+        <Button type="submit" aria-disabled={loading || undefined} className="h-10 w-full phone:h-11">
+          <LogIn className="mr-2 h-4 w-4" aria-hidden />
+          {loading ? t("login.signingIn") : t("login.signIn")}
+        </Button>
+      </form>
+
+      {/* A salon signs itself up (src/app/signup); staff are invited by their owner. */}
+      <div className="mt-8 space-y-1.5 border-t border-border pt-5">
+        <p className="text-sm text-muted-foreground">
+          {t("signup.newHere")}{" "}
+          <Link href="/signup" className="inline-flex font-medium text-foreground underline underline-offset-2 phone:min-h-11 phone:items-center">
+            {t("signup.start")}
+          </Link>
+        </p>
+        <p className="text-xs text-muted-foreground">{t("login.noAccount")}</p>
+      </div>
+      {/* The public legal pages. Meta's app review and callers reach them
+          by address; this is the one place in the app that links them. */}
+      <nav aria-label={t("login.legal")} className="mt-6 flex flex-wrap gap-3 text-xs text-muted-foreground">
+        <Link href="/privacy-policy" className="hover:text-foreground hover:underline">
+          {t("login.privacy")}
+        </Link>
+        <span aria-hidden>&middot;</span>
+        <Link href="/terms-of-service" className="hover:text-foreground hover:underline">
+          {t("login.terms")}
+        </Link>
+        <span aria-hidden>&middot;</span>
+        <Link href="/data-deletion" className="hover:text-foreground hover:underline">
+          {t("login.dataDeletion")}
+        </Link>
+      </nav>
+    </AuthCard>
   );
 }
 

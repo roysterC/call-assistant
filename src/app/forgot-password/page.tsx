@@ -32,13 +32,20 @@ function ForgotPassword() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    // The button is never greyed out: an empty box is said, not ignored.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError(t("auth.enterEmail"));
+      document.getElementById("email")?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const res = await fetch("/api/password-reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: email.trim() }),
       });
       if (res.ok) setSentTo(email.trim());
       else setError(res.status === 429 ? t("common.tooMany") : t("auth.enterEmail"));
@@ -64,30 +71,39 @@ function ForgotPassword() {
 
   return (
     <AuthCard title={t("auth.forgotTitle")} intro={t("auth.forgotIntro")}>
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} noValidate aria-busy={busy} className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="email" className="text-sm font-medium">{t("inv.email")}</label>
           <Input
             id="email"
             type="email"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setError(null);
+            }}
             autoComplete="username"
             autoFocus
             required
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "email-error" : undefined}
+            className="h-10 phone:h-11"
           />
         </div>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p id="email-error" role="alert" className="text-[13px] font-medium text-destructive">
             {error}
           </p>
         )}
-        <Button type="submit" className="w-full" disabled={busy || !email.trim()}>
-          {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+        <Button type="submit" className="h-10 w-full phone:h-11" aria-disabled={busy || undefined}>
+          {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden />}
           {t("auth.send")}
         </Button>
         <p className="text-center text-sm">
-          <Link href="/login" className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+          <Link href="/login" className="inline-flex text-muted-foreground underline-offset-2 hover:text-foreground hover:underline phone:min-h-11 phone:items-center">
             {t("auth.back")}
           </Link>
         </p>
