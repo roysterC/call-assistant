@@ -261,7 +261,7 @@ export function StylistsEditor({
       )}
 
       <Dialog open={person !== null} onOpenChange={(o) => !o && close()}>
-        <DialogContent className={cn("gap-0 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
+        <DialogContent className={cn("gap-0 scroll-pb-36 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
           {person && open !== null && (
             // min-w-0: inside the dialog's grid, so a long name truncates. A
             // team member's copy reads the same, every control in it off.

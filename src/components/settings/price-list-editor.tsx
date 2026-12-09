@@ -353,7 +353,7 @@ export function PriceListEditor({
       <p className="text-xs text-muted-foreground">{simple ? t("menu.moreLater") : t("menu.help")}</p>
 
       <Dialog open={openTreatment !== null} onOpenChange={(o) => !o && close()}>
-        <DialogContent className={cn("gap-0 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
+        <DialogContent className={cn("gap-0 scroll-pb-36 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
           {openTreatment && (
             <TreatmentFields
               treatment={openTreatment}

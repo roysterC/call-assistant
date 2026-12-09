@@ -301,3 +301,14 @@ describe("a price list read from a photo", () => {
   });
 
 });
+
+describe("clashingNames", () => {
+  const menu = (names: string[]) => ({
+    treatments: [{ id: "treatment-1", name: "Services", kinds: names.map((name) => ({ name, durationMinutes: 30, priceMinor: null })), finishes: [], extras: [] }],
+    extras: [],
+  });
+  it("finds a name twice however it is spaced or cased, and ignores rows not filled in", () => {
+    expect(clashingNames(menu(["Gel manicure ", "gel  manicure"]))).toEqual(["Gel manicure"]);
+    expect(clashingNames(menu(["", " ", "Cut"]))).toEqual([]);
+  });
+});

@@ -363,8 +363,12 @@ export function clashingNames(menu: SalonMenu): string[] {
     ...menu.treatments.flatMap((t) => t.kinds.flatMap((k) => (t.finishes.length ? t.finishes : [null]).map((f) => bookedName(k, f)))),
     ...menu.extras.map((e) => e.name),
   ];
-  for (const n of all) seen.set(n.toLowerCase(), (seen.get(n.toLowerCase()) ?? 0) + 1);
-  return all.filter((n, i) => seen.get(n.toLowerCase())! > 1 && all.findIndex((o) => o.toLowerCase() === n.toLowerCase()) === i);
+  // Compared as the server keeps them (trimmed, single spaces, any case), and
+  // blank ones left out: a row not filled in yet is dropped, not a clash.
+  const key = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
+  const named = all.filter((n) => key(n));
+  for (const n of named) seen.set(key(n), (seen.get(key(n)) ?? 0) + 1);
+  return named.filter((n, i) => seen.get(key(n))! > 1 && named.findIndex((o) => key(o) === key(n)) === i).map((n) => n.trim());
 }
 
 /**

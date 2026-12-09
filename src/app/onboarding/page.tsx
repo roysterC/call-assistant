@@ -51,6 +51,7 @@ import {
   stepProblem,
   stepsFor,
   wrongWayDay,
+  usualHours,
   type OnboardingStep,
 } from "@/lib/onboarding";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
@@ -136,6 +137,12 @@ export default function OnboardingPage() {
   // The team as saved: "Add me" after taking yourself out puts back that
   // same record (with its id), not a new one the server cannot match.
   const savedTeam = useRef<Stylist[]>([]);
+  // What has been changed on this visit and not saved yet: only that is kept
+  // in the browser, so a step merely looked at never overrides what is saved.
+  const edited = useRef(new Set<keyof Draft>());
+  // The step now, for an Undo pressed after it was left.
+  const stepNow = useRef<OnboardingStep>("hours");
+  stepNow.current = step;
   const stepError = useRef<HTMLParagraphElement>(null);
   // Not on the first load: the page's own first focus is fine there.
   const moved = useRef(false);
@@ -265,7 +272,7 @@ export default function OnboardingPage() {
       }
       case "services": {
         // Groups emptied by removing their rows are not kept (one with finishes is: Settings made it).
-        const menu = { ...d.menu, treatments: d.menu.treatments.filter((tr) => tr.kinds.length || tr.finishes.length) };
+        const menu = { ...d.menu, treatments: d.menu.treatments.filter((tr) => tr.kinds.length || tr.finishes.length || tr.extras.length) };
         const ok = Boolean(await put("/api/settings", { menu }));
         if (ok) forget("menu");
         return ok;
@@ -286,6 +293,7 @@ export default function OnboardingPage() {
 
   /** The long steps' unsaved work, out of the browser once saved. */
   function forget(part: keyof Kept) {
+    edited.current.delete(part);
     const kept = readKept(ownerUserId);
     delete kept[part];
     writeKept(ownerUserId, kept);
@@ -301,6 +309,8 @@ export default function OnboardingPage() {
   // The price list and team as typed, kept until their step is saved.
   useEffect(() => {
     if (!draft) return;
+    const field = step === "services" ? "menu" : step === "team" ? "teamMembers" : step === "hours" ? "businessHours" : step === "details" ? "contactPhone" : null;
+    if (!field || !edited.current.has(field)) return;
     const part: Kept | null =
       step === "services"
         ? { menu: draft.menu }
@@ -325,7 +335,8 @@ export default function OnboardingPage() {
     if (wrong) {
       const day = wrong === "hoursOrder" ? wrongWayDay(draft.businessHours) : null;
       // Several days wrong at once: the usual times, as the screen shows them.
-      const several = draft.businessHours.filter((h) => !h.closed && h.open && h.close && toMinutes(h.open) >= toMinutes(h.close)).length > 1;
+      const pair = usualHours(draft.businessHours);
+      const several = toMinutes(pair.open) >= toMinutes(pair.close);
       show({
         text:
           day !== null && several
@@ -406,6 +417,7 @@ export default function OnboardingPage() {
 
   const d = draft!;
   const set = (patch: Partial<Draft>) => {
+    for (const k of Object.keys(patch)) edited.current.add(k as keyof Draft);
     // What was said is answered by changing it (a problem at the top stays
     // until Next is tried again, so it does not vanish while it is read).
     setProblem((p) => (p && p.at !== "step" ? null : p));
@@ -551,7 +563,9 @@ export default function OnboardingPage() {
                     onChange={(menu) => set({ menu, services: flattenMenu(menu) })}
                     update={(change) =>
                       setDraft((cur) => {
-                        if (!cur) return cur;
+                        // Pressed after the step was saved and left: it would change only this screen.
+                        if (!cur || stepNow.current !== "services") return cur;
+                        edited.current.add("menu");
                         const menu = change(cur.menu);
                         return { ...cur, menu, services: flattenMenu(menu) };
                       })
