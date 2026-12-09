@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resumeAt, stepProblem, stepsFor, type OnboardingDraft } from "./onboarding";
+import { resumeAt, stepProblem, stepsFor, wrongWayDay, type OnboardingDraft } from "./onboarding";
 
 const open = { day: 2, closed: false, open: "09:00", close: "17:00" };
 const cut = { name: "Cut", durationMinutes: 45, requiresPatchTest: false, priceMinor: 3000 };
@@ -10,8 +10,8 @@ const blank: OnboardingDraft = { businessName: "", businessHours: [], services: 
 
 describe("stepsFor", () => {
   it("asks about the salon only when something answers customers", () => {
-    expect(stepsFor(true)).toEqual(["salon", "hours", "services", "team", "about", "ready"]);
-    expect(stepsFor(false)).toEqual(["salon", "hours", "services", "team", "ready"]);
+    expect(stepsFor(true)).toEqual(["hours", "services", "team", "about", "ready"]);
+    expect(stepsFor(false)).toEqual(["hours", "services", "team", "ready"]);
   });
 });
 
@@ -23,6 +23,8 @@ describe("stepProblem", () => {
   it("says what each step still needs", () => {
     expect(stepProblem("salon", { ...done, businessName: "  " })).toBe("name");
     expect(stepProblem("hours", { ...done, businessHours: [{ ...open, closed: true }] })).toBe("openDay");
+    // Closing before opening: stopped here, not dropped by the server.
+    expect(stepProblem("hours", { ...done, businessHours: [open, { day: 1, closed: false, open: "09:00", close: "08:00" }] })).toBe("hoursOrder");
     expect(stepProblem("services", { ...done, services: [] })).toBe("service");
     expect(stepProblem("services", { ...done, services: [{ ...cut, durationMinutes: 0 }] })).toBe("duration");
     expect(stepProblem("team", { ...done, teamMembers: [] })).toBe("team");
@@ -31,13 +33,24 @@ describe("stepProblem", () => {
   it("lets the about step be skipped, and holds Finish until the diary could book", () => {
     expect(stepProblem("about", blank)).toBeNull();
     expect(stepProblem("ready", { ...done, teamMembers: [] })).toBe("notReady");
+    // The name is changed on the last look now, so Finish needs one.
+    expect(stepProblem("ready", { ...done, businessName: " " })).toBe("name");
   });
 });
 
 describe("resumeAt", () => {
   it("picks up at the first step still to do, never stopping at the optional one", () => {
-    expect(resumeAt(stepsFor(true), blank)).toBe("salon");
+    expect(resumeAt(stepsFor(true), blank)).toBe("hours");
     expect(resumeAt(stepsFor(true), { ...done, services: [] })).toBe("services");
     expect(resumeAt(stepsFor(true), done)).toBe("ready");
+  });
+});
+
+describe("wrongWayDay", () => {
+  it("finds the first open day that closes before it opens, Monday first", () => {
+    const day = (d: number, o: string, c: string) => ({ day: d, closed: false, open: o, close: c });
+    expect(wrongWayDay([day(2, "09:00", "17:00")])).toBeNull();
+    expect(wrongWayDay([day(0, "10:00", "09:00"), day(3, "09:00", "09:00")])).toBe(3);
+    expect(wrongWayDay([{ day: 1, closed: true, open: "", close: "" }])).toBeNull();
   });
 });

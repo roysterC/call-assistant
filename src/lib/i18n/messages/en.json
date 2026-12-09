@@ -949,6 +949,11 @@
     "colourPick": "Pick a colour"
   },
   "menu": {
+    "defaultGroup": "Services",
+    "groupOptional": "Group (optional)",
+    "moreLater": "Finishes, extras and colours can be added any time, in Settings → Price list.",
+    "moreOptions": "More options",
+    "moreOptionsHint": "Finishes, extras, colour",
     "newService": "New treatment",
     "edit": "Edit",
     "editTreatment": "Edit {name}",
@@ -991,7 +996,7 @@
     "addGroup": "Add group",
     "newGroup": "New group",
     "groupName": "Group",
-    "emptyGroups": "No groups yet. Add one (Facials, Waxing, Massage…) and list its treatments in it, or fill the list from a photo of your price list.",
+    "emptyGroups": "No groups yet. Add one (Nails, Lashes, Facials…) and list its treatments in it, or fill the list from a photo of your price list.",
     "deleteGroup": "Delete this group",
     "kindsTitleGroup": "Treatments, each with its own length and price",
     "addKindGroup": "Add a treatment",
@@ -1121,6 +1126,14 @@
     "goToKikai": "Go to Kikai"
   },
   "onb": {
+    "pageTitle": "Set up your salon",
+    "keptOnNext": "Kept when you press Next.",
+    "saveBack": "Save and go back",
+    "backToSummary": "Back to the summary",
+    "contactNone": "No salon number yet",
+    "photoAction": "Fill from a photo",
+    "orOwnSimple": "Or add them one at a time:",
+    "priceList": "Your price list",
     "step": "Step {n} of {total}",
     "signOut": "Sign out",
     "next": "Next",
@@ -1180,13 +1193,22 @@
       "duration": "Give every service how long it takes.",
       "team": "Add at least one {staff}.",
       "notReady": "Your diary can't take bookings yet. Check your hours, services and team.",
-      "save": "Couldn't save. Try again."
+      "save": "Couldn't save. Try again.",
+      "hoursOrder": "{day} closes before it opens. Check its hours.",
+      "phone": "That phone number doesn't look right. Check it, or leave it empty for now."
     },
     "loadFailed": "Couldn't load your salon. Check your connection and reload the page.",
     "staffTitle": "Your salon is being set up",
     "staffBody": "The owner is putting in the salon's hours, services and team. You'll be able to use Kikai as soon as they finish."
   },
   "done": {
+    "booking": "Your booking page",
+    "bookingOff": "Clients book you online here, under your salon's name. Put it live when you're ready: you can switch it off any time.",
+    "bookingOn": "Put it live",
+    "bookingLive": "Live. Share it with clients, or add it to your Instagram bio.",
+    "bookingFailed": "Couldn't put it live. Try again, or switch it on in Settings → Online booking.",
+    "phoneAt": "Open {address} on your phone, then:",
+    "lineLink": "Plan & billing",
     "title": "You're set up",
     "intro": "{salon} is ready. Here's what to do next.",
     "diary": "Open your diary",
@@ -1197,7 +1219,7 @@
     "team": "Invite your team",
     "teamHint": "Give each of your team their own login, from Settings.",
     "line": "Your phone line",
-    "lineHint": "We'll be in touch to set up your phone line and receptionist."
+    "lineHint": "The receptionist can answer your salon's calls and book them in. Ask for it from Plan & billing."
   },
   "logins": {
     "title": "Team logins",

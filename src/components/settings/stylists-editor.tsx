@@ -73,6 +73,7 @@ export function StylistsEditor({
   logins,
   onInvite,
   onChange,
+  keptNote,
 }: {
   value: Stylist[];
   services: SalonService[];
@@ -99,6 +100,8 @@ export function StylistsEditor({
   /** Where "Invite them to sign in" goes: the logins card. */
   onInvite?: () => void;
   onChange: (next: Stylist[]) => void;
+  /** Under a drawer's Done: when what is typed is kept (default: the page's Save). */
+  keptNote?: string;
 }) {
   const { t } = useT();
   const { notify } = useDialogs();
@@ -449,7 +452,7 @@ export function StylistsEditor({
                     >
                       {t("svc.done")}
                     </button>
-                    <p className="text-center text-xs text-muted-foreground">{t("menu.saveAfter")}</p>
+                    <p className="text-center text-xs text-muted-foreground">{keptNote ?? t("menu.saveAfter")}</p>
                     <button
                       type="button"
                       onClick={() => void askToRemove(open)}

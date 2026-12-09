@@ -25,6 +25,10 @@ import { smsStatus } from "@/lib/sms";
 import { parseSalonFaq } from "@/lib/salon-knowledge";
 import { checkSiteChat } from "@/lib/salon-chat";
 import { bookingOrigin, salonDomain, salonOrigin } from "@/lib/booking-host";
+import { wrongWayDay } from "@/lib/onboarding";
+import type { DayHours } from "@/lib/business-hours";
+
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 import { afterTeamChange } from "@/lib/stripe-billing";
 import { DEFAULT_STAFF_KIND, staffKindOf } from "@/lib/staff-word";
 import {
@@ -297,6 +301,22 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
 
+    // A day that closes before it opens: refused with the day, not dropped
+    // (parseBusinessHours leaves it out, which would close the salon that
+    // day without a word). `code` lets a screen say it in its own language.
+    const hoursRaw = (raw as Record<string, unknown>).businessHours;
+    if (Array.isArray(hoursRaw)) {
+      const day = wrongWayDay(
+        hoursRaw.filter((h): h is DayHours => !!h && typeof h === "object" && Number.isInteger((h as DayHours).day))
+      );
+      if (day !== null) {
+        return NextResponse.json(
+          { error: `${DAY_NAMES[day]} closes before it opens. Check its hours.`, code: "hoursOrder", day },
+          { status: 400 }
+        );
+      }
+    }
+
     // Two technicians with one name: refused, not quietly merged into one
     // (parseStylists keeps the first), which would lose the second's settings
     // and leave nothing able to tell their bookings apart.
@@ -327,7 +347,7 @@ export async function PUT(req: NextRequest) {
       const contact = contactNumberForTexts(data.contactPhone);
       if (!contact.ok) {
         return NextResponse.json(
-          { error: `That contact number does not look right: ${contact.reason}` },
+          { error: `That contact number does not look right: ${contact.reason}`, code: "contactPhone" },
           { status: 400 }
         );
       }

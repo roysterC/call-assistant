@@ -80,6 +80,8 @@ export function PriceListEditor({
   importer,
   readOnly = false,
   update,
+  simple = false,
+  keptNote,
 }: {
   value: SalonMenu;
   onChange: (next: SalonMenu) => void;
@@ -94,6 +96,14 @@ export function PriceListEditor({
    * one group into whatever the list is by then.
    */
   update?: (change: (now: SalonMenu) => SalonMenu) => void;
+  /**
+   * Setting up (onboarding): the first thing is a treatment, not a group to
+   * name; finishes, extras and colour wait under "More options", and the
+   * price list's extras and help are left for Settings.
+   */
+  simple?: boolean;
+  /** Under the drawer's Done: when what is typed is kept (default: the page's Save). */
+  keptNote?: string;
 }) {
   const { t } = useT();
   const { notify } = useDialogs();
@@ -139,6 +149,10 @@ export function PriceListEditor({
   function close() {
     if (openTreatment && !openTreatment.name.trim() && openTreatment.kinds.every((k) => !k.name.trim())) {
       onChange({ ...value, treatments: value.treatments.filter((x) => x.id !== openTreatment.id) });
+    } else if (openTreatment && !openTreatment.name.trim()) {
+      // Treatments with no group named: a group without a name is not kept
+      // (parseMenu), so it is given one rather than lost with them.
+      setTreatment(openTreatment.id, { ...openTreatment, name: t("menu.defaultGroup") });
     } else if (openExtra && !openExtra.name.trim()) {
       onChange({ ...value, extras: value.extras.filter((x) => x.id !== openExtra.id) });
     }
@@ -176,15 +190,21 @@ export function PriceListEditor({
         <button
           type="button"
           onClick={addTreatment}
-          className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          className={cn(
+            "flex h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            // Setting up, the photo is the main way in; this is the other.
+            simple
+              ? "border border-tea-green-700 bg-card text-foreground hover:bg-tea-green-900"
+              : "bg-primary text-primary-foreground hover:bg-primary/90"
+          )}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          {t("menu.addGroup")}
+          {simple ? t("menu.addKindGroup") : t("menu.addGroup")}
         </button>
       </div>
       )}
 
-      {value.treatments.length === 0 && <p className="text-sm text-muted-foreground">{t("menu.emptyGroups")}</p>}
+      {value.treatments.length === 0 && !simple && <p className="text-sm text-muted-foreground">{t("menu.emptyGroups")}</p>}
 
       {value.treatments.map((tr) => {
         const on = shortNames(tr.extras.map(extraName).filter(Boolean) as string[]);
@@ -246,7 +266,8 @@ export function PriceListEditor({
         );
       })}
 
-      {/* Extras: on top of a treatment, never booked alone. */}
+      {/* Extras: on top of a treatment, never booked alone. Left for Settings when setting up. */}
+      {!simple && (
       <div className="pt-2">
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <h3 className="text-[0.95rem] font-semibold">{t("menu.extras")}</h3>
@@ -300,13 +321,14 @@ export function PriceListEditor({
           </ul>
         )}
       </div>
+      )}
 
       {clashes.length > 0 && (
         <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-semibold text-red-800">
           {t("menu.clash", { names: clashes.join("; ") })}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">{t("menu.help")}</p>
+      <p className="text-xs text-muted-foreground">{simple ? t("menu.moreLater") : t("menu.help")}</p>
 
       <Dialog open={openTreatment !== null} onOpenChange={(o) => !o && close()}>
         <DialogContent className={cn("gap-0 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
@@ -319,6 +341,8 @@ export function PriceListEditor({
               onChange={(next) => setTreatment(openTreatment.id, next)}
               onDelete={() => deleteTreatment(openTreatment)}
               onClose={close}
+              simple={simple}
+              keptNote={keptNote}
               t={t}
             />
           )}
@@ -346,6 +370,21 @@ export function PriceListEditor({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** The drawer's less-used parts, folded away while setting up; as they were otherwise. */
+function MoreOptions({ simple, t, children }: { simple: boolean; t: T; children: ReactNode }) {
+  if (!simple) return <>{children}</>;
+  return (
+    <details className="group rounded-xl border border-border">
+      <summary className="flex h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden="true" />
+        {t("menu.moreOptions")}
+        <span className="ml-auto text-xs font-normal text-muted-foreground">{t("menu.moreOptionsHint")}</span>
+      </summary>
+      <div className="flex flex-col gap-5 border-t border-border px-3.5 pb-4 pt-4">{children}</div>
+    </details>
   );
 }
 
@@ -402,6 +441,8 @@ function TreatmentFields({
   onChange,
   onDelete,
   onClose,
+  simple,
+  keptNote,
   t,
 }: {
   treatment: MenuTreatment;
@@ -411,11 +452,24 @@ function TreatmentFields({
   onChange: (next: MenuTreatment) => void;
   onDelete: () => void;
   onClose: () => void;
+  simple: boolean;
+  keptNote?: string;
   t: T;
 }) {
   const setKind = (i: number, patch: Partial<MenuKind>) =>
     onChange({ ...tr, kinds: tr.kinds.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
   const named = tr.kinds.filter((k) => k.name.trim());
+  const groupField = (
+    <label className="flex flex-col gap-1.5">
+      <span className={label}>{simple ? t("menu.groupOptional") : t("menu.groupName")}</span>
+      <input
+        value={tr.name}
+        onChange={(e) => onChange({ ...tr, name: e.target.value })}
+        placeholder={t("price.exampleGroup")}
+        className={cn(box, "h-11")}
+      />
+    </label>
+  );
   // What the phone and the diary will book, as it is typed.
   const booked = named.flatMap((k) => (tr.finishes.length ? tr.finishes.filter((f) => f.name.trim()) : [null]).map((f) => bookedName(k, f)));
 
@@ -427,19 +481,12 @@ function TreatmentFields({
       <div className="flex min-w-0 items-center gap-2.5 pr-12">
         <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: colourOf(tr) }} aria-hidden="true" />
         <DialogTitle className="min-w-0 truncate font-heading text-xl font-semibold">
-          {tr.name || t("menu.newGroup")}
+          {/* Setting up, there is no group to speak of yet: it is the treatment being added. */}
+          {simple ? tr.name || tr.kinds[0]?.name || t("menu.newService") : tr.name || t("menu.newGroup")}
         </DialogTitle>
       </div>
 
-      <label className="flex flex-col gap-1.5">
-        <span className={label}>{t("menu.groupName")}</span>
-        <input
-          value={tr.name}
-          onChange={(e) => onChange({ ...tr, name: e.target.value })}
-          placeholder={t("price.exampleGroup")}
-          className={cn(box, "h-11")}
-        />
-      </label>
+      {!simple && groupField}
 
       {/* The services, each a row: name, minutes, from-price. */}
       <div>
@@ -469,6 +516,10 @@ function TreatmentFields({
         </button>
       </div>
 
+      {simple && groupField}
+
+      {/* Setting up: the rest can wait, and is there for anyone who wants it. */}
+      <MoreOptions simple={simple} t={t}>
       {/* Finishes: the first included, the others add to it. */}
       <div>
         <p className={cn(label, "mb-2")}>{t("menu.finishesTitle")}</p>
@@ -549,6 +600,7 @@ function TreatmentFields({
           <span className="font-mono text-xs text-muted-foreground">{colourOf(tr)}</span>
         </label>
       </div>
+      </MoreOptions>
 
       {rebook && named.length > 0 && (
         <div className="flex flex-col gap-2 rounded-[14px] bg-tea-green-900 px-3.5 py-3">
@@ -582,10 +634,10 @@ function TreatmentFields({
             >
               {t("svc.done")}
             </button>
-            <p className="text-center text-xs text-muted-foreground">{t("menu.saveAfter")}</p>
+            <p className="text-center text-xs text-muted-foreground">{keptNote ?? t("menu.saveAfter")}</p>
             <button type="button" onClick={onDelete} className="flex h-11 items-center justify-center gap-1.5 text-sm font-semibold text-red-700">
               <Trash2 className="h-4 w-4" aria-hidden="true" />
-              {t("menu.deleteGroup")}
+              {simple ? t("common.delete") : t("menu.deleteGroup")}
             </button>
           </>
         )}
