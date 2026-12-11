@@ -15,6 +15,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { salonPhotos } from "@/lib/photos";
 import {
   canCreateBooking,
   canReadAvailability,
@@ -24,17 +25,11 @@ import {
   type SalonConfig,
 } from "@/lib/booking";
 import { normalisePhone } from "@/lib/phone";
-import { serviceIsStaffedOn, stylistWorksOn } from "@/lib/salon-config";
+import { resolveBookedService, serviceIsStaffedOn, stylistWorksOn } from "@/lib/salon-config";
 import { addCalendarDays, zonedDateString } from "@/lib/business-hours";
 import { normaliseCallerName } from "@/lib/caller-name";
 import { handleBookAppointment } from "@/lib/receptionist/booking";
-import {
-  buildPublicSalon,
-  findPublicService,
-  parseHiddenServices,
-  type PublicSalon,
-  type PublicService,
-} from "./catalogue";
+import { buildPublicSalon, parseHiddenServices, pickPublicServices, type PublicSalon } from "./catalogue";
 import { groupSlotsByDay, nearestSlots, slotWindow, type DaySlots, type PublicSlot } from "./slots";
 
 export * from "./catalogue";
@@ -69,7 +64,11 @@ export function onlineSalonWhere(slug: string) {
   return { slug, enabled: true, settings: { onlineBookingEnabled: true } } as const;
 }
 
-export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null> {
+export async function loadOnlineSalon(
+  slug: unknown,
+  /** False where nothing is shown (times, a booking, page titles): no photo query. */
+  opts: { photos?: boolean } = {},
+): Promise<OnlineSalon | null> {
   if (!isSlug(slug)) return null;
   const org = await prisma.organization.findUnique({
     where: { slug },
@@ -98,7 +97,16 @@ export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null
   // The same rule as onlineSalonWhere above.
   if (!org || !org.enabled || !s?.onlineBookingEnabled) return null;
 
-  const cfg = await getSalonConfig(org.id);
+  const [cfg, photos] = await Promise.all([
+    getSalonConfig(org.id),
+    // The page shows without photos rather than not at all.
+    opts.photos === false
+      ? null
+      : salonPhotos(org.id).catch((e) => {
+          console.error("[SALON PAGE] photos unavailable:", e);
+          return null;
+        }),
+  ]);
   const provider = selectProvider(cfg);
   const salon = buildPublicSalon({
     slug: org.slug,
@@ -116,6 +124,7 @@ export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null
     stylistChoice: s.onlineStylistChoice,
     maxDaysAhead: s.onlineMaxDaysAhead,
     staffWord: cfg.staffWord,
+    photos,
   });
   // The website is the base plan: it keeps taking bookings even while the
   // salon's plan is paused (src/lib/plan.ts), so its clients can still book.
@@ -131,11 +140,32 @@ export async function loadOnlineSalon(slug: unknown): Promise<OnlineSalon | null
   };
 }
 
-/** A stylist on the public list who does `service`, or null for "anyone". */
-function chosenStylist(salon: PublicSalon, service: PublicService, raw: unknown): string | null {
+type Visit = Extract<ReturnType<typeof pickPublicServices>, { ok: true }>;
+
+/** Someone on the public list who does everything in the visit, or null for "anyone". */
+function chosenStylist(salon: PublicSalon, visit: Visit, raw: unknown): string | null {
   if (!salon.stylistChoice || typeof raw !== "string") return null;
   const n = raw.trim().toLowerCase();
-  return service.stylists.find((s) => s.toLowerCase() === n) ?? null;
+  return visit.stylists.find((s) => s.toLowerCase() === n) ?? null;
+}
+
+/**
+ * What the client chose (one treatment, or up to four for one visit), and
+ * the appointment the diary makes of it. The diary reads the visit by its
+ * name ("Gel manicure + Gel pedicure", resolveBookedService), so the name is
+ * read back here and must give exactly the treatments chosen: a salon whose
+ * names run into each other is told no rather than booked the wrong thing.
+ */
+function visitOf(online: OnlineSalon, raw: unknown) {
+  const visit = pickPublicServices(online.salon, raw);
+  if (!visit.ok) return visit;
+  const resolved = resolveBookedService(visit.name, online.cfg.services);
+  const want = visit.services.map((s) => s.name.toLowerCase()).sort().join("\n");
+  const got = resolved.ok ? resolved.service.parts.map((s) => s.name.toLowerCase()).sort().join("\n") : "";
+  if (!resolved.ok || got !== want) {
+    return { ok: false as const, code: "together" as const, error: "Those can't be booked together online. Please book them separately." };
+  }
+  return { ...visit, diary: resolved.service };
 }
 
 type AvailabilityResult =
@@ -154,8 +184,8 @@ export async function onlineAvailability(
   if (!online.takesBookings || !canReadAvailability(online.provider)) {
     return { ok: false, status: 409, error: "Online booking is not open just now." };
   }
-  const service = findPublicService(online.salon, q.service);
-  if (!service) return { ok: false, status: 404, error: "That service cannot be booked online." };
+  const visit = visitOf(online, q.service);
+  if (!visit.ok) return { ok: false, status: visit.code === "together" ? 409 : 404, error: visit.error };
 
   const window = slotWindow(
     typeof q.from === "string" ? q.from : null,
@@ -165,13 +195,13 @@ export async function onlineAvailability(
   );
   if (!window) return { ok: true, days: [], from: "", next: null, lastDate: "" };
 
-  const stylist = chosenStylist(online.salon, service, q.stylist);
+  const stylist = chosenStylist(online.salon, visit, q.stylist);
   const slots = await online.provider.getAvailability({
     organizationId: online.organizationId,
     date: window.from,
-    serviceName: service.name,
+    serviceName: visit.name,
     stylistName: stylist ?? undefined,
-    clientType: service.requiresPatchTest ? (q.newClient ? "new" : "returning") : "unknown",
+    clientType: visit.requiresPatchTest ? (q.newClient ? "new" : "returning") : "unknown",
     searchDays: window.days,
     maxDaysWithSlots: window.days,
   });
@@ -180,10 +210,10 @@ export async function onlineAvailability(
   // so the engine is never asked past it.
   // A day nobody who does it works is "off", not "full": it'll be the same
   // next week, so a client shouldn't keep trying it.
+  // For several treatments, someone who does them all.
   const rostered = online.cfg.stylists.find((s) => s.name === stylist);
-  const configured = online.cfg.services.find((s) => s.name === service.name);
   const staffed = (weekday: number) =>
-    rostered ? stylistWorksOn(rostered, weekday) : configured ? serviceIsStaffedOn(configured, online.cfg.stylists, weekday) : true;
+    rostered ? stylistWorksOn(rostered, weekday) : serviceIsStaffedOn(visit.diary, online.cfg.stylists, weekday);
   const days = groupSlotsByDay(slots, window, online.salon.timeZone, online.salon.hours, staffed);
   const nextFrom = addCalendarDays(window.from, window.days);
   const next = nextFrom <= window.lastDate ? nextFrom : null;
@@ -191,6 +221,7 @@ export async function onlineAvailability(
 }
 
 interface OnlineBookingRequest {
+  /** One treatment's name, or a list of up to MAX_PER_VISIT for one visit. */
   service: unknown;
   /** ISO instant of the slot chosen. */
   start: unknown;
@@ -235,10 +266,8 @@ export async function bookOnline(
   if (!online.takesBookings) {
     return { ok: false, status: 409, code: "closed", error: `Online booking is not open just now.${call}` };
   }
-  const service = findPublicService(online.salon, req.service);
-  if (!service) {
-    return { ok: false, status: 400, code: "service", error: "That service cannot be booked online." };
-  }
+  const visit = visitOf(online, req.service);
+  if (!visit.ok) return { ok: false, status: 400, code: "service", error: visit.error };
 
   const name = normaliseCallerName(typeof req.name === "string" ? req.name : "");
   if (!name.ok) return { ok: false, status: 400, code: "name", error: "Please enter your name." };
@@ -256,19 +285,19 @@ export async function bookOnline(
     return { ok: false, status: 400, code: "time", error: "That is further ahead than you can book online." };
   }
 
-  const newClient = service.requiresPatchTest && req.newClient === true;
+  const newClient = visit.requiresPatchTest && req.newClient === true;
   const notes = typeof req.notes === "string" ? req.notes.trim().slice(0, NOTES_MAX) : "";
-  const stylist = chosenStylist(online.salon, service, req.stylist);
+  const stylist = chosenStylist(online.salon, visit, req.stylist);
 
   const result = (await handleBookAppointment(
     online.organizationId,
     {
       time: start.toISOString(),
-      service: service.name,
+      service: visit.name,
       stylist: stylist ?? undefined,
       customerPhone: phone.e164,
       customerName: name.name,
-      ...(service.requiresPatchTest ? { clientType: newClient ? "new" : "returning" } : {}),
+      ...(visit.requiresPatchTest ? { clientType: newClient ? "new" : "returning" } : {}),
       notes: notes || undefined,
     },
     { source: "website" }
@@ -279,7 +308,7 @@ export async function bookOnline(
       ok: true,
       bookingNumber: (result.bookingNumber as number | null) ?? null,
       start: start.toISOString(),
-      service: String(result.service ?? service.name),
+      service: String(result.service ?? visit.name),
       stylist: String(result.stylist ?? stylist ?? ""),
       name: name.name,
       textSent: result.textSent === true,
@@ -287,13 +316,13 @@ export async function bookOnline(
     };
   }
 
-  return explainRefusal(online, service, stylist, start, newClient, result, call, now);
+  return explainRefusal(online, visit, stylist, start, newClient, result, call, now);
 }
 
 /** A refusal from handleBookAppointment, said to the client. */
 async function explainRefusal(
   online: OnlineSalon,
-  service: PublicService,
+  visit: Visit,
   stylist: string | null,
   start: Date,
   newClient: boolean,
@@ -320,7 +349,7 @@ async function explainRefusal(
   const taken = r.conflict === true || r.notAvailable === true;
   const tooSoon = r.tooSoon === true;
   if (taken || tooSoon) {
-    const alternatives = await alternativesNear(online, service, stylist, start, newClient, now).catch(() => []);
+    const alternatives = await alternativesNear(online, visit, stylist, start, newClient, now).catch(() => []);
     return tooSoon && r.patchTestRequired
       ? {
           ok: false,
@@ -351,7 +380,7 @@ async function explainRefusal(
 /** The free times nearest a time that has gone, from that day on. */
 async function alternativesNear(
   online: OnlineSalon,
-  service: PublicService,
+  visit: Visit,
   stylist: string | null,
   start: Date,
   newClient: boolean,
@@ -360,6 +389,6 @@ async function alternativesNear(
   const day = zonedDateString(start, online.salon.timeZone);
   // The same clock as the booking it stands in for, or a test (or a request
   // that crosses midnight) asks about one day and is answered about another.
-  const res = await onlineAvailability(online, { service: service.name, stylist, from: day, newClient }, now);
+  const res = await onlineAvailability(online, { service: visit.services.map((s) => s.name), stylist, from: day, newClient }, now);
   return res.ok ? nearestSlots(res.days, start.toISOString()) : [];
 }

@@ -4,10 +4,10 @@
  * each step is on.
  *
  * Grouped so each tab is one job: the salon's basics, its price list, its
- * people, its online booking, how it talks to clients, and what it pays.
+ * people, its online booking, its website's photos and words, how it talks to clients, and what it pays.
  */
 
-export type SettingsTab = "salon" | "services" | "team" | "online" | "chats" | "plan";
+export type SettingsTab = "salon" | "services" | "team" | "online" | "website" | "chats" | "plan";
 
 /**
  * The tabs a salon has, in order. Services and online booking only with a
@@ -19,6 +19,8 @@ export function settingsTabs(s: { hasDiary: boolean; canEdit: boolean }): Settin
   if (s.hasDiary) tabs.push("services");
   if (s.hasDiary || s.canEdit) tabs.push("team");
   if (s.hasDiary) tabs.push("online");
+  // The website's photos, bios and treatment details: the owner's alone.
+  if (s.hasDiary && s.canEdit) tabs.push("website");
   tabs.push("chats");
   // What the salon pays (src/lib/plan.ts): the owner's alone.
   if (s.canEdit) tabs.push("plan");

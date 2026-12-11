@@ -98,6 +98,58 @@ describe("buildPublicSalon", () => {
   });
 });
 
+describe("the salon's own photos and words", () => {
+  const shot = (name: string, extra: Record<string, unknown> = {}) => ({
+    src: `https://photos.example/${name}/1400.webp`,
+    srcSet: `https://photos.example/${name}/1400.webp 1400w`,
+    width: 1400,
+    height: 1000,
+    alt: null,
+    ...extra,
+  });
+
+  it("shows the team with their photos and bios, even when clients can't pick who", () => {
+    const s = salon({
+      stylists: [{ ...JO, id: "t-jo", bio: " Colour for twelve years. " }, { ...SAM, id: "t-sam" }, OFF],
+      stylistChoice: false,
+      photos: { cover: shot("cover"), work: [], team: { "t-jo": shot("jo") } },
+    });
+    expect(s.stylists).toEqual([]);
+    expect(s.team.map((p) => [p.name, p.bio, p.photo?.src ?? null])).toEqual([
+      ["Jo", "Colour for twelve years.", "https://photos.example/jo/1400.webp"],
+      ["Sam", null, null],
+    ]);
+    expect(s.cover?.src).toBe("https://photos.example/cover/1400.webp");
+    // Nothing private rides along.
+    expect(JSON.stringify(s)).not.toContain("jo@example.com");
+  });
+
+  it("adds someone who isn't booked online once the owner gives them a photo or a bio", () => {
+    const team = (off: object) => salon({ stylists: [JO, { ...OFF, id: "t-off", ...off }] }).team.map((p) => p.name);
+    expect(team({})).toEqual(["Jo"]);
+    expect(team({ bio: "Owner. Runs the front desk." })).toEqual(["Jo", OFF.name]);
+    const withFace = salon({ stylists: [JO, { ...OFF, id: "t-off" }], photos: { cover: null, work: [], team: { "t-off": shot("off") } } });
+    expect(withFace.team.map((p) => p.name)).toEqual(["Jo", OFF.name]);
+    // Still not someone to book with.
+    expect(withFace.stylists.map((p) => p.name)).not.toContain(OFF.name);
+  });
+
+  it("links work only to groups on the page, and carries each treatment's details", () => {
+    const s = salon({
+      services: [{ ...CUT, treatment: "Hair", details: "Wash, cut and finish." }, { ...NAILS, treatment: "Nails" }],
+      photos: {
+        cover: null,
+        work: [{ ...shot("a"), serviceGroup: "hair" }, { ...shot("b"), serviceGroup: "Waxing" }, { ...shot("c"), serviceGroup: null }],
+        team: {},
+      },
+    });
+    expect(s.work.map((w) => w.group)).toEqual(["Hair", null, null]);
+    expect(s.services.find((x) => x.name === CUT.name)?.details).toBe("Wash, cut and finish.");
+    expect(salon().cover).toBeNull();
+    expect(salon().work).toEqual([]);
+  });
+});
+
 describe("settings parsers", () => {
   it("parseBrandColor takes only #rrggbb", () => {
     expect(parseBrandColor(" #ABCDEF ")).toBe("#abcdef");

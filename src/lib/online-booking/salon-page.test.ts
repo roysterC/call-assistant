@@ -7,7 +7,6 @@ import {
   menuGroups,
   openDaysText,
   openStatus,
-  treatmentTiles,
   weekHours,
 } from "./salon-page";
 import type { PublicService } from "./catalogue";
@@ -33,6 +32,7 @@ const svc = (name: string, treatment?: string, priceMinor: number | null = null)
   priceMinor,
   requiresPatchTest: false,
   stylists: [],
+  doers: [],
   ...(treatment ? { treatment } : {}),
 });
 
@@ -68,31 +68,6 @@ describe("the hours", () => {
   it("counts the days it opens", () => {
     expect(openDaysText(HOURS)).toEqual({ title: "Open 6 days", detail: "Closed Mondays" });
     expect(openDaysText(HOURS.map((h) => ({ ...h, closed: false, open: "09:00", close: "17:00" })))?.title).toBe("Open every day");
-  });
-});
-
-describe("treatmentTiles", () => {
-  it("makes one tile per treatment, in menu order, opening on its options", () => {
-    const tiles = treatmentTiles([
-      svc("BIAB overlay", "BIAB"),
-      svc("BIAB infill", "BIAB"),
-      svc("Gel polish, hands", "Gel polish"),
-      svc("Pedicure", "Pedicure"),
-    ]);
-    expect(tiles.map((t) => [t.name, t.count])).toEqual([
-      ["BIAB", 2],
-      ["Gel polish", 1],
-      ["Pedicure", 1],
-    ]);
-    expect(tiles[0].query).toEqual({ treatment: "BIAB" });
-    // One service: straight to its times.
-    expect(tiles[1].query).toEqual({ service: "Gel polish, hands" });
-  });
-  it("gives a flat price list a tile per service", () => {
-    expect(treatmentTiles([svc("Full leg wax"), svc("Facial")]).map((t) => [t.name, t.query])).toEqual([
-      ["Full leg wax", { service: "Full leg wax" }],
-      ["Facial", { service: "Facial" }],
-    ]);
   });
 });
 

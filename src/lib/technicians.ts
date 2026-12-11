@@ -211,6 +211,8 @@ function detailsOf(s: Stylist, sortOrder: number) {
     workingDays: s.workingDays ?? [],
     services: s.services ?? [],
     takesBookings: s.takesBookings !== false,
+    // Only from a list that carries bios: one that does not leaves hers alone.
+    ...(s.bio !== undefined ? { bio: s.bio.trim() || null } : {}),
     sortOrder,
   };
 }
@@ -240,6 +242,7 @@ export async function loadTeam(db: Db, organizationId: string): Promise<Stylist[
       services: r.services,
       ...(r.takesBookings ? {} : { takesBookings: false }),
       userId: r.userId,
+      ...(r.bio ? { bio: r.bio } : {}),
     }));
 }
 

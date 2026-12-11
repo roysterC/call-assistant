@@ -39,6 +39,11 @@ export interface MenuKind {
   /** Another kind of the same treatment they are due for instead: a full set's infill. */
   rebookAs?: string;
   requiresPatchTest?: boolean;
+  /**
+   * What it includes, in the salon's words, for clients: opened under
+   * "Details" on the salon's website and in booking. Up to DETAILS_MAX.
+   */
+  details?: string;
 }
 
 /** A finish the client picks one of. The first is what the price includes. */
@@ -81,6 +86,8 @@ export interface SalonMenu {
 
 const NAME_MAX = 80;
 const NOTE_MAX = 160;
+/** How long a treatment's details can be: a short paragraph. */
+export const DETAILS_MAX = 300;
 const ID_RE = /^[a-z0-9-]{1,40}$/;
 
 const text = (v: unknown, max = NAME_MAX) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
@@ -139,6 +146,7 @@ export function parseMenu(raw: unknown): SalonMenu | null {
       const weeks = Number(y.rebookWeeks);
       const rebookWeeks = Number.isInteger(weeks) && weeks >= REBOOK_WEEKS_MIN && weeks <= REBOOK_WEEKS_MAX ? weeks : undefined;
       const rebookAs = rebookWeeks ? text(y.rebookAs) : "";
+      const details = text(y.details, DETAILS_MAX);
       kinds.push({
         name: kname,
         durationMinutes,
@@ -146,6 +154,7 @@ export function parseMenu(raw: unknown): SalonMenu | null {
         ...(rebookWeeks ? { rebookWeeks } : {}),
         ...(rebookAs ? { rebookAs } : {}),
         ...(y.requiresPatchTest === true ? { requiresPatchTest: true } : {}),
+        ...(details ? { details } : {}),
       });
     }
     // A group with treatments but no name is named, not dropped with them:
@@ -253,6 +262,7 @@ export function flattenMenuWithPlaces(menu: SalonMenu): { services: SalonService
             ...(k.rebookWeeks ? { rebookWeeks: k.rebookWeeks } : {}),
             ...(k.rebookWeeks && rebookKind ? { rebookAs: bookedName(rebookKind, f) } : {}),
             ...(t.colour ? { colour: t.colour } : {}),
+            ...(k.details ? { details: k.details } : {}),
             treatment: t.name,
           },
           { type: "treatment", treatmentId: t.id, kind: ki, finish: f ? fi : -1 }
@@ -312,6 +322,7 @@ export function menuFromServices(services: SalonService[]): SalonMenu {
       ...(s.rebookWeeks ? { rebookWeeks: s.rebookWeeks } : {}),
       ...(s.rebookWeeks && s.rebookAs ? { rebookAs: s.rebookAs } : {}),
       ...(s.requiresPatchTest ? { requiresPatchTest: true } : {}),
+      ...(s.details ? { details: s.details } : {}),
     });
     groups.set(heading, g);
   }

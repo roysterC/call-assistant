@@ -10,7 +10,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { processPhoto, PhotoError, type PhotoKind } from "./process";
-import { deletePhoto, photoFileKey, photoFolder, photoUrl, putPhoto } from "./storage";
+import { deletePhoto, deleteSalonFolder, photoFileKey, photoFolder, photoUrl, putPhoto } from "./storage";
 
 export { PhotoError, MAX_UPLOAD_BYTES, type PhotoKind } from "./process";
 export { photosReady } from "./storage";
@@ -189,4 +189,20 @@ export async function reorderWork(organizationId: string, ids: string[]): Promis
   if (ids.length !== have.size || new Set(ids).size !== ids.length || ids.some((id) => !have.has(id))) return false;
   await prisma.$transaction(ids.map((id, i) => prisma.sitePhoto.update({ where: { id }, data: { sortOrder: i } })));
   return true;
+}
+
+/**
+ * A deleted salon's photo files, every one (its rows went with it). Run once
+ * the salon is gone, so a delete that fails never leaves a live salon without
+ * its photos. Never throws: a failure is logged and handed back, and leaves
+ * only unused files.
+ */
+export async function deleteSalonPhotos(organizationId: string): Promise<{ removed: number; error: string | null }> {
+  try {
+    return { removed: await deleteSalonFolder(organizationId), error: null };
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    console.error(`[PHOTOS] files of deleted salon ${organizationId} not removed:`, error);
+    return { removed: 0, error };
+  }
 }

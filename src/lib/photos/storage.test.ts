@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { photoFileKey, photoFolder, photoUrl, r2Config } from "./storage";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { deleteSalonFolder, parseListing, photoFileKey, photoFolder, photoUrl, r2Config, salonFolder } from "./storage";
 
 const ENV = {
   R2_ACCOUNT_ID: "acc",
@@ -29,5 +29,50 @@ describe("photo storage", () => {
   it("gives the public address, or none when not set up", () => {
     expect(photoUrl("salons/o/k/600.webp", ENV)).toBe("https://photos.getkikai.com/salons/o/k/600.webp");
     expect(photoUrl("salons/o/k/600.webp", {})).toBeNull();
+  });
+});
+
+describe("removing a deleted salon's photos", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const page = (keys: string[], next?: string) =>
+    `<?xml version="1.0"?><ListBucketResult>${keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join("")}` +
+    `<IsTruncated>${next ? "true" : "false"}</IsTruncated>${next ? `<NextContinuationToken>${next}</NextContinuationToken>` : ""}</ListBucketResult>`;
+
+  it("reads a listing page", () => {
+    expect(parseListing(page(["salons/o/a/600.webp", "salons/o/a&amp;b"], "t1"))).toEqual({ keys: ["salons/o/a/600.webp", "salons/o/a&b"], next: "t1" });
+    expect(parseListing(page([])).next).toBeNull();
+  });
+
+  it("deletes every file under the salon's folder, page by page, and nothing else", async () => {
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+    const calls: Array<{ method: string; url: string }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (req: Request) => {
+        calls.push({ method: req.method, url: req.url });
+        if (req.method === "GET") {
+          const token = new URL(req.url).searchParams.get("continuation-token");
+          // A stray key from another folder is never deleted.
+          return new Response(token ? page(["salons/org_1/b/600.webp"]) : page(["salons/org_1/a/600.webp", "salons/org_2/x/600.webp"], "t1"));
+        }
+        return new Response(null, { status: 204 });
+      }),
+    );
+    expect(await deleteSalonFolder("org_1")).toBe(2);
+    const lists = calls.filter((c) => c.method === "GET").map((c) => new URL(c.url).searchParams);
+    expect(lists.map((q) => q.get("prefix"))).toEqual(["salons/org_1/", "salons/org_1/"]);
+    expect(lists[1].get("continuation-token")).toBe("t1");
+    const gone = calls.filter((c) => c.method === "DELETE").map((c) => decodeURIComponent(new URL(c.url).pathname));
+    expect(gone).toEqual(["/kikai-photos/salons/org_1/a/600.webp", "/kikai-photos/salons/org_1/b/600.webp"]);
+  });
+
+  it("does nothing without storage, and refuses an id that could reach another folder", async () => {
+    expect(await deleteSalonFolder("org_1")).toBe(0);
+    expect(() => salonFolder("../org_2")).toThrow();
+    expect(() => salonFolder("")).toThrow();
   });
 });

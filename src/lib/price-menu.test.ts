@@ -331,3 +331,30 @@ describe("plainClashes", () => {
     expect(plainClashes(m)).toEqual([]);
   });
 });
+
+describe("a treatment's details", () => {
+  it("are kept, tidied and capped, and reach the services the website reads", () => {
+    const menu = parseMenu({
+      treatments: [
+        {
+          id: "facials",
+          name: "Facials",
+          kinds: [
+            { name: "Signature facial", durationMinutes: 60, priceMinor: 6500, details: "  Double cleanse,\n mask   and massage. " },
+            { name: "Express facial", durationMinutes: 30, priceMinor: 3800, details: "x".repeat(400) },
+            { name: "Peel", durationMinutes: 30, priceMinor: 4000, details: "   " },
+          ],
+          finishes: [],
+          extras: [],
+        },
+      ],
+      extras: [],
+    })!;
+    expect(menu.treatments[0].kinds.map((k) => k.details)).toEqual(["Double cleanse, mask and massage.", "x".repeat(300), undefined]);
+    const services = flattenMenu(menu);
+    expect(services[0].details).toBe("Double cleanse, mask and massage.");
+    expect(services[2]).not.toHaveProperty("details");
+    // Through the flat list and back, as a salon without a saved menu is shown.
+    expect(menuFromServices(services).treatments[0].kinds[0].details).toBe("Double cleanse, mask and massage.");
+  });
+});

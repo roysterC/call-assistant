@@ -164,6 +164,12 @@ On netcup:
      then `systemctl restart call-assistant`. They are read when a photo is
      added or shown, so no rebuild is needed.
 
+  A salon deleted (Admin's Delete, or the paused-salon purge) has its whole
+  folder in the bucket (`salons/<organisation id>/`) removed straight after,
+  which is why the token needs to list as well as read and write. If that
+  fails the salon is still deleted; the error is logged (and, for the purge,
+  in its report), and the files are left unused.
+
   Removing a photo removes its files. Deleting a salon removes its rows;
   its folder (`salons/<organisation id>/`) can be emptied in the dashboard.
 - **SSH** — as `root`, with the key at `~/.ssh/netcup-ca`

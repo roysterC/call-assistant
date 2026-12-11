@@ -23,6 +23,7 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { ChatsTab, type PhoneNumber } from "@/components/settings/chats-tab";
 import { TeamLogins } from "@/components/settings/team-logins";
+import { WebsiteTab } from "@/components/settings/website-tab";
 import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/i18n";
 import { settingsTabs, setupSteps, tabFromHash, type SettingsTab, type SetupStep } from "@/lib/settings-tabs";
@@ -355,6 +356,9 @@ export default function SettingsPage() {
     staff: staffWordsOf(me?.staffWord),
   });
   const usesGoogle = settings.diaryProvider === "google";
+  // The salon's public page, as the Online booking tab works it out.
+  const here = typeof window === "undefined" ? "" : window.location.origin;
+  const siteUrl = slug ? (salonSite ?? (bookingOrigin ? `${bookingOrigin}/${slug}` : `${here}/s/${slug}`)) : null;
 
   // The tabs, and the one open.
   const tabs = settingsTabs({ hasDiary: settings.hasDiary, canEdit });
@@ -645,6 +649,19 @@ export default function SettingsPage() {
               notReady={!readiness.ready}
               chatbotEnabled={settings.chatbotEnabled}
               businessName={settings.businessName}
+            />
+          )}
+
+          {/* The website's photos, bios and treatment details: the owner's
+              alone (settings-tabs.ts). Photos save as they upload; bios and
+              details ride on the team list and the menu, so the save bar. */}
+          {tab === "website" && (
+            <WebsiteTab
+              teamMembers={settings.teamMembers}
+              onTeamChange={(teamMembers) => setSettings({ ...settings, teamMembers })}
+              menu={settings.menu}
+              onMenuChange={(menu) => setSettings({ ...settings, menu, services: flattenMenu(menu) })}
+              siteUrl={siteUrl}
             />
           )}
 

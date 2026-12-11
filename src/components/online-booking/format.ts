@@ -125,3 +125,11 @@ function hash(s: string): number {
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return h;
 }
+
+/** A path with the query values that are set: "/book?service=Gel". */
+export function withQuery(path: string, q: Record<string, string | null | undefined> = {}): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v) p.set(k, v);
+  const s = p.toString();
+  return `${path}${s ? `?${s}` : ""}`;
+}

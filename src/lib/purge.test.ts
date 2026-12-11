@@ -55,6 +55,8 @@ vi.mock("@/lib/email", async (orig) => ({
 const stripe = vi.hoisted(() => ({ cancel: vi.fn(async () => {}) }));
 const stripeOn = vi.hoisted(() => ({ value: true }));
 vi.mock("@/lib/stripe-billing", () => ({ cancelSubscriptionNow: stripe.cancel, stripeConfigured: () => stripeOn.value }));
+const photos = vi.hoisted(() => ({ remove: vi.fn<(id: string) => Promise<{ removed: number; error: string | null }>>(async () => ({ removed: 3, error: null })) }));
+vi.mock("@/lib/photos", () => ({ deleteSalonPhotos: photos.remove }));
 
 import { purgeLimitBytes, purgePaused } from "@/lib/purge";
 
@@ -109,7 +111,18 @@ describe("wiping paused salons", () => {
     expect(db.emails[0].subject).toContain("will be deleted");
     expect(db.deleted).toEqual([]);
     db.orgs[0].purgeWarnedAt = daysAgo(15);
+    expect(photos.remove).not.toHaveBeenCalled();
     expect((await purgePaused("https://app", NOW)).deleted).toEqual(["quiet"]);
+    // Its website photos go too, once it is.
+    expect(photos.remove).toHaveBeenCalledWith("quiet");
+  });
+
+  it("still counts a salon deleted when its photos can't be removed, and says so", async () => {
+    db.orgs = [salon("quiet", 120, { purgeWarnedAt: daysAgo(15) })];
+    photos.remove.mockResolvedValueOnce({ removed: 0, error: "storage down" });
+    const r = await purgePaused("https://app", NOW);
+    expect(r.deleted).toEqual(["quiet"]);
+    expect(r.errors.join()).toContain("photos are still in storage");
   });
 
   it("goes least recently used first, a few a night", async () => {

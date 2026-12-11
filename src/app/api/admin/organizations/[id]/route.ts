@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, isErrorResponse } from "@/lib/tenant";
 import { smsConfigured } from "@/lib/sms";
 import { cancelSubscriptionNow, stripeConfigured } from "@/lib/stripe-billing";
+import { deleteSalonPhotos } from "@/lib/photos";
 
 export async function GET(
   _req: NextRequest,
@@ -126,6 +127,8 @@ export async function DELETE(
       prisma.user.deleteMany({ where: { organizationId: id, role: { not: "superAdmin" } } }),
       prisma.organization.delete({ where: { id } }),
     ]);
+    // Its website photos in storage, now nothing points at them.
+    await deleteSalonPhotos(id);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[ADMIN ORG] DELETE error:", error);
