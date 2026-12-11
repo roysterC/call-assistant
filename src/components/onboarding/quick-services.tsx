@@ -2,9 +2,10 @@
 
 /**
  * The price list as rows, for setting up: a name, how long, a price, and
- * the next row. No drawer per service; Enter goes on (name, then price, then
- * a new row) and the keyboard stays up. Groups, finishes and extras are left
- * for Settings: a new row goes in the last group, or one called "Services".
+ * the next row. No drawer per service; Enter goes on (name, then length,
+ * then price, then the next row or a new one). Groups, finishes and extras
+ * are left for Settings: a typed row goes in "Services" (or the only group
+ * shown). Two rows with one name are marked, as only one could be booked.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -137,7 +138,7 @@ export function QuickServices({
       onChange({
         ...menu,
         treatments: menu.treatments.map((x, i) =>
-          i === g ? { ...x, kinds: [...x.kinds, { name: "", durationMinutes: x.kinds.at(-1)?.durationMinutes ?? 45, priceMinor: null }] } : x
+          i === g ? { ...x, kinds: [...x.kinds, { name: "", durationMinutes: 45, priceMinor: null }] } : x
         ),
       });
       return;
@@ -198,6 +199,11 @@ export function QuickServices({
   const lastShown = [...numbers.keys()].at(-1);
   // Two services with one name: only one could be booked, the other lost on saving.
   const clashes = clashingNames(menu);
+  const clashKey = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
+  const clashing = new Set(clashes.map(clashKey));
+  // A tap on a length (a picker): on to the price after choosing. Arrow keys
+  // step through lengths and stay.
+  const picked = useRef(false);
   // The next row shown after this one, across groups.
   const after = (g: number, k: number) => {
     const keys = [...numbers.keys()];
@@ -228,6 +234,7 @@ export function QuickServices({
                       enterKeyHint="next"
                       autoCapitalize="sentences"
                       onChange={(e) => setKind(g, i, { name: e.target.value })}
+                      aria-invalid={clashing.has(clashKey(k.name)) || undefined}
                       onKeyDown={(e) => {
                         // Name, then how long, then the price: the length is asked, not left at 45.
                         if (e.key === "Enter") {
@@ -235,16 +242,18 @@ export function QuickServices({
                           document.getElementById(`length-${g}-${i}`)?.focus();
                         }
                       }}
-                      className={cn(box, "col-span-3 placeholder:text-muted-foreground sm:col-span-1")}
+                      className={cn(box, "col-span-3 placeholder:text-muted-foreground sm:col-span-1", clashing.has(clashKey(k.name)) && "border-red-300")}
                     />
                     <span className="relative block">
                       <select
                         id={`length-${g}-${i}`}
                         value={k.durationMinutes}
                         aria-label={`${name}: ${t("menu.colLength")}`}
+                        onPointerDown={() => (picked.current = true)}
                         onChange={(e) => {
                           setKind(g, i, { durationMinutes: Number(e.target.value) });
-                          document.getElementById(`price-${g}-${i}`)?.focus();
+                          if (picked.current) document.getElementById(`price-${g}-${i}`)?.focus();
+                          picked.current = false;
                         }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {

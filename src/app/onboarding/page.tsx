@@ -196,7 +196,16 @@ export default function OnboardingPage() {
         // past one still to do. A first visit starts at the hours (the name
         // was asked at sign-up, and is changed on the last look).
         const own = stepsFor(answers);
-        const reached = own.includes(o.step) ? (o.step as OnboardingStep) : null;
+        // Work kept in the browser is not saved: back at the first step that has
+        // some, where Next saves it, never at a last look showing it as if it were.
+        const unsaved = own.find((x) =>
+          x === "hours" ? kept.businessHours : x === "services" ? kept.menu : x === "team" ? kept.teamMembers : x === "details" ? kept.contactPhone !== undefined : false
+        );
+        if (kept.menu) edited.current.add("menu");
+        if (kept.teamMembers) edited.current.add("teamMembers");
+        if (kept.businessHours) edited.current.add("businessHours");
+        if (kept.contactPhone !== undefined) edited.current.add("contactPhone");
+        const reached = unsaved ?? (own.includes(o.step) ? (o.step as OnboardingStep) : null);
         const firstGap = resumeAt(own, { ...d, businessHours: st.businessHours ?? [] });
         setStep(
           !reached ? own[0] : own.indexOf(firstGap) < own.indexOf(reached) ? firstGap : reached
@@ -328,7 +337,14 @@ export default function OnboardingPage() {
     if (!draft || busy) return;
     // Two services with one name: only one could be booked; said, not saved.
     if (step === "services" && clashingNames(draft.menu).length) {
-      show({ text: t("menu.clash", { names: clashingNames(draft.menu).join("; ") }), at: "step", check: true });
+      const clash = clashingNames(draft.menu);
+      setProblem({ text: t("menu.clash", { names: clash.join("; ") }), at: "step", check: true });
+      // To the second of the two, marked in the list, where it is renamed.
+      const key = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
+      requestAnimationFrame(() => {
+        const rows = [...document.querySelectorAll<HTMLInputElement>("input[id^=name-]")].filter((x) => key(x.value) === key(clash[0]));
+        rows.at(-1)?.focus();
+      });
       return;
     }
     const wrong = stepProblem(step, draft);
@@ -456,7 +472,7 @@ export default function OnboardingPage() {
     if (
       others.length &&
       !(await confirm({
-        title: t("onbt.dropTitle", { n: others.length }),
+        title: others.length === 1 ? t("onbt.dropTitle1", { name: others[0].name }) : t("onbt.dropTitle", { n: others.length }),
         body: others.map((m) => m.name).join(", "),
         confirmLabel: t("onbt.dropConfirm"),
         destructive: true,
@@ -692,7 +708,7 @@ export default function OnboardingPage() {
                 onChange={(e) => set({ contactPhone: e.target.value })}
                 aria-invalid={problem?.at === "contact" || undefined}
                 aria-describedby={problem?.at === "contact" ? "contact-error" : undefined}
-                className="mt-1 h-11"
+                className="mt-1 h-11 placeholder:text-muted-foreground/55"
               />
               {problem?.at === "contact" && (
                 <p id="contact-error" className="mt-1.5 text-[13px] font-medium text-destructive">
@@ -753,13 +769,9 @@ export default function OnboardingPage() {
                     [
                       "services",
                       named.length === 1 ? t("onb.servicesCount1") : t("onb.servicesCount", { n: named.length }),
-                      [
-                        [named.map((s) => s.name).slice(0, 4).join(", "), named.length > 4 ? t("onb.more", { n: named.length - 4 }) : ""].filter(Boolean).join(" "),
-                        // Prices are optional, but worth a look before clients see the list.
-                        named.some((s) => s.priceMinor === null) ? t("onb.noPrice", { n: named.filter((s) => s.priceMinor === null).length }) : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" · "),
+                      [named.map((s) => s.name).slice(0, 4).join(", "), named.length > 4 ? t("onb.more", { n: named.length - 4 }) : ""].filter(Boolean).join(" "),
+                      // Prices are optional, but worth a look before clients see the list: a line of its own.
+                      named.some((s) => s.priceMinor === null) ? t("onb.noPrice", { n: named.filter((s) => s.priceMinor === null).length }) : "",
                     ],
                     [
                       "team",
@@ -778,12 +790,13 @@ export default function OnboardingPage() {
                           ],
                         ]
                       : []),
-                  ] as [OnboardingStep, string, string][]
-                ).map(([s, head, detail]) => (
+                  ] as [OnboardingStep, string, string, string?][]
+                ).map(([s, head, detail, note]) => (
                   <li key={s} className="flex items-center gap-2 py-1 pl-4 pr-1">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{head}</p>
                       {detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
+                      {note && <p className="text-xs font-medium text-foreground">{note}</p>}
                     </div>
                     <Button
                       variant="ghost"

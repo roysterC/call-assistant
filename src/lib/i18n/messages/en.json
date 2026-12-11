@@ -973,7 +973,7 @@
     "newExtra": "New extra",
     "editExtra": "Edit {name}",
     "photoQuote": "Photo for a quote",
-    "clash": "Booked under the same name twice: {names}. Rename one so both can be booked.",
+    "clash": "Two services share a name: {names}. Rename one so both can be booked.",
     "help": "Length decides how much of the diary is blocked; a finish or an extra adds its time on top. Prices are quoted as “from”.",
     "colName": "Name",
     "colLength": "Minutes",
@@ -1168,7 +1168,8 @@
     "moreList": "From a list"
   },
   "onbt": {
-    "dropTitle": "Take the other {n} off the team?",
+    "dropTitle1": "Take {name} off the team?",
+    "dropTitle": "Take {n} people off the team?",
     "dropConfirm": "Just me",
     "me": "Just me",
     "meHint": "You take every booking.",

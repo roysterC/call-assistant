@@ -1168,7 +1168,8 @@
     "moreList": "Từ danh sách"
   },
   "onbt": {
-    "dropTitle": "Bỏ {n} người khác khỏi danh sách?",
+    "dropTitle1": "Bỏ {name} khỏi danh sách?",
+    "dropTitle": "Bỏ {n} người khỏi danh sách?",
     "dropConfirm": "Chỉ mình tôi",
     "me": "Chỉ mình tôi",
     "meHint": "Bạn nhận mọi lịch hẹn.",

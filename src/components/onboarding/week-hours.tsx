@@ -167,13 +167,16 @@ export function WeekHours({ value, onChange }: { value: DayHours[]; onChange: (n
         <DialogContent className={cn("gap-4 sm:max-w-[36rem]", PHONE_SHEET)}>
           <DialogTitle className="font-heading text-xl font-semibold">{t("onbh.eachDay")}</DialogTitle>
           <OpeningHoursEditor value={value} onChange={onChange} />
-          <button
-            type="button"
-            onClick={() => closeSheet(false)}
-            className="h-12 rounded-[14px] bg-primary text-base font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {t("svc.done")}
-          </button>
+          {/* Done in sight on a small phone, however long the week. */}
+          <div className="sticky -bottom-5 -mx-5 -mb-5 bg-popover px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 phone:-bottom-4">
+            <button
+              type="button"
+              onClick={() => closeSheet(false)}
+              className="h-12 w-full rounded-[14px] bg-primary text-base font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {t("svc.done")}
+            </button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -59,7 +59,7 @@ export function StarterPicker({
                   onClick={() => {
                     setKind(k);
                     // On to the list: its first tick box, not the sheet itself.
-                    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=starter-item]")?.focus());
+                    setTimeout(() => document.querySelector<HTMLElement>("[data-testid=starter-item]")?.focus(), 60);
                   }}
                   className="flex h-14 items-center justify-center rounded-xl border-[1.5px] border-input bg-card px-3 text-base font-semibold hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
