@@ -168,7 +168,7 @@ export function WeekHours({ value, onChange }: { value: DayHours[]; onChange: (n
           <DialogTitle className="font-heading text-xl font-semibold">{t("onbh.eachDay")}</DialogTitle>
           <OpeningHoursEditor value={value} onChange={onChange} />
           {/* Done in sight on a small phone, however long the week. */}
-          <div className="sticky -bottom-5 -mx-5 -mb-5 bg-popover px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 phone:-bottom-4">
+          <div className="sticky -bottom-5 -mx-5 -mb-5 bg-popover px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 phone:-bottom-[max(1rem,env(safe-area-inset-bottom))] phone:-mb-[max(1rem,env(safe-area-inset-bottom))]">
             <button
               type="button"
               onClick={() => closeSheet(false)}

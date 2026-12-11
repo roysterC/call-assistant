@@ -334,7 +334,9 @@ export async function PUT(req: NextRequest) {
 
     // A team list from a page opened before technicians had ids: saving it
     // would make a renamed technician someone new, her bookings left behind.
-    if ("teamMembers" in data && (await isStaleTeamList(prisma, ctx.organizationId, data.teamMembers as Stylist[]))) {
+    const seenRaw = (raw as Record<string, unknown>).teamSeen;
+    const teamSeen = Array.isArray(seenRaw) ? seenRaw.filter((x): x is string => typeof x === "string") : undefined;
+    if ("teamMembers" in data && (await isStaleTeamList(prisma, ctx.organizationId, data.teamMembers as Stylist[], teamSeen))) {
       return NextResponse.json(
         { error: "The team has changed since this page was opened. Reload the page and make the change again." },
         { status: 409 }

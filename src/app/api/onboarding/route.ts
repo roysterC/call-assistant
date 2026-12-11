@@ -7,7 +7,7 @@ import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { staffWordsOf } from "@/lib/staff-word";
 import { bookingReadiness, missingText } from "@/lib/booking/readiness";
 import { ONBOARDING_STEPS, type OnboardingStep } from "@/lib/onboarding";
-import { freeSlug, slugFrom } from "@/lib/signup";
+import { freeSlug, slugMadeFrom } from "@/lib/signup";
 
 /**
  * A salon's owner setting it up (src/app/onboarding). Hours, services and
@@ -84,7 +84,8 @@ export async function PUT(req: NextRequest) {
     // Renamed before the booking page is live: its address follows the new
     // name, so the link the owner shares says what the salon is called. Once
     // live, it stays (links already given out must keep working).
-    if (!org.settings?.onlineBookingEnabled && !org.slug.startsWith(slugFrom(name) || "\0")) {
+    // Only an address made from the old name moves: one Kikai chose in Admin stays.
+    if (!org.settings?.onlineBookingEnabled && slugMadeFrom(org.slug, org.name) && !slugMadeFrom(org.slug, name)) {
       orgData.slug = await freeSlug(name);
     }
   }

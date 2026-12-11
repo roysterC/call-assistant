@@ -35,7 +35,7 @@ vi.mock("@/lib/password", () => ({
   validatePassword: (p: string) => (p.length < 8 ? "Use at least 8 characters." : null),
 }));
 
-import { freeSlug, signUpSalon, slugFrom } from "@/lib/signup";
+import { freeSlug, signUpSalon, slugFrom, slugMadeFrom } from "@/lib/signup";
 
 const NOW = new Date("2026-12-01T10:00:00Z");
 const good = { salon: "Mai Nails & Spa", name: "Mai", email: " Mai@Example.com ", password: "long enough", language: "vi", now: NOW };
@@ -106,5 +106,17 @@ describe("the salon's web address", () => {
     expect(await freeSlug("Mai Nails")).toBe("mai-nails-2");
     expect(await freeSlug("Book")).toBe("book-2");
     expect(await freeSlug("123")).toBe("salon-123");
+  });
+});
+
+describe("slugMadeFrom", () => {
+  it("knows its own addresses, with a number or the salon- start", () => {
+    expect(slugMadeFrom("mai-nails-spa", "Mai Nails & Spa")).toBe(true);
+    expect(slugMadeFrom("mai-nails-spa-2", "Mai Nails & Spa")).toBe(true);
+    expect(slugMadeFrom("salon-1st-class-nails", "1st Class Nails")).toBe(true);
+  });
+  it("does not take a longer address for a shorter name, or one chosen in Admin", () => {
+    expect(slugMadeFrom("mai-nails-spa", "Mai Nails")).toBe(false);
+    expect(slugMadeFrom("maisalon", "Mai's Salon")).toBe(false);
   });
 });

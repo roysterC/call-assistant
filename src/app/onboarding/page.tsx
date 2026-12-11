@@ -37,7 +37,7 @@ import { QuickServices } from "@/components/onboarding/quick-services";
 import { StarterPicker } from "@/components/onboarding/starter-picker";
 import { startersAsServices } from "@/lib/starter-services";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { addServicesToMenu, clashingNames, flattenMenu, type SalonMenu } from "@/lib/price-menu";
+import { addServicesToMenu, flattenMenu, plainClashes, type SalonMenu } from "@/lib/price-menu";
 import { ServicesImport } from "@/components/settings/services-import";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { LanguageFlags } from "@/components/i18n/language-flags";
@@ -143,6 +143,8 @@ export default function OnboardingPage() {
   // The step now, for an Undo pressed after it was left.
   const stepNow = useRef<OnboardingStep>("hours");
   stepNow.current = step;
+  const busyNow = useRef(false);
+  busyNow.current = busy;
   const stepError = useRef<HTMLParagraphElement>(null);
   // Not on the first load: the page's own first focus is fine there.
   const moved = useRef(false);
@@ -281,17 +283,30 @@ export default function OnboardingPage() {
       }
       case "services": {
         // Groups emptied by removing their rows are not kept (one with finishes is: Settings made it).
-        const menu = { ...d.menu, treatments: d.menu.treatments.filter((tr) => tr.kinds.length || tr.finishes.length || tr.extras.length) };
+        const menu = {
+          ...d.menu,
+          treatments: d.menu.treatments.filter((tr) => tr.kinds.some((k) => k.name.trim()) || tr.finishes.length || tr.extras.length),
+        };
         const ok = Boolean(await put("/api/settings", { menu }));
         if (ok) forget("menu");
         return ok;
       }
       case "team": {
         const sent = d.teamMembers.filter((m) => m.name.trim());
-        const ok = Boolean(await put("/api/settings", { teamMembers: sent }));
-        if (ok) forget("teamMembers");
-        if (ok) savedTeam.current = sent;
-        return ok;
+        // The ids this page has seen: leaving all of them out ("Just me" after a team) is meant, not stale.
+        const teamSeen = savedTeam.current.flatMap((m) => (m.id ? [m.id] : []));
+        const res = await put("/api/settings", { teamMembers: sent, teamSeen });
+        if (!res) {
+          // Refused as out of date: the reload it asks for starts from what is saved, not this copy.
+          forget("teamMembers");
+          return false;
+        }
+        forget("teamMembers");
+        // As saved, with the ids given to anyone new, so a later change keeps them the same people.
+        const saved = (res.settings as { teamMembers?: Stylist[] } | undefined)?.teamMembers ?? sent;
+        savedTeam.current = saved;
+        setDraft((cur) => (cur ? { ...cur, teamMembers: saved } : cur));
+        return true;
       }
       case "about":
         return Boolean(await put("/api/settings", { salonFaq: d.salonFaq }));
@@ -311,7 +326,7 @@ export default function OnboardingPage() {
   // A check's message goes once what it asked for is done (the hours put
   // right, someone added), rather than staying to contradict the page.
   useEffect(() => {
-    const clash = step === "services" && draft ? clashingNames(draft.menu).length > 0 : false;
+    const clash = step === "services" && draft ? plainClashes(draft.menu).length > 0 : false;
     if (problem?.check && draft && stepProblem(step, draft) === null && !clash) setProblem(null);
   }, [problem, draft, step]);
 
@@ -336,9 +351,10 @@ export default function OnboardingPage() {
   async function next() {
     if (!draft || busy) return;
     // Two services with one name: only one could be booked; said, not saved.
-    if (step === "services" && clashingNames(draft.menu).length) {
-      const clash = clashingNames(draft.menu);
-      setProblem({ text: t("menu.clash", { names: clash.join("; ") }), at: "step", check: true });
+    // (Said once, in the list beside the rows; only what the list can fix blocks.)
+    if (step === "services" && plainClashes(draft.menu).length) {
+      const clash = plainClashes(draft.menu);
+      setProblem(null);
       // To the second of the two, marked in the list, where it is renamed.
       const key = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
       requestAnimationFrame(() => {
@@ -382,7 +398,9 @@ export default function OnboardingPage() {
         writeKept(ownerUserId, {});
         // The address as it is now: a rename on the last look moves it (until the page is live).
         try {
-          const fresh = await apiFetch("/api/settings").then((r) => r.json());
+          const r = await apiFetch("/api/settings");
+          if (!r.ok) throw new Error("settings");
+          const fresh = await r.json();
           setSite((cur) => ({
             ...cur,
             slug: fresh.organizationSlug ?? cur.slug,
@@ -592,7 +610,8 @@ export default function OnboardingPage() {
                     update={(change) =>
                       setDraft((cur) => {
                         // Pressed after the step was saved and left: it would change only this screen.
-                        if (!cur || stepNow.current !== "services") return cur;
+                        // Or while it is being saved: the save would leave it out and forget it.
+                        if (!cur || stepNow.current !== "services" || busyNow.current) return cur;
                         edited.current.add("menu");
                         const menu = change(cur.menu);
                         return { ...cur, menu, services: flattenMenu(menu) };
@@ -610,7 +629,7 @@ export default function OnboardingPage() {
                       {t("onbs.moreList")}
                     </button>
                   </div>
-                  {named.length > 0 && <p className="text-xs text-muted-foreground">{t("onbs.later")}</p>}
+                  {named.length >= 3 && <p className="text-xs text-muted-foreground">{t("onbs.later")}</p>}
                 </>
               )}
               {/* One photo dialog for both ways to it: it stays open while the list it fills appears. */}

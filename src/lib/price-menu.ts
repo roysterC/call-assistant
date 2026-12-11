@@ -360,7 +360,13 @@ export function uniqueId(base: string, taken: string[]): string {
 export function clashingNames(menu: SalonMenu): string[] {
   const seen = new Map<string, number>();
   const all = [
-    ...menu.treatments.flatMap((t) => t.kinds.flatMap((k) => (t.finishes.length ? t.finishes : [null]).map((f) => bookedName(k, f)))),
+    // A row or finish not named yet books nothing: ", gel" is no name.
+    ...menu.treatments.flatMap((t) => {
+      const finishes = t.finishes.filter((f) => f.name.trim());
+      return t.kinds
+        .filter((k) => k.name.trim())
+        .flatMap((k) => (finishes.length ? finishes : [null]).map((f) => bookedName(k, f)));
+    }),
     ...menu.extras.map((e) => e.name),
   ];
   // Compared as the server keeps them (trimmed, single spaces, any case), and
@@ -369,6 +375,14 @@ export function clashingNames(menu: SalonMenu): string[] {
   const named = all.filter((n) => key(n));
   for (const n of named) seen.set(key(n), (seen.get(key(n)) ?? 0) + 1);
   return named.filter((n, i) => seen.get(key(n))! > 1 && named.findIndex((o) => key(o) === key(n)) === i).map((n) => n.trim());
+}
+
+/**
+ * The clashes among plain services alone (groups without finishes, no
+ * extras): the ones a list showing only those rows can mark and fix.
+ */
+export function plainClashes(menu: SalonMenu): string[] {
+  return clashingNames({ ...menu, treatments: menu.treatments.filter((t) => !t.finishes.length), extras: [] });
 }
 
 /**

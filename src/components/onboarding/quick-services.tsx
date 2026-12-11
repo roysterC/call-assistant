@@ -13,7 +13,7 @@ import { ChevronDown, Plus, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { minorToInput, parseMoney } from "@/lib/money";
 import { nextGroupColour } from "@/lib/colour";
-import { clashingNames, uniqueId, type MenuKind, type SalonMenu } from "@/lib/price-menu";
+import { plainClashes, uniqueId, type MenuKind, type SalonMenu } from "@/lib/price-menu";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { cn } from "@/lib/utils";
 
@@ -198,7 +198,8 @@ export function QuickServices({
   menu.treatments.forEach((tr, g) => tr.kinds.forEach((_, k) => numbers.set(`${g}-${k}`, ++count)));
   const lastShown = [...numbers.keys()].at(-1);
   // Two services with one name: only one could be booked, the other lost on saving.
-  const clashes = clashingNames(menu);
+  // Only what this list shows and can fix: a clash among finishes or extras is Settings' to sort.
+  const clashes = plainClashes(menu);
   const clashKey = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
   const clashing = new Set(clashes.map(clashKey));
   // A tap on a length (a picker): on to the price after choosing. Arrow keys
@@ -235,6 +236,7 @@ export function QuickServices({
                       autoCapitalize="sentences"
                       onChange={(e) => setKind(g, i, { name: e.target.value })}
                       aria-invalid={clashing.has(clashKey(k.name)) || undefined}
+                      aria-describedby={clashing.has(clashKey(k.name)) ? "name-clash" : undefined}
                       onKeyDown={(e) => {
                         // Name, then how long, then the price: the length is asked, not left at 45.
                         if (e.key === "Enter") {
@@ -242,20 +244,23 @@ export function QuickServices({
                           document.getElementById(`length-${g}-${i}`)?.focus();
                         }
                       }}
-                      className={cn(box, "col-span-3 placeholder:text-muted-foreground sm:col-span-1", clashing.has(clashKey(k.name)) && "border-red-300")}
+                      className={cn(box, "col-span-3 placeholder:text-muted-foreground sm:col-span-1", clashing.has(clashKey(k.name)) && "border-red-300 focus-visible:border-red-400")}
                     />
                     <span className="relative block">
                       <select
                         id={`length-${g}-${i}`}
                         value={k.durationMinutes}
-                        aria-label={`${name}: ${t("menu.colLength")}`}
+                        aria-label={`${name}: ${t("onbs.length")}`}
                         onPointerDown={() => (picked.current = true)}
                         onChange={(e) => {
                           setKind(g, i, { durationMinutes: Number(e.target.value) });
                           if (picked.current) document.getElementById(`price-${g}-${i}`)?.focus();
                           picked.current = false;
                         }}
+                        // A tap that picked nothing: the next arrow key stays put.
+                        onBlur={() => (picked.current = false)}
                         onKeyDown={(e) => {
+                          picked.current = false;
                           if (e.key === "Enter") {
                             e.preventDefault();
                             document.getElementById(`price-${g}-${i}`)?.focus();
@@ -302,7 +307,7 @@ export function QuickServices({
         )
       )}
       {clashes.length > 0 && (
-        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800">
+        <p id="name-clash" role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800">
           {t("menu.clash", { names: clashes.join("; ") })}
         </p>
       )}
