@@ -380,6 +380,18 @@ export default function OnboardingPage() {
           return;
         }
         writeKept(ownerUserId, {});
+        // The address as it is now: a rename on the last look moves it (until the page is live).
+        try {
+          const fresh = await apiFetch("/api/settings").then((r) => r.json());
+          setSite((cur) => ({
+            ...cur,
+            slug: fresh.organizationSlug ?? cur.slug,
+            bookingOrigin: fresh.bookingOrigin ?? null,
+            salonSite: fresh.salonSite ?? null,
+          }));
+        } catch {
+          // The address shown may be the old one; the page itself is right.
+        }
         setDone(true);
         document.getElementById("onboarding-top")?.scrollIntoView({ block: "start" });
         return;
