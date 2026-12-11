@@ -176,7 +176,10 @@ export function QuickServices({
           const at = now.treatments.findIndex((x) => x.id === tr.id);
           if (at < 0 || now.treatments[at].kinds.some((x) => x.name.trim().toLowerCase() === gone.name.trim().toLowerCase())) return now;
           const back = [...now.treatments[at].kinds];
-          back.splice(Math.min(k, back.length), 0, gone);
+          const put = Math.min(k, back.length);
+          back.splice(put, 0, gone);
+          // Back on the row it put back, not lost with the toast.
+          focusNext.current = `name-${at}-${put}`;
           return { ...now, treatments: now.treatments.map((x, i) => (i === at ? { ...x, kinds: back } : x)) };
         }),
     });

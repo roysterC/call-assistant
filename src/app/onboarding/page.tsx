@@ -739,7 +739,7 @@ export default function OnboardingPage() {
                 onChange={(e) => set({ contactPhone: e.target.value })}
                 aria-invalid={problem?.at === "contact" || undefined}
                 aria-describedby={problem?.at === "contact" ? "contact-error" : undefined}
-                className="mt-1 h-11 placeholder:text-muted-foreground/55"
+                className="mt-1 h-11 placeholder:text-muted-foreground"
               />
               {problem?.at === "contact" && (
                 <p id="contact-error" className="mt-1.5 text-[13px] font-medium text-destructive">
