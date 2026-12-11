@@ -100,11 +100,11 @@ function Snacks() {
             )}
           </div>
           {toast.actionProps && (
-            <Toast.Action className="-my-1 shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-sidebar-accent-foreground underline underline-offset-[3px] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring" />
+            <Toast.Action className="-my-1 shrink-0 rounded-lg phone:-my-2.5 phone:min-h-11 px-2.5 py-1.5 text-sm font-semibold text-sidebar-accent-foreground underline underline-offset-[3px] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring" />
           )}
           <Toast.Close
             aria-label={t("common.dismiss")}
-            className="-mr-1 rounded-md p-1 text-sidebar-foreground/70 transition-colors hover:bg-white/10 hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="-mr-1 rounded-md p-1 text-sidebar-foreground/70 phone:-my-2.5 phone:flex phone:size-11 phone:items-center phone:justify-center transition-colors hover:bg-white/10 hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
             <X className="h-4 w-4" />
           </Toast.Close>

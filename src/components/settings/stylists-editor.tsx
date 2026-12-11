@@ -261,7 +261,7 @@ export function StylistsEditor({
       )}
 
       <Dialog open={person !== null} onOpenChange={(o) => !o && close()}>
-        <DialogContent className={cn("gap-0 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
+        <DialogContent className={cn("gap-0 scroll-pb-36 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
           {person && open !== null && (
             // min-w-0: inside the dialog's grid, so a long name truncates. A
             // team member's copy reads the same, every control in it off.
@@ -440,7 +440,8 @@ export function StylistsEditor({
                 </div>
               )}
 
-              <div className="mt-auto flex flex-col gap-1 pt-2">
+              {/* Done kept in sight at the bottom, however long the drawer. */}
+              <div className="sticky -bottom-5 z-10 -mx-[18px] -mb-5 mt-auto flex flex-col gap-1 bg-popover px-[18px] pb-5 pt-2 md:-mx-6 md:px-6">
                 {readOnly ? (
                   <p className="text-center text-xs text-muted-foreground">{t("settings.ownerOnly")}</p>
                 ) : (

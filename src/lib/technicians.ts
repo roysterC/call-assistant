@@ -251,9 +251,19 @@ export async function loadTeam(db: Db, organizationId: string): Promise<Stylist[
  * entries carries one while the salon's do. Saving it would turn a rename on
  * that page into a new technician, so it is refused and the page reloaded.
  */
-export async function isStaleTeamList(db: Db, organizationId: string, incoming: Stylist[]): Promise<boolean> {
+export async function isStaleTeamList(
+  db: Db,
+  organizationId: string,
+  incoming: Stylist[],
+  /** The ids the page loaded, when it says: a list that leaves every one of them out on purpose is not stale. */
+  seen?: string[]
+): Promise<boolean> {
   if (incoming.length === 0 || incoming.some((s) => s.id)) return false;
-  return (await db.technician.count({ where: { organizationId, archivedAt: null } })) > 0;
+  return (
+    (await db.technician.count({
+      where: { organizationId, archivedAt: null, ...(seen ? { id: { notIn: seen } } : {}) },
+    })) > 0
+  );
 }
 
 /** Her new name on everything of hers, and her id on anything still carrying only the old name. */

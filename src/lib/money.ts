@@ -54,7 +54,11 @@ export function parseMoney(input: string | number | null | undefined): number | 
     return Number.isFinite(input) ? Math.round(input * 100) : null;
   }
 
-  const cleaned = input.trim().replace(/[£,\s]/g, "");
+  // "12,50": a comma before the last one or two digits is a decimal point,
+  // as a phone set to a comma-decimal region types it (12.50, not 1250).
+  // "1,250" (three digits after) is still a thousands separator.
+  const trimmed = input.trim().replace(/[£\s]/g, "");
+  const cleaned = (/^-?\d+,\d{1,2}$/.test(trimmed) ? trimmed.replace(",", ".") : trimmed).replace(/,/g, "");
   if (!cleaned) return null;
   if (!/^-?\d*\.?\d*$/.test(cleaned) || cleaned === "." || cleaned === "-") {
     return null;

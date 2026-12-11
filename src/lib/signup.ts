@@ -36,9 +36,20 @@ export function slugFrom(name: string): string {
 }
 
 /** A slug for the salon nobody has, that can be its own web address: "mai-nails", else "mai-nails-2", … */
+/** The address freeSlug starts from for a name: "mai-nails", or "salon-1st-class" when it must start with a letter. */
+export function slugBase(name: string): string {
+  const base = slugFrom(name);
+  return !base || !/^[a-z]/.test(base) ? `salon-${base}`.replace(/-+$/, "") : base;
+}
+
+/** Whether `slug` is one freeSlug could have made from `name`: its base, or the base with a number. */
+export function slugMadeFrom(slug: string, name: string): boolean {
+  const base = slugBase(name);
+  return slug === base || (slug.startsWith(`${base}-`) && /^\d+$/.test(slug.slice(base.length + 1)));
+}
+
 export async function freeSlug(name: string, db: Pick<typeof prisma, "organization"> = prisma): Promise<string> {
-  let base = slugFrom(name);
-  if (!base || !/^[a-z]/.test(base)) base = `salon-${base}`.replace(/-+$/, "");
+  const base = slugBase(name);
   for (let n = 1; n < 50; n++) {
     const slug = n === 1 ? base : `${base}-${n}`;
     if (!hasOwnSubdomain(slug)) continue;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resumeAt, stepProblem, stepsFor, wrongWayDay, type OnboardingDraft } from "./onboarding";
+import { resumeAt, stepProblem, stepsFor, usualHours, wrongWayDay, type OnboardingDraft } from "./onboarding";
 
 const open = { day: 2, closed: false, open: "09:00", close: "17:00" };
 const cut = { name: "Cut", durationMinutes: 45, requiresPatchTest: false, priceMinor: 3000 };
@@ -10,8 +10,8 @@ const blank: OnboardingDraft = { businessName: "", businessHours: [], services: 
 
 describe("stepsFor", () => {
   it("asks about the salon only when something answers customers", () => {
-    expect(stepsFor(true)).toEqual(["hours", "services", "team", "about", "ready"]);
-    expect(stepsFor(false)).toEqual(["hours", "services", "team", "ready"]);
+    expect(stepsFor(true)).toEqual(["hours", "services", "team", "details", "about", "ready"]);
+    expect(stepsFor(false)).toEqual(["hours", "services", "team", "details", "ready"]);
   });
 });
 
@@ -52,5 +52,13 @@ describe("wrongWayDay", () => {
     expect(wrongWayDay([day(2, "09:00", "17:00")])).toBeNull();
     expect(wrongWayDay([day(0, "10:00", "09:00"), day(3, "09:00", "09:00")])).toBe(3);
     expect(wrongWayDay([{ day: 1, closed: true, open: "", close: "" }])).toBeNull();
+  });
+});
+
+describe("usualHours", () => {
+  it("is the hours most open days keep, or nine till half five", () => {
+    const day = (d: number, o: string, c: string, closed = false) => ({ day: d, closed, open: o, close: c });
+    expect(usualHours([day(1, "09:00", "17:00"), day(2, "09:00", "17:00"), day(6, "10:00", "16:00")])).toEqual({ open: "09:00", close: "17:00" });
+    expect(usualHours([day(0, "", "", true)])).toEqual({ open: "09:00", close: "17:30" });
   });
 });

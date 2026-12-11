@@ -25,16 +25,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays, Camera, Check, Copy, ExternalLink, Globe, Loader2, Pencil, PhoneCall, Smartphone, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Camera, Check, Copy, ExternalLink, Globe, Keyboard, ListChecks, Loader2, LogOut, MoreHorizontal, Pencil, PhoneCall, Smartphone, UserPlus, UserRound, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BrandMark } from "@/components/dashboard/sidebar";
-import { OpeningHoursEditor } from "@/components/settings/opening-hours-editor";
-import { PriceListEditor } from "@/components/settings/price-list-editor";
-import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
+import { WeekHours } from "@/components/onboarding/week-hours";
+import { QuickServices } from "@/components/onboarding/quick-services";
+import { StarterPicker } from "@/components/onboarding/starter-picker";
+import { startersAsServices } from "@/lib/starter-services";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { addServicesToMenu, flattenMenu, plainClashes, type SalonMenu } from "@/lib/price-menu";
 import { ServicesImport } from "@/components/settings/services-import";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { LanguageFlags } from "@/components/i18n/language-flags";
@@ -48,9 +51,11 @@ import {
   stepProblem,
   stepsFor,
   wrongWayDay,
+  usualHours,
   type OnboardingStep,
 } from "@/lib/onboarding";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
+import { useDialogs } from "@/components/providers/dialogs-provider";
 
 interface Draft {
   businessName: string;
@@ -81,7 +86,7 @@ interface Site {
 
 /** The long steps' work, kept in this browser until the step is saved. */
 const draftKey = (userId: string | null) => `kikai:onboarding:${userId ?? "owner"}`;
-type Kept = Partial<Pick<Draft, "menu" | "teamMembers">>;
+type Kept = Partial<Pick<Draft, "menu" | "teamMembers" | "businessHours" | "contactPhone">>;
 function readKept(userId: string | null): Kept {
   try {
     return JSON.parse(localStorage.getItem(draftKey(userId)) ?? "{}") as Kept;
@@ -106,7 +111,8 @@ const STARTER_WEEK: DayHours[] = [0, 1, 2, 3, 4, 5, 6].map((day) =>
 export default function OnboardingPage() {
   const router = useRouter();
   const { t } = useT();
-  const { clock } = useLanguage();
+  const { clock, lang } = useLanguage();
+  const { confirm } = useDialogs();
   const [loaded, setLoaded] = useState<"loading" | "owner" | "staff" | "failed">("loading");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [answersCustomers, setAnswersCustomers] = useState(false);
@@ -119,12 +125,26 @@ export default function OnboardingPage() {
   const [problem, setProblem] = useState<Problem | null>(null);
   // Came from the last look's "Change": Next saves and goes back there.
   const [returning, setReturning] = useState(false);
+  // Services: "Type them in" chosen; the "Start from a list" sheet open.
+  const [typing, setTyping] = useState(false);
+  const [starters, setStarters] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  // Team: "Me and my team" chosen, so the list shows (before anyone is in it).
+  const [teamOpen, setTeamOpen] = useState(false);
   const [savedName, setSavedName] = useState("");
   const [site, setSite] = useState<Site>({ slug: null, bookingOrigin: null, salonSite: null, live: false });
   const heading = useRef<HTMLHeadingElement>(null);
   // The team as saved: "Add me" after taking yourself out puts back that
   // same record (with its id), not a new one the server cannot match.
   const savedTeam = useRef<Stylist[]>([]);
+  // What has been changed on this visit and not saved yet: only that is kept
+  // in the browser, so a step merely looked at never overrides what is saved.
+  const edited = useRef(new Set<keyof Draft>());
+  // The step now, for an Undo pressed after it was left.
+  const stepNow = useRef<OnboardingStep>("hours");
+  stepNow.current = step;
+  const busyNow = useRef(false);
+  busyNow.current = busy;
   const stepError = useRef<HTMLParagraphElement>(null);
   // Not on the first load: the page's own first focus is fine there.
   const moved = useRef(false);
@@ -151,8 +171,8 @@ export default function OnboardingPage() {
         const menu: SalonMenu = kept.menu ?? st.menu ?? { treatments: [], extras: [] };
         const d: Draft = {
           businessName: st.businessName || o.name || "",
-          contactPhone: st.contactPhone ?? "",
-          businessHours: st.businessHours?.length ? st.businessHours : STARTER_WEEK,
+          contactPhone: kept.contactPhone ?? st.contactPhone ?? "",
+          businessHours: kept.businessHours ?? (st.businessHours?.length ? st.businessHours : STARTER_WEEK),
           services: kept.menu ? flattenMenu(menu) : (st.services ?? []),
           menu,
           teamMembers: kept.teamMembers ?? st.teamMembers ?? [],
@@ -178,7 +198,16 @@ export default function OnboardingPage() {
         // past one still to do. A first visit starts at the hours (the name
         // was asked at sign-up, and is changed on the last look).
         const own = stepsFor(answers);
-        const reached = own.includes(o.step) ? (o.step as OnboardingStep) : null;
+        // Work kept in the browser is not saved: back at the first step that has
+        // some, where Next saves it, never at a last look showing it as if it were.
+        const unsaved = own.find((x) =>
+          x === "hours" ? kept.businessHours : x === "services" ? kept.menu : x === "team" ? kept.teamMembers : x === "details" ? kept.contactPhone !== undefined : false
+        );
+        if (kept.menu) edited.current.add("menu");
+        if (kept.teamMembers) edited.current.add("teamMembers");
+        if (kept.businessHours) edited.current.add("businessHours");
+        if (kept.contactPhone !== undefined) edited.current.add("contactPhone");
+        const reached = unsaved ?? (own.includes(o.step) ? (o.step as OnboardingStep) : null);
         const firstGap = resumeAt(own, { ...d, businessHours: st.businessHours ?? [] });
         setStep(
           !reached ? own[0] : own.indexOf(firstGap) < own.indexOf(reached) ? firstGap : reached
@@ -196,7 +225,8 @@ export default function OnboardingPage() {
     setReturning(Boolean(opts?.returning));
     moved.current = true;
     setStep(next);
-    document.getElementById("onboarding-top")?.scrollIntoView({ block: "start" });
+    // The page's own top, not the old step's: under the sticky bar otherwise.
+    document.querySelector("main")?.parentElement?.scrollTo({ top: 0 });
   }
 
   // A new step: its heading takes focus, so the next Tab starts there and a
@@ -240,20 +270,43 @@ export default function OnboardingPage() {
     switch (step) {
       case "salon":
         return Boolean(await put("/api/onboarding", { name: d.businessName }));
-      case "hours":
+      case "hours": {
+        const ok = Boolean(await put("/api/settings", { businessHours: d.businessHours }));
+        if (ok) forget("businessHours");
+        return ok;
+      }
+      case "details": {
         // Sent empty too, so a number taken out is taken out.
-        return Boolean(await put("/api/settings", { businessHours: d.businessHours, contactPhone: d.contactPhone }));
+        const ok = Boolean(await put("/api/settings", { contactPhone: d.contactPhone }));
+        if (ok) forget("contactPhone");
+        return ok;
+      }
       case "services": {
-        const ok = Boolean(await put("/api/settings", { menu: d.menu }));
+        // Groups emptied by removing their rows are not kept (one with finishes is: Settings made it).
+        const menu = {
+          ...d.menu,
+          treatments: d.menu.treatments.filter((tr) => tr.kinds.some((k) => k.name.trim()) || tr.finishes.length || tr.extras.length),
+        };
+        const ok = Boolean(await put("/api/settings", { menu }));
         if (ok) forget("menu");
         return ok;
       }
       case "team": {
         const sent = d.teamMembers.filter((m) => m.name.trim());
-        const ok = Boolean(await put("/api/settings", { teamMembers: sent }));
-        if (ok) forget("teamMembers");
-        if (ok) savedTeam.current = sent;
-        return ok;
+        // The ids this page has seen: leaving all of them out ("Just me" after a team) is meant, not stale.
+        const teamSeen = savedTeam.current.flatMap((m) => (m.id ? [m.id] : []));
+        const res = await put("/api/settings", { teamMembers: sent, teamSeen });
+        if (!res) {
+          // Refused as out of date: the reload it asks for starts from what is saved, not this copy.
+          forget("teamMembers");
+          return false;
+        }
+        forget("teamMembers");
+        // As saved, with the ids given to anyone new, so a later change keeps them the same people.
+        const saved = (res.settings as { teamMembers?: Stylist[] } | undefined)?.teamMembers ?? sent;
+        savedTeam.current = saved;
+        setDraft((cur) => (cur ? { ...cur, teamMembers: saved } : cur));
+        return true;
       }
       case "about":
         return Boolean(await put("/api/settings", { salonFaq: d.salonFaq }));
@@ -264,6 +317,7 @@ export default function OnboardingPage() {
 
   /** The long steps' unsaved work, out of the browser once saved. */
   function forget(part: keyof Kept) {
+    edited.current.delete(part);
     const kept = readKept(ownerUserId);
     delete kept[part];
     writeKept(ownerUserId, kept);
@@ -272,23 +326,56 @@ export default function OnboardingPage() {
   // A check's message goes once what it asked for is done (the hours put
   // right, someone added), rather than staying to contradict the page.
   useEffect(() => {
-    if (problem?.check && draft && stepProblem(step, draft) === null) setProblem(null);
+    const clash = step === "services" && draft ? plainClashes(draft.menu).length > 0 : false;
+    if (problem?.check && draft && stepProblem(step, draft) === null && !clash) setProblem(null);
   }, [problem, draft, step]);
 
   // The price list and team as typed, kept until their step is saved.
   useEffect(() => {
-    if (!draft || (step !== "services" && step !== "team")) return;
-    const kept = readKept(ownerUserId);
-    writeKept(ownerUserId, step === "services" ? { ...kept, menu: draft.menu } : { ...kept, teamMembers: draft.teamMembers });
+    if (!draft) return;
+    const field = step === "services" ? "menu" : step === "team" ? "teamMembers" : step === "hours" ? "businessHours" : step === "details" ? "contactPhone" : null;
+    if (!field || !edited.current.has(field)) return;
+    const part: Kept | null =
+      step === "services"
+        ? { menu: draft.menu }
+        : step === "team"
+          ? { teamMembers: draft.teamMembers }
+          : step === "hours"
+            ? { businessHours: draft.businessHours }
+            : step === "details"
+              ? { contactPhone: draft.contactPhone }
+              : null;
+    if (part) writeKept(ownerUserId, { ...readKept(ownerUserId), ...part });
   }, [draft, step, ownerUserId]);
 
   async function next() {
     if (!draft || busy) return;
+    // Two services with one name: only one could be booked; said, not saved.
+    // (Said once, in the list beside the rows; only what the list can fix blocks.)
+    if (step === "services" && plainClashes(draft.menu).length) {
+      const clash = plainClashes(draft.menu);
+      setProblem(null);
+      // To the second of the two, marked in the list, where it is renamed.
+      const key = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
+      requestAnimationFrame(() => {
+        const rows = [...document.querySelectorAll<HTMLInputElement>("input[id^=name-]")].filter((x) => key(x.value) === key(clash[0]));
+        rows.at(-1)?.focus();
+      });
+      return;
+    }
     const wrong = stepProblem(step, draft);
     if (wrong) {
       const day = wrong === "hoursOrder" ? wrongWayDay(draft.businessHours) : null;
+      // Several days wrong at once: the usual times, as the screen shows them.
+      const pair = usualHours(draft.businessHours);
+      const several = toMinutes(pair.open) >= toMinutes(pair.close);
       show({
-        text: day !== null ? t("onb.err.hoursOrder", { day: t(`day.${day}` as MessageKey) }) : t(`onb.err.${wrong}` as MessageKey),
+        text:
+          day !== null && several
+            ? t("onbh.wrongWay")
+            : day !== null
+              ? t("onb.err.hoursOrder", { day: t(`day.${day}` as MessageKey) })
+              : t(`onb.err.${wrong}` as MessageKey),
         at: wrong === "name" ? "name" : "step",
         check: true,
       });
@@ -309,6 +396,20 @@ export default function OnboardingPage() {
           return;
         }
         writeKept(ownerUserId, {});
+        // The address as it is now: a rename on the last look moves it (until the page is live).
+        try {
+          const r = await apiFetch("/api/settings");
+          if (!r.ok) throw new Error("settings");
+          const fresh = await r.json();
+          setSite((cur) => ({
+            ...cur,
+            slug: fresh.organizationSlug ?? cur.slug,
+            bookingOrigin: fresh.bookingOrigin ?? null,
+            salonSite: fresh.salonSite ?? null,
+          }));
+        } catch {
+          // The address shown may be the old one; the page itself is right.
+        }
         setDone(true);
         document.getElementById("onboarding-top")?.scrollIntoView({ block: "start" });
         return;
@@ -362,6 +463,7 @@ export default function OnboardingPage() {
 
   const d = draft!;
   const set = (patch: Partial<Draft>) => {
+    for (const k of Object.keys(patch)) edited.current.add(k as keyof Draft);
     // What was said is answered by changing it (a problem at the top stays
     // until Next is tried again, so it does not vanish while it is read).
     setProblem((p) => (p && p.at !== "step" ? null : p));
@@ -387,15 +489,44 @@ export default function OnboardingPage() {
       .map(({ from, to }) => `${short(from)}${from === to ? "" : `–${short(to)}`} ${time(from.open)}–${time(from.close)}`)
       .join(", ");
   };
-  const meInTeam = ownerName
-    ? d.teamMembers.some((m) => m.name.trim().toLowerCase() === ownerName.trim().toLowerCase())
-    : true;
+  const isOwner = (m: Stylist) =>
+    Boolean((ownerUserId && m.userId === ownerUserId) || (ownerName && m.name.trim().toLowerCase() === ownerName.trim().toLowerCase()));
+  const meInTeam = ownerName ? d.teamMembers.some(isOwner) : true;
+  /** The owner as a team member: their saved record (with its id) if there is one. */
+  const ownerMember = (): Stylist =>
+    d.teamMembers.find(isOwner) ??
+    savedTeam.current.find(isOwner) ?? { name: ownerName ?? "", role: "", workingDays: [], services: [], ...(ownerUserId ? { userId: ownerUserId } : {}) };
+  /** "Just me": the owner alone. Anyone else already added goes only once that is confirmed. */
+  async function chooseJustMe() {
+    const others = d.teamMembers.filter((m) => !isOwner(m) && m.name.trim());
+    if (
+      others.length &&
+      !(await confirm({
+        title: others.length === 1 ? t("onbt.dropTitle1", { name: others[0].name }) : t("onbt.dropTitle", { n: others.length }),
+        body: others.map((m) => m.name).join(", "),
+        confirmLabel: t("onbt.dropConfirm"),
+        destructive: true,
+      }))
+    )
+      return;
+    setTeamOpen(false);
+    set({ teamMembers: [ownerMember()] });
+    // Chosen: on to Next.
+    requestAnimationFrame(() => document.getElementById("onboarding-next")?.focus());
+  }
+  // "Just me" is the owner alone; anything else is a team.
+  const justMe = d.teamMembers.length === 1 && isOwner(d.teamMembers[0]);
+  const showTeam = !ownerName || teamOpen || (d.teamMembers.length > 0 && !justMe);
+  // Services: the three ways in until there is something to list.
+  const hasRows = d.menu.treatments.some((tr) => tr.kinds.length > 0);
+  const choosing = !hasRows && !typing;
+  const have = new Set(d.services.map((s) => s.name.trim().toLowerCase()));
 
-  // Enter in a box goes on, as it does in a form (not in a text area, and
-  // not in a drawer, which has its own Done).
+  // Enter in a box goes on, as it does in a form (not in a text area, not in
+  // a drawer, which has its own Done, and not where the box used it itself).
   const enterGoesOn = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const el = e.target as HTMLElement;
-    if (e.key !== "Enter" || e.shiftKey || el.tagName !== "INPUT" || (el as HTMLInputElement).type === "checkbox") return;
+    if (e.defaultPrevented || e.key !== "Enter" || e.shiftKey || el.tagName !== "INPUT" || (el as HTMLInputElement).type === "checkbox") return;
     // Not on the last look: Enter in the name there would finish setting up.
     if (step === "ready") return;
     if (el.closest("[role=dialog]")) return;
@@ -403,22 +534,13 @@ export default function OnboardingPage() {
     void next();
   };
 
-  const tall = "phone:h-11";
+  const choice =
+    "flex w-full items-center gap-3 rounded-2xl border-[1.5px] bg-card px-4 py-3 text-left transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
   return (
-    <Shell>
-      <div id="onboarding-top" className="mx-auto w-full max-w-2xl px-4 pb-36 pt-6 md:pt-10" onKeyDown={enterGoesOn}>
-        <ol className="mb-6 flex gap-1.5" aria-label={t("onb.step", { n: at + 1, total: steps.length })}>
-          {steps.map((s, i) => (
-            <li
-              key={s}
-              className={cn("h-1.5 flex-1 rounded-full", i <= at ? "bg-primary" : "bg-muted")}
-              aria-current={s === step ? "step" : undefined}
-            />
-          ))}
-        </ol>
-        <p className="text-xs font-medium text-muted-foreground">{t("onb.step", { n: at + 1, total: steps.length })}</p>
-        <h1 ref={heading} tabIndex={-1} className="mt-1 font-heading text-2xl font-semibold outline-none">
+    <Shell progress={{ at, total: steps.length, label: t("onb.step", { n: at + 1, total: steps.length }) }} onBack={at > 0 && !returning && !busy ? () => go(steps[at - 1]) : undefined}>
+      <div id="onboarding-top" className="mx-auto w-full max-w-2xl px-4 pb-28 pt-4 md:pt-8" onKeyDown={enterGoesOn}>
+        <h1 ref={heading} tabIndex={-1} className="font-heading text-[22px] font-semibold leading-tight outline-none md:text-2xl">
           {t(`onb.${step}.title` as MessageKey)}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{t(`onb.${step}.hint` as MessageKey)}</p>
@@ -430,141 +552,201 @@ export default function OnboardingPage() {
             id="step-error"
             role="alert"
             tabIndex={-1}
-            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800 outline-none"
+            className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800 outline-none"
           >
             {problem.text}
           </p>
         )}
 
-        <div className="mt-6 space-y-5">
+        <div className="mt-5 space-y-5">
           {step === "salon" && (
             <div>
               <label htmlFor="salon-name" className="text-sm font-medium">{t("onb.salonName")}</label>
-              <Input
-                id="salon-name"
-                value={d.businessName}
-                onChange={(e) => set({ businessName: e.target.value })}
-                autoComplete="organization"
-                className={cn("mt-1", tall)}
-                autoFocus
-              />
+              <Input id="salon-name" value={d.businessName} onChange={(e) => set({ businessName: e.target.value })} autoComplete="organization" className="mt-1 h-11" />
             </div>
           )}
 
-          {step === "hours" && (
-            <>
-              <p className="rounded-xl border border-tea-green-600 bg-tea-green-900 px-4 py-3 text-sm" data-testid="hours-prompt">
-                {t("onb.hoursPrompt")}
-              </p>
-              <OpeningHoursEditor value={d.businessHours} onChange={(businessHours) => set({ businessHours })} />
-              <div>
-                <label htmlFor="contact" className="text-sm font-medium">{t("onb.phoneOptional")}</label>
-                <Input
-                  id="contact"
-                  type="tel"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  value={d.contactPhone}
-                  onChange={(e) => set({ contactPhone: e.target.value })}
-                  aria-invalid={problem?.at === "contact" || undefined}
-                  aria-describedby={problem?.at === "contact" ? "contact-error contact-hint" : "contact-hint"}
-                  className={cn("mt-1", tall)}
-                />
-                {problem?.at === "contact" && (
-                  <p id="contact-error" className="mt-1.5 text-[13px] font-medium text-destructive">
-                    {problem.text}
-                  </p>
-                )}
-                <p id="contact-hint" className="mt-1 text-xs text-muted-foreground">{t("onb.phoneHint")}</p>
-              </div>
-            </>
-          )}
+          {step === "hours" && <WeekHours value={d.businessHours} onChange={(businessHours) => set({ businessHours })} />}
 
           {step === "services" && (
             <>
-              {/* The quickest way through, and so the first thing: a photo of the price list. */}
-              <div className="rounded-2xl border bg-card p-4 sm:p-5" data-testid="price-list-photo">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tea-green-900 text-tea-green-200">
-                    <Camera className="h-5 w-5" aria-hidden />
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-3">
-                    <div>
-                      <h2 className="font-medium">{t("onb.photoTitle")}</h2>
-                      <p className="text-sm text-muted-foreground">{t("onb.photoIntro")}</p>
-                    </div>
-                    <ServicesImport
-                      primary
-                      label={t("onb.photoAction")}
-                      services={d.services}
-                      onApply={(services) => {
-                        const menu = addServicesToMenu(d.menu, services);
-                        set({ menu, services: flattenMenu(menu) });
-                      }}
-                    />
-                  </div>
+              {choosing ? (
+                // Three ways in, all on one screen: a photo, a list to tick, or typing.
+                <div className="space-y-2.5" data-testid="services-ways">
+                  <button type="button" onClick={() => setPhotoOpen(true)} className={cn(choice, "border-primary")}>
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                          <Camera className="h-5 w-5" aria-hidden />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{t("onbs.photo")}</span>
+                          <span className="block text-[13px] text-muted-foreground">{t("onbs.photoHint")}</span>
+                        </span>
+                      </button>
+                  <button type="button" onClick={() => setStarters(true)} className={cn(choice, "border-input")}>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-tea-green-900 text-tea-green-200">
+                      <ListChecks className="h-5 w-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{t("onbs.list")}</span>
+                      <span className="block text-[13px] text-muted-foreground">{t("onbs.listHint")}</span>
+                    </span>
+                  </button>
+                  <button type="button" onClick={() => setTyping(true)} className={cn(choice, "border-input")}>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-tea-green-900 text-tea-green-200">
+                      <Keyboard className="h-5 w-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{t("onbs.type")}</span>
+                      <span className="block text-[13px] text-muted-foreground">{t("onbs.typeHint")}</span>
+                    </span>
+                  </button>
                 </div>
-              </div>
-              <section aria-labelledby="price-list-heading" className="space-y-3">
-                <h2 id="price-list-heading" className="sr-only">{t("onb.priceList")}</h2>
-                <p className="text-sm font-medium">{t("onb.orOwnSimple")}</p>
-                <PriceListEditor
-                  simple
-                  keptNote={t("onb.keptOnNext")}
-                  value={d.menu}
-                  onChange={(menu) => set({ menu, services: flattenMenu(menu) })}
-                  // Undo on the latest draft (it is saved again with the step's Next).
-                  update={(change) =>
-                    setDraft((cur) => {
-                      if (!cur) return cur;
-                      const menu = change(cur.menu);
-                      return { ...cur, menu, services: flattenMenu(menu) };
-                    })
-                  }
-                />
-                {named.length > 0 && <p className="text-xs text-muted-foreground">{t("onb.checkTimesShort")}</p>}
-              </section>
+              ) : (
+                <>
+                  <QuickServices
+                    menu={d.menu}
+                    startTyping={typing}
+                    onChange={(menu) => set({ menu, services: flattenMenu(menu) })}
+                    update={(change) =>
+                      setDraft((cur) => {
+                        // Pressed after the step was saved and left: it would change only this screen.
+                        // Or while it is being saved: the save would leave it out and forget it.
+                        if (!cur || stepNow.current !== "services" || busyNow.current) return cur;
+                        edited.current.add("menu");
+                        const menu = change(cur.menu);
+                        return { ...cur, menu, services: flattenMenu(menu) };
+                      })
+                    }
+                  />
+                  {/* The other ways in, still to hand once the list has begun. */}
+                  <div className="flex flex-wrap gap-x-4">
+                    <button type="button" onClick={() => setPhotoOpen(true)} className="inline-flex h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                          <Camera className="h-4 w-4" aria-hidden />
+                          {t("onbs.morePhoto")}
+                        </button>
+                    <button type="button" onClick={() => setStarters(true)} className="inline-flex h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                      <ListChecks className="h-4 w-4" aria-hidden />
+                      {t("onbs.moreList")}
+                    </button>
+                  </div>
+                  {named.length >= 3 && <p className="text-xs text-muted-foreground">{t("onbs.later")}</p>}
+                </>
+              )}
+              {/* One photo dialog for both ways to it: it stays open while the list it fills appears. */}
+              <ServicesImport
+                open={photoOpen}
+                onOpenChange={setPhotoOpen}
+                trigger={() => null}
+                services={d.services}
+                onApply={(services) => {
+                  const menu = addServicesToMenu(d.menu, services);
+                  set({ menu, services: flattenMenu(menu) });
+                }}
+              />
+              <StarterPicker
+                open={starters}
+                onOpenChange={setStarters}
+                have={have}
+                onAdd={(kind, picked) => {
+                  const added = startersAsServices(kind, picked, lang);
+                  const menu = addServicesToMenu(d.menu, added);
+                  set({ menu, services: flattenMenu(menu) });
+                  // The prices come next: to the price of the first one just added,
+                  // after the sheet has closed and handed focus back.
+                  const names = new Set(added.map((x) => x.name.toLowerCase()));
+                  setTimeout(() => {
+                    const row = [...document.querySelectorAll<HTMLInputElement>("input[id^=name-]")].find((x) => names.has(x.value.trim().toLowerCase()));
+                    if (row) document.getElementById(row.id.replace("name-", "price-"))?.focus();
+                  }, 260);
+                }}
+              />
             </>
           )}
 
           {step === "team" && (
             <>
-              {!meInTeam && ownerName && (
-                <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4" data-testid="add-me">
-                  <Users className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-                  <p className="min-w-0 flex-1 text-sm font-medium">{t("onb.addMeQ")}</p>
-                  <Button
+              {ownerName && (
+                <div role="group" aria-label={t("onb.team.title")} className="grid gap-2.5">
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    className={tall}
-                    onClick={() => {
-                      const before = savedTeam.current.find(
-                        (m) => (ownerUserId && m.userId === ownerUserId) || m.name.trim().toLowerCase() === ownerName.trim().toLowerCase()
-                      );
-                      set({
-                        teamMembers: [
-                          before ?? { name: ownerName, role: "", workingDays: [], services: [], ...(ownerUserId ? { userId: ownerUserId } : {}) },
-                          ...d.teamMembers,
-                        ],
-                      });
-                      // The button goes once they are in: focus on to the next thing to do.
-                      requestAnimationFrame(() => document.getElementById("onboarding-next")?.focus());
-                    }}
+                    aria-pressed={justMe && !teamOpen}
+                    onClick={() => void chooseJustMe()}
+                    className={cn(choice, justMe && !teamOpen ? "border-primary bg-tea-green-900" : "border-input")}
                   >
-                    <UserPlus className="mr-1.5 h-4 w-4" aria-hidden />
-                    {t("onb.addMe", { name: ownerName })}
-                  </Button>
+                    <UserRound className="h-5 w-5 shrink-0 text-tea-green-200" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{t("onbt.me")}</span>
+                      <span className="block text-[13px] text-muted-foreground">{t("onbt.meHint")}</span>
+                    </span>
+                    {justMe && !teamOpen && <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden />}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={showTeam}
+                    onClick={() => setTeamOpen(true)}
+                    className={cn(choice, showTeam ? "border-primary bg-tea-green-900" : "border-input")}
+                  >
+                    <Users className="h-5 w-5 shrink-0 text-tea-green-200" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{t("onbt.team")}</span>
+                      <span className="block text-[13px] text-muted-foreground">{t("onbt.teamHint")}</span>
+                    </span>
+                    {showTeam && <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden />}
+                  </button>
                 </div>
               )}
-              <StylistsEditor
-                value={d.teamMembers}
-                services={d.services}
-                businessHours={d.businessHours}
-                keptNote={t("onb.keptOnNext")}
-                onChange={(teamMembers) => set({ teamMembers })}
-              />
+              {showTeam && (
+                <>
+                  {!meInTeam && ownerName && (
+                    <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3" data-testid="add-me">
+                      <p className="min-w-0 flex-1 text-sm font-medium">{t("onb.addMeQ")}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11"
+                        onClick={() => {
+                          set({ teamMembers: [ownerMember(), ...d.teamMembers] });
+                          requestAnimationFrame(() => document.getElementById("onboarding-next")?.focus());
+                        }}
+                      >
+                        <UserPlus className="mr-1.5 h-4 w-4" aria-hidden />
+                        {t("onb.addMe", { name: ownerName })}
+                      </Button>
+                    </div>
+                  )}
+                  <StylistsEditor
+                    value={d.teamMembers}
+                    services={d.services}
+                    businessHours={d.businessHours}
+                    keptNote={t("onb.keptOnNext")}
+                    onChange={(teamMembers) => set({ teamMembers })}
+                  />
+                </>
+              )}
             </>
+          )}
+
+          {step === "details" && (
+            <div>
+              <label htmlFor="contact" className="text-sm font-medium">{t("onb.phoneOptional")}</label>
+              <Input
+                id="contact"
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                placeholder="07700 900123"
+                value={d.contactPhone}
+                onChange={(e) => set({ contactPhone: e.target.value })}
+                aria-invalid={problem?.at === "contact" || undefined}
+                aria-describedby={problem?.at === "contact" ? "contact-error" : undefined}
+                className="mt-1 h-11 placeholder:text-muted-foreground"
+              />
+              {problem?.at === "contact" && (
+                <p id="contact-error" className="mt-1.5 text-[13px] font-medium text-destructive">
+                  {problem.text}
+                </p>
+              )}
+            </div>
           )}
 
           {step === "about" && (
@@ -573,10 +755,10 @@ export default function OnboardingPage() {
                 aria-label={t("onb.aboutLabel")}
                 value={d.salonFaq}
                 maxLength={SALON_FAQ_MAX}
-                rows={8}
+                rows={7}
                 placeholder={t("onb.aboutPlaceholder")}
                 onChange={(e) => set({ salonFaq: e.target.value })}
-                className="min-h-40"
+                className="min-h-36"
               />
               <p className="text-xs text-muted-foreground">{t("onb.aboutHint")}</p>
             </div>
@@ -595,7 +777,7 @@ export default function OnboardingPage() {
                   maxLength={100}
                   aria-invalid={problem?.at === "name" || undefined}
                   aria-describedby={problem?.at === "name" ? "name-error" : undefined}
-                  className={cn("mt-1", tall)}
+                  className="mt-1 h-11"
                 />
                 {problem?.at === "name" && (
                   <p id="name-error" className="mt-1.5 text-[13px] font-medium text-destructive">
@@ -613,20 +795,21 @@ export default function OnboardingPage() {
                         : openDays.length === 1
                           ? t("onb.openDay1")
                           : t("onb.openDays", { n: openDays.length }),
-                      [weekSummary(), d.contactPhone.trim() || t("onb.contactNone")].join(" · "),
+                      weekSummary(),
                     ],
                     [
                       "services",
                       named.length === 1 ? t("onb.servicesCount1") : t("onb.servicesCount", { n: named.length }),
-                      [named.map((s) => s.name).slice(0, 4).join(", "), named.length > 4 ? t("onb.more", { n: named.length - 4 }) : ""]
-                        .filter(Boolean)
-                        .join(" "),
+                      [named.map((s) => s.name).slice(0, 4).join(", "), named.length > 4 ? t("onb.more", { n: named.length - 4 }) : ""].filter(Boolean).join(" "),
+                      // Prices are optional, but worth a look before clients see the list: a line of its own.
+                      named.some((s) => s.priceMinor === null) ? t("onb.noPrice", { n: named.filter((s) => s.priceMinor === null).length }) : "",
                     ],
                     [
                       "team",
                       d.teamMembers.length === 1 ? t("onb.teamCount1") : t("onb.teamCount", { n: d.teamMembers.length }),
                       d.teamMembers.map((m) => m.name).join(", "),
                     ],
+                    ["details", t("onb.details.title"), d.contactPhone.trim() || t("onb.contactNone")],
                     ...(answersCustomers
                       ? [
                           [
@@ -638,18 +821,17 @@ export default function OnboardingPage() {
                           ],
                         ]
                       : []),
-                  ] as [OnboardingStep, string, string][]
-                ).map(([s, head, detail]) => (
-                  <li key={s} className="flex items-center gap-3 px-4 py-3">
-                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  ] as [OnboardingStep, string, string, string?][]
+                ).map(([s, head, detail, note]) => (
+                  <li key={s} className="flex items-center gap-2 py-1 pl-4 pr-1">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{head}</p>
                       {detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
+                      {note && <p className="text-xs font-medium text-foreground">{note}</p>}
                     </div>
                     <Button
-                      size="sm"
                       variant="ghost"
-                      className={tall}
+                      className="h-11"
                       onClick={() => go(s, { returning: true })}
                       aria-label={`${t("onb.change")}: ${t(`onb.${s}.title` as MessageKey)}`}
                     >
@@ -664,23 +846,15 @@ export default function OnboardingPage() {
         </div>
       </div>
 
-      {/* Always in reach, however long the step: on a phone, under a thumb. */}
+      {/* Always in reach, however long the step: full width, under a thumb. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {/* Changing one thing from the last look: Next takes it back there. */}
-          {at > 0 && !returning ? (
-            <Button variant="outline" className={tall} onClick={() => go(steps[at - 1])} disabled={busy}>
-              <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden />
-              {t("common.back")}
-            </Button>
-          ) : null}
-          <span className="flex-1" />
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5">
           {step === "about" && !d.salonFaq.trim() && !returning ? (
-            <Button variant="ghost" className={tall} onClick={() => go(steps[at + 1])} disabled={busy}>
+            <Button variant="ghost" className="h-12" onClick={() => go(steps[at + 1])} disabled={busy}>
               {t("onb.skip")}
             </Button>
           ) : null}
-          <Button id="onboarding-next" className={tall} onClick={next} aria-disabled={busy || undefined}>
+          <Button id="onboarding-next" className="h-12 flex-1 text-base" onClick={next} aria-disabled={busy || undefined}>
             {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden />}
             {step === "ready" ? t("onb.finish") : returning ? t("onb.saveBack") : t("onb.next")}
             {step !== "ready" && !busy && <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />}
@@ -757,7 +931,10 @@ function Finished({ salon, voiceEnabled, site, teamSize }: { salon: string; voic
             body: (
               <>
                 <span role="status" className="block">{live ? t("done.bookingLive") : t("done.bookingOff")}</span>
-                {live && <span className="mt-1.5 block break-all font-medium text-foreground">{url}</span>}
+                {/* The address either way: before it is live, so "here" points at something. */}
+                <span className={cn("mt-1.5 block break-all font-medium", live ? "text-foreground" : "text-muted-foreground")}>
+                  {live ? url : t("onb.pageAt", { url })}
+                </span>
                 {failed && (
                   <span role="alert" className="mt-1.5 block text-[13px] font-medium text-destructive">
                     {t("done.bookingFailed")}
@@ -864,22 +1041,67 @@ function Finished({ salon, voiceEnabled, site, teamSize }: { salon: string; voic
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+/**
+ * The frame: one slim bar (back, how far along, the language, and a menu with
+ * Sign out), so a step has the screen to itself. The flags stay in sight:
+ * someone who reads English badly never has to look for them.
+ */
+function Shell({
+  children,
+  progress,
+  onBack,
+}: {
+  children: React.ReactNode;
+  progress?: { at: number; total: number; label: string };
+  onBack?: () => void;
+}) {
   const { t } = useT();
+  const square =
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
   return (
     // scroll-pb: a field tabbed to is never left under the fixed bar at the bottom.
-    <div className="h-dvh scroll-pb-28 overflow-y-auto bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex h-14 w-full max-w-2xl items-center gap-3 px-4">
-          <BrandMark size="sm" alt="" />
-          <span className="flex-1 font-heading font-semibold">Kikai</span>
+    // scroll-pt: nothing focused is hidden under the bar at the top.
+    <div className="h-dvh scroll-pb-28 scroll-pt-14 overflow-y-auto bg-background">
+      <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
+        <div className="mx-auto flex h-12 w-full max-w-2xl items-center gap-2 px-2">
+          {onBack ? (
+            <button type="button" onClick={onBack} aria-label={t("common.back")} className={square}>
+              <ArrowLeft className="h-5 w-5" aria-hidden />
+            </button>
+          ) : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center">
+              <BrandMark size="sm" alt="Kikai" />
+            </span>
+          )}
+          {progress ? (
+            <ol className="flex min-w-0 flex-1 gap-1" aria-label={progress.label}>
+              {Array.from({ length: progress.total }, (_, i) => (
+                <li
+                  key={i}
+                  className={cn("h-1.5 flex-1 rounded-full", i <= progress.at ? "bg-primary" : "bg-tea-green-700")}
+                  aria-current={i === progress.at ? "step" : undefined}
+                />
+              ))}
+            </ol>
+          ) : (
+            <span className="flex-1 font-heading font-semibold">Kikai</span>
+          )}
           <LanguageFlags />
-          <Button variant="ghost" size="sm" className="phone:h-11" onClick={() => signOut({ callbackUrl: "/login" })}>
-            {t("onb.signOut")}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label={t("onbt.menu")} className={square}>
+              <MoreHorizontal className="h-5 w-5" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem className="h-11" onClick={() => signOut({ callbackUrl: "/login" })}>
+                <LogOut aria-hidden />
+                {t("onb.signOut")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
       <main>{children}</main>
     </div>
   );
 }
+

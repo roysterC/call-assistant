@@ -46,6 +46,9 @@ export function ServicesImport({
   short = false,
   primary = false,
   label,
+  trigger,
+  open: openProp,
+  onOpenChange,
   className,
 }: {
   services: SalonService[];
@@ -56,10 +59,17 @@ export function ServicesImport({
   primary?: boolean;
   /** The button's words, when not the usual. */
   label?: string;
+  /** Its own way to open it (setting up's choice card), in place of the button. */
+  trigger?: (open: () => void) => React.ReactNode;
+  /** Opened from outside (setting up: one dialog, opened from two places). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   className?: string;
 }) {
   const { t } = useT();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (o: boolean) => (onOpenChange ? onOpenChange(o) : setOwnOpen(o));
   const [step, setStep] = useState<Step>("pick");
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +142,7 @@ export function ServicesImport({
 
   return (
     <>
+      {trigger ? trigger(() => setOpen(true)) : (
       <Button
         type="button"
         variant={primary ? "default" : "outline"}
@@ -142,6 +153,7 @@ export function ServicesImport({
         <Camera className="h-4 w-4 mr-1" aria-hidden />
         {label ?? (short ? t("import.buttonShort") : t("import.button"))}
       </Button>
+      )}
 
       <Dialog
         open={open}

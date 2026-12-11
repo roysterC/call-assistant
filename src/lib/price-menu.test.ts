@@ -5,6 +5,7 @@ import {
   addServicesToMenu,
   bookedName,
   clashingNames,
+  plainClashes,
   flattenMenu,
   flattenMenuWithPlaces,
   menuFromServices,
@@ -300,6 +301,35 @@ describe("a price list read from a photo", () => {
     expect(parseServices([{ name: "Gel", durationMinutes: 30, group: "violet" }])[0].colour).toBe("#b27ae8");
   });
 
+});
+
+describe("clashingNames", () => {
+  const menu = (names: string[]) => ({
+    treatments: [{ id: "treatment-1", name: "Services", kinds: names.map((name) => ({ name, durationMinutes: 30, priceMinor: null })), finishes: [], extras: [] }],
+    extras: [],
+  });
+  it("finds a name twice however it is spaced or cased, and ignores rows not filled in", () => {
+    expect(clashingNames(menu(["Gel manicure ", "gel  manicure"]))).toEqual(["Gel manicure"]);
+    expect(clashingNames(menu(["", " ", "Cut"]))).toEqual([]);
+  });
+  it("does not count unnamed rows in a group with finishes", () => {
+    const m = menu(["", ""]);
+    m.treatments[0].finishes = [{ name: "Gel" }, { name: "Acrylic" }] as never;
+    expect(clashingNames(m)).toEqual([]);
+  });
+});
+
+describe("plainClashes", () => {
+  it("leaves out extras and groups with finishes, which a plain list cannot fix", () => {
+    const m = {
+      treatments: [
+        { id: "a", name: "Services", kinds: [{ name: "Cut", durationMinutes: 30, priceMinor: null }], finishes: [], extras: [] },
+        { id: "b", name: "Nails", kinds: [{ name: "Cut", durationMinutes: 30, priceMinor: null }], finishes: [{ name: "Gel" }], extras: [] },
+      ],
+      extras: [{ id: "x", name: "Art" }, { id: "y", name: "Art" }],
+    } as never;
+    expect(plainClashes(m)).toEqual([]);
+  });
 });
 
 describe("a treatment's details", () => {

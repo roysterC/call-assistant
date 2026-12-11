@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 type T = ReturnType<typeof useT>["t"];
 
 /** "45 min", "1h 15". */
-function serviceLength(min: number): string {
+export function serviceLength(min: number): string {
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
   return min % 60 ? `${h}h ${min % 60}` : `${h}h`;
@@ -353,7 +353,7 @@ export function PriceListEditor({
       <p className="text-xs text-muted-foreground">{simple ? t("menu.moreLater") : t("menu.help")}</p>
 
       <Dialog open={openTreatment !== null} onOpenChange={(o) => !o && close()}>
-        <DialogContent className={cn("gap-0 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
+        <DialogContent className={cn("gap-0 scroll-pb-36 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
           {openTreatment && (
             <TreatmentFields
               treatment={openTreatment}
@@ -654,7 +654,8 @@ function TreatmentFields({
         </div>
       )}
 
-      <div className="mt-auto flex flex-col gap-1 pt-2">
+      {/* Done kept in sight at the bottom, however long the drawer. */}
+      <div className="sticky -bottom-5 z-10 -mx-[18px] -mb-5 mt-auto flex flex-col gap-1 bg-popover px-[18px] pb-5 pt-2 md:-mx-6 md:px-6">
         {readOnly ? (
           <p className="text-center text-xs text-muted-foreground">{t("settings.ownerOnly")}</p>
         ) : (
