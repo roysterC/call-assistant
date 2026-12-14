@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteSalonFolder, parseListing, photoFileKey, photoFolder, photoUrl, r2Config, refusalOf, salonFolder } from "./storage";
+import { deleteSalonFolder, parseListing, putPhoto, photoFileKey, photoFolder, photoUrl, r2Config, refusalOf, salonFolder } from "./storage";
 
 const ENV = {
   R2_ACCOUNT_ID: "acc",
@@ -84,5 +84,37 @@ describe("refusalOf", () => {
   });
   it("says nothing more when there is no XML", async () => {
     expect(await refusalOf(new Response("", { status: 502 }))).toBe("");
+  });
+});
+
+describe("putPhoto", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends the photo as plain bytes, signed, so it goes with a Content-Length", async () => {
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+    const sent = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", sent);
+    await putPhoto("salons/org_1/a/600.webp", new Uint8Array([1, 2, 3]), "image/webp");
+    const [url, init] = sent.mock.calls[0];
+    // Not a Request: its body would be a stream, which R2 refuses with 411.
+    expect(url).not.toBeInstanceOf(Request);
+    expect(String(url)).toBe("https://acc.r2.cloudflarestorage.com/kikai-photos/salons/org_1/a/600.webp");
+    expect(init?.method).toBe("PUT");
+    expect(init?.body).toEqual(new Uint8Array([1, 2, 3]));
+    const headers = new Headers(init?.headers);
+    expect(headers.get("authorization")).toMatch(/^AWS4-HMAC-SHA256 /);
+    expect(headers.get("x-amz-content-sha256")).toBeTruthy();
+    expect(headers.get("content-type")).toBe("image/webp");
+  });
+
+  it("says why R2 refused", async () => {
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<Error><Code>MissingContentLength</Code></Error>", { status: 411 })));
+    await expect(putPhoto("salons/org_1/a/600.webp", new Uint8Array([1]), "image/webp")).rejects.toThrow(
+      "Photo storage refused the upload (411, MissingContentLength).",
+    );
   });
 });

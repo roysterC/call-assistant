@@ -79,15 +79,20 @@ function objectUrl(cfg: R2Config, key: string): string {
 export async function putPhoto(key: string, body: Uint8Array, contentType: string): Promise<void> {
   const cfg = r2Config();
   if (!cfg) throw new Error("Photo storage isn't set up (R2_* and PHOTOS_PUBLIC_URL).");
-  const res = await client(cfg).fetch(objectUrl(cfg, key), {
+  // A copy in its own ArrayBuffer: what fetch accepts as a body.
+  const bytes = new Uint8Array(body);
+  // Signed by aws4fetch, but sent as plain bytes rather than as its signed
+  // Request: inside the Next.js server a Request's body goes out as a stream
+  // with no Content-Length, and R2 refuses a PUT without one (411).
+  const signed = await client(cfg).sign(objectUrl(cfg, key), {
     method: "PUT",
-    // A copy in its own ArrayBuffer: what fetch accepts as a body.
-    body: new Uint8Array(body),
+    body: bytes,
     headers: {
       "Content-Type": contentType,
       "Cache-Control": "public, max-age=31536000, immutable",
     },
   });
+  const res = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: bytes });
   if (!res.ok) throw new Error(`Photo storage refused the upload (${res.status}${await refusalOf(res)}).`);
 }
 
