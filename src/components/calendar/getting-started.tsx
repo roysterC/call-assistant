@@ -575,9 +575,9 @@ export function GettingStartedCard({ className }: { className?: string }) {
           >
             <span className="min-w-0">
               {heading}
-              {/* A phone tall enough for it: the next step (or what went wrong), under the title. */}
+              {/* A phone tall enough for it: the next step under the title. What went wrong shows on any phone. */}
               {phone && (
-                <span className="block truncate text-[13px] text-muted-foreground [@media(max-height:699px)]:hidden">
+                <span className={cn("block truncate text-[13px] text-muted-foreground", !failed && "[@media(max-height:699px)]:hidden")}>
                   {failure(true) || t("gs.next", { step: nextStep.title })}
                 </span>
               )}
