@@ -543,7 +543,6 @@ export default function OnboardingPage() {
         <h1 ref={heading} tabIndex={-1} className="font-heading text-[22px] font-semibold leading-tight outline-none md:text-2xl">
           {t(`onb.${step}.title` as MessageKey)}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t(`onb.${step}.hint` as MessageKey)}</p>
 
         {/* What stops this step, at its top, and focused when said. */}
         {problem?.at === "step" && (

@@ -1182,7 +1182,6 @@
     "noPrice": "{n} chưa có giá",
     "pageAt": "Địa chỉ trang: {url}",
     "details": {
-      "hint": "Khách gọi số này về lịch hẹn: tin nhắn của chúng tôi không nhận trả lời.",
       "title": "Cách khách liên hệ với bạn"
     },
     "checkTimesShort": "Kiểm tra thời gian mỗi dịch vụ: nó quyết định lịch hẹn chiếm bao nhiêu chỗ trên sổ.",
@@ -1202,28 +1201,22 @@
     "skip": "Bỏ qua",
     "finish": "Hoàn tất",
     "salon": {
-      "title": "Tiệm của bạn",
-      "hint": "Tên tiệm mà khách biết."
+      "title": "Tiệm của bạn"
     },
     "hours": {
-      "title": "Giờ mở cửa",
-      "hint": "Đã điền sẵn một tuần thông thường. Hãy sửa nếu tiệm khác."
+      "title": "Giờ mở cửa"
     },
     "services": {
-      "title": "Dịch vụ của bạn",
-      "hint": "Bạn làm gì, mất bao lâu và giá bao nhiêu."
+      "title": "Dịch vụ của bạn"
     },
     "team": {
-      "title": "Ai nhận lịch hẹn?",
-      "hint": "Có thể thêm người bất cứ lúc nào."
+      "title": "Ai nhận lịch hẹn?"
     },
     "about": {
-      "title": "Về tiệm",
-      "hint": "Những gì lễ tân và tin nhắn có thể trả lời khi khách hỏi. Bạn có thể bổ sung sau trong Cài đặt."
+      "title": "Về tiệm"
     },
     "ready": {
-      "title": "Sẵn sàng chưa?",
-      "hint": "Xem lại lần cuối trước khi bắt đầu."
+      "title": "Sẵn sàng chưa?"
     },
     "salonName": "Tên tiệm",
     "hoursPrompt": "Chúng tôi đã điền sẵn một tuần thông thường: thứ hai đến thứ bảy, 9:00 đến 17:30. Hãy sửa những ngày khác với tiệm của bạn.",

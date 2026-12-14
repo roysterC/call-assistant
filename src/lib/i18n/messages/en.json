@@ -1182,7 +1182,6 @@
     "noPrice": "{n} without a price",
     "pageAt": "It will be at {url}",
     "details": {
-      "hint": "Clients ring this number about their bookings: our texts can't take replies.",
       "title": "How clients reach you"
     },
     "checkTimesShort": "Check how long each takes: it decides how much of the diary a booking fills.",
@@ -1202,28 +1201,22 @@
     "skip": "Skip",
     "finish": "Finish",
     "salon": {
-      "title": "Your salon",
-      "hint": "Its name, as clients know it."
+      "title": "Your salon"
     },
     "hours": {
-      "title": "Opening hours",
-      "hint": "A typical week is filled in. Change anything that's different."
+      "title": "Opening hours"
     },
     "services": {
-      "title": "Your services",
-      "hint": "What you do, how long each takes, and the price."
+      "title": "Your services"
     },
     "team": {
-      "title": "Who takes bookings?",
-      "hint": "You can add more people any time."
+      "title": "Who takes bookings?"
     },
     "about": {
-      "title": "About the salon",
-      "hint": "What the receptionist and chats can tell customers who ask. You can add to it later in Settings."
+      "title": "About the salon"
     },
     "ready": {
-      "title": "All set?",
-      "hint": "A last look before you start."
+      "title": "All set?"
     },
     "salonName": "Salon name",
     "hoursPrompt": "We've filled in a typical week: Monday to Saturday, 9:00am to 5:30pm. Change any day that's different for you.",
