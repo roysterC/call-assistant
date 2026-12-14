@@ -326,7 +326,7 @@ function GettingStartedRow({ onGo }: { onGo: () => void }) {
           {left === 1 ? t("gs.bellLeft1") : t("gs.bellLeft", { n: left })}
         </span>
       </span>
-      <button type="button" onClick={() => void show()} className={cn(LINK, "shrink-0 px-1.5")}>
+      <button type="button" onClick={() => void show()} className={cn(LINK, "min-h-9 shrink-0 px-1.5")}>
         {t("gs.bellShow")}
       </button>
       <button

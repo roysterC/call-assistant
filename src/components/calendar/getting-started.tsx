@@ -26,7 +26,6 @@ import type { GettingStarted as Data, StepKey } from "@/lib/getting-started";
 /** Said when the card changes, so the bell's line follows (and the bell's "Show" brings the card back). */
 export const GETTING_STARTED_CHANGED = "kikai:getting-started";
 
-const OPEN_KEY = "kikai:getting-started-open";
 /** Set by the bell's "Show on the diary": the card takes focus when it appears. */
 export const FOCUS_KEY = "kikai:getting-started-focus";
 
@@ -94,7 +93,7 @@ const ICON: Record<StepKey, typeof Globe> = { booking: Globe, phone: Smartphone,
 
 /** Where focus goes once the card is hidden: the diary's own title (a phone's date button). */
 function focusDiary() {
-  const target = [...document.querySelectorAll<HTMLElement>("h1, [data-diary-title]")].find((el) => el.offsetParent !== null);
+  const target = [...document.querySelectorAll<HTMLElement>("main h1, main [data-diary-title]")].find((el) => el.offsetParent !== null);
   if (!target) return;
   if (target.tagName === "H1") target.tabIndex = -1;
   target.focus({ preventScroll: true });
@@ -104,15 +103,8 @@ export function GettingStartedCard({ className }: { className?: string }) {
   const { t } = useT();
   const { notify } = useDialogs();
   const [data, setData] = useGettingStarted();
-  // Opened or folded as it was last left on this device. (Read at once: the
-  // card draws nothing until its steps arrive, after the page is on screen.)
-  const [open, setOpen] = useState(() => {
-    try {
-      return typeof window !== "undefined" && localStorage.getItem(OPEN_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
+  // Folded on each visit: opened, it takes room the diary needs on a laptop.
+  const [open, setOpen] = useState(false);
   const phone = useIsPhone();
   const [sheet, setSheet] = useState(false);
   const [how, setHow] = useState(false);
@@ -123,15 +115,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
   const titleId = useId();
   const bodyId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
-
-  function setOpenKept(next: boolean) {
-    setOpen(next);
-    try {
-      localStorage.setItem(OPEN_KEY, next ? "1" : "0");
-    } catch {
-      // Not kept: fine.
-    }
-  }
+  const sheetTitle = useRef<HTMLHeadingElement>(null);
 
   // Opened from the home screen: Kikai is on this phone, so that step is done.
   const phoneLeft = data?.steps.some((s) => s.key === "phone" && !s.done);
@@ -221,7 +205,15 @@ export function GettingStartedCard({ className }: { className?: string }) {
     }
     notify(t("gs.hidden"), "success", {
       label: t("menu.undo"),
-      onClick: () => void setGettingStarted({ hidden: false }),
+      // Back, with focus on it again.
+      onClick: () => {
+        try {
+          sessionStorage.setItem(FOCUS_KEY, "1");
+        } catch {
+          // Focus stays where it is.
+        }
+        void setGettingStarted({ hidden: false });
+      },
     });
   }
 
@@ -385,7 +377,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
             ref={toggle}
             type="button"
             {...(phone ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": open, "aria-controls": open ? bodyId : undefined })}
-            onClick={() => (phone ? setSheet(true) : setOpenKept(!open))}
+            onClick={() => (phone ? setSheet(true) : setOpen(!open))}
             className={cn(
               "group flex min-w-0 items-center gap-3 rounded-[16px] px-2.5 text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               phone ? "min-h-11 flex-1 py-1" : "min-h-10"
@@ -447,12 +439,19 @@ export function GettingStartedCard({ className }: { className?: string }) {
         <Sheet open={sheet} onOpenChange={setSheet}>
           <SheetContent
             side="bottom"
+            // The title first, not Put it live: opening the steps publishes nothing.
+            initialFocus={sheetTitle}
             className="max-h-[88dvh] gap-0 overflow-y-auto rounded-t-3xl bg-card px-[18px] pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
           >
             <div className="mx-auto mb-2.5 h-1.5 w-10 rounded-full bg-tea-green-700" aria-hidden="true" />
-            <SheetTitle className="pr-12 font-heading text-xl font-semibold">
+            <SheetTitle ref={sheetTitle} tabIndex={-1} className="pr-12 font-heading text-xl font-semibold outline-none">
               {t("gs.title")}
-              {!single && <span className="ml-2 text-base font-semibold text-muted-foreground tabular-nums">{count}</span>}
+              {!single && (
+                <>
+                  <span className="sr-only">, </span>
+                  <span className="ml-2 text-base font-semibold text-muted-foreground tabular-nums">{count}</span>
+                </>
+              )}
             </SheetTitle>
             {list}
           </SheetContent>
