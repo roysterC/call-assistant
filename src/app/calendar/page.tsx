@@ -73,6 +73,7 @@ import {
 import { flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { addCalendarDays } from "@/lib/business-hours";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
+import { GettingStartedCard } from "@/components/calendar/getting-started";
 
 interface Stylist {
   id?: string;
@@ -748,6 +749,7 @@ export default function CalendarPage() {
             onClick={() => setShowMonth((v) => !v)}
             aria-expanded={showMonth}
             aria-label={t("diary.month")}
+            data-diary-title
             className="flex min-h-11 min-w-0 items-center gap-1 font-heading text-[19px] font-semibold tracking-tight"
           >
             <span suppressHydrationWarning className="truncate">{phoneTitle}</span>
@@ -804,6 +806,9 @@ export default function CalendarPage() {
           </div>
         )}
       </div>
+
+      {/* What is left of setting up: one row unless opened, so the diary keeps its room. */}
+      <GettingStartedCard className="mb-3 mt-1 phone:mb-2.5 phone:mt-0" />
 
       {bookingFor && (
         <div

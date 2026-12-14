@@ -10,8 +10,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Bell, CalendarPlus, Images, PhoneCall, RotateCw } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Bell, CalendarPlus, Images, ListChecks, PhoneCall, RotateCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -25,6 +25,8 @@ import { useT } from "@/components/providers/language-provider";
 import type { NotificationItem, NotificationKind } from "@/lib/notifications";
 import { NEW_BOOKING } from "@/lib/service-colours";
 import { Skeleton } from "@/components/ui/skeleton";
+import { focusGettingStarted, setGettingStarted, useGettingStarted } from "@/components/calendar/getting-started";
+import { DIARY } from "@/lib/navigation";
 
 /** "99+" past 99. */
 function countText(n: number): string {
@@ -110,6 +112,8 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
   const { notify } = useDialogs();
   // Where focus starts: the title, not the first button (which was "Mark all seen").
   const title = useRef<HTMLHeadingElement>(null);
+  // Closed by "Show on the diary": the card takes focus once the panel is gone.
+  const toCard = useRef(false);
   // Try again pressed, and not answered yet; and how many failures so far.
   const [retrying, setRetrying] = useState(false);
   const [failures, setFailures] = useState(0);
@@ -152,7 +156,15 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (isOpen || !toCard.current) return;
+        toCard.current = false;
+        focusGettingStarted();
+      }}
+    >
       {/* The whole width on a phone; a column beside the page on a wider screen. */}
       <SheetContent
         side="right"
@@ -172,6 +184,13 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <GettingStartedRow
+            onGo={() => {
+              toCard.current = true;
+              onOpenChange(false);
+            }}
+            onStopped={() => title.current?.focus()}
+          />
           {/* Not heard back yet: rows to come, said once. */}
           {!n.loaded && !n.failed && (
             <div role="status">
@@ -278,6 +297,68 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/**
+ * What is left of getting started, while anything is: where the diary's card
+ * is found again after it was hidden. Not counted in the bell's number (it is
+ * not waiting on anyone).
+ */
+function GettingStartedRow({ onGo, onStopped }: { onGo: () => void; onStopped: () => void }) {
+  const { t } = useT();
+  const { notify } = useDialogs();
+  const router = useRouter();
+  const gs = useGettingStarted();
+  const left = gs ? gs.steps.filter((s) => !s.done).length : 0;
+  if (!gs || left === 0) return null;
+  async function show() {
+    if (gs?.hidden && (await setGettingStarted({ hidden: false })) === undefined) {
+      notify(t("gs.saveFailed"), "error");
+      return;
+    }
+    // Focus to the card once the panel has closed (it hands focus back to
+    // the bell as it goes): asked for in the panel's onOpenChangeComplete.
+    onGo();
+    router.push(withAsOrg(DIARY));
+  }
+  /** Not wanted (the page kept off, no phone line): gone for good, card and line. */
+  async function stop() {
+    if ((await setGettingStarted({ gone: true })) === undefined) return notify(t("gs.saveFailed"), "error");
+    // The row goes with its ✕: focus stays in the panel, on its title.
+    onStopped();
+    notify(t("gs.stopped"), "success", {
+      label: t("menu.undo"),
+      // Back, and focus to the panel's title (the toast's button is gone).
+      onClick: () => void setGettingStarted({ gone: false }).then(onStopped),
+    });
+  }
+  return (
+    <section aria-labelledby="notif-getting-started" className="mb-6 flex items-center gap-3 rounded-xl bg-card py-2.5 pl-3 pr-1.5 ring-1 ring-border">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tea-green-800 text-tea-green-200">
+        <ListChecks className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span id="notif-getting-started" className="block truncate text-sm font-semibold">
+          {t("gs.bell")}
+        </span>
+        <span className="block text-[13px] text-muted-foreground tabular-nums">
+          {left === 1 ? t("gs.bellLeft1") : t("gs.bellLeft", { n: left })}
+        </span>
+      </span>
+      <button type="button" onClick={() => void show()} className={cn(LINK, "min-h-9 shrink-0 px-1.5")}>
+        {t("gs.bellShow")}
+      </button>
+      <button
+        type="button"
+        onClick={() => void stop()}
+        aria-label={t("gs.stop")}
+        title={t("gs.stop")}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-tea-green-900 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring phone:h-11 phone:w-11"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </section>
   );
 }
 

@@ -1182,7 +1182,6 @@
     "noPrice": "{n} without a price",
     "pageAt": "It will be at {url}",
     "details": {
-      "hint": "Clients ring this number about their bookings: our texts can't take replies.",
       "title": "How clients reach you"
     },
     "checkTimesShort": "Check how long each takes: it decides how much of the diary a booking fills.",
@@ -1202,28 +1201,22 @@
     "skip": "Skip",
     "finish": "Finish",
     "salon": {
-      "title": "Your salon",
-      "hint": "Its name, as clients know it."
+      "title": "Your salon"
     },
     "hours": {
-      "title": "Opening hours",
-      "hint": "A typical week is filled in. Change anything that's different."
+      "title": "Opening hours"
     },
     "services": {
-      "title": "Your services",
-      "hint": "What you do, how long each takes, and the price."
+      "title": "Your services"
     },
     "team": {
-      "title": "Who takes bookings?",
-      "hint": "You can add more people any time."
+      "title": "Who takes bookings?"
     },
     "about": {
-      "title": "About the salon",
-      "hint": "What the receptionist and chats can tell customers who ask. You can add to it later in Settings."
+      "title": "About the salon"
     },
     "ready": {
-      "title": "All set?",
-      "hint": "A last look before you start."
+      "title": "All set?"
     },
     "salonName": "Salon name",
     "hoursPrompt": "We've filled in a typical week: Monday to Saturday, 9:00am to 5:30pm. Change any day that's different for you.",
@@ -1270,7 +1263,7 @@
     "bookingOn": "Put it live",
     "bookingLive": "Live. Share it with clients, or add it to your Instagram bio.",
     "bookingFailed": "Couldn't put it live. Try again, or switch it on in Settings → Online booking.",
-    "phoneAt": "Open {address} on your phone, then:",
+    "phoneAt": "On your phone, go to {address}. Then:",
     "lineLink": "Plan & billing",
     "title": "You're set up",
     "intro": "{salon} is ready. Here's what to do next.",
@@ -2101,5 +2094,50 @@
       "empty": "Add your treatments on the Services tab first."
     },
     "chars": "{n} / {max}"
+  },
+  "gs": {
+    "title": "Getting started",
+    "count": "{done} of {n} done",
+    "next": "Next: {step}",
+    "nextLabel": "Next:",
+    "hide": "Hide Getting started",
+    "hidden": "Getting started hidden. It's under the bell while there's something left to do.",
+    "doneSr": "done",
+    "bell": "Getting started",
+    "bellLeft": "{n} left to do",
+    "bellLeft1": "1 left to do",
+    "bellShow": "Show on the diary",
+    "booking": {
+      "title": "Put your booking page live",
+      "hint": "Clients book you online, under your salon's name. You can switch it off any time.",
+      "done": "Your booking page is live",
+      "failedShort": "Couldn't put it live. Try again."
+    },
+    "phone": {
+      "hint": "Open it from your home screen, like an app.",
+      "how": "Show me how",
+      "added": "It's on my phone",
+      "done": "Kikai is on your phone",
+      "doneHint": "Open it from your home screen."
+    },
+    "team": {
+      "title": "Give your team their logins",
+      "action": "Invite your team",
+      "done": "Your team can sign in",
+      "doneHint": "Add more people in Settings → Team logins."
+    },
+    "line": {
+      "done": "Phone line asked for",
+      "doneHint": "We'll be in touch to set it up.",
+      "title": "Ask for a phone line",
+      "action": "Ask in Plan & billing"
+    },
+    "share": {
+      "title": "Share the salon's booking page",
+      "done": "Booking link copied"
+    },
+    "saveFailed": "Couldn't save that. Try again.",
+    "stop": "Don't show Getting started again",
+    "stopped": "Getting started won't show again."
   }
 }

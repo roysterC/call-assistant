@@ -157,6 +157,10 @@ model User {
   /// The nail technician this login is, if any (Technician.userId).
   technician         Technician?
   authTokens         AuthToken[]
+  /// This person's Getting started card on the diary
+  /// (src/lib/getting-started.ts): { hiddenAt?, phoneAt?, linkCopiedAt?,
+  /// doneSteps?, goneAt? }. Null until a step is done or the card hidden.
+  gettingStarted     Json?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 

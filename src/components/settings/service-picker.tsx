@@ -80,8 +80,11 @@ export function ServicePicker({
         </span>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+      {/* Opened over a team member's drawer: the page behind is dimmed and a
+          click on it does nothing, so the drawer's own Done can't be reached
+          (closing this and losing the ticks). Done, Cancel, ✕ or Esc close it. */}
+      <Dialog open={open} onOpenChange={setOpen} disablePointerDismissal>
+        <DialogContent dimNested className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("pick.title", { name: who })}</DialogTitle>
           </DialogHeader>

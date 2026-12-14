@@ -22,6 +22,8 @@ const ACCESS: Record<string, Partial<Record<string, Access>>> = {
   "booking-notices": { GET: "members", POST: "members" },
   // The bell: what is waiting on this person.
   "notifications": { GET: "members" },
+  // Each person's own Getting started card: reading it, hiding it, ticking their phone.
+  "getting-started": { GET: "members", PUT: "members" },
   callbacks: { GET: "members", PATCH: "members" },
   quotes: { GET: "members" },
   "quotes/[id]/send": { POST: "members" },
