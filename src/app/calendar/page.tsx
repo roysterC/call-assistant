@@ -73,6 +73,7 @@ import {
 import { flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { addCalendarDays } from "@/lib/business-hours";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
+import { GettingStartedCard } from "@/components/calendar/getting-started";
 
 interface Stylist {
   id?: string;
@@ -804,6 +805,9 @@ export default function CalendarPage() {
           </div>
         )}
       </div>
+
+      {/* What is left of setting up: one row unless opened, so the diary keeps its room. */}
+      <GettingStartedCard className="mb-2.5 md:mb-3 md:mt-1" />
 
       {bookingFor && (
         <div

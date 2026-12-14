@@ -1,0 +1,387 @@
+"use client";
+
+/**
+ * Getting started, at the top of the diary: the next steps the onboarding
+ * finished screen gave, kept where they can be found again. Folded, it is one
+ * row (how many are done, the next one, and on a wide screen its button), so
+ * the diary keeps its room; opened, every step with its own action. Steps
+ * tick themselves as the salon changes (src/lib/getting-started.ts). Hidden
+ * with ✕, it waits under the bell while anything is left; once everything is
+ * ticked it is gone for good.
+ */
+
+import { useEffect, useId, useState } from "react";
+import Link from "next/link";
+import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, Globe, Loader2, PhoneCall, Smartphone, Users, X } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { useIsPhone } from "@/lib/use-is-phone";
+import { useT } from "@/components/providers/language-provider";
+import { useDialogs } from "@/components/providers/dialogs-provider";
+import { apiFetch, withAsOrg } from "@/lib/api-fetch";
+import { cn } from "@/lib/utils";
+import type { GettingStarted as Data, StepKey } from "@/lib/getting-started";
+
+/** Said when the card changes, so the bell's line follows (and the bell's "Show" brings the card back). */
+export const GETTING_STARTED_CHANGED = "kikai:getting-started";
+
+const OPEN_KEY = "kikai:getting-started-open";
+
+export async function setGettingStarted(body: Record<string, unknown>): Promise<Data | null | undefined> {
+  const res = await apiFetch("/api/getting-started", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) return undefined;
+  const data = ((await res.json()) as { gettingStarted: Data | null }).gettingStarted;
+  window.dispatchEvent(new CustomEvent(GETTING_STARTED_CHANGED, { detail: data }));
+  return data;
+}
+
+/** The card's steps, kept fresh when another part of the page changes them. */
+export function useGettingStarted() {
+  const [data, setData] = useState<Data | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      apiFetch("/api/getting-started")
+        .then((res) => (res.ok ? (res.json() as Promise<{ gettingStarted: Data | null }>) : null))
+        .then((body) => live && body && setData(body.gettingStarted))
+        // Left as it was: the card is a help, not something to stop the page for.
+        .catch(() => {});
+    void load();
+    const changed = (e: Event) => setData((e as CustomEvent<Data | null>).detail);
+    // Back from Settings in another tab: what was done there ticks here.
+    const shown = () => document.visibilityState === "visible" && void load();
+    window.addEventListener(GETTING_STARTED_CHANGED, changed);
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      live = false;
+      window.removeEventListener(GETTING_STARTED_CHANGED, changed);
+      document.removeEventListener("visibilitychange", shown);
+    };
+  }, []);
+  return [data, setData] as const;
+}
+
+const ICON: Record<StepKey, typeof Globe> = { booking: Globe, phone: Smartphone, team: Users, line: PhoneCall, share: Globe };
+
+export function GettingStartedCard({ className }: { className?: string }) {
+  const { t } = useT();
+  const { notify } = useDialogs();
+  const [data, setData] = useGettingStarted();
+  // Opened or folded as it was last left on this device. (Read at once: the
+  // card draws nothing until its steps arrive, after the page is on screen.)
+  const [open, setOpen] = useState(() => {
+    try {
+      return typeof window !== "undefined" && localStorage.getItem(OPEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [how, setHow] = useState(false);
+  const phone = useIsPhone();
+  const [sheet, setSheet] = useState(false);
+  const [turning, setTurning] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const titleId = useId();
+  const bodyId = useId();
+
+  function setOpenKept(next: boolean) {
+    setOpen(next);
+    try {
+      localStorage.setItem(OPEN_KEY, next ? "1" : "0");
+    } catch {
+      // Not kept: fine.
+    }
+  }
+
+  // Opened from the home screen: Kikai is on this phone, so that step is done.
+  const phoneLeft = data?.steps.some((s) => s.key === "phone" && !s.done);
+  useEffect(() => {
+    if (!phoneLeft) return;
+    const installed =
+      window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (installed) void setGettingStarted({ phone: true });
+  }, [phoneLeft]);
+
+  if (!data || data.hidden) return null;
+  const steps = data.steps;
+  const left = steps.filter((s) => !s.done);
+  if (left.length === 0) return null;
+  const done = steps.length - left.length;
+  const next = left[0];
+  const url = data.url?.startsWith("/") ? `${window.location.origin}${data.url}` : data.url;
+
+  async function putLive() {
+    if (turning) return;
+    setTurning(true);
+    setFailed(false);
+    try {
+      const res = await apiFetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ onlineBookingEnabled: true }),
+      });
+      if (!res.ok) throw new Error("settings");
+      const fresh = await setGettingStarted({});
+      if (fresh !== undefined) setData(fresh);
+    } catch {
+      setFailed(true);
+    } finally {
+      setTurning(false);
+    }
+  }
+
+  async function copy() {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+      if (steps.some((s) => s.key === "share" && !s.done)) void setGettingStarted({ linkCopied: true });
+    } catch {
+      // No clipboard: the address is on the card to select by hand.
+    }
+  }
+
+  async function hide() {
+    const was = data;
+    setData(was ? { ...was, hidden: true } : was);
+    const saved = await setGettingStarted({ hidden: true });
+    if (saved === undefined) {
+      setData(was);
+      return;
+    }
+    notify(t("gs.hidden"), "success", {
+      label: t("menu.undo"),
+      onClick: () => void setGettingStarted({ hidden: false }),
+    });
+  }
+
+  const btn = "h-8 phone:h-11";
+  /** Each step: what it says, and what can be done about it. */
+  function step(key: StepKey, isDone: boolean): { title: string; hint: React.ReactNode; action?: React.ReactNode } {
+    switch (key) {
+      case "booking":
+        return isDone
+          ? {
+              title: t("gs.booking.done"),
+              hint: <span className="break-all">{url}</span>,
+              action: url && (
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" className={btn} onClick={copy}>
+                    {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+                    {copied ? t("online.copied") : t("online.copy")}
+                  </Button>
+                  <a href={url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", className: btn })}>
+                    {t("online.open")}
+                    <ExternalLink aria-hidden />
+                  </a>
+                </div>
+              ),
+            }
+          : {
+              title: t("gs.booking.title"),
+              hint: failed ? (
+                <span role="alert" className="font-medium text-destructive">
+                  {t("done.bookingFailed")}
+                </span>
+              ) : (
+                t("gs.booking.hint")
+              ),
+              action: (
+                <Button type="button" className={btn} onClick={putLive} aria-disabled={turning || undefined}>
+                  {turning && <Loader2 className="animate-spin" aria-hidden />}
+                  {t("done.bookingOn")}
+                </Button>
+              ),
+            };
+      case "phone":
+        return isDone
+          ? { title: t("gs.phone.done"), hint: t("gs.phone.doneHint") }
+          : {
+              title: t("done.phone"),
+              hint: how ? (
+                <span className="block space-y-1">
+                  {!window.matchMedia("(pointer: coarse)").matches && (
+                    <span className="block">{t("done.phoneAt", { address: window.location.host })}</span>
+                  )}
+                  <span className="block">{t("done.phoneIos")}</span>
+                  <span className="block">{t("done.phoneAndroid")}</span>
+                </span>
+              ) : (
+                t("gs.phone.hint")
+              ),
+              action: how ? (
+                <Button type="button" variant="outline" className={btn} onClick={() => void setGettingStarted({ phone: true })}>
+                  <Check aria-hidden />
+                  {t("gs.phone.added")}
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" className={btn} onClick={() => setHow(true)}>
+                  {t("gs.phone.how")}
+                </Button>
+              ),
+            };
+      case "team":
+        return isDone
+          ? { title: t("gs.team.done"), hint: t("gs.team.doneHint") }
+          : {
+              title: t("gs.team.title"),
+              hint: t("done.teamHint"),
+              action: (
+                <Link href={withAsOrg("/settings#team-logins")} className={buttonVariants({ variant: "outline", className: btn })}>
+                  {t("gs.team.action")}
+                </Link>
+              ),
+            };
+      case "line":
+        return isDone
+          ? { title: t("gs.line.done"), hint: t("gs.line.doneHint") }
+          : {
+              title: t("done.line"),
+              hint: t("done.lineHint"),
+              action: (
+                <Link href={withAsOrg("/settings#ai-tools")} className={buttonVariants({ variant: "outline", className: btn })}>
+                  {t("done.lineLink")}
+                </Link>
+              ),
+            };
+      case "share":
+        return isDone
+          ? { title: t("gs.share.done"), hint: <span className="break-all">{url}</span> }
+          : {
+              title: t("gs.share.title"),
+              hint: <span className="break-all">{url}</span>,
+              action: (
+                <Button type="button" variant="outline" className={btn} onClick={copy}>
+                  {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+                  {copied ? t("online.copied") : t("online.copy")}
+                </Button>
+              ),
+            };
+    }
+  }
+
+  const nextStep = step(next.key, false);
+  const count = t("gs.count", { done, n: steps.length });
+  // Opened inline on a wide screen; on a phone, in a sheet over the diary,
+  // which has no room to give (it does not scroll as a page).
+  const expanded = !phone && open;
+
+  const list = (
+    <ol id={bodyId} className={cn("grid", phone ? "" : "border-t border-border auto-cols-fr grid-flow-col")}>
+      {steps.map((s) => {
+        const Icon = ICON[s.key];
+        const { title, hint, action } = step(s.key, s.done);
+        return (
+          <li
+            key={s.key}
+            className={cn(
+              "flex gap-3",
+              phone ? "border-b border-border py-4 last:border-b-0" : "flex-col gap-2 border-l border-border p-4 first:border-l-0"
+            )}
+          >
+            <span
+              className={cn(
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+                s.done ? "bg-primary text-primary-foreground" : "bg-tea-green-900 text-tea-green-300"
+              )}
+            >
+              {s.done ? <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden /> : <Icon className="h-[15px] w-[15px]" aria-hidden />}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div>
+                <p className={cn("text-sm font-semibold", s.done && "text-muted-foreground")}>
+                  {title}
+                  {s.done && <span className="sr-only">: {t("gs.doneSr")}</span>}
+                </p>
+                <div className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{hint}</div>
+              </div>
+              {action && <div className={phone ? "" : "mt-auto"}>{action}</div>}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+
+  return (
+    <section aria-labelledby={titleId} className={cn("shrink-0 rounded-xl bg-card shadow-surface ring-1 ring-border", className)}>
+      <div className={cn("flex items-center", phone ? "gap-1 p-1.5" : "gap-3 py-2 pl-2 pr-2")}>
+        {/* The title side opens the steps: a full tap on a phone. */}
+        <button
+          type="button"
+          {...(phone ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": open, "aria-controls": bodyId })}
+          onClick={() => (phone ? setSheet(true) : setOpenKept(!open))}
+          className={cn(
+            "flex min-w-0 items-center gap-3 rounded-[16px] px-2 text-left hover:bg-tea-green-900/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            phone ? "min-h-11 flex-1" : "min-h-10"
+          )}
+        >
+          <span className="min-w-0">
+            <span className="flex items-baseline gap-2">
+              <span id={titleId} className="font-heading text-[15px] font-semibold">
+                {t("gs.title")}
+              </span>
+              <span className="whitespace-nowrap text-[13px] text-muted-foreground tabular-nums">{count}</span>
+            </span>
+            {/* A phone: the next step, under the title. */}
+            {phone && <span className="block truncate text-[13px] text-muted-foreground">{t("gs.next", { step: nextStep.title })}</span>}
+          </span>
+          {phone ? (
+            <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          ) : (
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")} aria-hidden />
+          )}
+        </button>
+
+        {/* Folded on a wide screen: the next step and its button, on the same line. */}
+        {!phone && !open && (
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+            <span className="min-w-0 truncate text-sm">
+              <span className="text-muted-foreground">{t("gs.nextLabel")} </span>
+              <span className="font-medium">{nextStep.title}</span>
+            </span>
+            {next.key !== "phone" && <div className="shrink-0 [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap">{nextStep.action}</div>}
+          </div>
+        )}
+        {expanded && <div className="flex-1" />}
+
+        <button
+          type="button"
+          onClick={() => void hide()}
+          aria-label={t("gs.hide")}
+          title={t("gs.hide")}
+          className={cn(
+            "flex shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-tea-green-900 hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            phone ? "h-11 w-11" : "h-9 w-9"
+          )}
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
+
+      {expanded && list}
+
+      {phone && (
+        <Sheet open={sheet} onOpenChange={setSheet}>
+          <SheetContent
+            side="bottom"
+            className="max-h-[88dvh] gap-0 overflow-y-auto rounded-t-3xl bg-card px-[18px] pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          >
+            <div className="mx-auto mb-2.5 h-1.5 w-10 rounded-full bg-tea-green-700" aria-hidden="true" />
+            <SheetTitle className="pr-12 font-heading text-xl font-semibold">
+              {t("gs.title")}
+              <span className="ml-2 text-base font-semibold text-muted-foreground tabular-nums">{count}</span>
+            </SheetTitle>
+            {list}
+          </SheetContent>
+        </Sheet>
+      )}
+    </section>
+  );
+}

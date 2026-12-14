@@ -10,8 +10,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Bell, CalendarPlus, Images, PhoneCall, RotateCw } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Bell, CalendarPlus, Images, ListChecks, PhoneCall, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -25,6 +25,8 @@ import { useT } from "@/components/providers/language-provider";
 import type { NotificationItem, NotificationKind } from "@/lib/notifications";
 import { NEW_BOOKING } from "@/lib/service-colours";
 import { Skeleton } from "@/components/ui/skeleton";
+import { setGettingStarted, useGettingStarted } from "@/components/calendar/getting-started";
+import { DIARY } from "@/lib/navigation";
 
 /** "99+" past 99. */
 function countText(n: number): string {
@@ -172,6 +174,7 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <GettingStartedRow onGo={() => onOpenChange(false)} />
           {/* Not heard back yet: rows to come, said once. */}
           {!n.loaded && !n.failed && (
             <div role="status">
@@ -278,6 +281,42 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/**
+ * What is left of getting started, while anything is: where the diary's card
+ * is found again after it was hidden. Not counted in the bell's number (it is
+ * not waiting on anyone).
+ */
+function GettingStartedRow({ onGo }: { onGo: () => void }) {
+  const { t } = useT();
+  const router = useRouter();
+  const [gs] = useGettingStarted();
+  const left = gs ? gs.steps.filter((s) => !s.done).length : 0;
+  if (!gs || left === 0) return null;
+  async function show() {
+    if (gs?.hidden) await setGettingStarted({ hidden: false });
+    onGo();
+    router.push(withAsOrg(DIARY));
+  }
+  return (
+    <section aria-labelledby="notif-getting-started" className="mb-6 flex items-center gap-3 rounded-xl bg-card px-3 py-2.5 ring-1 ring-border">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tea-green-800 text-tea-green-200">
+        <ListChecks className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span id="notif-getting-started" className="block text-sm font-semibold">
+          {t("gs.bell")}
+        </span>
+        <span className="block text-[13px] text-muted-foreground tabular-nums">
+          {left === 1 ? t("gs.bellLeft1") : t("gs.bellLeft", { n: left })}
+        </span>
+      </span>
+      <button type="button" onClick={() => void show()} className={cn(LINK, "shrink-0")}>
+        {t("gs.bellShow")}
+      </button>
+    </section>
   );
 }
 

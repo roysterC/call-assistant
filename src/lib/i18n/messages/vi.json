@@ -2094,5 +2094,44 @@
       "empty": "Thêm dịch vụ ở mục Dịch vụ trước."
     },
     "chars": "{n}/{max} ký tự"
+  },
+  "gs": {
+    "title": "Bắt đầu",
+    "count": "Xong {done}/{n}",
+    "next": "Tiếp theo: {step}",
+    "nextLabel": "Tiếp theo:",
+    "hide": "Ẩn mục Bắt đầu",
+    "hidden": "Đã ẩn mục Bắt đầu. Bạn vẫn tìm thấy nó ở chuông thông báo khi còn việc cần làm.",
+    "doneSr": "đã xong",
+    "bell": "Bắt đầu",
+    "bellLeft": "Còn {n} việc",
+    "bellLeft1": "Còn 1 việc",
+    "bellShow": "Hiện trên lịch hẹn",
+    "booking": {
+      "title": "Mở trang đặt lịch",
+      "hint": "Khách đặt lịch online dưới tên tiệm của bạn. Bạn có thể tắt bất cứ lúc nào.",
+      "done": "Trang đặt lịch đang hoạt động"
+    },
+    "phone": {
+      "hint": "Mở Kikai từ màn hình chính, như một ứng dụng.",
+      "how": "Hướng dẫn",
+      "added": "Đã thêm vào điện thoại",
+      "done": "Kikai đã có trên điện thoại",
+      "doneHint": "Mở từ màn hình chính."
+    },
+    "team": {
+      "title": "Tạo tài khoản cho nhân viên",
+      "action": "Mời nhân viên",
+      "done": "Nhân viên đã có thể đăng nhập",
+      "doneHint": "Thêm người trong Cài đặt → Tài khoản nhân viên."
+    },
+    "line": {
+      "done": "Đã yêu cầu đường dây điện thoại",
+      "doneHint": "Chúng tôi sẽ liên hệ để thiết lập."
+    },
+    "share": {
+      "title": "Chia sẻ trang đặt lịch của tiệm",
+      "done": "Đã sao chép liên kết"
+    }
   }
 }
