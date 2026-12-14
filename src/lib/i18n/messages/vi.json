@@ -2132,6 +2132,8 @@
     "share": {
       "title": "Chia sẻ trang đặt lịch của tiệm",
       "done": "Đã sao chép liên kết"
-    }
+    },
+    "saveFailed": "Không lưu được. Hãy thử lại.",
+    "stop": "Không hiện mục Bắt đầu nữa"
   }
 }

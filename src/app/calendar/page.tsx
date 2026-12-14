@@ -807,7 +807,7 @@ export default function CalendarPage() {
       </div>
 
       {/* What is left of setting up: one row unless opened, so the diary keeps its room. */}
-      <GettingStartedCard className="mb-2.5 md:mb-3 md:mt-1" />
+      <GettingStartedCard className="mb-3 mt-1 phone:mb-2.5 phone:mt-0" />
 
       {bookingFor && (
         <div

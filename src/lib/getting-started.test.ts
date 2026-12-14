@@ -18,6 +18,10 @@ describe("stepsFor", () => {
     expect(keys(stepsFor({ ...base, owner: false, live: true }))).toEqual(["phone", "share"]);
     expect(keys(stepsFor({ ...base, owner: false, live: true, prefs: { linkCopiedAt: "x" } }))).toEqual(["phone", "share✓"]);
   });
+  it("keeps a step ticked once it was done, though the salon changed since", () => {
+    const s = stepsFor({ ...base, live: false, lineAsked: false, prefs: { doneSteps: ["booking", "line"] } });
+    expect(keys(s)).toEqual(["booking✓", "phone", "line✓"]);
+  });
   it("leaves the page out when the salon has no address", () => {
     expect(keys(stepsFor({ ...base, hasPage: false }))).toEqual(["phone", "line"]);
   });
@@ -28,5 +32,6 @@ describe("readPrefs", () => {
     expect(readPrefs({ hiddenAt: "a", phoneAt: 3, other: "x" })).toEqual({ hiddenAt: "a" });
     expect(readPrefs(null)).toEqual({});
     expect(readPrefs(["x"])).toEqual({});
+    expect(readPrefs({ doneSteps: ["booking", "nope", 3], goneAt: "t" })).toEqual({ doneSteps: ["booking"], goneAt: "t" });
   });
 });

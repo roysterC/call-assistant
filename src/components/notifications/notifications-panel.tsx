@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, CalendarPlus, Images, ListChecks, PhoneCall, RotateCw } from "lucide-react";
+import { Bell, CalendarPlus, Images, ListChecks, PhoneCall, RotateCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -291,17 +291,25 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
  */
 function GettingStartedRow({ onGo }: { onGo: () => void }) {
   const { t } = useT();
+  const { notify } = useDialogs();
   const router = useRouter();
   const [gs] = useGettingStarted();
   const left = gs ? gs.steps.filter((s) => !s.done).length : 0;
   if (!gs || left === 0) return null;
   async function show() {
-    if (gs?.hidden) await setGettingStarted({ hidden: false });
+    if (gs?.hidden && (await setGettingStarted({ hidden: false })) === undefined) {
+      notify(t("gs.saveFailed"), "error");
+      return;
+    }
     onGo();
     router.push(withAsOrg(DIARY));
   }
+  /** Not wanted (the page kept off, no phone line): gone for good, card and line. */
+  async function stop() {
+    if ((await setGettingStarted({ gone: true })) === undefined) notify(t("gs.saveFailed"), "error");
+  }
   return (
-    <section aria-labelledby="notif-getting-started" className="mb-6 flex items-center gap-3 rounded-xl bg-card px-3 py-2.5 ring-1 ring-border">
+    <section aria-labelledby="notif-getting-started" className="mb-6 flex items-center gap-3 rounded-xl bg-card py-2.5 pl-3 pr-1.5 ring-1 ring-border">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tea-green-800 text-tea-green-200">
         <ListChecks className="h-4 w-4" aria-hidden="true" />
       </span>
@@ -313,8 +321,17 @@ function GettingStartedRow({ onGo }: { onGo: () => void }) {
           {left === 1 ? t("gs.bellLeft1") : t("gs.bellLeft", { n: left })}
         </span>
       </span>
-      <button type="button" onClick={() => void show()} className={cn(LINK, "shrink-0")}>
+      <button type="button" onClick={() => void show()} className={cn(LINK, "shrink-0 px-1.5")}>
         {t("gs.bellShow")}
+      </button>
+      <button
+        type="button"
+        onClick={() => void stop()}
+        aria-label={t("gs.stop")}
+        title={t("gs.stop")}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-tea-green-900 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring phone:h-11 phone:w-11"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
       </button>
     </section>
   );

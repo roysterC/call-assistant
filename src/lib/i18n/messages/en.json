@@ -2132,6 +2132,8 @@
     "share": {
       "title": "Share the salon's booking page",
       "done": "Booking link copied"
-    }
+    },
+    "saveFailed": "Couldn't save that. Try again.",
+    "stop": "Don't show Getting started again"
   }
 }

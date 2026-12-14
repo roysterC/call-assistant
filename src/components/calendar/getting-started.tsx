@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { useT } from "@/components/providers/language-provider";
 import { useDialogs } from "@/components/providers/dialogs-provider";
-import { apiFetch, withAsOrg } from "@/lib/api-fetch";
+import { apiFetch } from "@/lib/api-fetch";
 import { cn } from "@/lib/utils";
 import type { GettingStarted as Data, StepKey } from "@/lib/getting-started";
 
@@ -27,16 +27,30 @@ export const GETTING_STARTED_CHANGED = "kikai:getting-started";
 
 const OPEN_KEY = "kikai:getting-started-open";
 
+/** Saved, and told to every copy of the card; undefined when it could not be saved. */
 export async function setGettingStarted(body: Record<string, unknown>): Promise<Data | null | undefined> {
-  const res = await apiFetch("/api/getting-started", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) return undefined;
-  const data = ((await res.json()) as { gettingStarted: Data | null }).gettingStarted;
+  let data: Data | null;
+  try {
+    const res = await apiFetch("/api/getting-started", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return undefined;
+    data = ((await res.json()) as { gettingStarted: Data | null }).gettingStarted;
+  } catch {
+    return undefined;
+  }
   window.dispatchEvent(new CustomEvent(GETTING_STARTED_CHANGED, { detail: data }));
   return data;
+}
+
+/** The steps read again (after a change made elsewhere, such as the page put live), and told to every copy. */
+export async function refreshGettingStarted(): Promise<void> {
+  const res = await apiFetch("/api/getting-started");
+  if (!res.ok) return;
+  const data = ((await res.json()) as { gettingStarted: Data | null }).gettingStarted;
+  window.dispatchEvent(new CustomEvent(GETTING_STARTED_CHANGED, { detail: data }));
 }
 
 /** The card's steps, kept fresh when another part of the page changes them. */
@@ -44,14 +58,22 @@ export function useGettingStarted() {
   const [data, setData] = useState<Data | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
-    const load = () =>
-      apiFetch("/api/getting-started")
+    // A read that started before a change was made answers with the old
+    // state: it is dropped rather than undoing the change (a ✕ just pressed).
+    let changes = 0;
+    const load = () => {
+      const at = changes;
+      return apiFetch("/api/getting-started")
         .then((res) => (res.ok ? (res.json() as Promise<{ gettingStarted: Data | null }>) : null))
-        .then((body) => live && body && setData(body.gettingStarted))
+        .then((body) => live && body && at === changes && setData(body.gettingStarted))
         // Left as it was: the card is a help, not something to stop the page for.
         .catch(() => {});
+    };
     void load();
-    const changed = (e: Event) => setData((e as CustomEvent<Data | null>).detail);
+    const changed = (e: Event) => {
+      changes++;
+      setData((e as CustomEvent<Data | null>).detail);
+    };
     // Back from Settings in another tab: what was done there ticks here.
     const shown = () => document.visibilityState === "visible" && void load();
     window.addEventListener(GETTING_STARTED_CHANGED, changed);
@@ -83,6 +105,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
   const [how, setHow] = useState(false);
   const phone = useIsPhone();
   const [sheet, setSheet] = useState(false);
+  const [ticking, setTicking] = useState(false);
   const [turning, setTurning] = useState(false);
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -102,8 +125,10 @@ export function GettingStartedCard({ className }: { className?: string }) {
   const phoneLeft = data?.steps.some((s) => s.key === "phone" && !s.done);
   useEffect(() => {
     if (!phoneLeft) return;
+    // A phone or tablet only: a computer can install Kikai too, and that is not this step.
     const installed =
-      window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      window.matchMedia("(pointer: coarse)").matches &&
+      (window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
     if (installed) void setGettingStarted({ phone: true });
   }, [phoneLeft]);
 
@@ -126,8 +151,8 @@ export function GettingStartedCard({ className }: { className?: string }) {
         body: JSON.stringify({ onlineBookingEnabled: true }),
       });
       if (!res.ok) throw new Error("settings");
-      const fresh = await setGettingStarted({});
-      if (fresh !== undefined) setData(fresh);
+      // Ticked here and in the bell, with the next step to the front.
+      await refreshGettingStarted();
     } catch {
       setFailed(true);
     } finally {
@@ -147,12 +172,20 @@ export function GettingStartedCard({ className }: { className?: string }) {
     }
   }
 
+  async function tickPhone() {
+    if (ticking) return;
+    setTicking(true);
+    if ((await setGettingStarted({ phone: true })) === undefined) notify(t("gs.saveFailed"), "error");
+    setTicking(false);
+  }
+
   async function hide() {
     const was = data;
     setData(was ? { ...was, hidden: true } : was);
     const saved = await setGettingStarted({ hidden: true });
     if (saved === undefined) {
       setData(was);
+      notify(t("gs.saveFailed"), "error");
       return;
     }
     notify(t("gs.hidden"), "success", {
@@ -216,8 +249,8 @@ export function GettingStartedCard({ className }: { className?: string }) {
                 t("gs.phone.hint")
               ),
               action: how ? (
-                <Button type="button" variant="outline" className={btn} onClick={() => void setGettingStarted({ phone: true })}>
-                  <Check aria-hidden />
+                <Button type="button" variant="outline" className={btn} onClick={() => void tickPhone()} aria-disabled={ticking || undefined}>
+                  {ticking ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
                   {t("gs.phone.added")}
                 </Button>
               ) : (
@@ -233,7 +266,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
               title: t("gs.team.title"),
               hint: t("done.teamHint"),
               action: (
-                <Link href={withAsOrg("/settings#team-logins")} className={buttonVariants({ variant: "outline", className: btn })}>
+                <Link href="/settings#team-logins" className={buttonVariants({ variant: "outline", className: btn })}>
                   {t("gs.team.action")}
                 </Link>
               ),
@@ -245,7 +278,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
               title: t("done.line"),
               hint: t("done.lineHint"),
               action: (
-                <Link href={withAsOrg("/settings#ai-tools")} className={buttonVariants({ variant: "outline", className: btn })}>
+                <Link href="/settings#ai-tools" className={buttonVariants({ variant: "outline", className: btn })}>
                   {t("done.lineLink")}
                 </Link>
               ),
@@ -315,7 +348,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
         {/* The title side opens the steps: a full tap on a phone. */}
         <button
           type="button"
-          {...(phone ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": open, "aria-controls": bodyId })}
+          {...(phone ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": open, "aria-controls": open ? bodyId : undefined })}
           onClick={() => (phone ? setSheet(true) : setOpenKept(!open))}
           className={cn(
             "flex min-w-0 items-center gap-3 rounded-[16px] px-2 text-left hover:bg-tea-green-900/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
