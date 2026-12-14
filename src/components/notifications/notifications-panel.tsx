@@ -25,7 +25,7 @@ import { useT } from "@/components/providers/language-provider";
 import type { NotificationItem, NotificationKind } from "@/lib/notifications";
 import { NEW_BOOKING } from "@/lib/service-colours";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FOCUS_KEY, setGettingStarted, useGettingStarted } from "@/components/calendar/getting-started";
+import { focusGettingStarted, setGettingStarted, useGettingStarted } from "@/components/calendar/getting-started";
 import { DIARY } from "@/lib/navigation";
 
 /** "99+" past 99. */
@@ -293,7 +293,7 @@ function GettingStartedRow({ onGo }: { onGo: () => void }) {
   const { t } = useT();
   const { notify } = useDialogs();
   const router = useRouter();
-  const [gs] = useGettingStarted();
+  const gs = useGettingStarted();
   const left = gs ? gs.steps.filter((s) => !s.done).length : 0;
   if (!gs || left === 0) return null;
   async function show() {
@@ -301,17 +301,15 @@ function GettingStartedRow({ onGo }: { onGo: () => void }) {
       notify(t("gs.saveFailed"), "error");
       return;
     }
-    try {
-      sessionStorage.setItem(FOCUS_KEY, "1");
-    } catch {
-      // Not kept: the card still shows, focus stays where it is.
-    }
     onGo();
     router.push(withAsOrg(DIARY));
+    // After the panel has closed (it hands focus back to the bell as it goes).
+    setTimeout(focusGettingStarted, 300);
   }
   /** Not wanted (the page kept off, no phone line): gone for good, card and line. */
   async function stop() {
-    if ((await setGettingStarted({ gone: true })) === undefined) notify(t("gs.saveFailed"), "error");
+    if ((await setGettingStarted({ gone: true })) === undefined) return notify(t("gs.saveFailed"), "error");
+    notify(t("gs.stopped"), "success", { label: t("menu.undo"), onClick: () => void setGettingStarted({ gone: false }) });
   }
   return (
     <section aria-labelledby="notif-getting-started" className="mb-6 flex items-center gap-3 rounded-xl bg-card py-2.5 pl-3 pr-1.5 ring-1 ring-border">
@@ -319,7 +317,7 @@ function GettingStartedRow({ onGo }: { onGo: () => void }) {
         <ListChecks className="h-4 w-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
-        <span id="notif-getting-started" className="block text-sm font-semibold">
+        <span id="notif-getting-started" className="block truncate text-sm font-semibold">
           {t("gs.bell")}
         </span>
         <span className="block text-[13px] text-muted-foreground tabular-nums">

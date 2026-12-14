@@ -101,19 +101,17 @@ export async function gettingStartedFor(ctx: TenantContext): Promise<GettingStar
   const prefs = readPrefs(user?.gettingStarted);
   if (prefs.goneAt) return null;
   const owner = ctx.role === "admin";
-  const [teamSize, otherLogins] = owner
+  const [teamSize, logins, invites] = owner
     ? await Promise.all([
         prisma.technician.count({ where: { organizationId: ctx.organizationId, archivedAt: null } }),
         // A staff login, or one asked for: what Settings → Team logins gives
         // (a second owner, or Kikai's own invitation to the owner, is not the team).
-        Promise.all([
-          prisma.user.count({ where: { organizationId: ctx.organizationId, role: "member" } }),
-          prisma.invitation.count({
-            where: { organizationId: ctx.organizationId, role: "member", acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
-          }),
-        ]).then(([a, b]) => a + b),
+        prisma.user.count({ where: { organizationId: ctx.organizationId, role: "member" } }),
+        prisma.invitation.count({
+          where: { organizationId: ctx.organizationId, role: "member", acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+        }),
       ])
-    : [0, 0];
+    : [0, 0, 0];
   const live = Boolean(org.settings?.onlineBookingEnabled);
   const url = pageUrl(org.slug);
   const steps = stepsFor({
@@ -122,16 +120,56 @@ export async function gettingStartedFor(ctx: TenantContext): Promise<GettingStar
     hasPage: Boolean(url),
     prefs,
     teamSize,
-    otherLogins,
+    otherLogins: logins + invites,
     lineAsked: Boolean(org.settings?.voiceEnabled) || org.addons.includes("receptionist") || org.addonRequests.includes("receptionist"),
   });
-  // Kept: a step once done stays ticked, and once all are, the card is gone for good.
-  const newly = steps.filter((s) => s.done && !prefs.doneSteps?.includes(s.key)).map((s) => s.key);
-  const allDone = steps.every((s) => s.done);
-  if (newly.length || allDone) {
-    const next: CardPrefs = { ...prefs, doneSteps: [...(prefs.doneSteps ?? []), ...newly] };
-    if (allDone) next.goneAt = new Date().toISOString();
-    await prisma.user.update({ where: { id: ctx.userId }, data: { gettingStarted: { ...next } } });
-  }
+  const { keep, gone } = latch(steps, prefs, { owner, live, hasPage: Boolean(url), teamSize, logins });
+  if (keep.length || gone) await patchPrefs(ctx.userId, { addDone: keep, keepFirst: gone ? { goneAt: new Date().toISOString() } : {} });
   return { steps, hidden: Boolean(prefs.hiddenAt), url, live };
+}
+
+/**
+ * What to keep of what is done now: steps newly done stay ticked (`keep`),
+ * and the card goes for good (`gone`) once every step is done and none can
+ * still appear. Not kept: a team step done only by an invitation not yet
+ * taken up (it can lapse).
+ */
+export function latch(
+  steps: GettingStartedStep[],
+  prefs: CardPrefs,
+  at: { owner: boolean; live: boolean; hasPage: boolean; teamSize: number; logins: number }
+): { keep: StepKey[]; gone: boolean } {
+  const lasting = (s: GettingStartedStep) => s.done && (s.key !== "team" || at.logins > 0 || prefs.doneSteps?.includes("team"));
+  const keep = steps.filter((s) => lasting(s) && !prefs.doneSteps?.includes(s.key)).map((s) => s.key);
+  // Every step there can be is here: an owner's page and team, a member's share step.
+  const complete = at.owner ? at.hasPage && at.teamSize > 1 : at.hasPage && at.live;
+  return { keep, gone: complete && steps.every(lasting) };
+}
+
+/**
+ * Change a login's card in one statement, merged into what is stored, so two
+ * changes at once (a hide and a tick, two tabs) both stay: `set` overwrites,
+ * `keepFirst` only fills what is not there yet, `remove` drops keys, and
+ * `addDone` joins the kept steps.
+ */
+export async function patchPrefs(
+  userId: string,
+  change: { set?: CardPrefs; keepFirst?: CardPrefs; remove?: (keyof CardPrefs)[]; addDone?: StepKey[] }
+): Promise<void> {
+  const set = JSON.stringify(change.set ?? {});
+  const keepFirst = JSON.stringify(change.keepFirst ?? {});
+  const remove = change.remove ?? [];
+  const addDone = JSON.stringify(change.addDone ?? []);
+  await prisma.$executeRaw`
+    UPDATE ca_users SET "gettingStarted" = jsonb_set(
+      ((${keepFirst}::jsonb || COALESCE("gettingStarted", '{}'::jsonb)) || ${set}::jsonb) - ${remove}::text[],
+      '{doneSteps}',
+      COALESCE(
+        (SELECT jsonb_agg(DISTINCT e) FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof("gettingStarted"->'doneSteps') = 'array' THEN "gettingStarted"->'doneSteps' ELSE '[]'::jsonb END
+          || ${addDone}::jsonb) e),
+        '[]'::jsonb
+      )
+    )
+    WHERE id = ${userId}`;
 }

@@ -158,8 +158,8 @@ model User {
   technician         Technician?
   authTokens         AuthToken[]
   /// This person's Getting started card on the diary
-  /// (src/lib/getting-started.ts): { hiddenAt?, phoneAt?, linkCopiedAt? }.
-  /// Null until they hide it or tick a step only they can tell is done.
+  /// (src/lib/getting-started.ts): { hiddenAt?, phoneAt?, linkCopiedAt?,
+  /// doneSteps?, goneAt? }. Null until a step is done or the card hidden.
   gettingStarted     Json?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt

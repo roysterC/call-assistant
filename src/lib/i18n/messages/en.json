@@ -1263,7 +1263,7 @@
     "bookingOn": "Put it live",
     "bookingLive": "Live. Share it with clients, or add it to your Instagram bio.",
     "bookingFailed": "Couldn't put it live. Try again, or switch it on in Settings → Online booking.",
-    "phoneAt": "Open {address} on your phone, then:",
+    "phoneAt": "On your phone, go to {address}. Then:",
     "lineLink": "Plan & billing",
     "title": "You're set up",
     "intro": "{salon} is ready. Here's what to do next.",
@@ -2110,7 +2110,8 @@
     "booking": {
       "title": "Put your booking page live",
       "hint": "Clients book you online, under your salon's name. You can switch it off any time.",
-      "done": "Your booking page is live"
+      "done": "Your booking page is live",
+      "failedShort": "Couldn't put it live. Try again."
     },
     "phone": {
       "hint": "Open it from your home screen, like an app.",
@@ -2128,13 +2129,15 @@
     "line": {
       "done": "Phone line asked for",
       "doneHint": "We'll be in touch to set it up.",
-      "title": "Ask for a phone line"
+      "title": "Ask for a phone line",
+      "action": "Ask in Plan & billing"
     },
     "share": {
       "title": "Share the salon's booking page",
       "done": "Booking link copied"
     },
     "saveFailed": "Couldn't save that. Try again.",
-    "stop": "Don't show Getting started again"
+    "stop": "Don't show Getting started again",
+    "stopped": "Getting started won't show again."
   }
 }

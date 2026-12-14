@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readPrefs, stepsFor } from "@/lib/getting-started";
+import { latch, readPrefs, stepsFor } from "@/lib/getting-started";
 
 const base = { owner: true, live: false, hasPage: true, prefs: {}, teamSize: 1, otherLogins: 0, lineAsked: false };
 const keys = (s: { key: string; done: boolean }[]) => s.map((x) => `${x.key}${x.done ? "✓" : ""}`);
@@ -33,5 +33,25 @@ describe("readPrefs", () => {
     expect(readPrefs(null)).toEqual({});
     expect(readPrefs(["x"])).toEqual({});
     expect(readPrefs({ doneSteps: ["booking", "nope", 3], goneAt: "t" })).toEqual({ doneSteps: ["booking"], goneAt: "t" });
+  });
+});
+
+describe("latch", () => {
+  const at = { owner: true, live: true, hasPage: true, teamSize: 2, logins: 1 };
+  const steps = (done: Record<string, boolean>) => Object.entries(done).map(([key, d]) => ({ key: key as never, done: d }));
+  it("keeps newly done steps, and ends the card once every step there can be is done", () => {
+    expect(latch(steps({ booking: true, phone: false, team: true, line: true }), { doneSteps: ["line"] }, at)).toEqual({ keep: ["booking", "team"], gone: false });
+    expect(latch(steps({ booking: true, phone: true, team: true, line: true }), {}, at).gone).toBe(true);
+  });
+  it("does not end the card while a step could still appear", () => {
+    // An owner with no team yet: the team step comes when they add someone.
+    expect(latch(steps({ booking: true, phone: true, line: true }), {}, { ...at, teamSize: 1 }).gone).toBe(false);
+    // Staff before the page is live: sharing it comes later.
+    expect(latch(steps({ phone: true }), {}, { ...at, owner: false, live: false }).gone).toBe(false);
+    expect(latch(steps({ phone: true, share: true }), {}, { ...at, owner: false }).gone).toBe(true);
+  });
+  it("does not keep a team step done only by an invitation not taken up", () => {
+    expect(latch(steps({ team: true }), {}, { ...at, logins: 0 }).keep).toEqual([]);
+    expect(latch(steps({ booking: true, phone: true, team: true, line: true }), {}, { ...at, logins: 0 }).gone).toBe(false);
   });
 });

@@ -1263,7 +1263,7 @@
     "bookingOn": "Bật trang",
     "bookingLive": "Đã bật. Gửi cho khách, hoặc thêm vào tiểu sử Instagram.",
     "bookingFailed": "Không bật được. Thử lại, hoặc bật trong Cài đặt → Đặt lịch trực tuyến.",
-    "phoneAt": "Mở {address} trên điện thoại, rồi:",
+    "phoneAt": "Trên điện thoại, vào {address}. Sau đó:",
     "lineLink": "Gói và thanh toán",
     "title": "Đã thiết lập xong",
     "intro": "{salon} đã sẵn sàng. Bước tiếp theo:",
@@ -2110,7 +2110,8 @@
     "booking": {
       "title": "Bật trang đặt lịch",
       "hint": "Khách đặt lịch online dưới tên tiệm của bạn. Bạn có thể tắt bất cứ lúc nào.",
-      "done": "Trang đặt lịch đang hoạt động"
+      "done": "Trang đặt lịch đang hoạt động",
+      "failedShort": "Không bật được. Hãy thử lại."
     },
     "phone": {
       "hint": "Mở Kikai từ màn hình chính, như một ứng dụng.",
@@ -2128,13 +2129,15 @@
     "line": {
       "done": "Đã yêu cầu đường dây điện thoại",
       "doneHint": "Chúng tôi sẽ liên hệ để thiết lập.",
-      "title": "Yêu cầu đường dây điện thoại"
+      "title": "Yêu cầu đường dây điện thoại",
+      "action": "Yêu cầu trong Gói và thanh toán"
     },
     "share": {
       "title": "Chia sẻ trang đặt lịch của tiệm",
       "done": "Đã sao chép liên kết"
     },
     "saveFailed": "Không lưu được. Hãy thử lại.",
-    "stop": "Không hiện Các bước đầu tiên nữa"
+    "stop": "Không hiện Các bước đầu tiên nữa",
+    "stopped": "Sẽ không hiện Các bước đầu tiên nữa."
   }
 }
