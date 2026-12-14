@@ -10,11 +10,12 @@
  * ticked it is gone for good.
  */
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, Globe, Loader2, PhoneCall, Smartphone, Users, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { useT } from "@/components/providers/language-provider";
 import { useDialogs } from "@/components/providers/dialogs-provider";
@@ -26,6 +27,8 @@ import type { GettingStarted as Data, StepKey } from "@/lib/getting-started";
 export const GETTING_STARTED_CHANGED = "kikai:getting-started";
 
 const OPEN_KEY = "kikai:getting-started-open";
+/** Set by the bell's "Show on the diary": the card takes focus when it appears. */
+export const FOCUS_KEY = "kikai:getting-started-focus";
 
 /** Saved, and told to every copy of the card; undefined when it could not be saved. */
 export async function setGettingStarted(body: Record<string, unknown>): Promise<Data | null | undefined> {
@@ -89,6 +92,14 @@ export function useGettingStarted() {
 
 const ICON: Record<StepKey, typeof Globe> = { booking: Globe, phone: Smartphone, team: Users, line: PhoneCall, share: Globe };
 
+/** Where focus goes once the card is hidden: the diary's own title (a phone's date button). */
+function focusDiary() {
+  const target = [...document.querySelectorAll<HTMLElement>("h1, [data-diary-title]")].find((el) => el.offsetParent !== null);
+  if (!target) return;
+  if (target.tagName === "H1") target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+}
+
 export function GettingStartedCard({ className }: { className?: string }) {
   const { t } = useT();
   const { notify } = useDialogs();
@@ -102,15 +113,16 @@ export function GettingStartedCard({ className }: { className?: string }) {
       return false;
     }
   });
-  const [how, setHow] = useState(false);
   const phone = useIsPhone();
   const [sheet, setSheet] = useState(false);
+  const [how, setHow] = useState(false);
   const [ticking, setTicking] = useState(false);
   const [turning, setTurning] = useState(false);
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const titleId = useId();
   const bodyId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
 
   function setOpenKept(next: boolean) {
     setOpen(next);
@@ -132,12 +144,27 @@ export function GettingStartedCard({ className }: { className?: string }) {
     if (installed) void setGettingStarted({ phone: true });
   }, [phoneLeft]);
 
+  // Brought back from the bell: focus here, where it came back.
+  const shown = Boolean(data && !data.hidden);
+  useEffect(() => {
+    if (!shown) return;
+    try {
+      if (sessionStorage.getItem(FOCUS_KEY) !== "1") return;
+      sessionStorage.removeItem(FOCUS_KEY);
+    } catch {
+      return;
+    }
+    requestAnimationFrame(() => toggle.current?.focus());
+  }, [shown]);
+
   if (!data || data.hidden) return null;
   const steps = data.steps;
   const left = steps.filter((s) => !s.done);
   if (left.length === 0) return null;
   const done = steps.length - left.length;
   const next = left[0];
+  // One step (staff): the row is the step, with no count and nothing to open on a wide screen.
+  const single = steps.length === 1;
   const url = data.url?.startsWith("/") ? `${window.location.origin}${data.url}` : data.url;
 
   async function putLive() {
@@ -175,13 +202,17 @@ export function GettingStartedCard({ className }: { className?: string }) {
   async function tickPhone() {
     if (ticking) return;
     setTicking(true);
-    if ((await setGettingStarted({ phone: true })) === undefined) notify(t("gs.saveFailed"), "error");
+    const saved = await setGettingStarted({ phone: true });
     setTicking(false);
+    if (saved === undefined) notify(t("gs.saveFailed"), "error");
+    else setHow(false);
   }
 
   async function hide() {
     const was = data;
     setData(was ? { ...was, hidden: true } : was);
+    setSheet(false);
+    focusDiary();
     const saved = await setGettingStarted({ hidden: true });
     if (saved === undefined) {
       setData(was);
@@ -195,8 +226,12 @@ export function GettingStartedCard({ className }: { className?: string }) {
   }
 
   const btn = "h-8 phone:h-11";
+  // Outlined in the folded row: New booking stays the page's one filled button.
+  const fill = (folded: boolean) => (folded ? "outline" : "default") as "outline" | "default";
+  const outlineLink = buttonVariants({ variant: "outline", className: cn(btn, "border-input") });
+
   /** Each step: what it says, and what can be done about it. */
-  function step(key: StepKey, isDone: boolean): { title: string; hint: React.ReactNode; action?: React.ReactNode } {
+  function step(key: StepKey, isDone: boolean, folded = false): { title: string; hint: React.ReactNode; action?: React.ReactNode } {
     switch (key) {
       case "booking":
         return isDone
@@ -209,7 +244,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
                     {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
                     {copied ? t("online.copied") : t("online.copy")}
                   </Button>
-                  <a href={url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", className: btn })}>
+                  <a href={url} target="_blank" rel="noreferrer" className={outlineLink}>
                     {t("online.open")}
                     <ExternalLink aria-hidden />
                   </a>
@@ -218,15 +253,9 @@ export function GettingStartedCard({ className }: { className?: string }) {
             }
           : {
               title: t("gs.booking.title"),
-              hint: failed ? (
-                <span role="alert" className="font-medium text-destructive">
-                  {t("done.bookingFailed")}
-                </span>
-              ) : (
-                t("gs.booking.hint")
-              ),
+              hint: t("gs.booking.hint"),
               action: (
-                <Button type="button" className={btn} onClick={putLive} aria-disabled={turning || undefined}>
+                <Button type="button" variant={fill(folded)} className={btn} onClick={putLive} aria-disabled={turning || undefined}>
                   {turning && <Loader2 className="animate-spin" aria-hidden />}
                   {t("done.bookingOn")}
                 </Button>
@@ -237,24 +266,9 @@ export function GettingStartedCard({ className }: { className?: string }) {
           ? { title: t("gs.phone.done"), hint: t("gs.phone.doneHint") }
           : {
               title: t("done.phone"),
-              hint: how ? (
-                <span className="block space-y-1">
-                  {!window.matchMedia("(pointer: coarse)").matches && (
-                    <span className="block">{t("done.phoneAt", { address: window.location.host })}</span>
-                  )}
-                  <span className="block">{t("done.phoneIos")}</span>
-                  <span className="block">{t("done.phoneAndroid")}</span>
-                </span>
-              ) : (
-                t("gs.phone.hint")
-              ),
-              action: how ? (
-                <Button type="button" variant="outline" className={btn} onClick={() => void tickPhone()} aria-disabled={ticking || undefined}>
-                  {ticking ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
-                  {t("gs.phone.added")}
-                </Button>
-              ) : (
-                <Button type="button" variant="outline" className={btn} onClick={() => setHow(true)}>
+              hint: t("gs.phone.hint"),
+              action: (
+                <Button type="button" variant="outline" className={btn} onClick={() => setHow(true)} aria-haspopup="dialog">
                   {t("gs.phone.how")}
                 </Button>
               ),
@@ -266,7 +280,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
               title: t("gs.team.title"),
               hint: t("done.teamHint"),
               action: (
-                <Link href="/settings#team-logins" className={buttonVariants({ variant: "outline", className: btn })}>
+                <Link href="/settings#team-logins" className={outlineLink}>
                   {t("gs.team.action")}
                 </Link>
               ),
@@ -275,10 +289,10 @@ export function GettingStartedCard({ className }: { className?: string }) {
         return isDone
           ? { title: t("gs.line.done"), hint: t("gs.line.doneHint") }
           : {
-              title: t("done.line"),
+              title: t("gs.line.title"),
               hint: t("done.lineHint"),
               action: (
-                <Link href="/settings#ai-tools" className={buttonVariants({ variant: "outline", className: btn })}>
+                <Link href="/settings#ai-tools" className={outlineLink}>
                   {t("done.lineLink")}
                 </Link>
               ),
@@ -299,14 +313,20 @@ export function GettingStartedCard({ className }: { className?: string }) {
     }
   }
 
-  const nextStep = step(next.key, false);
+  const nextStep = step(next.key, false, true);
   const count = t("gs.count", { done, n: steps.length });
+  // Said where it is seen, folded or open: the page could not be put live.
+  const failure = failed && next.key === "booking" && (
+    <span role="alert" className="font-medium text-destructive">
+      {t("done.bookingFailed")}
+    </span>
+  );
   // Opened inline on a wide screen; on a phone, in a sheet over the diary,
   // which has no room to give (it does not scroll as a page).
-  const expanded = !phone && open;
+  const expanded = !phone && !single && open;
 
   const list = (
-    <ol id={bodyId} className={cn("grid", phone ? "" : "border-t border-border auto-cols-fr grid-flow-col")}>
+    <ol id={bodyId} className={cn("grid", phone ? "" : "auto-cols-fr grid-flow-col border-t border-border")}>
       {steps.map((s) => {
         const Icon = ICON[s.key];
         const { title, hint, action } = step(s.key, s.done);
@@ -321,7 +341,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
             <span
               className={cn(
                 "flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
-                s.done ? "bg-primary text-primary-foreground" : "bg-tea-green-900 text-tea-green-300"
+                s.done ? "bg-primary text-primary-foreground" : "bg-tea-green-800 text-tea-green-200"
               )}
             >
               {s.done ? <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden /> : <Icon className="h-[15px] w-[15px]" aria-hidden />}
@@ -332,7 +352,9 @@ export function GettingStartedCard({ className }: { className?: string }) {
                   {title}
                   {s.done && <span className="sr-only">: {t("gs.doneSr")}</span>}
                 </p>
-                <div className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{hint}</div>
+                <div className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
+                  {s.key === "booking" && !s.done && failure ? failure : hint}
+                </div>
               </div>
               {action && <div className={phone ? "" : "mt-auto"}>{action}</div>}
             </div>
@@ -342,44 +364,65 @@ export function GettingStartedCard({ className }: { className?: string }) {
     </ol>
   );
 
+  const heading = (
+    <span className="flex items-baseline gap-2">
+      <span id={titleId} className="font-heading text-[15px] font-semibold">
+        {t("gs.title")}
+      </span>
+      {!single && <span className="whitespace-nowrap text-[13px] text-muted-foreground tabular-nums">{count}</span>}
+    </span>
+  );
+
   return (
     <section aria-labelledby={titleId} className={cn("shrink-0 rounded-xl bg-card shadow-surface ring-1 ring-border", className)}>
-      <div className={cn("flex items-center", phone ? "gap-1 p-1.5" : "gap-3 py-2 pl-2 pr-2")}>
-        {/* The title side opens the steps: a full tap on a phone. */}
-        <button
-          type="button"
-          {...(phone ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": open, "aria-controls": open ? bodyId : undefined })}
-          onClick={() => (phone ? setSheet(true) : setOpenKept(!open))}
-          className={cn(
-            "flex min-w-0 items-center gap-3 rounded-[16px] px-2 text-left hover:bg-tea-green-900/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            phone ? "min-h-11 flex-1" : "min-h-10"
-          )}
-        >
-          <span className="min-w-0">
-            <span className="flex items-baseline gap-2">
-              <span id={titleId} className="font-heading text-[15px] font-semibold">
-                {t("gs.title")}
-              </span>
-              <span className="whitespace-nowrap text-[13px] text-muted-foreground tabular-nums">{count}</span>
+      <div className={cn("flex items-center", phone ? "gap-1 p-0.5" : "gap-3 py-2 pl-2 pr-2")}>
+        {!phone && single ? (
+          // One step on a wide screen: nothing to open.
+          <span className="flex min-h-10 items-center px-2">{heading}</span>
+        ) : (
+          // The title side opens the steps: a full tap on a phone.
+          <button
+            ref={toggle}
+            type="button"
+            {...(phone ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": open, "aria-controls": open ? bodyId : undefined })}
+            onClick={() => (phone ? setSheet(true) : setOpenKept(!open))}
+            className={cn(
+              "group flex min-w-0 items-center gap-3 rounded-[16px] px-2.5 text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              phone ? "min-h-11 flex-1 py-1" : "min-h-10"
+            )}
+          >
+            <span className="min-w-0">
+              {heading}
+              {/* A phone tall enough for it: the next step (or what went wrong), under the title. */}
+              {phone && (
+                <span className="block truncate text-[13px] text-muted-foreground [@media(max-height:699px)]:hidden">
+                  {failure || t("gs.next", { step: nextStep.title })}
+                </span>
+              )}
             </span>
-            {/* A phone: the next step, under the title. */}
-            {phone && <span className="block truncate text-[13px] text-muted-foreground">{t("gs.next", { step: nextStep.title })}</span>}
-          </span>
-          {phone ? (
-            <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          ) : (
-            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")} aria-hidden />
-          )}
-        </button>
+            {phone ? (
+              <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden />
+            ) : (
+              <ChevronDown
+                className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:text-foreground", open && "rotate-180")}
+                aria-hidden
+              />
+            )}
+          </button>
+        )}
 
         {/* Folded on a wide screen: the next step and its button, on the same line. */}
-        {!phone && !open && (
+        {!phone && !expanded && (
           <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
             <span className="min-w-0 truncate text-sm">
-              <span className="text-muted-foreground">{t("gs.nextLabel")} </span>
-              <span className="font-medium">{nextStep.title}</span>
+              {failure || (
+                <>
+                  <span className="text-muted-foreground">{t("gs.nextLabel")} </span>
+                  <span className="font-medium">{nextStep.title}</span>
+                </>
+              )}
             </span>
-            {next.key !== "phone" && <div className="shrink-0 [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap">{nextStep.action}</div>}
+            <div className="shrink-0 [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap">{nextStep.action}</div>
           </div>
         )}
         {expanded && <div className="flex-1" />}
@@ -409,12 +452,30 @@ export function GettingStartedCard({ className }: { className?: string }) {
             <div className="mx-auto mb-2.5 h-1.5 w-10 rounded-full bg-tea-green-700" aria-hidden="true" />
             <SheetTitle className="pr-12 font-heading text-xl font-semibold">
               {t("gs.title")}
-              <span className="ml-2 text-base font-semibold text-muted-foreground tabular-nums">{count}</span>
+              {!single && <span className="ml-2 text-base font-semibold text-muted-foreground tabular-nums">{count}</span>}
             </SheetTitle>
             {list}
           </SheetContent>
         </Sheet>
       )}
+
+      {/* How to add Kikai to a phone: read, then said done, so a second press never ticks it unread. */}
+      <Dialog open={how} onOpenChange={setHow}>
+        <DialogContent dimNested className="sm:max-w-md">
+          <DialogTitle className="font-heading text-lg font-semibold">{t("done.phone")}</DialogTitle>
+          <div className="space-y-2.5 text-sm">
+            {how && !window.matchMedia("(pointer: coarse)").matches && (
+              <p className="text-muted-foreground">{t("done.phoneAt", { address: window.location.host })}</p>
+            )}
+            <p>{t("done.phoneIos")}</p>
+            <p>{t("done.phoneAndroid")}</p>
+          </div>
+          <Button type="button" className="h-11 w-full" onClick={() => void tickPhone()} aria-disabled={ticking || undefined}>
+            {ticking ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
+            {t("gs.phone.added")}
+          </Button>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

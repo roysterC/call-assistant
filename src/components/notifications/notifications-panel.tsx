@@ -25,7 +25,7 @@ import { useT } from "@/components/providers/language-provider";
 import type { NotificationItem, NotificationKind } from "@/lib/notifications";
 import { NEW_BOOKING } from "@/lib/service-colours";
 import { Skeleton } from "@/components/ui/skeleton";
-import { setGettingStarted, useGettingStarted } from "@/components/calendar/getting-started";
+import { FOCUS_KEY, setGettingStarted, useGettingStarted } from "@/components/calendar/getting-started";
 import { DIARY } from "@/lib/navigation";
 
 /** "99+" past 99. */
@@ -300,6 +300,11 @@ function GettingStartedRow({ onGo }: { onGo: () => void }) {
     if (gs?.hidden && (await setGettingStarted({ hidden: false })) === undefined) {
       notify(t("gs.saveFailed"), "error");
       return;
+    }
+    try {
+      sessionStorage.setItem(FOCUS_KEY, "1");
+    } catch {
+      // Not kept: the card still shows, focus stays where it is.
     }
     onGo();
     router.push(withAsOrg(DIARY));

@@ -2127,7 +2127,8 @@
     },
     "line": {
       "done": "Phone line asked for",
-      "doneHint": "We'll be in touch to set it up."
+      "doneHint": "We'll be in touch to set it up.",
+      "title": "Ask for a phone line"
     },
     "share": {
       "title": "Share the salon's booking page",

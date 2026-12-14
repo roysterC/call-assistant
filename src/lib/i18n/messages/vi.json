@@ -2096,19 +2096,19 @@
     "chars": "{n}/{max} ký tự"
   },
   "gs": {
-    "title": "Bắt đầu",
+    "title": "Các bước đầu tiên",
     "count": "Xong {done}/{n}",
     "next": "Tiếp theo: {step}",
     "nextLabel": "Tiếp theo:",
-    "hide": "Ẩn mục Bắt đầu",
-    "hidden": "Đã ẩn mục Bắt đầu. Bạn vẫn tìm thấy nó ở chuông thông báo khi còn việc cần làm.",
+    "hide": "Ẩn Các bước đầu tiên",
+    "hidden": "Đã ẩn Các bước đầu tiên. Bạn vẫn tìm thấy ở chuông thông báo khi còn việc cần làm.",
     "doneSr": "đã xong",
-    "bell": "Bắt đầu",
+    "bell": "Các bước đầu tiên",
     "bellLeft": "Còn {n} việc",
     "bellLeft1": "Còn 1 việc",
     "bellShow": "Hiện trên lịch hẹn",
     "booking": {
-      "title": "Mở trang đặt lịch",
+      "title": "Bật trang đặt lịch",
       "hint": "Khách đặt lịch online dưới tên tiệm của bạn. Bạn có thể tắt bất cứ lúc nào.",
       "done": "Trang đặt lịch đang hoạt động"
     },
@@ -2127,13 +2127,14 @@
     },
     "line": {
       "done": "Đã yêu cầu đường dây điện thoại",
-      "doneHint": "Chúng tôi sẽ liên hệ để thiết lập."
+      "doneHint": "Chúng tôi sẽ liên hệ để thiết lập.",
+      "title": "Yêu cầu đường dây điện thoại"
     },
     "share": {
       "title": "Chia sẻ trang đặt lịch của tiệm",
       "done": "Đã sao chép liên kết"
     },
     "saveFailed": "Không lưu được. Hãy thử lại.",
-    "stop": "Không hiện mục Bắt đầu nữa"
+    "stop": "Không hiện Các bước đầu tiên nữa"
   }
 }

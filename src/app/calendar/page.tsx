@@ -749,6 +749,7 @@ export default function CalendarPage() {
             onClick={() => setShowMonth((v) => !v)}
             aria-expanded={showMonth}
             aria-label={t("diary.month")}
+            data-diary-title
             className="flex min-h-11 min-w-0 items-center gap-1 font-heading text-[19px] font-semibold tracking-tight"
           >
             <span suppressHydrationWarning className="truncate">{phoneTitle}</span>
