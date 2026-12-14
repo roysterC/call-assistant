@@ -170,8 +170,7 @@ On netcup:
   fails the salon is still deleted; the error is logged (and, for the purge,
   in its report), and the files are left unused.
 
-  Removing a photo removes its files. Deleting a salon removes its rows;
-  its folder (`salons/<organisation id>/`) can be emptied in the dashboard.
+  Removing a photo removes its files.
 - **SSH** — as `root`, with the key at `~/.ssh/netcup-ca`
 
 Note that SSH login is `root` while the checkout belongs to `deploy`. Every
