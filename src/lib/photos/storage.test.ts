@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteSalonFolder, parseListing, photoFileKey, photoFolder, photoUrl, r2Config, salonFolder } from "./storage";
+import { deleteSalonFolder, parseListing, photoFileKey, photoFolder, photoUrl, r2Config, refusalOf, salonFolder } from "./storage";
 
 const ENV = {
   R2_ACCOUNT_ID: "acc",
@@ -74,5 +74,15 @@ describe("removing a deleted salon's photos", () => {
     expect(await deleteSalonFolder("org_1")).toBe(0);
     expect(() => salonFolder("../org_2")).toThrow();
     expect(() => salonFolder("")).toThrow();
+  });
+});
+
+describe("refusalOf", () => {
+  it("gives R2's code and message for the log", async () => {
+    const xml = "<?xml version=\"1.0\"?><Error><Code>InvalidArgument</Code><Message>Credential access key has length 64, should be 32</Message></Error>";
+    expect(await refusalOf(new Response(xml, { status: 400 }))).toBe(", InvalidArgument: Credential access key has length 64, should be 32");
+  });
+  it("says nothing more when there is no XML", async () => {
+    expect(await refusalOf(new Response("", { status: 502 }))).toBe("");
   });
 });
