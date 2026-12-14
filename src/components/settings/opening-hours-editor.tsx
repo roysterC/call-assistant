@@ -96,9 +96,12 @@ function show(hhmm: string, clock: Clock): string {
 export function OpeningHoursEditor({
   value,
   onChange,
+  copy = true,
 }: {
   value: DayHours[];
   onChange: (next: DayHours[]) => void;
+  /** "Copy to…" on each day: left out where the usual hours are already set for every day at once (onboarding). */
+  copy?: boolean;
 }) {
   const { t, clock } = useT();
   const dayName = (day: number) => t(`day.${day}` as MessageKey);
@@ -177,8 +180,8 @@ export function OpeningHoursEditor({
                 >
                   <span
                     className={cn(
-                      "absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-[left] md:h-[18px] md:w-[18px]",
-                      d.closed ? "left-[3px]" : "left-[21px]"
+                      "absolute top-[3px] h-[22px] w-[22px] rounded-full shadow-sm transition-[left,background-color] md:h-[18px] md:w-[18px]",
+                      d.closed ? "left-[3px] bg-muted-foreground" : "left-[21px] bg-white"
                     )}
                   />
                 </span>
@@ -211,7 +214,7 @@ export function OpeningHoursEditor({
                       <span id={`hours-bad-${day}`} className="ml-1 text-xs font-semibold text-red-700">{t("hours.order")}</span>
                     ) : (
                       o !== null &&
-                      c !== null && <span className="ml-1 text-xs text-muted-foreground tabular-nums">{lengthText(c - o, t)}</span>
+                      c !== null && <span className="ml-1 whitespace-nowrap text-xs text-muted-foreground tabular-nums">{lengthText(c - o, t)}</span>
                     )}
                   </div>
 
@@ -237,7 +240,7 @@ export function OpeningHoursEditor({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className={cn("ml-auto hidden text-muted-foreground", !d.closed && "md:inline-flex")}
+                className={cn("ml-auto hidden text-muted-foreground", copy && !d.closed && "md:inline-flex")}
                 onClick={() => setCopying(day)}
                 aria-label={t("hours.copyFrom", { day: dayName(day) })}
               >
@@ -258,11 +261,11 @@ export function OpeningHoursEditor({
         clock={clock}
         bad={sheetDay ? wrongWay(sheetDay) : false}
         onPick={(patch) => editing !== null && update(editing, patch)}
-        onCopy={() => {
+        onCopy={copy ? () => {
           const from = editing;
           setEditing(null);
           setCopying(from);
-        }}
+        } : undefined}
         onClose={() => setEditing(null)}
       />
 
@@ -342,7 +345,8 @@ function HoursSheet({
   clock: Clock;
   bad: boolean;
   onPick: (patch: Partial<DayHours>) => void;
-  onCopy: () => void;
+  /** Left out: no Copy, Done alone. */
+  onCopy?: () => void;
   onClose: () => void;
 }) {
   const { t } = useT();
@@ -407,11 +411,13 @@ function HoursSheet({
           {column("open")}
           {column("close")}
         </div>
-        <div className="mt-3.5 grid grid-cols-[auto_1fr] gap-2">
-          <Button type="button" variant="outline" className="h-[50px] rounded-[14px] px-4" disabled={bad} onClick={onCopy}>
-            <Copy aria-hidden="true" />
-            {t("hours.copy")}
-          </Button>
+        <div className={cn("mt-3.5 grid gap-2", onCopy && "grid-cols-[auto_1fr]")}>
+          {onCopy && (
+            <Button type="button" variant="outline" className="h-[50px] rounded-[14px] px-4" disabled={bad} onClick={onCopy}>
+              <Copy aria-hidden="true" />
+              {t("hours.copy")}
+            </Button>
+          )}
           <button
             type="button"
             onClick={onClose}

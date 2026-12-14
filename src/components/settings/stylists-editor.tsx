@@ -57,7 +57,7 @@ function Switch({ on, onFlip, labelledBy }: { on: boolean; onFlip: (on: boolean)
           on ? "bg-primary ring-primary" : "bg-muted ring-muted-foreground"
         )}
       >
-        <span className={cn("absolute top-[3px] left-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-transform", on && "translate-x-5")} />
+        <span className={cn("absolute top-[3px] left-[3px] h-[22px] w-[22px] rounded-full shadow-sm transition-[transform,background-color]", on ? "translate-x-5 bg-white" : "bg-muted-foreground")} />
       </span>
     </button>
   );
