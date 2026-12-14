@@ -79,16 +79,21 @@ function objectUrl(cfg: R2Config, key: string): string {
 export async function putPhoto(key: string, body: Uint8Array, contentType: string): Promise<void> {
   const cfg = r2Config();
   if (!cfg) throw new Error("Photo storage isn't set up (R2_* and PHOTOS_PUBLIC_URL).");
-  const res = await client(cfg).fetch(objectUrl(cfg, key), {
+  // A copy in its own ArrayBuffer: what fetch accepts as a body.
+  const bytes = new Uint8Array(body);
+  // Signed by aws4fetch, but sent as plain bytes rather than as its signed
+  // Request: inside the Next.js server a Request's body goes out as a stream
+  // with no Content-Length, and R2 refuses a PUT without one (411).
+  const signed = await client(cfg).sign(objectUrl(cfg, key), {
     method: "PUT",
-    // A copy in its own ArrayBuffer: what fetch accepts as a body.
-    body: new Uint8Array(body),
+    body: bytes,
     headers: {
       "Content-Type": contentType,
       "Cache-Control": "public, max-age=31536000, immutable",
     },
   });
-  if (!res.ok) throw new Error(`Photo storage refused the upload (${res.status}).`);
+  const res = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: bytes });
+  if (!res.ok) throw new Error(`Photo storage refused the upload (${res.status}${await refusalOf(res)}).`);
 }
 
 /** Remove a file. Already gone counts as done. */
@@ -133,7 +138,7 @@ export async function deleteSalonFolder(organizationId: string): Promise<number>
     const q = new URLSearchParams({ "list-type": "2", prefix, "max-keys": "1000" });
     if (token) q.set("continuation-token", token);
     const res = await s3.fetch(`${bucketUrl}?${q}`);
-    if (!res.ok) throw new Error(`Photo storage refused the listing (${res.status}).`);
+    if (!res.ok) throw new Error(`Photo storage refused the listing (${res.status}${await refusalOf(res)}).`);
     const page = parseListing(await res.text());
     // Only this salon's own files, whatever the listing says.
     const keys = page.keys.filter((k) => k.startsWith(prefix));
@@ -147,7 +152,19 @@ export async function deleteSalonFolder(organizationId: string): Promise<number>
   throw new Error("Photo storage listing did not end.");
 }
 
+/**
+ * R2's own reason for refusing, from its XML error ("InvalidArgument:
+ * Credential access key has length 64, should be 32"), for the log: the
+ * status alone can't tell a bad key from a wrong bucket. It holds no secrets.
+ */
+export async function refusalOf(res: Response): Promise<string> {
+  const xml = await res.text().catch(() => "");
+  const code = xml.match(/<Code>([^<]{1,100})<\/Code>/)?.[1];
+  const message = xml.match(/<Message>([^<]{1,300})<\/Message>/)?.[1];
+  return code || message ? `, ${[code, message].filter(Boolean).join(": ")}` : "";
+}
+
 async function deleteKey(cfg: R2Config, key: string): Promise<void> {
   const res = await client(cfg).fetch(objectUrl(cfg, key), { method: "DELETE" });
-  if (!res.ok && res.status !== 404) throw new Error(`Photo storage refused the delete (${res.status}).`);
+  if (!res.ok && res.status !== 404) throw new Error(`Photo storage refused the delete (${res.status}${await refusalOf(res)}).`);
 }
