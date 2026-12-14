@@ -327,7 +327,11 @@ function GettingStartedRow({ onGo, onStopped }: { onGo: () => void; onStopped: (
     if ((await setGettingStarted({ gone: true })) === undefined) return notify(t("gs.saveFailed"), "error");
     // The row goes with its ✕: focus stays in the panel, on its title.
     onStopped();
-    notify(t("gs.stopped"), "success", { label: t("menu.undo"), onClick: () => void setGettingStarted({ gone: false }) });
+    notify(t("gs.stopped"), "success", {
+      label: t("menu.undo"),
+      // Back, and focus to the panel's title (the toast's button is gone).
+      onClick: () => void setGettingStarted({ gone: false }).then(onStopped),
+    });
   }
   return (
     <section aria-labelledby="notif-getting-started" className="mb-6 flex items-center gap-3 rounded-xl bg-card py-2.5 pl-3 pr-1.5 ring-1 ring-border">

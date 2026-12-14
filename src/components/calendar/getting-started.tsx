@@ -343,7 +343,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
         return isDone
           ? {
               title: t("gs.booking.done"),
-              hint: <span className="break-all">{url}</span>,
+              hint: <span className="[overflow-wrap:anywhere]">{url}</span>,
               action: url && (
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -429,11 +429,11 @@ export function GettingStartedCard({ className }: { className?: string }) {
         return isDone
           ? {
               title: t("gs.share.done"),
-              hint: <span className="break-all">{url}</span>,
+              hint: <span className="[overflow-wrap:anywhere]">{url}</span>,
             }
           : {
               title: t("gs.share.title"),
-              hint: <span className="break-all">{url}</span>,
+              hint: <span className="[overflow-wrap:anywhere]">{url}</span>,
               action: (
                 <Button
                   type="button"
@@ -456,7 +456,12 @@ export function GettingStartedCard({ className }: { className?: string }) {
   const failure = (short: boolean) =>
     failed &&
     next.key === "booking" && (
-      <span role="alert" className="font-medium text-destructive" title={short ? t("done.bookingFailed") : undefined}>
+      // Said once: by the sheet's step while the sheet is open, else here.
+      <span
+        role={short && sheet ? undefined : "alert"}
+        className="font-medium text-destructive"
+        title={short ? t("done.bookingFailed") : undefined}
+      >
         {short ? t("gs.booking.failedShort") : t("done.bookingFailed")}
       </span>
     );
@@ -587,7 +592,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
               {/* A phone tall enough for it: the next step under the title. What went wrong shows on any phone. */}
               {phone && (
                 <span className={cn("block truncate text-[13px] text-muted-foreground", !failed && "[@media(max-height:699px)]:hidden")}>
-                  {failure(true) || t("gs.next", { step: nextStep.title })}
+                  {failure(true) || (single ? nextStep.hint : t("gs.next", { step: nextStep.title }))}
                 </span>
               )}
             </span>
@@ -612,14 +617,16 @@ export function GettingStartedCard({ className }: { className?: string }) {
         {!phone && !expanded && (
           <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
             <span className="min-w-0 truncate text-sm">
-              {failure(true) || (
-                <>
-                  <span className="text-muted-foreground">
-                    {t("gs.nextLabel")}{" "}
-                  </span>
-                  <span className="font-medium">{nextStep.title}</span>
-                </>
-              )}
+              {failure(true) ||
+                // One step: its title is the row's, so its hint here.
+                (single ? (
+                  <span className="text-muted-foreground">{nextStep.hint}</span>
+                ) : (
+                  <>
+                    <span className="text-muted-foreground">{t("gs.nextLabel")} </span>
+                    <span className="font-medium">{nextStep.title}</span>
+                  </>
+                ))}
             </span>
             <div className="shrink-0 [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap">
               {nextStep.action}
@@ -661,7 +668,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
               tabIndex={-1}
               className="pr-12 font-heading text-xl font-semibold outline-none"
             >
-              {t("gs.title")}
+              {single ? nextStep.title : t("gs.title")}
               {!single && (
                 <>
                   <span className="sr-only">, </span>
