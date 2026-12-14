@@ -162,7 +162,7 @@ export async function patchPrefs(
   const addDone = JSON.stringify(change.addDone ?? []);
   await prisma.$executeRaw`
     UPDATE ca_users SET "gettingStarted" = jsonb_set(
-      ((${keepFirst}::jsonb || COALESCE("gettingStarted", '{}'::jsonb)) || ${set}::jsonb) - ${remove}::text[],
+      ((${keepFirst}::jsonb || CASE WHEN jsonb_typeof("gettingStarted") = 'object' THEN "gettingStarted" ELSE '{}'::jsonb END) || ${set}::jsonb) - ${remove}::text[],
       '{doneSteps}',
       COALESCE(
         (SELECT jsonb_agg(DISTINCT e) FROM jsonb_array_elements(

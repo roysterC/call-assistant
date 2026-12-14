@@ -198,7 +198,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
   const toggle = useRef<HTMLElement | null>(null);
   const sheetTitle = useRef<HTMLHeadingElement>(null);
   const howTitle = useRef<HTMLHeadingElement>(null);
-  const [announce, setAnnounce] = useState("");
+
 
   // Opened from the home screen: Kikai is on this phone, so that step is done.
   const phoneLeft = Boolean(
@@ -255,11 +255,12 @@ export function GettingStartedCard({ className }: { className?: string }) {
         body: JSON.stringify({ onlineBookingEnabled: true }),
       });
       if (!res.ok) throw new Error("settings");
-      // Ticked here and in the bell, with the next step to the front; said
-      // aloud, and if that was the last step, focus to the diary.
+      // Ticked here and in the bell, with the next step to the front. Said in
+      // a toast (seen, and read out, even when this was the last step and the
+      // card goes); focus on to the card, or the diary if nothing is left.
       const fresh = await refreshGettingStarted();
-      setAnnounce(t("gs.booking.done"));
-      if (fresh !== undefined && !fresh?.steps.some((s) => !s.done)) focusDiary();
+      notify(t("gs.booking.done"), "success");
+      refocus(fresh === undefined || Boolean(fresh?.steps.some((s) => !s.done)));
     } catch {
       setFailed(true);
     } finally {
@@ -280,6 +281,17 @@ export function GettingStartedCard({ className }: { className?: string }) {
     }
   }
 
+  /**
+   * After a step's button went with its step: to the sheet's title if the
+   * sheet is open, else the card's toggle, or the diary if nothing is left.
+   */
+  function refocus(more: boolean) {
+    requestAnimationFrame(() => {
+      if (!more) return focusDiary();
+      (sheet ? sheetTitle.current : toggle.current)?.focus();
+    });
+  }
+
   async function tickPhone() {
     if (ticking) return;
     setTicking(true);
@@ -287,11 +299,8 @@ export function GettingStartedCard({ className }: { className?: string }) {
     setTicking(false);
     if (saved === undefined) return notify(t("gs.saveFailed"), "error");
     setHow(false);
-    // The button that opened this is gone with the step: on to the card, or the diary if nothing is left.
-    const more = saved && !saved.hidden && saved.steps.some((s) => !s.done);
-    requestAnimationFrame(() =>
-      more ? toggle.current?.focus() : focusDiary(),
-    );
+    // The button that opened this is gone with the step.
+    refocus(Boolean(saved && !saved.hidden && saved.steps.some((s) => !s.done)));
   }
 
   async function hide() {
@@ -697,9 +706,6 @@ export function GettingStartedCard({ className }: { className?: string }) {
           </Button>
         </DialogContent>
       </Dialog>
-      <span role="status" className="sr-only">
-        {announce}
-      </span>
     </section>
   );
 }

@@ -112,6 +112,8 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
   const { notify } = useDialogs();
   // Where focus starts: the title, not the first button (which was "Mark all seen").
   const title = useRef<HTMLHeadingElement>(null);
+  // Closed by "Show on the diary": the card takes focus once the panel is gone.
+  const toCard = useRef(false);
   // Try again pressed, and not answered yet; and how many failures so far.
   const [retrying, setRetrying] = useState(false);
   const [failures, setFailures] = useState(0);
@@ -154,7 +156,15 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (isOpen || !toCard.current) return;
+        toCard.current = false;
+        focusGettingStarted();
+      }}
+    >
       {/* The whole width on a phone; a column beside the page on a wider screen. */}
       <SheetContent
         side="right"
@@ -174,7 +184,13 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <GettingStartedRow onGo={() => onOpenChange(false)} />
+          <GettingStartedRow
+            onGo={() => {
+              toCard.current = true;
+              onOpenChange(false);
+            }}
+            onStopped={() => title.current?.focus()}
+          />
           {/* Not heard back yet: rows to come, said once. */}
           {!n.loaded && !n.failed && (
             <div role="status">
@@ -289,7 +305,7 @@ function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChang
  * is found again after it was hidden. Not counted in the bell's number (it is
  * not waiting on anyone).
  */
-function GettingStartedRow({ onGo }: { onGo: () => void }) {
+function GettingStartedRow({ onGo, onStopped }: { onGo: () => void; onStopped: () => void }) {
   const { t } = useT();
   const { notify } = useDialogs();
   const router = useRouter();
@@ -301,14 +317,16 @@ function GettingStartedRow({ onGo }: { onGo: () => void }) {
       notify(t("gs.saveFailed"), "error");
       return;
     }
+    // Focus to the card once the panel has closed (it hands focus back to
+    // the bell as it goes): asked for in the panel's onOpenChangeComplete.
     onGo();
     router.push(withAsOrg(DIARY));
-    // After the panel has closed (it hands focus back to the bell as it goes).
-    setTimeout(focusGettingStarted, 300);
   }
   /** Not wanted (the page kept off, no phone line): gone for good, card and line. */
   async function stop() {
     if ((await setGettingStarted({ gone: true })) === undefined) return notify(t("gs.saveFailed"), "error");
+    // The row goes with its ✕: focus stays in the panel, on its title.
+    onStopped();
     notify(t("gs.stopped"), "success", { label: t("menu.undo"), onClick: () => void setGettingStarted({ gone: false }) });
   }
   return (
