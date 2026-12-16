@@ -25,6 +25,7 @@ import { DIARY_CHANGED } from "@/components/voice-booking/assistant";
 import { OPEN_BOOKING } from "@/components/notifications/booking-alerts";
 import { noticesChanged, useBookingNotices } from "@/lib/use-booking-notices";
 import { useT } from "@/components/providers/language-provider";
+import { useDialogs } from "@/components/providers/dialogs-provider";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
 import { MonthPanel } from "@/components/calendar/month-panel";
 import {
@@ -218,6 +219,7 @@ const DIARY_CHECK_MS = 30_000;
 
 export default function CalendarPage() {
   const { t, lang } = useT();
+  const { notify } = useDialogs();
   const [timeZone, setTimeZone] = useState(DEFAULT_TZ);
   const [selected, setSelected] = useState(() => dateIn(DEFAULT_TZ));
   const [view, setView] = useState(() => {
@@ -491,16 +493,6 @@ export default function CalendarPage() {
     return { openMin, closeMin };
   }, [hours, weekday]);
 
-  // The week's widest opening hours: the span a day the salon is shut shows.
-  const usual = useMemo(() => {
-    const days = hours
-      .filter((h) => !h.closed)
-      .map((h) => ({ openMin: hhmmToMin(h.open), closeMin: hhmmToMin(h.close) }))
-      .filter((h): h is { openMin: number; closeMin: number } => h.openMin !== null && h.closeMin !== null);
-    if (days.length === 0) return null;
-    return { openMin: Math.min(...days.map((d) => d.openMin)), closeMin: Math.max(...days.map((d) => d.closeMin)) };
-  }, [hours]);
-
   const stylistNames = stylists.map((s) => s.name);
 
   const columns: CalendarStylist[] = useMemo(
@@ -694,6 +686,10 @@ export default function CalendarPage() {
   // A booking started from a day in the agenda: New booking asks who for,
   // what for, then who with and when, in the same order as from a time.
   const bookDay = (date: string) => {
+    if (date < today) {
+      notify(t("grid.refusePastDay"), "info");
+      return;
+    }
     const first = columns.find((c) => !c.former);
     if (!first) return;
     pickSlot({ date, time: "09:00", stylistName: first.name, chooseWhen: true });
@@ -1040,12 +1036,12 @@ export default function CalendarPage() {
             showHeader={!isPhone}
             appointments={appointments}
             open={open}
-            usual={usual}
             nowMinutes={nowMinutes}
             isPastDay={isPastDay}
             tones={tones}
             onPickSlot={(stylistName, time) => pickSlot({ stylistName, time, date: selected })}
             onOpenAppointment={showAppointment}
+            onSwipeDay={(step) => pickDay(shiftDate(selected, step))}
             onMoveAppointment={(appointment, stylistName, time) =>
               setPendingMove({ appointment, stylistName, time, date: selected })
             }

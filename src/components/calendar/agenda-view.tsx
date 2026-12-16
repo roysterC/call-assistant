@@ -83,6 +83,23 @@ export function AgendaView({
         const shut = closed(date);
         const name = isToday ? t("diary.todayHeading", { date: dayName(date) }) : dayName(date);
         // The now line goes before the first booking still to start.
+        const past = date < today;
+        const heading = (
+          <span
+            className={cn(
+              "whitespace-nowrap font-heading text-[15px] font-bold md:text-base",
+              isToday ? "text-foreground" : shut ? "text-muted-foreground/70" : "text-muted-foreground"
+            )}
+          >
+            {name}
+          </span>
+        );
+        const count =
+          list.length > 0 ? (
+            <span className="text-xs font-medium text-muted-foreground">
+              {t(list.length === 1 ? "diary.countOne" : "diary.countMany", { n: list.length })}
+            </span>
+          ) : null;
         const nowAt = isToday && nowMin !== null ? list.findIndex((a) => minutesOfDay(new Date(a.startsAt), timeZone) >= nowMin) : -2;
         return (
           <section
@@ -95,40 +112,37 @@ export function AgendaView({
             className="flex flex-col gap-1.5 border-b border-tea-green-800 py-3 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-5 md:py-4"
           >
             <h2 className="m-0">
-              <button
-                type="button"
-                onClick={() => onBookDay(date)}
-                aria-label={t("diary.bookOn", { date: name })}
-                className="group flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-0 md:flex-col md:items-start md:gap-0.5 md:pt-1"
-              >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "whitespace-nowrap font-heading text-[15px] font-bold md:text-base",
-                      isToday ? "text-foreground" : shut ? "text-muted-foreground/70" : "text-muted-foreground"
-                    )}
-                  >
-                    {name}
+              {past ? (
+                // A day gone by takes no new bookings, as in the day view.
+                <span className="flex min-h-11 w-full items-center gap-2 md:min-h-0 md:flex-col md:items-start md:gap-0.5 md:pt-1">
+                  {heading}
+                  {count}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onBookDay(date)}
+                  aria-label={t("diary.bookOn", { date: name })}
+                  className="group flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 md:min-h-0 md:flex-col md:items-start md:gap-0.5 md:pt-1"
+                >
+                  <span className="flex items-center gap-2">
+                    {heading}
+                    <span
+                      aria-hidden="true"
+                      className="hidden h-[22px] w-[22px] items-center justify-center rounded-full border border-input bg-card text-primary group-hover:bg-muted md:flex"
+                    >
+                      <Plus className="h-3 w-3" strokeWidth={2.5} />
+                    </span>
                   </span>
+                  {count}
                   <span
                     aria-hidden="true"
-                    className="hidden h-[22px] w-[22px] items-center justify-center rounded-full border border-input bg-card text-primary group-hover:bg-muted md:flex"
+                    className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-input bg-card text-primary group-active:bg-muted md:hidden"
                   >
-                    <Plus className="h-3 w-3" strokeWidth={2.5} />
+                    <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
                   </span>
-                </span>
-                {list.length > 0 && (
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t(list.length === 1 ? "diary.countOne" : "diary.countMany", { n: list.length })}
-                  </span>
-                )}
-                <span
-                  aria-hidden="true"
-                  className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-input bg-card text-primary group-active:bg-muted md:hidden"
-                >
-                  <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-                </span>
-              </button>
+                </button>
+              )}
             </h2>
             <div className="flex flex-col gap-1.5">
               {list.length === 0 && (
@@ -147,21 +161,24 @@ export function AgendaView({
                       type="button"
                       onClick={() => onOpen(a)}
                       className={cn(
-                        "flex min-h-14 items-center gap-3 rounded-[14px] bg-card px-3 py-2 text-left ring-1 ring-border transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-12",
+                        "flex min-h-14 items-center gap-3 rounded-[14px] bg-card px-3 py-2 text-left border border-border transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 md:min-h-12",
                         done && "opacity-60"
                       )}
                     >
-                      <span className="flex w-[3.25rem] shrink-0 flex-col whitespace-nowrap tabular-nums md:w-40 md:flex-row md:gap-1">
+                      <span className="flex w-[4.5rem] shrink-0 flex-col whitespace-nowrap tabular-nums md:w-40 md:flex-row md:gap-1">
                         <span className="text-sm font-bold">{clockTime(new Date(a.startsAt), clock, timeZone)}</span>
                         <span className="text-xs text-muted-foreground md:text-sm md:font-bold md:text-foreground">
                           <span className="hidden md:inline">– </span>
                           {clockTime(new Date(a.endsAt), clock, timeZone)}
                         </span>
                       </span>
-                      <span aria-hidden="true" className="h-8 w-1 shrink-0 rounded-full" style={{ background: tone.border }} />
                       <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline md:gap-2.5">
                         <span className="truncate text-[15px] font-semibold">{clientLabel(a.lead, t)}</span>
-                        <span className="truncate text-[13px] text-muted-foreground">{a.serviceText}</span>
+                        {/* The service's group colour as a dot, as the diary's legend shows it. */}
+                        <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+                          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: tone.border }} />
+                          <span className="truncate">{a.serviceText}</span>
+                        </span>
                       </span>
                       {(a.status === "completed" || a.status === "no_show") && (
                         <span
