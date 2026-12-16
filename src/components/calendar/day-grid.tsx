@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   closedBands,
@@ -206,7 +206,7 @@ export function StylistBadge({
 function EdgeStrip({ count }: { count: number }) {
   return (
     <div className="flex h-2.5" aria-hidden="true">
-      <div className="w-16 shrink-0" />
+      <div className="w-14 shrink-0" />
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="flex-1 min-w-0 border-l-[6px] border-card" />
       ))}
@@ -253,6 +253,9 @@ interface Drag {
   appointment: CalendarAppointment;
   grabOffsetPx: number;
 }
+
+/** The tile shown where a press would book: half an hour, the usual shortest booking. */
+const GHOST_MINUTES = 30;
 
 /** Midnight to midnight. */
 const FULL_DAY: DiaryWindow = { startMin: 0, endMin: 24 * 60 };
@@ -373,7 +376,7 @@ export function DayGrid({
       <div className={stylists.length > 1 ? "min-w-[560px]" : undefined}>
         {showHeader && (
         <div ref={names} className="flex sticky top-0 z-20 bg-card border-b border-border">
-          <div className="w-16 shrink-0" />
+          <div className="w-14 shrink-0" />
           {stylists.map((s) => (
             <div
               key={s.name}
@@ -411,15 +414,15 @@ export function DayGrid({
             ...UNAVAILABLE_BG,
           }}
         >
-          {/* The clock: each hour large and bold across the column, read from
-              a step back; the half hours small between them. The pill for
-              now covers whichever label it would sit on. */}
-          <div className="w-16 shrink-0 relative bg-card">
+          {/* The clock: every time at one small size, the hours a little
+              heavier and darker than the half hours between them. The pill
+              for now covers whichever label it would sit on. */}
+          <div className="w-14 shrink-0 relative bg-card">
             {marks.map((m) => (
               <div
                 key={m.hour}
                 className={cn(
-                  "absolute inset-x-0 pl-1.5 pr-2.5 -translate-y-1/2 text-right text-[17px] font-bold leading-none tabular-nums text-foreground",
+                  "absolute inset-x-0 pl-1 pr-2.5 -translate-y-1/2 text-right text-xs font-semibold leading-none tabular-nums text-foreground",
                   nearNow(m.hour * 60) && "invisible"
                 )}
                 style={{ top: `${m.topPct}%` }}
@@ -434,7 +437,7 @@ export function DayGrid({
                 <div
                   key={l.minutes}
                   className={cn(
-                    "absolute inset-x-0 pr-2.5 -translate-y-1/2 text-right text-[12.5px] font-medium leading-none tabular-nums text-tea-green-200",
+                    "absolute inset-x-0 pr-2.5 -translate-y-1/2 text-right text-xs font-medium leading-none tabular-nums text-muted-foreground",
                     nearNow(l.minutes) && "invisible"
                   )}
                   style={{ top: `${l.topPct}%` }}
@@ -670,10 +673,32 @@ function StylistColumn({
     onPickSlot(stylist.name, timeOfRow(row, win));
   };
 
+  // Where a booking would go, shown under the finger as it presses (and under
+  // a mouse as it hovers): a dashed tile with its time, before anything opens.
+  // Only on free time that can be booked; never over a booking or a block.
+  const [ghost, setGhost] = useState<number | null>(null);
+  const ghostAt = (e: React.PointerEvent) => {
+    const el = ref.current;
+    if (!el || !bookable || drag || (e.target as HTMLElement).closest("button")) return null;
+    const box = el.getBoundingClientRect();
+    const row = rowFromOffset((e.clientY - box.top) / box.height, win);
+    const min = win.startMin + row * SLOT_MINUTES;
+    return nowMinutes !== null && min < nowMinutes ? null : row;
+  };
+
   return (
     <div
       ref={ref}
       onClick={(e) => pick(e.clientY)}
+      onPointerDown={(e) => setGhost(ghostAt(e))}
+      onPointerMove={(e) => {
+        if (e.pointerType !== "mouse") return;
+        const row = ghostAt(e);
+        if (row !== ghost) setGhost(row);
+      }}
+      onPointerUp={(e) => e.pointerType !== "mouse" && setGhost(null)}
+      onPointerCancel={() => setGhost(null)}
+      onPointerLeave={() => setGhost(null)}
       onDragOver={(e) => {
         const row = dropRowAt(e.clientY);
         if (row === null) return onDragHover(null);
@@ -749,6 +774,20 @@ function StylistColumn({
           className="absolute inset-x-0 z-[5] border-t-2 pointer-events-none"
           style={{ top: `${minutePct(nowMinutes, win)}%`, borderColor: NOW_COLOUR }}
         />
+      )}
+
+      {ghost !== null && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-1.5 z-[4] flex items-start gap-1.5 overflow-hidden rounded-[12px] border-[1.5px] border-dashed border-tea-green-400 bg-tea-green-800/95 px-2.5 pt-1.5 text-[13px] font-bold tabular-nums text-tea-green-100 animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none"
+          style={{
+            top: `${minutePct(win.startMin + ghost * SLOT_MINUTES, win)}%`,
+            height: `${(Math.min(GHOST_MINUTES, win.endMin - (win.startMin + ghost * SLOT_MINUTES)) / (win.endMin - win.startMin)) * 100}%`,
+          }}
+        >
+          <Plus className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+          {shortTime(win.startMin + ghost * SLOT_MINUTES, clock)}
+        </div>
       )}
 
       {/* Blocked time sits under the bookings, so a booking made into a
