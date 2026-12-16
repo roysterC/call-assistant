@@ -457,8 +457,6 @@
     "when": "Thời gian",
     "freeUntil": "Rảnh đến {time}",
     "fitsBefore": "{from} đến {to} · kịp trước {time}",
-    "usually": "Thường làm {services}",
-    "addIt": "Thêm",
     "allServices": "Tất cả",
     "findService": "Tìm dịch vụ",
     "noServiceMatch": "Không có dịch vụ “{q}”.",

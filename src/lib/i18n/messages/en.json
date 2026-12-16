@@ -457,8 +457,6 @@
     "when": "When",
     "freeUntil": "Free until {time}",
     "fitsBefore": "{from} to {to} · fits before {time}",
-    "usually": "Usually has {services}",
-    "addIt": "Add it",
     "allServices": "All",
     "findService": "Find a service",
     "noServiceMatch": "No service called “{q}”.",
