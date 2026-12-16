@@ -50,7 +50,10 @@ export function MainWrapper({ children }: { children: React.ReactNode }) {
     pathname?.startsWith("/clients");
 
   return (
-    <div className="h-full flex flex-col w-full md:bg-tea-green-900">
+    // Opened from the home screen, iPhones fade a band just under the clock
+    // over the page (iOS 26), which washed out the diary's date line once the
+    // app's own top bar was gone: there the page starts just below it.
+    <div className="h-full flex flex-col w-full md:bg-tea-green-900 [@media(display-mode:standalone)]:max-md:pt-7">
       <OnboardingGate />
       <div className="flex flex-1 min-h-0 w-full">
         <Suspense fallback={<SidebarFallback collapsed={collapsed} openedNarrow={openedNarrow} />}>

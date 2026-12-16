@@ -300,7 +300,22 @@
     "showingWho": "Showing {name}'s diary. Choose someone else",
     "offToday": "Not working today",
     "teamShown": "Shown on the diary",
-    "teamKeepOne": "At least one person stays on the diary"
+    "teamKeepOne": "At least one person stays on the diary",
+    "agendaView": "Agenda",
+    "bookOn": "New booking on {date}",
+    "countOne": "1 booking",
+    "countMany": "{n} bookings",
+    "teamTickHint": "Tick who to show in the agenda.",
+    "pickTitle": "When, and with who?",
+    "pickWith": "With",
+    "pickFree": "Free times with {name}",
+    "pickNone": "{name} has no free time this day.",
+    "pickHint": "Only times with room for the whole booking are shown. Pick one to check the details and book.",
+    "pickServiceTitle": "What’s it for?",
+    "pickSearch": "Search services",
+    "pickNext": "Pick a service",
+    "pickNextTotal": "Next: pick a time · {n} min{price}",
+    "pickFor": "{services} · {n} min"
   },
   "grid": {
     "notOnTeam": "not on the team",
@@ -471,7 +486,8 @@
     "kickerDetails": "New booking · step 2 of 2",
     "whoFor2": "Who’s it for?",
     "withStylist": "with {stylist}",
-    "bookAnother": "Book another"
+    "bookAnother": "Book another",
+    "kickerOf": "New booking · step {n} of {total}"
   },
   "edit": {
     "whoFor": "Who is this booking for?",

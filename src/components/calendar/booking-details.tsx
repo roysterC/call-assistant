@@ -22,6 +22,7 @@ import { ChevronDown, ChevronLeft, Minus, Plus, Search, StickyNote, TriangleAler
 import { apiFetch } from "@/lib/api-fetch";
 import { combineServices, splitServiceText, type SalonService } from "@/lib/salon-config";
 import { formatMoney } from "@/lib/money";
+import { ServiceCard } from "./service-card";
 import { speakablePhone } from "@/lib/phone";
 import { wallTimeToUtc } from "@/lib/calendar-layout";
 import { minutesTime } from "@/lib/i18n";
@@ -538,35 +539,7 @@ export function BookingDetails({
             {shown.map((s) => {
               const on = picked.includes(s.name);
               return (
-                <button
-                  key={s.name}
-                  type="button"
-                  onClick={() => toggle(s.name)}
-                  aria-pressed={on}
-                  className={cn(
-                    "flex min-h-[60px] items-center gap-2.5 rounded-[14px] border-[1.5px] px-3 py-2.5 text-left",
-                    on ? "border-primary bg-tea-green-900" : "border-tea-green-700 bg-card hover:border-tea-green-500"
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px]",
-                      on ? "border-primary bg-primary text-primary-foreground" : "border-tea-green-500 bg-card text-transparent"
-                    )}
-                  >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="m5 12 5 5L20 7" />
-                    </svg>
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">{s.name}</span>
-                    <span className="block text-[12.5px] text-muted-foreground">{t("form.minShort", { n: s.durationMinutes })}</span>
-                  </span>
-                  <span className="shrink-0 text-sm font-bold tabular-nums">
-                    {s.priceMinor === null ? <span className="font-normal text-muted-foreground">{t("form.noPrice")}</span> : formatMoney(s.priceMinor)}
-                  </span>
-                </button>
+                <ServiceCard key={s.name} service={s} on={on} onToggle={() => toggle(s.name)} />
               );
             })}
             {shown.length === 0 && (

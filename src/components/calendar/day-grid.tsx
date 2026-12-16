@@ -283,6 +283,7 @@ export function DayGrid({
   const [dropAt, setDropAt] = useState<{ stylistName: string; row: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const names = useRef<HTMLDivElement>(null);
 
   // Hours asked for above and below the day ("show earlier", "show later"),
   // for the day they were asked on.
@@ -348,7 +349,16 @@ export function DayGrid({
           ? shown.openMin - SLOT_MINUTES
           : win.startMin;
     const y = ((Math.max(target, win.startMin) - win.startMin) / 60) * hourPx;
-    el.scrollTop = Math.max(0, y);
+    // Measured from the hours themselves: above them sit the names and the
+    // "Show from…" strip, and counting from the top left that strip half
+    // scrolled away, a cut line across the top of the diary. Starting
+    // anywhere past the first hour now hides it whole; at the first hour it
+    // shows whole.
+    // The names stay stuck to the top, so the hour goes just under them.
+    const top = body.current
+      ? body.current.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - (names.current?.offsetHeight ?? 0)
+      : 0;
+    el.scrollTop = y > 0 ? top + y : 0;
     // The day is what decides; now and opening are read as they stand then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
@@ -369,7 +379,7 @@ export function DayGrid({
           column (a phone) needs no such help. */}
       <div className={stylists.length > 1 ? "min-w-[560px]" : undefined}>
         {showHeader && (
-        <div className="flex sticky top-0 z-20 bg-card/95 backdrop-blur border-b border-border">
+        <div ref={names} className="flex sticky top-0 z-20 bg-card border-b border-border">
           <div className="w-16 shrink-0" />
           {stylists.map((s) => (
             <div

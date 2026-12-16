@@ -300,7 +300,22 @@
     "showingWho": "Đang xem lịch của {name}. Chọn người khác",
     "offToday": "Hôm nay nghỉ",
     "teamShown": "Hiện trên lịch",
-    "teamKeepOne": "Lịch cần hiện ít nhất một người"
+    "teamKeepOne": "Lịch cần hiện ít nhất một người",
+    "agendaView": "Danh sách",
+    "bookOn": "Đặt lịch mới vào {date}",
+    "countOne": "1 lịch hẹn",
+    "countMany": "{n} lịch hẹn",
+    "teamTickHint": "Chọn những người hiện trong danh sách.",
+    "pickTitle": "Khi nào, và với ai?",
+    "pickWith": "Với",
+    "pickFree": "Giờ trống của {name}",
+    "pickNone": "{name} không còn giờ trống ngày này.",
+    "pickHint": "Chỉ hiện những giờ đủ thời gian cho cả lịch hẹn. Chọn một giờ để xem lại và đặt lịch.",
+    "pickServiceTitle": "Làm dịch vụ gì?",
+    "pickSearch": "Tìm dịch vụ",
+    "pickNext": "Chọn một dịch vụ",
+    "pickNextTotal": "Tiếp: chọn giờ · {n} phút{price}",
+    "pickFor": "{services} · {n} phút"
   },
   "grid": {
     "notOnTeam": "không còn trong nhóm",
@@ -471,7 +486,8 @@
     "kickerDetails": "Lịch hẹn mới · bước 2/2",
     "whoFor2": "Đặt cho ai?",
     "withStylist": "với {stylist}",
-    "bookAnother": "Đặt lịch khác"
+    "bookAnother": "Đặt lịch khác",
+    "kickerOf": "Lịch hẹn mới · bước {n}/{total}"
   },
   "edit": {
     "whoFor": "Lịch hẹn này dành cho ai?",
