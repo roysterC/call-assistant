@@ -698,8 +698,7 @@ function StylistColumn({
     // time through `earliestBookableStart`; the desk had no equivalent, so a
     // click on this morning would happily book into it.
     if (nowMinutes !== null && win.startMin + row * SLOT_MINUTES < nowMinutes) {
-      const next = Math.ceil(nowMinutes / SLOT_MINUTES) * SLOT_MINUTES;
-      notify(t("grid.refusePast", { time: minutesTime(next, clock) }), "info");
+      notify(t("grid.refusePast"), "info");
       return;
     }
 

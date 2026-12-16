@@ -25,6 +25,7 @@ import { DIARY_CHANGED } from "@/components/voice-booking/assistant";
 import { OPEN_BOOKING } from "@/components/notifications/booking-alerts";
 import { noticesChanged, useBookingNotices } from "@/lib/use-booking-notices";
 import { useT } from "@/components/providers/language-provider";
+import { useDialogs } from "@/components/providers/dialogs-provider";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
 import { MonthPanel } from "@/components/calendar/month-panel";
 import {
@@ -218,6 +219,7 @@ const DIARY_CHECK_MS = 30_000;
 
 export default function CalendarPage() {
   const { t, lang } = useT();
+  const { notify } = useDialogs();
   const [timeZone, setTimeZone] = useState(DEFAULT_TZ);
   const [selected, setSelected] = useState(() => dateIn(DEFAULT_TZ));
   const [view, setView] = useState(() => {
@@ -694,6 +696,10 @@ export default function CalendarPage() {
   // A booking started from a day in the agenda: New booking asks who for,
   // what for, then who with and when, in the same order as from a time.
   const bookDay = (date: string) => {
+    if (date < today) {
+      notify(t("grid.refusePastDay"), "info");
+      return;
+    }
     const first = columns.find((c) => !c.former);
     if (!first) return;
     pickSlot({ date, time: "09:00", stylistName: first.name, chooseWhen: true });
