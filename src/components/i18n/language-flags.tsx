@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * The language switch everyone can find: a flag for each language, the one in
- * use lit, one tap to change. On every screen (the sidebar, the phone's
- * header, sign-in, joining and setting up), so someone who reads English
- * badly never has to find their way to Account first.
+ * A flag for each language, the one in use lit, one tap to change. On the
+ * screens before signing in (sign-in, joining and setting up), so someone who
+ * reads English badly can switch before they have an account; once signed
+ * in, the language is changed in Account.
  *
  * Drawn, not emoji: Windows shows flag emoji as two plain letters.
  */

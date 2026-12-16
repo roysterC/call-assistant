@@ -294,7 +294,13 @@
     "addTeam": "Add your team",
     "dayFailed": "This day couldn't be loaded.",
     "stylist": "{Staff}",
-    "services": "Services"
+    "services": "Services",
+    "team": "Team",
+    "teamMenu": "Choose whose diary to show",
+    "showingWho": "Showing {name}'s diary. Choose someone else",
+    "offToday": "Not working today",
+    "teamShown": "Shown on the diary",
+    "teamKeepOne": "At least one person stays on the diary"
   },
   "grid": {
     "notOnTeam": "not on the team",

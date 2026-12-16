@@ -294,7 +294,13 @@
     "addTeam": "Thêm nhân viên",
     "dayFailed": "Không tải được lịch của ngày này.",
     "stylist": "{Staff}",
-    "services": "Dịch vụ"
+    "services": "Dịch vụ",
+    "team": "Nhân viên",
+    "teamMenu": "Chọn lịch của ai",
+    "showingWho": "Đang xem lịch của {name}. Chọn người khác",
+    "offToday": "Hôm nay nghỉ",
+    "teamShown": "Hiện trên lịch",
+    "teamKeepOne": "Lịch cần hiện ít nhất một người"
   },
   "grid": {
     "notOnTeam": "không còn trong nhóm",
