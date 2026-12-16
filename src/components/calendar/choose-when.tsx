@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * The New booking steps for a booking started from a day rather than a time
- * (the agenda): after the client, what it is for, then who with and when,
- * from their free start times that day with room for the whole of it. They
- * sit in the same card as the client step and the form, under the same
- * header, so the booking reads as one pop-up whichever view started it.
+ * New booking's middle steps. After the client: what it is for; then, for a
+ * booking started from a day rather than a time (the agenda), who with and
+ * when, from their free start times that day with room for the whole of it.
+ * They sit in the same card as the client step and the overview, under the
+ * same header, so a booking reads as one pop-up whichever view started it.
  */
 
 import { useState } from "react";
@@ -19,6 +19,8 @@ import type { SalonService } from "@/lib/salon-config";
 import { StylistBadge, type CalendarAppointment, type CalendarStylist } from "./day-grid";
 import { CloseButton } from "./client-picker";
 import { ServiceCard } from "./service-card";
+import { MenuPicker, menuCovers } from "./menu-picker";
+import type { SalonMenu } from "@/lib/price-menu";
 import { cn } from "@/lib/utils";
 
 const STEP = 15;
@@ -109,12 +111,14 @@ function StepHeader({
   );
 }
 
-/** Step 2: what it is for, as the form's own service cards. */
+/** What it is for: the price menu where the salon has one, else the form's own service cards. */
 export function ServiceStep({
   kicker,
   context,
   services,
+  menu,
   initial,
+  next,
   onBack,
   onClose,
   onNext,
@@ -122,13 +126,18 @@ export function ServiceStep({
   kicker: string;
   context: React.ReactNode;
   services: SalonService[];
+  menu?: SalonMenu | null;
   initial: string[];
-  onBack: () => void;
+  /** Whether the next step picks the time (from a day) or is the overview (from a time). */
+  next: "time" | "overview";
+  onBack?: () => void;
   onClose: () => void;
   onNext: (names: string[]) => void;
 }) {
   const { t } = useT();
   const [names, setNames] = useState(initial);
+  // The price menu, where it lists every service already chosen (as the form decides).
+  const [byMenu] = useState(() => Boolean(menu?.treatments.length) && menuCovers(menu, initial));
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = services.filter((s) => !q || s.name.toLowerCase().includes(q));
@@ -140,6 +149,12 @@ export function ServiceStep({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <StepHeader kicker={kicker} title={t("diary.pickServiceTitle")} context={context} onBack={onBack} onClose={onClose} />
+      {byMenu && menu ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-2 md:max-h-[460px] phone:px-4">
+          <MenuPicker menu={menu} picked={names} onChange={setNames} />
+        </div>
+      ) : (
+      <>
       {services.length > 10 && (
         <div className="shrink-0 px-6 pb-3 phone:px-4">
           <label className="relative block">
@@ -161,6 +176,8 @@ export function ServiceStep({
         ))}
         {shown.length === 0 && <p className="col-span-full py-3 text-sm text-muted-foreground">{t("form.noServiceMatch", { q: query.trim() })}</p>}
       </div>
+      </>
+      )}
       <div className="mt-2 shrink-0 border-t border-tea-green-800 px-6 py-4 phone:px-4 phone:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
@@ -169,7 +186,10 @@ export function ServiceStep({
           className="flex h-[52px] w-full items-center justify-center rounded-[14px] bg-primary px-4 text-base font-bold text-primary-foreground hover:bg-tea-green-100 disabled:opacity-50"
         >
           {names.length
-            ? t("diary.pickNextTotal", { n: minutes, price: price === null ? "" : ` · ${formatMoney(price)}` })
+            ? t(next === "time" ? "diary.pickNextTotal" : "diary.pickNextOverview", {
+                n: minutes,
+                price: price === null ? "" : ` · ${formatMoney(price)}`,
+              })
             : t("diary.pickNext")}
         </button>
       </div>
@@ -177,7 +197,7 @@ export function ServiceStep({
   );
 }
 
-/** Step 3: who with, then one of their free start times that day. */
+/** Who with, then one of their free start times that day (a booking started from a day). */
 export function WhenStep({
   kicker,
   context,

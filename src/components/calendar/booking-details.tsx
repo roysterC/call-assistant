@@ -72,8 +72,14 @@ interface BookingDetailsProps {
   error: string | null;
   /** Over the client's name: "New booking · step 2 of 2", "Change booking #1042". */
   kicker: string;
-  /** Back to choosing the client. */
+  /** Back to the step before. */
   onBack: () => void;
+  /**
+   * A new booking whose services were chosen on the step before: the form
+   * is then an overview, listing only those, with this to go back and change
+   * them. Without it (changing a booking), every service is listed to tick.
+   */
+  onChangeServices?: () => void;
   onClose: () => void;
   onSubmit: (draft: BookingDraft) => void;
 }
@@ -116,6 +122,7 @@ export function BookingDetails({
   onBack,
   onClose,
   onSubmit,
+  onChangeServices,
 }: BookingDetailsProps) {
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
@@ -434,6 +441,33 @@ export function BookingDetails({
         </section>
 
         {/* Services */}
+        {onChangeServices ? (
+          <section className="grid gap-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[13px] font-bold">{t("form.services")}</h3>
+              <button
+                type="button"
+                onClick={onChangeServices}
+                className="h-9 rounded-[10px] px-3 text-[13px] font-semibold text-tea-green-200 hover:bg-tea-green-900 hover:text-foreground"
+              >
+                {t("form.changeServices")}
+              </button>
+            </div>
+            <ul className="grid divide-y divide-tea-green-800 rounded-[14px] border-[1.5px] border-tea-green-700 bg-card">
+              {chosen.map((s) => (
+                <li key={s.name} className="flex items-center gap-3 px-3.5 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{s.name}</span>
+                    <span className="block text-[12.5px] text-muted-foreground">{t("form.minShort", { n: s.durationMinutes })}</span>
+                  </span>
+                  <span className="shrink-0 text-sm font-bold tabular-nums">
+                    {s.priceMinor === null ? <span className="font-normal text-muted-foreground">{t("form.noPrice")}</span> : formatMoney(s.priceMinor)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
         <section className="grid gap-2.5">
           <h3 className="text-[13px] font-bold">{t("form.services")}</h3>
           {byMenu && menu ? (
@@ -488,6 +522,7 @@ export function BookingDetails({
             </>
           )}
         </section>
+        )}
 
         {/* Length: from the services, changed when the desk knows better. */}
         {minutes > 0 &&
