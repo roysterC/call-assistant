@@ -683,11 +683,6 @@ export default function CalendarPage() {
   // A phone has no room for "Today, " before the date (the Today button
   // already says it), and Vietnamese runs long enough to cut the month off.
   const phoneTitle = mode === "week" ? title : shortDate(selected);
-  // A small phone with Today showing: "18 Dec", the weekday is in the week below.
-  const phoneTitleShort =
-    mode === "week"
-      ? title
-      : new Date(`${selected}T12:00:00Z`).toLocaleDateString(INTL_LOCALE[lang], { day: "numeric", month: "short", timeZone: "UTC" });
 
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden p-4 md:p-6 phone:pt-2 phone:pb-0">
@@ -780,14 +775,7 @@ export default function CalendarPage() {
             data-diary-title
             className="flex min-h-11 min-w-0 items-center gap-1 font-heading text-[19px] font-semibold tracking-tight"
           >
-            <span suppressHydrationWarning className={`truncate ${selected !== today ? "max-[389px]:hidden" : ""}`}>
-              {phoneTitle}
-            </span>
-            {selected !== today && (
-              <span suppressHydrationWarning className="hidden truncate max-[389px]:inline">
-                {phoneTitleShort}
-              </span>
-            )}
+            <span suppressHydrationWarning className="truncate">{phoneTitle}</span>
             <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showMonth ? "rotate-180" : ""}`} />
           </button>
           <span className="flex-1" />
@@ -813,20 +801,22 @@ export default function CalendarPage() {
               {t("diary.today")}
             </button>
           )}
-          {/* The same New booking as a wide screen's, in reach of a thumb's
-              first glance; tapping empty time still works too. */}
-          <button
-            type="button"
-            onClick={newBooking}
-            disabled={columns.length === 0}
-            aria-label={t("diary.newBooking")}
-            className="ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_1px_2px_0_rgb(45_51_26/0.18)] active:translate-y-px disabled:opacity-50"
-          >
-            <Plus className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-          </button>
         </div>
         <WeekStrip selected={selected} today={today} closed={closedOn} onSelect={pickDay} />
       </div>
+
+      {/* The same New booking as a wide screen's, floating at the bottom right
+          just above the tab bar, where a thumb rests; tapping empty time
+          still works too. */}
+      <button
+        type="button"
+        onClick={newBooking}
+        disabled={columns.length === 0}
+        aria-label={t("diary.newBooking")}
+        className="fixed right-4 bottom-[calc(68px+0.75rem+max(0.75rem,env(safe-area-inset-bottom)))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_rgb(45_51_26/0.24),0_2px_6px_rgb(45_51_26/0.16)] active:translate-y-px disabled:hidden md:hidden"
+      >
+        <Plus className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
+      </button>
 
       {/* A phone's side menu: whose day to show, one at a time. */}
       <Sheet open={teamOpen && isPhone} onOpenChange={setTeamOpen}>
