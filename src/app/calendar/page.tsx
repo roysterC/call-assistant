@@ -40,6 +40,7 @@ import {
   type CalendarAppointment,
   type CalendarStylist,
   type DiaryBlock,
+  type DayPane,
 } from "@/components/calendar/day-grid";
 import { AppointmentSheet } from "@/components/calendar/appointment-sheet";
 import { useIsPhone } from "@/lib/use-is-phone";
@@ -344,6 +345,7 @@ export default function CalendarPage() {
       setAppointments(data.appointments ?? []);
       const blockData = blockRes.ok ? await blockRes.json() : {};
       setBlocks(blockData.occurrences ?? []);
+      setNear((m) => new Map(m).set(selected, { appointments: data.appointments ?? [], blocks: blockData.occurrences ?? [] }));
       setBlockRecords(
         new Map(
           (blockData.blocks ?? []).map(
@@ -375,6 +377,31 @@ export default function CalendarPage() {
   useEffect(() => {
     loadDay();
   }, [loadDay]);
+
+  // The days either side of the one showing, lying beside it to be swiped
+  // to: their bookings and blocked time, loaded in the background and kept
+  // while near. The day showing is kept too, so swiping back is instant.
+  const [near, setNear] = useState<Map<string, { appointments: CalendarAppointment[]; blocks: DiaryBlock[] }>>(new Map());
+  const nearPending = useRef(new Set<string>());
+  useEffect(() => {
+    for (const d of [shiftDate(selected, -1), shiftDate(selected, 1)]) {
+      if (near.has(d) || nearPending.current.has(d)) continue;
+      nearPending.current.add(d);
+      const { from, to } = salonDayRange(d, timeZone);
+      Promise.all([
+        apiFetch(`/api/appointments?status=all&from=${from}&to=${to}`),
+        apiFetch(`/api/time-blocks?from=${from}&to=${to}`),
+      ])
+        .then(async ([res, blockRes]) => {
+          if (!res.ok) return;
+          const data = await res.json();
+          const blockData = blockRes.ok ? await blockRes.json() : {};
+          setNear((m) => new Map(m).set(d, { appointments: data.appointments ?? [], blocks: blockData.occurrences ?? [] }));
+        })
+        .catch(() => {})
+        .finally(() => nearPending.current.delete(d));
+    }
+  }, [selected, timeZone, near]);
 
   // A phone app sits in the background for hours. Coming back to it should
   // show the booking the phone assistant took meanwhile, without anyone
@@ -426,6 +453,8 @@ export default function CalendarPage() {
       const res = await apiFetch(`/api/appointments?status=all&from=${from}&to=${to}`);
       const data = await res.json();
       if (mine === weekRequest.current) setWeekAppointments(data.appointments ?? []);
+      // Something changed in the diary: the days kept for swiping are loaded again.
+      setNear(new Map());
     } catch {
       if (mine === weekRequest.current) setWeekAppointments([]);
     }
@@ -552,6 +581,46 @@ export default function CalendarPage() {
     return shown.some((c) => !c.former) ? shown : columns;
   }, [columns, hiddenStylists]);
   const visibleColumns = isPhone && phoneColumn ? [phoneColumn] : shownColumns;
+  // A day beside the one showing, as the swipe draws it: the same team, in
+  // the same order and colours, as that day has them.
+  const paneFor = (date: string): DayPane => {
+    const data = near.get(date);
+    const dayHours = hoursFor(date);
+    const wd = weekdayOf(date);
+    const appts = data?.appointments ?? [];
+    const cols: CalendarStylist[] = stylists
+      .map((s, i): CalendarStylist => ({
+        id: s.id,
+        name: s.name,
+        colour: stylistColour(i),
+        worksToday: Boolean(dayHours) && ((s.workingDays?.length ?? 0) === 0 || (s.workingDays ?? []).includes(wd)),
+        bookable: !usesGoogle || Boolean(s.googleCalendarId),
+      }))
+      .concat(
+        [
+          ...new Map(
+            appts
+              .filter((a) => !stylists.some((s) => s.name.toLowerCase() === a.stylistName.toLowerCase()))
+              .map((a) => [a.stylistName.toLowerCase(), a.stylistName])
+          ).values(),
+        ].map((name) => ({ name, worksToday: false, bookable: false, former: true }))
+      );
+    const ticked = cols.filter((c) => c.former || !hiddenStylists.includes(c.name.toLowerCase()));
+    const shown = isPhone
+      ? cols.filter((c) => c.name === phoneColumn?.name).slice(0, 1)
+      : ticked.some((c) => !c.former)
+        ? ticked
+        : cols;
+    return {
+      date,
+      stylists: shown.length ? shown : cols.slice(0, 1),
+      appointments: appts,
+      blocks: data?.blocks ?? [],
+      open: dayHours,
+      nowMinutes: date === today && clock ? minutesOfDay(clock, timeZone) : null,
+      isPastDay: date < today,
+    };
+  };
   const [teamOpen, setTeamOpen] = useState(false);
   useEffect(() => {
     publishDiaryTeam(
@@ -1034,7 +1103,7 @@ export default function CalendarPage() {
             stylists={visibleColumns}
             hourHeightPx={isPhone ? PHONE_HOUR_HEIGHT_PX : undefined}
             showHeader={!isPhone}
-            appointments={appointments}
+            appointments={loadedFor === selected ? appointments : (near.get(selected)?.appointments ?? appointments)}
             open={open}
             nowMinutes={nowMinutes}
             isPastDay={isPastDay}
@@ -1042,10 +1111,12 @@ export default function CalendarPage() {
             onPickSlot={(stylistName, time) => pickSlot({ stylistName, time, date: selected })}
             onOpenAppointment={showAppointment}
             onSwipeDay={(step) => pickDay(shiftDate(selected, step))}
+            prev={paneFor(shiftDate(selected, -1))}
+            next={paneFor(shiftDate(selected, 1))}
             onMoveAppointment={(appointment, stylistName, time) =>
               setPendingMove({ appointment, stylistName, time, date: selected })
             }
-            blocks={blocks}
+            blocks={loadedFor === selected ? blocks : (near.get(selected)?.blocks ?? blocks)}
             onOpenBlock={(b) => {
               const record = blockRecords.get(b.blockId);
               if (!record) return;
