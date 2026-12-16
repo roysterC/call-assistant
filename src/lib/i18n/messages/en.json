@@ -311,7 +311,14 @@
     "pickWith": "With",
     "pickFree": "Free times with {name}",
     "pickNone": "{name} has no free time this day.",
-    "pickHint": "Times already booked are left out. Pick one to go on to the client."
+    "pickHint": "Only times with room for the whole booking are shown. Pick one to go on to the client.",
+    "pickStep1": "New booking · what it’s for",
+    "pickStep2": "New booking · when",
+    "pickServiceTitle": "What’s it for?",
+    "pickSearch": "Search services",
+    "pickNext": "Pick a service",
+    "pickNextTotal": "Next: pick a time · {n} min{price}",
+    "pickFor": "{services} · {n} min"
   },
   "grid": {
     "notOnTeam": "not on the team",

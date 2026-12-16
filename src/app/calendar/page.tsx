@@ -953,6 +953,7 @@ export default function CalendarPage() {
 
       <PickTimeDialog
         date={bookDay}
+        services={services}
         people={bookDay ? bookablePeople(bookDay) : []}
         hoursFor={hoursFor}
         appointments={weekAppointments}

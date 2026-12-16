@@ -30,4 +30,11 @@ describe("freeStarts", () => {
   it("leaves out time already gone today", () => {
     expect(freeStarts({ ...base, stylist: "Roy", appointments: [], notBefore: 600 })[0]).toBe(600);
   });
+
+  it("only offers starts with room for the whole booking", () => {
+    const appointments = [booking("Roy", "2026-12-18T09:30:00Z", "2026-12-18T10:15:00Z")];
+    const times = freeStarts({ ...base, stylist: "Roy", appointments, minutes: 30 });
+    // 9:00 ends as the 9:30 booking starts; 9:15 would run into it; 10:30 ends at closing.
+    expect(times).toEqual([540, 615, 630]);
+  });
 });
