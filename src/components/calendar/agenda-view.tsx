@@ -123,7 +123,7 @@ export function AgendaView({
                   type="button"
                   onClick={() => onBookDay(date)}
                   aria-label={t("diary.bookOn", { date: name })}
-                  className="group flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-0 md:flex-col md:items-start md:gap-0.5 md:pt-1"
+                  className="group flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 md:min-h-0 md:flex-col md:items-start md:gap-0.5 md:pt-1"
                 >
                   <span className="flex items-center gap-2">
                     {heading}
@@ -161,7 +161,7 @@ export function AgendaView({
                       type="button"
                       onClick={() => onOpen(a)}
                       className={cn(
-                        "flex min-h-14 items-center gap-3 rounded-[14px] bg-card px-3 py-2 text-left ring-1 ring-border transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-12",
+                        "flex min-h-14 items-center gap-3 rounded-[14px] bg-card px-3 py-2 text-left border border-border transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 md:min-h-12",
                         done && "opacity-60"
                       )}
                     >
