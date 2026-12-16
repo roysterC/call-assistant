@@ -323,8 +323,6 @@
     "noCalendar": "no calendar",
     "working": "working",
     "notIn": "not in",
-    "showEarlier": "Show from {time}",
-    "showLater": "Show until {time}",
     "everyone": "{label} (everyone)",
     "newBooking": "New booking: ",
     "new": "New",

@@ -165,17 +165,20 @@ export function AgendaView({
                         done && "opacity-60"
                       )}
                     >
-                      <span className="flex w-[3.25rem] shrink-0 flex-col whitespace-nowrap tabular-nums md:w-40 md:flex-row md:gap-1">
+                      <span className="flex w-[4.5rem] shrink-0 flex-col whitespace-nowrap tabular-nums md:w-40 md:flex-row md:gap-1">
                         <span className="text-sm font-bold">{clockTime(new Date(a.startsAt), clock, timeZone)}</span>
                         <span className="text-xs text-muted-foreground md:text-sm md:font-bold md:text-foreground">
                           <span className="hidden md:inline">– </span>
                           {clockTime(new Date(a.endsAt), clock, timeZone)}
                         </span>
                       </span>
-                      <span aria-hidden="true" className="h-8 w-1 shrink-0 rounded-full" style={{ background: tone.border }} />
                       <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline md:gap-2.5">
                         <span className="truncate text-[15px] font-semibold">{clientLabel(a.lead, t)}</span>
-                        <span className="truncate text-[13px] text-muted-foreground">{a.serviceText}</span>
+                        {/* The service's group colour as a dot, as the diary's legend shows it. */}
+                        <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+                          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: tone.border }} />
+                          <span className="truncate">{a.serviceText}</span>
+                        </span>
                       </span>
                       {(a.status === "completed" || a.status === "no_show") && (
                         <span

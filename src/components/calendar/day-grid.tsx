@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   closedBands,
@@ -23,14 +23,10 @@ import {
   quarterMarks,
   freeGaps,
   timeOfRow,
-  dayWindow,
   rowCount,
   HOUR_HEIGHT_PX,
-  PHONE_HOUR_HEIGHT_PX,
   OVERBOOK_GUTTER_PX,
   SLOT_MINUTES,
-  EARLIEST_SHOWN_MIN,
-  LATEST_SHOWN_MIN,
   type DiaryWindow,
   type PlacedBlock,
 } from "@/lib/calendar-layout";
@@ -226,8 +222,6 @@ interface DayGridProps {
   blocks: DiaryBlock[];
   /** Opening window in minutes past midnight, or null when shut. */
   open: { openMin: number; closeMin: number } | null;
-  /** The salon's widest opening hours in the week: what a day it is shut shows. */
-  usual?: { openMin: number; closeMin: number } | null;
   /** Minutes elapsed today, or null when the day shown is not today. */
   nowMinutes: number | null;
   /** The whole day is behind us. */
@@ -250,6 +244,8 @@ interface DayGridProps {
     stylistName: string,
     time: string
   ) => void;
+  /** A swipe across the day: a day on (1) or back (-1). */
+  onSwipeDay?: (step: 1 | -1) => void;
 }
 
 /** A booking being dragged, and where on it the pointer took hold. */
@@ -258,8 +254,8 @@ interface Drag {
   grabOffsetPx: number;
 }
 
-/** The smallest an hour is drawn to fit the whole day on screen: the phone's. */
-const MIN_FIT_HOUR_PX = PHONE_HOUR_HEIGHT_PX;
+/** Midnight to midnight. */
+const FULL_DAY: DiaryWindow = { startMin: 0, endMin: 24 * 60 };
 
 export function DayGrid({
   date,
@@ -268,7 +264,6 @@ export function DayGrid({
   appointments,
   blocks,
   open,
-  usual = null,
   nowMinutes,
   isPastDay,
   tones,
@@ -276,6 +271,7 @@ export function DayGrid({
   onOpenAppointment,
   onOpenBlock,
   onMoveAppointment,
+  onSwipeDay,
   hourHeightPx = HOUR_HEIGHT_PX,
   showHeader = true,
 }: DayGridProps) {
@@ -285,83 +281,76 @@ export function DayGrid({
   const body = useRef<HTMLDivElement>(null);
   const names = useRef<HTMLDivElement>(null);
 
-  // Hours asked for above and below the day ("show earlier", "show later"),
-  // for the day they were asked on.
-  const [more, setMore] = useState<{ date: string; earlier: number; later: number }>({ date, earlier: 0, later: 0 });
-  const extra = more.date === date ? more : { date, earlier: 0, later: 0 };
+  // The whole day, midnight to midnight: a booking at any hour has a place,
+  // with the time outside opening hours shaded rather than cut off.
+  const win = FULL_DAY;
+  const hours = 24;
+  const hourPx = hourHeightPx;
 
-  // The stretch of the day shown: its opening hours and half an hour either
-  // side, stretched over anything on it outside them (calendar-layout.ts).
-  const busy: Array<[number, number]> = [
-    ...appointments
-      .filter((a) => isOnDate(new Date(a.startsAt), date, timeZone))
-      .map((a): [number, number] => {
-        const from = minutesOfDay(new Date(a.startsAt), timeZone);
-        const to = minutesOfDay(new Date(a.endsAt), timeZone);
-        return [from, to > from ? to : 24 * 60];
-      }),
-    // Blocked time within the day; a holiday across whole days is not a
-    // reason to show the small hours.
-    ...blocks
-      .filter((b) => isOnDate(new Date(b.start), date, timeZone) && isOnDate(new Date(b.end), date, timeZone))
-      .map((b): [number, number] => [minutesOfDay(new Date(b.start), timeZone), minutesOfDay(new Date(b.end), timeZone)]),
-  ];
-  const win = dayWindow({ open, usual, busy, earlierHours: extra.earlier, laterHours: extra.later });
-
-  // The day fills the screen it is on. A tall screen showed the day at its
-  // set size with a band of nothing below it; the hours stretch to fill it
-  // instead, up to twice their size. One a little short of the whole day
-  // shrinks the hours to fit it, but never below the phone's size, which is
-  // as small as a quarter-hour booking stays readable; shorter than that,
-  // the set size, and it scrolls.
-  const [fitPx, setFitPx] = useState<number | null>(null);
-  const hours = (win.endMin - win.startMin) / 60;
-  useEffect(() => {
-    const el = scroller.current;
-    const grid = body.current;
-    if (!el || !grid || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const content = el.firstElementChild as HTMLElement | null;
-      if (!content) return;
-      // Everything that is not the hours: the names, the "show earlier/later" strips.
-      const around = content.offsetHeight - grid.offsetHeight;
-      const px = Math.floor((el.clientHeight - around) / hours);
-      setFitPx(px > hourHeightPx ? Math.min(px, hourHeightPx * 2) : px >= MIN_FIT_HOUR_PX ? px : null);
-    };
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [hours, hourHeightPx]);
-  const hourPx = fitPx ?? hourHeightPx;
-
-  // Open each day where it is worth looking: today an hour before now while
-  // the salon is open, otherwise at opening time. Only when the day changes,
-  // so the grid never moves under someone reading it.
+  // Open at the time it is now, an hour of it above, wherever the day: the
+  // diary is mostly looked at for what is next. Only when it first appears;
+  // moving to another day keeps the hours being looked at.
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const shown = open ?? usual;
-    const target =
-      nowMinutes !== null && (!open || nowMinutes < open.closeMin)
-        ? nowMinutes - 60
-        : shown
-          ? shown.openMin - SLOT_MINUTES
-          : win.startMin;
-    const y = ((Math.max(target, win.startMin) - win.startMin) / 60) * hourPx;
-    // Measured from the hours themselves: above them sit the names and the
-    // "Show from…" strip, and counting from the top left that strip half
-    // scrolled away, a cut line across the top of the diary. Starting
-    // anywhere past the first hour now hides it whole; at the first hour it
-    // shows whole.
-    // The names stay stuck to the top, so the hour goes just under them.
+    const target = Math.max(0, minutesOfDay(new Date(), timeZone) - 60);
+    // Measured from the hours themselves; the names stay stuck to the top, so
+    // the hour goes just under them.
     const top = body.current
       ? body.current.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - (names.current?.offsetHeight ?? 0)
       : 0;
-    el.scrollTop = y > 0 ? top + y : 0;
-    // The day is what decides; now and opening are read as they stand then.
+    el.scrollTop = top + (target / 60) * hourPx;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date]);
+  }, []);
+
+  // A swipe across the day moves a day on or back. The day follows the
+  // finger, held back, and settles as it changes. Only when it is not
+  // scrolling sideways itself (several team members on a narrow screen), and
+  // only for a swipe that is mostly sideways.
+  const swipe = useRef<{ x: number; y: number; dx: number; on: boolean } | null>(null);
+  const SWIPE_PX = 60;
+  const moveTo = (dx: number) => {
+    const c = scroller.current?.firstElementChild as HTMLElement | null;
+    if (!c) return;
+    c.style.transition = dx === 0 ? "transform 220ms cubic-bezier(0.16, 1, 0.3, 1)" : "none";
+    c.style.transform = dx === 0 ? "" : `translateX(${dx}px)`;
+  };
+  const swipeHandlers = onSwipeDay
+    ? {
+        onTouchStart: (e: React.TouchEvent) => {
+          const el = scroller.current;
+          if (e.touches.length !== 1 || !el || el.scrollWidth > el.clientWidth + 1) return;
+          swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false };
+        },
+        onTouchMove: (e: React.TouchEvent) => {
+          const g = swipe.current;
+          if (!g) return;
+          const dx = e.touches[0].clientX - g.x;
+          const dy = e.touches[0].clientY - g.y;
+          if (!g.on) {
+            if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+              swipe.current = null;
+              return;
+            }
+            if (Math.abs(dx) < 10) return;
+            g.on = true;
+          }
+          g.dx = dx;
+          if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) moveTo(dx * 0.35);
+        },
+        onTouchEnd: () => {
+          const g = swipe.current;
+          swipe.current = null;
+          if (!g?.on) return;
+          moveTo(0);
+          if (Math.abs(g.dx) >= SWIPE_PX) onSwipeDay(g.dx < 0 ? 1 : -1);
+        },
+        onTouchCancel: () => {
+          swipe.current = null;
+          moveTo(0);
+        },
+      }
+    : {};
   const { t, clock } = useT();
   const marks = hourMarks(win);
   const lines = quarterMarks(win);
@@ -373,7 +362,11 @@ export function DayGrid({
   const nobodyToday = stylists.length > 0 && (!open || stylists.every((s) => !s.worksToday));
 
   return (
-    <div ref={scroller} className="flex-1 min-w-0 min-h-0 overflow-auto rounded-xl border border-border bg-card shadow-surface">
+    <div
+      ref={scroller}
+      {...swipeHandlers}
+      className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-x-contain rounded-xl border border-border bg-card shadow-surface"
+    >
       {/* min-width keeps columns readable; the container scrolls rather than
           letting four stylists squeeze into thumbnails on a laptop. One
           column (a phone) needs no such help. */}
@@ -409,13 +402,6 @@ export function DayGrid({
         </div>
         )}
 
-        {win.startMin > EARLIEST_SHOWN_MIN && (
-          <MoreHours
-            label={t("grid.showEarlier", { time: minutesTime(Math.max(EARLIEST_SHOWN_MIN, win.startMin - 60), clock) })}
-            up
-            onClick={() => setMore({ ...extra, earlier: extra.earlier + 1 })}
-          />
-        )}
         <EdgeStrip count={stylists.length} />
         <div
           ref={body}
@@ -523,29 +509,8 @@ export function DayGrid({
           )}
         </div>
         <EdgeStrip count={stylists.length} />
-        {win.endMin < LATEST_SHOWN_MIN && (
-          <MoreHours
-            label={t("grid.showLater", { time: minutesTime(Math.min(LATEST_SHOWN_MIN, win.endMin + 60), clock) })}
-            onClick={() => setMore({ ...extra, later: extra.later + 1 })}
-          />
-        )}
       </div>
     </div>
-  );
-}
-
-/** "Show from 7:30am" above the day, "Show until 7pm" below: an hour more, to book outside the usual hours. */
-function MoreHours({ label, up = false, onClick }: { label: string; up?: boolean; onClick: () => void }) {
-  const Icon = up ? ChevronUp : ChevronDown;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex h-8 phone:h-11 w-full items-center justify-center gap-1.5 bg-muted/60 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-    >
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      {label}
-    </button>
   );
 }
 
