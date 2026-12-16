@@ -779,6 +779,7 @@ export default function CalendarPage() {
             <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showMonth ? "rotate-180" : ""}`} />
           </button>
           <span className="flex-1" />
+          <NotificationsBell variant="bar" />
           {/* Whose day this is; tapping it picks someone else. */}
           {columns.length > 1 && phoneColumn && (
             <button
@@ -791,7 +792,6 @@ export default function CalendarPage() {
               <StylistBadge stylist={{ ...phoneColumn, worksToday: true }} />
             </button>
           )}
-          <NotificationsBell variant="bar" />
           {selected !== today && (
             <button
               type="button"
