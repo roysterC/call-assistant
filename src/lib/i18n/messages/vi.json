@@ -315,7 +315,8 @@
     "pickSearch": "Tìm dịch vụ",
     "pickNext": "Chọn một dịch vụ",
     "pickNextTotal": "Tiếp: chọn giờ · {n} phút{price}",
-    "pickFor": "{services} · {n} phút"
+    "pickFor": "{services} · {n} phút",
+    "pickNextOverview": "Tiếp: xem lại lịch hẹn · {n} phút{price}"
   },
   "grid": {
     "notOnTeam": "không còn trong nhóm",
@@ -457,8 +458,6 @@
     "when": "Thời gian",
     "freeUntil": "Rảnh đến {time}",
     "fitsBefore": "{from} đến {to} · kịp trước {time}",
-    "usually": "Thường làm {services}",
-    "addIt": "Thêm",
     "allServices": "Tất cả",
     "findService": "Tìm dịch vụ",
     "noServiceMatch": "Không có dịch vụ “{q}”.",
@@ -469,7 +468,8 @@
     "addNote": "+ Thêm ghi chú cho lịch hẹn",
     "noteLabel": "Ghi chú cho lịch hẹn",
     "pickService": "Chọn dịch vụ",
-    "otherGroup": "Khác"
+    "otherGroup": "Khác",
+    "changeServices": "Đổi"
   },
   "new": {
     "details": "Chi tiết lịch hẹn",
@@ -482,8 +482,6 @@
     "cost": "Chi phí",
     "done": "Xong",
     "couldNotSave": "Không lưu được lịch hẹn này.",
-    "kickerClient": "Lịch hẹn mới · bước 1/2",
-    "kickerDetails": "Lịch hẹn mới · bước 2/2",
     "whoFor2": "Đặt cho ai?",
     "withStylist": "với {stylist}",
     "bookAnother": "Đặt lịch khác",

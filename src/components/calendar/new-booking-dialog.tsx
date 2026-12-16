@@ -16,11 +16,11 @@
  */
 
 import { useEffect, useState } from "react";
-import { Check, CalendarDays } from "lucide-react";
+import { Check } from "lucide-react";
 import { Dialog, DialogContent, PHONE_FULL_SCREEN, DialogTitle } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api-fetch";
 import { cn } from "@/lib/utils";
-import { dateClockTime, minutesTime, type Clock } from "@/lib/i18n";
+import { dateClockTime, type Clock } from "@/lib/i18n";
 import { wallTimeToUtc } from "@/lib/calendar-layout";
 import { formatMoney } from "@/lib/money";
 import { combineServices, type SalonService } from "@/lib/salon-config";
@@ -121,9 +121,11 @@ export function NewBookingDialog({
   // The slot once its time and person are chosen (a slot that chooses them).
   const [chosen, setChosen] = useState<BookingSlot | null>(null);
   const choosing = Boolean(slot?.chooseWhen && choose);
-  // After the client: what it is for (skipped when the salon lists no services), else the form.
+  const hasServices = services.length > 0;
+  // Who it is for, what for, (from a day: who with and when,) then the overview.
+  // A salon that lists no services has no "what for".
   const afterClient = (client: ClientRow | null): Step =>
-    !choosing ? { kind: "details", client } : services.length ? { kind: "service", client } : { kind: "when", client, names: [] };
+    hasServices ? { kind: "service", client } : choosing ? { kind: "when", client, names: [] } : { kind: "details", client };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { t, locale, clock } = useT();
@@ -135,13 +137,13 @@ export function NewBookingDialog({
     setChosen(null);
     const fromDay = Boolean(slot.chooseWhen && choose);
     setStep(
-      slot.client
-        ? fromDay
-          ? services.length
-            ? { kind: "service", client: slot.client }
-            : { kind: "when", client: slot.client, names: [] }
-          : { kind: "details", client: slot.client }
-        : { kind: "client" }
+      !slot.client
+        ? { kind: "client" }
+        : services.length
+          ? { kind: "service", client: slot.client }
+          : fromDay
+            ? { kind: "when", client: slot.client, names: [] }
+            : { kind: "details", client: slot.client }
     );
     setError(null);
     // Once per slot; what it chooses is read as it stands then.
@@ -195,21 +197,9 @@ export function NewBookingDialog({
     }
   };
 
-  const slotWhen = slot
-    ? wallTimeToUtc(slot.date, "12:00", timeZone).toLocaleDateString(locale, {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        timeZone,
-      })
-    : "";
-  const slotTime = slot && !slot.chooseWhen
-    ? minutesTime(Number(slot.time.slice(0, 2)) * 60 + Number(slot.time.slice(3, 5)), clock)
-    : "";
-  // "step 1 of 2" from a time; "step 1 of 4" from a day, with the service and when between.
-  const kicker = (n: number) => (choosing ? t("new.kickerOf", { n, total: 4 }) : n === 1 ? t("new.kickerClient") : t("new.kickerDetails"));
-  const clientName = (c: ClientRow | null) => c?.name ?? t("form.walkIn");
-  const chip = "inline-flex h-[30px] items-center gap-1.5 rounded-full bg-tea-green-800 px-3 text-[13px] font-semibold";
+  // "step 2 of 3": client, services, overview; from a day, who with and when before the overview.
+  const totalSteps = 2 + (hasServices ? 1 : 0) + (choosing ? 1 : 0);
+  const kicker = (n: number) => t("new.kickerOf", { n, total: totalSteps });
 
   return (
     <Dialog open={Boolean(slot)} onOpenChange={(o) => !o && onClose()}>
@@ -222,15 +212,6 @@ export function NewBookingDialog({
             timeZone={timeZone}
             kicker={kicker(1)}
             title={t("new.whoFor2")}
-            context={
-              <div className="flex flex-wrap gap-2">
-                <span className={chip}>
-                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                  {choosing ? slotWhen : `${slotWhen} · ${slotTime}`}
-                </span>
-                {!choosing && <span className={chip}>{t("new.withStylist", { stylist: slot.stylistName })}</span>}
-              </div>
-            }
             onClose={onClose}
             onPick={(client) => {
               setError(null);
@@ -244,39 +225,29 @@ export function NewBookingDialog({
           />
         )}
 
-        {slot && choose && step.kind === "service" && (
+        {slot && step.kind === "service" && (
           <ServiceStep
             kicker={kicker(2)}
-            context={
-              <div className="flex flex-wrap gap-2">
-                <span className={chip}>{clientName(step.client)}</span>
-                <span className={chip}>
-                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                  {slotWhen}
-                </span>
-              </div>
-            }
             services={services}
+            menu={menu}
             initial={chosen?.serviceNames ?? slot.serviceNames ?? []}
+            next={choosing ? "time" : "overview"}
             onBack={() => setStep({ kind: "client" })}
             onClose={onClose}
-            onNext={(names) => setStep({ kind: "when", client: step.client, names })}
+            onNext={(names) => {
+              if (choosing) {
+                setStep({ kind: "when", client: step.client, names });
+              } else {
+                setChosen({ ...slot, serviceNames: names });
+                setStep({ kind: "details", client: step.client });
+              }
+            }}
           />
         )}
 
         {slot && choose && step.kind === "when" && (
           <WhenStep
             kicker={kicker(3)}
-            context={
-              <div className="flex flex-wrap gap-2">
-                <span className={chip}>{clientName(step.client)}</span>
-                <span className={chip}>
-                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                  {slotWhen}
-                </span>
-                {step.names.length > 0 && <span className={cn(chip, "min-w-0 max-w-full")}><span className="truncate">{step.names.join(" + ")}</span></span>}
-              </div>
-            }
             date={slot.date}
             minutes={step.names
               .map((n) => services.find((x) => x.name === n)?.durationMinutes ?? 0)
@@ -284,7 +255,7 @@ export function NewBookingDialog({
             data={choose}
             timeZone={timeZone}
             initialWho={chosen?.stylistName}
-            onBack={() => (services.length ? setStep({ kind: "service", client: step.client }) : setStep({ kind: "client" }))}
+            onBack={() => (hasServices ? setStep({ kind: "service", client: step.client }) : setStep({ kind: "client" }))}
             onClose={onClose}
             onPick={({ time, stylistName }) => {
               setChosen({ ...slot, time, stylistName, serviceNames: step.names, chooseWhen: false });
@@ -303,16 +274,19 @@ export function NewBookingDialog({
             dayAppointments={dayAppointments}
             dayBlocks={dayBlocks}
             dayShown={dayShown}
-            key={chosen ? `${chosen.date} ${chosen.time} ${chosen.stylistName}` : "slot"}
+            key={chosen ? `${chosen.date} ${chosen.time} ${chosen.stylistName} ${(chosen.serviceNames ?? []).join("|")}` : "slot"}
             initial={chosen ?? slot}
             saving={saving}
             error={error}
-            kicker={kicker(choosing ? 4 : 2)}
+            kicker={kicker(totalSteps)}
             onBack={() =>
               choosing && chosen
                 ? setStep({ kind: "when", client: step.client, names: chosen.serviceNames ?? [] })
-                : setStep({ kind: "client" })
+                : hasServices
+                  ? setStep({ kind: "service", client: step.client })
+                  : setStep({ kind: "client" })
             }
+            onChangeServices={hasServices ? () => setStep({ kind: "service", client: step.client }) : undefined}
             onClose={onClose}
             onSubmit={(draft) => submit(step.client, draft)}
           />

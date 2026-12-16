@@ -17,10 +17,9 @@
  * is recorded when the appointment is marked done.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, Minus, Plus, Search, StickyNote, TriangleAlert } from "lucide-react";
-import { apiFetch } from "@/lib/api-fetch";
-import { combineServices, splitServiceText, type SalonService } from "@/lib/salon-config";
+import { combineServices, type SalonService } from "@/lib/salon-config";
 import { formatMoney } from "@/lib/money";
 import { ServiceCard } from "./service-card";
 import { speakablePhone } from "@/lib/phone";
@@ -73,8 +72,14 @@ interface BookingDetailsProps {
   error: string | null;
   /** Over the client's name: "New booking · step 2 of 2", "Change booking #1042". */
   kicker: string;
-  /** Back to choosing the client. */
+  /** Back to the step before. */
   onBack: () => void;
+  /**
+   * A new booking whose services were chosen on the step before: the form
+   * is then an overview, listing only those, with this to go back and change
+   * them. Without it (changing a booking), every service is listed to tick.
+   */
+  onChangeServices?: () => void;
   onClose: () => void;
   onSubmit: (draft: BookingDraft) => void;
 }
@@ -100,22 +105,6 @@ const ALL = "\u0000all";
 const OTHER = "\u0000other";
 const EXTRAS = "\u0000extras";
 
-/** The service names a client has booked most often, if all are still on the menu. */
-function usualServices(history: { serviceText: string; status: string }[], services: SalonService[]): string[] {
-  const counts = new Map<string, number>();
-  for (const a of history) {
-    if (a.status !== "completed" && a.status !== "booked") continue;
-    counts.set(a.serviceText, (counts.get(a.serviceText) ?? 0) + 1);
-  }
-  const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (!best) return [];
-  const names = splitServiceText(best[0]);
-  const known = names
-    .map((n) => services.find((s) => s.name.toLowerCase() === n.toLowerCase())?.name)
-    .filter((n): n is string => Boolean(n));
-  return known.length === names.length ? known : [];
-}
-
 export function BookingDetails({
   client,
   services,
@@ -133,6 +122,7 @@ export function BookingDetails({
   onBack,
   onClose,
   onSubmit,
+  onChangeServices,
 }: BookingDetailsProps) {
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
@@ -157,29 +147,12 @@ export function BookingDetails({
   // Chosen from the menu where it has finishes or extras and covers what is booked already.
   const [byMenu] = useState(() => menuCovers(menu, initial.serviceNames ?? []));
   const [serviceQuery, setServiceQuery] = useState("");
-  const [history, setHistory] = useState<{ serviceText: string; status: string }[]>([]);
   const dateRef = useRef<HTMLInputElement>(null);
   const { t, locale, clock } = useT();
   const locked = Boolean(editing?.lockWhen);
   const whenChanged =
     date !== initial.date || time !== initial.time || stylistName !== initial.stylistName;
 
-  // What a returning client usually has, from their bookings, offered as one tap.
-  const clientId = client && client.visits > 0 && !editing ? client.id : null;
-  useEffect(() => {
-    if (!clientId) return;
-    let live = true;
-    apiFetch(`/api/clients/${encodeURIComponent(clientId)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (live && Array.isArray(d?.appointments)) setHistory(d.appointments);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [clientId]);
-  const usual = useMemo(() => (clientId ? usualServices(history, services) : []), [clientId, history, services]);
 
   const chosen = useMemo(
     () =>
@@ -277,11 +250,6 @@ export function BookingDetails({
       (family === ALL || familyOf(s) === family) &&
       (!query || s.name.toLowerCase().includes(query))
   );
-  const showUsual = usual.length > 0 && !usual.every((n) => picked.includes(n)) && (!byMenu || menuCovers(menu, usual));
-  const usualPrice = (() => {
-    const parts = usual.map((n) => services.find((s) => s.name === n)).filter((s): s is SalonService => Boolean(s));
-    return parts.length ? combineServices(parts) : null;
-  })();
 
   const dateText = date
     ? wallTimeToUtc(date, "12:00", timeZone).toLocaleDateString(locale, {
@@ -472,29 +440,34 @@ export function BookingDetails({
           )}
         </section>
 
-        {showUsual && (
-          <div className="flex items-center gap-3 rounded-[14px] bg-tea-green-900 px-3.5 py-3">
-            <span className="min-w-0 flex-1 text-[13.5px]">
-              <strong>{t("form.usually", { services: usual.join(" + ") })}</strong>
-              {usualPrice && (
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {t("form.minShort", { n: usualPrice.durationMinutes })}
-                  {usualPrice.priceMinor !== null && ` · ${formatMoney(usualPrice.priceMinor)}`}
-                </span>
-              )}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPicked((ps) => [...ps, ...usual.filter((n) => !ps.includes(n))])}
-              className="h-9 shrink-0 rounded-[10px] bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground hover:bg-tea-green-100"
-            >
-              {t("form.addIt")}
-            </button>
-          </div>
-        )}
-
         {/* Services */}
+        {onChangeServices ? (
+          <section className="grid gap-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[13px] font-bold">{t("form.services")}</h3>
+              <button
+                type="button"
+                onClick={onChangeServices}
+                className="h-9 rounded-[10px] px-3 text-[13px] font-semibold text-tea-green-200 hover:bg-tea-green-900 hover:text-foreground"
+              >
+                {t("form.changeServices")}
+              </button>
+            </div>
+            <ul className="grid divide-y divide-tea-green-800 rounded-[14px] border-[1.5px] border-tea-green-700 bg-card">
+              {chosen.map((s) => (
+                <li key={s.name} className="flex items-center gap-3 px-3.5 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{s.name}</span>
+                    <span className="block text-[12.5px] text-muted-foreground">{t("form.minShort", { n: s.durationMinutes })}</span>
+                  </span>
+                  <span className="shrink-0 text-sm font-bold tabular-nums">
+                    {s.priceMinor === null ? <span className="font-normal text-muted-foreground">{t("form.noPrice")}</span> : formatMoney(s.priceMinor)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
         <section className="grid gap-2.5">
           <h3 className="text-[13px] font-bold">{t("form.services")}</h3>
           {byMenu && menu ? (
@@ -549,6 +522,7 @@ export function BookingDetails({
             </>
           )}
         </section>
+        )}
 
         {/* Length: from the services, changed when the desk knows better. */}
         {minutes > 0 &&
