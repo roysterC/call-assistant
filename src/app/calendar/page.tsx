@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, ChevronDown, Phone, Plus } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Menu, Phone, Plus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
@@ -73,6 +73,9 @@ import {
 import { flattenMenu, type SalonMenu } from "@/lib/price-menu";
 import { addCalendarDays } from "@/lib/business-hours";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { NotificationsBell } from "@/components/notifications/notifications-panel";
+import { publishDiaryTeam, useHiddenStylists } from "@/lib/diary-team";
 import { GettingStartedCard } from "@/components/calendar/getting-started";
 
 interface Stylist {
@@ -553,7 +556,21 @@ export default function CalendarPage() {
     columns.find((c) => c.name === phonePick) ??
     columns.find((c) => c.worksToday) ??
     columns[0];
-  const visibleColumns = isPhone && phoneColumn ? [phoneColumn] : columns;
+  // A wide screen shows everyone ticked in the menu's Team list; someone no
+  // longer on the team is always shown, so their bookings are never hidden.
+  const hiddenStylists = useHiddenStylists();
+  const shownColumns = useMemo(() => {
+    const shown = columns.filter((c) => c.former || !hiddenStylists.includes(c.name.toLowerCase()));
+    return shown.some((c) => !c.former) ? shown : columns;
+  }, [columns, hiddenStylists]);
+  const visibleColumns = isPhone && phoneColumn ? [phoneColumn] : shownColumns;
+  const [teamOpen, setTeamOpen] = useState(false);
+  useEffect(() => {
+    publishDiaryTeam(
+      columns.filter((c) => !c.former).map((c) => ({ name: c.name, colour: c.colour, worksToday: c.worksToday }))
+    );
+  }, [columns]);
+  useEffect(() => () => publishDiaryTeam([]), []);
 
   const jump = (date: string) => {
     setSelected(date);
@@ -672,9 +689,14 @@ export default function CalendarPage() {
   // A phone has no room for "Today, " before the date (the Today button
   // already says it), and Vietnamese runs long enough to cut the month off.
   const phoneTitle = mode === "week" ? title : shortDate(selected);
+  // A small phone with Today showing: "18 Dec", the weekday is in the week below.
+  const phoneTitleShort =
+    mode === "week"
+      ? title
+      : new Date(`${selected}T12:00:00Z`).toLocaleDateString(INTL_LOCALE[lang], { day: "numeric", month: "short", timeZone: "UTC" });
 
   return (
-    <div className="flex flex-col h-full min-h-0 overflow-hidden p-4 md:p-6 phone:pt-2.5">
+    <div className="flex flex-col h-full min-h-0 overflow-hidden p-4 md:p-6 phone:pt-2 phone:pb-0">
       {/* A wide screen: the date on the left, the controls on the right where
           they never move, and the week below in seven equal days. */}
       <div className="hidden md:flex h-12 shrink-0 items-center gap-2.5">
@@ -740,10 +762,24 @@ export default function CalendarPage() {
         />
       </div>
 
-      {/* A phone: the date (which opens the month) and Today on one slim
-          line, the week, and whose day as equal tabs. */}
+      {/* A phone: the menu (whose day), the date (which opens the month), then
+          whose day it is, the bell, Today and New booking on one slim line,
+          and the week. Nothing above it: the app's own bar is gone, so the
+          diary has the height. */}
       <div className="md:hidden shrink-0 space-y-2 pb-2.5">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
+          {columns.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setTeamOpen(true)}
+              aria-label={t("diary.teamMenu")}
+              aria-haspopup="dialog"
+              aria-expanded={teamOpen}
+              className="-ml-2.5 flex h-11 w-10 shrink-0 items-center justify-center rounded-full active:bg-accent"
+            >
+              <Menu className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowMonth((v) => !v)}
@@ -752,17 +788,39 @@ export default function CalendarPage() {
             data-diary-title
             className="flex min-h-11 min-w-0 items-center gap-1 font-heading text-[19px] font-semibold tracking-tight"
           >
-            <span suppressHydrationWarning className="truncate">{phoneTitle}</span>
+            <span suppressHydrationWarning className={`truncate ${selected !== today ? "max-[389px]:hidden" : ""}`}>
+              {phoneTitle}
+            </span>
+            {selected !== today && (
+              <span suppressHydrationWarning className="hidden truncate max-[389px]:inline">
+                {phoneTitleShort}
+              </span>
+            )}
             <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showMonth ? "rotate-180" : ""}`} />
           </button>
-          <button
-            type="button"
-            onClick={() => pickDay(today)}
-            disabled={selected === today}
-            className="ml-auto h-11 shrink-0 rounded-full border border-input bg-card px-4 text-[13px] font-bold active:bg-accent disabled:bg-muted disabled:text-muted-foreground"
-          >
-            {t("diary.today")}
-          </button>
+          <span className="flex-1" />
+          {/* Whose day this is; tapping it picks someone else. */}
+          {columns.length > 1 && phoneColumn && (
+            <button
+              type="button"
+              onClick={() => setTeamOpen(true)}
+              aria-label={t("diary.showingWho", { name: phoneColumn.name })}
+              aria-haspopup="dialog"
+              className="flex h-11 w-9 shrink-0 items-center justify-center rounded-full"
+            >
+              <StylistBadge stylist={{ ...phoneColumn, worksToday: true }} />
+            </button>
+          )}
+          <NotificationsBell variant="bar" />
+          {selected !== today && (
+            <button
+              type="button"
+              onClick={() => pickDay(today)}
+              className="h-11 shrink-0 rounded-full border border-input bg-card px-3.5 text-[13px] font-bold active:bg-accent"
+            >
+              {t("diary.today")}
+            </button>
+          )}
           {/* The same New booking as a wide screen's, in reach of a thumb's
               first glance; tapping empty time still works too. */}
           <button
@@ -770,42 +828,51 @@ export default function CalendarPage() {
             onClick={newBooking}
             disabled={columns.length === 0}
             aria-label={t("diary.newBooking")}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_1px_2px_0_rgb(45_51_26/0.18)] active:translate-y-px disabled:opacity-50"
+            className="ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_1px_2px_0_rgb(45_51_26/0.18)] active:translate-y-px disabled:opacity-50"
           >
             <Plus className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
           </button>
         </div>
         <WeekStrip selected={selected} today={today} busy={weekBusy} closed={closedOn} onSelect={pickDay} />
-        {columns.length > 1 && (
-          <div
-            role="tablist"
-            aria-label={t("diary.stylist")}
-            className={columns.length <= 5 ? "grid gap-0.5 rounded-xl bg-muted p-[3px]" : "flex gap-0.5 overflow-x-auto rounded-xl bg-muted p-[3px]"}
-            style={columns.length <= 5 ? { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` } : undefined}
-          >
+      </div>
+
+      {/* A phone's side menu: whose day to show, one at a time. */}
+      <Sheet open={teamOpen && isPhone} onOpenChange={setTeamOpen}>
+        <SheetContent side="left" className="gap-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <SheetHeader className="px-5 pt-5 pb-2">
+            <SheetTitle className="font-heading text-lg">{t("diary.team")}</SheetTitle>
+          </SheetHeader>
+          <div role="radiogroup" aria-label={t("diary.stylist")} className="flex flex-col gap-1 overflow-y-auto px-3">
             {columns.map((c) => {
               const on = c.name === phoneColumn?.name;
               return (
                 <button
                   key={c.name}
                   type="button"
-                  role="tab"
-                  aria-selected={on}
-                  aria-label={c.name}
-                  onClick={() => setPhonePick(c.name)}
-                  className={`flex h-11 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-[9px] px-1.5 text-[13.5px] font-semibold transition-colors ${
-                    on ? "bg-card shadow-sm" : "text-muted-foreground active:bg-card/60"
-                  } ${c.worksToday ? "" : "italic"}`}
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => {
+                    setPhonePick(c.name);
+                    setTeamOpen(false);
+                  }}
+                  className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold transition-colors ${
+                    on ? "bg-muted" : "active:bg-muted/60"
+                  }`}
                 >
-                  {/* Five across leaves room for the name alone. */}
-                  {columns.length <= 4 && <StylistBadge stylist={{ ...c, worksToday: true }} size="sm" />}
-                  <span className="truncate">{c.name.split(/\s+/)[0]}</span>
+                  <StylistBadge stylist={c} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{c.name}</span>
+                    {!c.worksToday && !c.former && (
+                      <span className="block text-[13px] font-normal text-muted-foreground">{t("diary.offToday")}</span>
+                    )}
+                  </span>
+                  {on && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
                 </button>
               );
             })}
           </div>
-        )}
-      </div>
+        </SheetContent>
+      </Sheet>
 
       {/* What is left of setting up: one row unless opened, so the diary keeps its room. */}
       <GettingStartedCard className="mb-3 mt-1 phone:mb-2.5 phone:mt-0" />

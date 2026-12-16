@@ -10,7 +10,6 @@
  * front, the assistant, and More, which opens the rest above the bar.
  */
 
-import { LanguageFlags } from "@/components/i18n/language-flags";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -37,6 +36,7 @@ import {
   ChevronDown,
   LayoutGrid,
   Mic,
+  Check,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -48,6 +48,8 @@ import {
 import { callbacksChanged, usePendingCallbacks } from "@/lib/use-pending-callbacks";
 import { useNotifications } from "@/lib/use-notifications";
 import { NotificationsBell } from "@/components/notifications/notifications-panel";
+import { stylistInitials } from "@/lib/stylist-colours";
+import { toggleStylist, useDiaryTeam, useHiddenStylists } from "@/lib/diary-team";
 import { apiFetch } from "@/lib/api-fetch";
 import { useMe } from "@/components/providers/me-provider";
 import { OPEN_ASSISTANT } from "@/components/voice-booking/assistant";
@@ -341,6 +343,8 @@ function Sidebar({
         {/* Everything waiting on them, in one place: after the pages up
             front, at their size, so the Diary stays first. */}
         <NotificationsBell variant="menu" collapsed={collapsed} />
+        {/* While the diary is open: whose columns it shows. */}
+        <DiaryTeamList collapsed={collapsed} />
 
         {more.length > 0 && (
           <>
@@ -412,10 +416,6 @@ function Sidebar({
             <span className={wide}>{t("nav.collapse")}</span>
           </button>
         )}
-        {/* The language, one tap away on every page. */}
-        <div className={cn("flex px-[11px] pt-1", collapsed ? "justify-center px-0" : "")}>
-          <LanguageFlags tone="dark" className={collapsed ? "flex-col" : undefined} />
-        </div>
       </div>
 
       {/* User menu */}
@@ -460,6 +460,71 @@ function Sidebar({
         )}
       </div>
     </aside>
+  );
+}
+
+/**
+ * The diary's team, ticked to show their column and unticked to hide it, as
+ * a phone's diary has in its side menu. Only while the diary is open, and
+ * only with two or more people: one person's column is the whole diary.
+ */
+function DiaryTeamList({ collapsed }: { collapsed: boolean }) {
+  const { t } = useT();
+  const team = useDiaryTeam();
+  const hidden = useHiddenStylists();
+  if (team.length < 2) return null;
+  const shownCount = team.filter((m) => !hidden.includes(m.name.toLowerCase())).length;
+  return (
+    <>
+      <div aria-hidden className="mx-[18px] my-3 h-px bg-sidebar-border" />
+      <div role="group" aria-labelledby="nav-team" className="space-y-0.5">
+        <p id="nav-team" className={cn("px-[18px] pb-1 text-xs font-semibold text-sidebar-muted", collapsed && "sr-only")}>
+          {t("diary.team")}
+        </p>
+        {team.map((m) => {
+          const shown = !hidden.includes(m.name.toLowerCase());
+          const last = shown && shownCount <= 1;
+          return (
+            <button
+              key={m.name}
+              type="button"
+              role="checkbox"
+              aria-checked={shown}
+              aria-disabled={last || undefined}
+              onClick={() => toggleStylist(m.name)}
+              title={collapsed ? m.name : last ? t("diary.teamKeepOne") : undefined}
+              className={cn(
+                "group flex h-10 w-full items-center gap-3 rounded-[14px] px-[16px] text-sm font-medium whitespace-nowrap transition-colors hover:bg-sidebar-hover",
+                shown ? "text-sidebar-strong" : "text-sidebar-muted",
+                last && "cursor-default hover:bg-transparent"
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[9px] font-semibold text-white transition-opacity",
+                  !shown && "opacity-35"
+                )}
+                style={{ background: m.colour }}
+              >
+                {stylistInitials(m.name)}
+              </span>
+              <span className={cn("min-w-0 flex-1 truncate text-left", collapsed && "hidden")}>{m.name}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border",
+                  shown ? "border-sidebar-strong bg-sidebar-strong text-sidebar" : "border-sidebar-muted",
+                  collapsed && "hidden"
+                )}
+              >
+                {shown && <Check className="h-3 w-3" strokeWidth={3} />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 }
 

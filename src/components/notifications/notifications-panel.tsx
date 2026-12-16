@@ -37,7 +37,11 @@ function countText(n: number): string {
  * The bell, as a row of the menu (`rail`: folded to its icon) or a button in
  * a phone's header. Opens the panel.
  */
-export function NotificationsBell({ variant, collapsed = false }: { variant: "menu" | "header"; collapsed?: boolean }) {
+/**
+ * The bell: a row in the wide screen's menu, or an icon on the phone diary's
+ * date line ("bar").
+ */
+export function NotificationsBell({ variant, collapsed = false }: { variant: "menu" | "bar"; collapsed?: boolean }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const { total } = useNotifications(true);
@@ -79,13 +83,13 @@ export function NotificationsBell({ variant, collapsed = false }: { variant: "me
           aria-label={aria}
           aria-haspopup="dialog"
           aria-expanded={open}
-          className="relative flex h-11 w-11 items-center justify-center rounded-full text-sidebar-strong transition-colors hover:bg-sidebar-hover"
+          className="relative flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors active:bg-accent"
         >
           <Bell className="h-5 w-5" strokeWidth={1.75} />
           {total > 0 && (
             <span
               aria-hidden
-              className="absolute top-0 -right-0.5 h-5 min-w-5 rounded-full bg-light-bronze-500 px-1 text-center text-xs leading-5 font-bold text-light-bronze-100 tabular-nums ring-2 ring-sidebar"
+              className="absolute top-0.5 -right-1 h-5 min-w-5 rounded-full bg-light-bronze-500 px-1 text-center text-xs leading-5 font-bold text-light-bronze-100 tabular-nums ring-2 ring-background"
             >
               {countText(total)}
             </span>
