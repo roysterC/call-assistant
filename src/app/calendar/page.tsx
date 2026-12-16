@@ -77,7 +77,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { NotificationsBell } from "@/components/notifications/notifications-panel";
 import { publishDiaryTeam, toggleStylist, useHiddenStylists } from "@/lib/diary-team";
 import { AgendaView } from "@/components/calendar/agenda-view";
-import { PickTimeDialog } from "@/components/calendar/pick-time-dialog";
+import type { ChooseWhenData } from "@/components/calendar/choose-when";
 import { GettingStartedCard } from "@/components/calendar/getting-started";
 
 interface Stylist {
@@ -691,8 +691,13 @@ export default function CalendarPage() {
     setMode((m) => (m === "agenda" ? "agenda" : "day"));
   };
 
-  // A booking started from a day in the agenda: who and when are picked first.
-  const [bookDay, setBookDay] = useState<string | null>(null);
+  // A booking started from a day in the agenda: New booking asks who for,
+  // what for, then who with and when, in the same order as from a time.
+  const bookDay = (date: string) => {
+    const first = columns.find((c) => !c.former);
+    if (!first) return;
+    pickSlot({ date, time: "09:00", stylistName: first.name, chooseWhen: true });
+  };
   const worksOn = (name: string, date: string) => {
     const s = stylists.find((x) => x.name === name);
     return !s || (s.workingDays?.length ?? 0) === 0 || (s.workingDays ?? []).includes(weekdayOf(date));
@@ -702,11 +707,17 @@ export default function CalendarPage() {
       .filter((c) => !c.former)
       .map((c) => ({ ...c, worksToday: worksOn(c.name, date) }))
       .sort((a, b) => Number(b.worksToday) - Number(a.worksToday));
-  const hoursFor = (date: string) => {
+  const chooseData: ChooseWhenData = {
+    people: (date) => bookablePeople(date),
+    hoursFor: (date) => hoursFor(date),
+    appointments: weekAppointments,
+    nowMin: (date) => (date === today && clock ? minutesOfDay(clock, timeZone) : null),
+  };
+  function hoursFor(date: string) {
     const row = hours.find((h) => h.day === weekdayOf(date));
     const o = row && !row.closed ? { openMin: hhmmToMin(row.open), closeMin: hhmmToMin(row.close) } : null;
     return o && o.openMin !== null && o.closeMin !== null ? { openMin: o.openMin, closeMin: o.closeMin } : null;
-  };
+  }
 
   const firstQuote = quotes[0];
   // A phone has no room for "Today, " before the date (the Today button
@@ -763,7 +774,7 @@ export default function CalendarPage() {
           <CalendarDays className="h-3.5 w-3.5" />
           {t("diary.month")}
         </Button>
-        <Button className="h-9 shrink-0 gap-1.5 px-3.5 font-bold" onClick={mode === "agenda" ? () => setBookDay(selected) : newBooking} disabled={columns.length === 0}>
+        <Button className="h-9 shrink-0 gap-1.5 px-3.5 font-bold" onClick={mode === "agenda" ? () => bookDay(selected) : newBooking} disabled={columns.length === 0}>
           <Plus className="h-4 w-4" />
           {t("diary.newBooking")}
         </Button>
@@ -839,7 +850,7 @@ export default function CalendarPage() {
           still works too. */}
       <button
         type="button"
-        onClick={mode === "agenda" ? () => setBookDay(selected) : newBooking}
+        onClick={mode === "agenda" ? () => bookDay(selected) : newBooking}
         disabled={columns.length === 0}
         aria-label={t("diary.newBooking")}
         className="fixed right-4 bottom-[calc(68px+0.75rem+max(0.75rem,env(safe-area-inset-bottom)))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_rgb(45_51_26/0.24),0_2px_6px_rgb(45_51_26/0.16)] active:translate-y-px disabled:hidden md:hidden"
@@ -951,20 +962,6 @@ export default function CalendarPage() {
         </SheetContent>
       </Sheet>
 
-      <PickTimeDialog
-        date={bookDay}
-        services={services}
-        people={bookDay ? bookablePeople(bookDay) : []}
-        hoursFor={hoursFor}
-        appointments={weekAppointments}
-        timeZone={timeZone}
-        nowMin={bookDay === today && clock ? minutesOfDay(clock, timeZone) : null}
-        onClose={() => setBookDay(null)}
-        onPick={(slotPicked) => {
-          setBookDay(null);
-          pickSlot(slotPicked);
-        }}
-      />
 
       {/* What is left of setting up: one row unless opened, so the diary keeps its room. */}
       <GettingStartedCard className="mb-3 mt-1 phone:mb-2.5 phone:mt-0" />
@@ -998,7 +995,7 @@ export default function CalendarPage() {
           closed={closedOn}
           nobodyIn={nobodyInOn}
           onOpen={showAppointment}
-          onBookDay={setBookDay}
+          onBookDay={bookDay}
         />
       ) : mode === "week" && !isPhone ? (
         <WeekView
@@ -1166,6 +1163,7 @@ export default function CalendarPage() {
         dayAppointments={appointments}
         dayBlocks={blocks}
         dayShown={selected}
+        choose={chooseData}
         onClose={() => setSlot(null)}
         onBooked={() => {
           loadDay();

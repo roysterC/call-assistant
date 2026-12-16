@@ -306,14 +306,11 @@
     "countOne": "1 lịch hẹn",
     "countMany": "{n} lịch hẹn",
     "teamTickHint": "Chọn những người hiện trong danh sách.",
-    "pickKicker": "Lịch hẹn mới",
     "pickTitle": "Khi nào, và với ai?",
     "pickWith": "Với",
     "pickFree": "Giờ trống của {name}",
     "pickNone": "{name} không còn giờ trống ngày này.",
-    "pickHint": "Chỉ hiện những giờ đủ thời gian cho cả lịch hẹn. Chọn một giờ để chọn khách.",
-    "pickStep1": "Lịch hẹn mới · dịch vụ",
-    "pickStep2": "Lịch hẹn mới · thời gian",
+    "pickHint": "Chỉ hiện những giờ đủ thời gian cho cả lịch hẹn. Chọn một giờ để xem lại và đặt lịch.",
     "pickServiceTitle": "Làm dịch vụ gì?",
     "pickSearch": "Tìm dịch vụ",
     "pickNext": "Chọn một dịch vụ",
@@ -489,7 +486,8 @@
     "kickerDetails": "Lịch hẹn mới · bước 2/2",
     "whoFor2": "Đặt cho ai?",
     "withStylist": "với {stylist}",
-    "bookAnother": "Đặt lịch khác"
+    "bookAnother": "Đặt lịch khác",
+    "kickerOf": "Lịch hẹn mới · bước {n}/{total}"
   },
   "edit": {
     "whoFor": "Lịch hẹn này dành cho ai?",

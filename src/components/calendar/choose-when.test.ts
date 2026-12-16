@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeStarts } from "./pick-time-dialog";
+import { freeStarts } from "./choose-when";
 import type { CalendarAppointment } from "./day-grid";
 
 const booking = (stylistName: string, startsAt: string, endsAt: string, status = "confirmed") =>
