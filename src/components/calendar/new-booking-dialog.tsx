@@ -16,11 +16,11 @@
  */
 
 import { useEffect, useState } from "react";
-import { Check, CalendarDays } from "lucide-react";
+import { Check } from "lucide-react";
 import { Dialog, DialogContent, PHONE_FULL_SCREEN, DialogTitle } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api-fetch";
 import { cn } from "@/lib/utils";
-import { dateClockTime, minutesTime, type Clock } from "@/lib/i18n";
+import { dateClockTime, type Clock } from "@/lib/i18n";
 import { wallTimeToUtc } from "@/lib/calendar-layout";
 import { formatMoney } from "@/lib/money";
 import { combineServices, type SalonService } from "@/lib/salon-config";
@@ -197,23 +197,9 @@ export function NewBookingDialog({
     }
   };
 
-  const slotWhen = slot
-    ? wallTimeToUtc(slot.date, "12:00", timeZone).toLocaleDateString(locale, {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        timeZone,
-      })
-    : "";
-  const slotTime = slot && !slot.chooseWhen
-    ? minutesTime(Number(slot.time.slice(0, 2)) * 60 + Number(slot.time.slice(3, 5)), clock)
-    : "";
-  // "step 1 of 2" from a time; "step 1 of 4" from a day, with the service and when between.
   // "step 2 of 3": client, services, overview; from a day, who with and when before the overview.
   const totalSteps = 2 + (hasServices ? 1 : 0) + (choosing ? 1 : 0);
   const kicker = (n: number) => t("new.kickerOf", { n, total: totalSteps });
-  const clientName = (c: ClientRow | null) => c?.name ?? t("form.walkIn");
-  const chip = "inline-flex h-[30px] items-center gap-1.5 rounded-full bg-tea-green-800 px-3 text-[13px] font-semibold";
 
   return (
     <Dialog open={Boolean(slot)} onOpenChange={(o) => !o && onClose()}>
@@ -226,15 +212,6 @@ export function NewBookingDialog({
             timeZone={timeZone}
             kicker={kicker(1)}
             title={t("new.whoFor2")}
-            context={
-              <div className="flex flex-wrap gap-2">
-                <span className={chip}>
-                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                  {choosing ? slotWhen : `${slotWhen} · ${slotTime}`}
-                </span>
-                {!choosing && <span className={chip}>{t("new.withStylist", { stylist: slot.stylistName })}</span>}
-              </div>
-            }
             onClose={onClose}
             onPick={(client) => {
               setError(null);
@@ -271,16 +248,6 @@ export function NewBookingDialog({
         {slot && choose && step.kind === "when" && (
           <WhenStep
             kicker={kicker(3)}
-            context={
-              <div className="flex flex-wrap gap-2">
-                <span className={chip}>{clientName(step.client)}</span>
-                <span className={chip}>
-                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                  {slotWhen}
-                </span>
-                {step.names.length > 0 && <span className={cn(chip, "min-w-0 max-w-full")}><span className="truncate">{step.names.join(" + ")}</span></span>}
-              </div>
-            }
             date={slot.date}
             minutes={step.names
               .map((n) => services.find((x) => x.name === n)?.durationMinutes ?? 0)

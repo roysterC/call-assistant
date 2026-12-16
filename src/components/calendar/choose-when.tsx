@@ -198,7 +198,6 @@ export function ServiceStep({
 /** Who with, then one of their free start times that day (a booking started from a day). */
 export function WhenStep({
   kicker,
-  context,
   date,
   minutes,
   data,
@@ -209,7 +208,6 @@ export function WhenStep({
   onPick,
 }: {
   kicker: string;
-  context: React.ReactNode;
   date: string;
   minutes: number;
   data: ChooseWhenData;
@@ -232,7 +230,7 @@ export function WhenStep({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <StepHeader kicker={kicker} title={t("diary.pickTitle")} context={context} onBack={onBack} onClose={onClose} />
+      <StepHeader kicker={kicker} title={t("diary.pickTitle")} onBack={onBack} onClose={onClose} />
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6 md:max-h-[520px] phone:px-4 phone:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {people.length > 1 && (
           <div className="flex flex-col gap-2">
