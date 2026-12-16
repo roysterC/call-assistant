@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, Check, ChevronDown, Menu, Phone, Plus } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, List, Menu, Phone, Plus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
@@ -75,7 +75,9 @@ import { addCalendarDays } from "@/lib/business-hours";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { NotificationsBell } from "@/components/notifications/notifications-panel";
-import { publishDiaryTeam, useHiddenStylists } from "@/lib/diary-team";
+import { publishDiaryTeam, toggleStylist, useHiddenStylists } from "@/lib/diary-team";
+import { AgendaView } from "@/components/calendar/agenda-view";
+import { PickTimeDialog } from "@/components/calendar/pick-time-dialog";
 import { GettingStartedCard } from "@/components/calendar/getting-started";
 
 interface Stylist {
@@ -248,7 +250,7 @@ export default function CalendarPage() {
   const [monthBusy, setMonthBusy] = useState<Set<string>>(new Set());
   const [slot, setSlot] = useState<BookingSlot | null>(null);
   // Day, or the week around it (desktop).
-  const [mode, setMode] = useState<"day" | "week">("day");
+  const [mode, setMode] = useState<"day" | "week" | "agenda">("day");
   // The week around the day showing: its dots, and the Week view.
   const [weekAppointments, setWeekAppointments] = useState<CalendarAppointment[]>([]);
   // Clients waiting for a price (src/lib/quotes.ts), for the chip beside the controls.
@@ -657,8 +659,17 @@ export default function CalendarPage() {
       month: "short",
       timeZone: "UTC",
     });
+  // The week as a range, "14 – 20 Dec", for the agenda.
+  const weekRange = (() => {
+    const end = shiftDate(weekStart, 6);
+    const fmt = (d: string, o: Intl.DateTimeFormatOptions) =>
+      new Date(`${d}T12:00:00Z`).toLocaleDateString(INTL_LOCALE[lang], { ...o, timeZone: "UTC" });
+    return `${fmt(weekStart, { day: "numeric", ...(weekStart.slice(5, 7) !== end.slice(5, 7) ? { month: "short" } : {}) })} – ${fmt(end, { day: "numeric", month: "short" })}`;
+  })();
   const title =
-    mode === "week"
+    mode === "agenda"
+      ? weekRange
+      : mode === "week"
       ? t("diary.weekOf", { date: shortDate(weekStart) })
       : selected === today
         ? t("diary.todayHeading", { date: shortDate(selected) })
@@ -674,15 +685,33 @@ export default function CalendarPage() {
     pickSlot({ stylistName: col.name, time: hhmm(start), date: selected });
   };
 
+  // A day picked in the week: the agenda moves to it, anything else opens it.
   const pickDay = (date: string) => {
     jump(date);
-    setMode("day");
+    setMode((m) => (m === "agenda" ? "agenda" : "day"));
+  };
+
+  // A booking started from a day in the agenda: who and when are picked first.
+  const [bookDay, setBookDay] = useState<string | null>(null);
+  const worksOn = (name: string, date: string) => {
+    const s = stylists.find((x) => x.name === name);
+    return !s || (s.workingDays?.length ?? 0) === 0 || (s.workingDays ?? []).includes(weekdayOf(date));
+  };
+  const bookablePeople = (date: string): CalendarStylist[] =>
+    columns
+      .filter((c) => !c.former)
+      .map((c) => ({ ...c, worksToday: worksOn(c.name, date) }))
+      .sort((a, b) => Number(b.worksToday) - Number(a.worksToday));
+  const hoursFor = (date: string) => {
+    const row = hours.find((h) => h.day === weekdayOf(date));
+    const o = row && !row.closed ? { openMin: hhmmToMin(row.open), closeMin: hhmmToMin(row.close) } : null;
+    return o && o.openMin !== null && o.closeMin !== null ? { openMin: o.openMin, closeMin: o.closeMin } : null;
   };
 
   const firstQuote = quotes[0];
   // A phone has no room for "Today, " before the date (the Today button
   // already says it), and Vietnamese runs long enough to cut the month off.
-  const phoneTitle = mode === "week" ? title : shortDate(selected);
+  const phoneTitle = mode === "agenda" ? weekRange : mode === "week" ? title : shortDate(selected);
 
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden p-4 md:p-6 phone:pt-2 phone:pb-0">
@@ -715,13 +744,13 @@ export default function CalendarPage() {
           </button>
         )}
         {(callbacksWaiting > 0 || firstQuote) && <span aria-hidden="true" className="mx-0.5 hidden h-6 w-px shrink-0 bg-border lg:block" />}
-        <Button variant="outline" className="h-9 shrink-0 px-3" onClick={() => pickDay(today)} disabled={selected === today && mode === "day"}>
+        <Button variant="outline" className="h-9 shrink-0 px-3" onClick={() => pickDay(today)} disabled={selected === today && mode !== "week"}>
           {t("diary.today")}
         </Button>
-        <div role="radiogroup" aria-label={t("diary.view")} className="flex shrink-0 gap-1.5" onKeyDown={radioKeys(["day", "week"] as const, mode, setMode)}>
-          {(["day", "week"] as const).map((m) => (
+        <div role="radiogroup" aria-label={t("diary.view")} className="flex shrink-0 gap-1.5" onKeyDown={radioKeys(["day", "week", "agenda"] as const, mode, setMode)}>
+          {(["day", "week", "agenda"] as const).map((m) => (
             <FilterChip key={m} radio data-value={m} on={mode === m} onClick={() => setMode(m)}>
-              {t(m === "day" ? "diary.dayView" : "diary.weekView")}
+              {t(m === "day" ? "diary.dayView" : m === "week" ? "diary.weekView" : "diary.agendaView")}
             </FilterChip>
           ))}
         </div>
@@ -734,7 +763,7 @@ export default function CalendarPage() {
           <CalendarDays className="h-3.5 w-3.5" />
           {t("diary.month")}
         </Button>
-        <Button className="h-9 shrink-0 gap-1.5 px-3.5 font-bold" onClick={newBooking} disabled={columns.length === 0}>
+        <Button className="h-9 shrink-0 gap-1.5 px-3.5 font-bold" onClick={mode === "agenda" ? () => setBookDay(selected) : newBooking} disabled={columns.length === 0}>
           <Plus className="h-4 w-4" />
           {t("diary.newBooking")}
         </Button>
@@ -755,7 +784,7 @@ export default function CalendarPage() {
           diary has the height. */}
       <div className="md:hidden shrink-0 space-y-1 pb-2">
         <div className="flex items-center gap-1">
-          {columns.length > 1 && (
+          {(columns.length > 1 || mode === "agenda") && (
             <button
               type="button"
               onClick={() => setTeamOpen(true)}
@@ -781,7 +810,7 @@ export default function CalendarPage() {
           <span className="flex-1" />
           <NotificationsBell variant="bar" />
           {/* Whose day this is; tapping it picks someone else. */}
-          {columns.length > 1 && phoneColumn && (
+          {columns.length > 1 && phoneColumn && mode !== "agenda" && (
             <button
               type="button"
               onClick={() => setTeamOpen(true)}
@@ -810,7 +839,7 @@ export default function CalendarPage() {
           still works too. */}
       <button
         type="button"
-        onClick={newBooking}
+        onClick={mode === "agenda" ? () => setBookDay(selected) : newBooking}
         disabled={columns.length === 0}
         aria-label={t("diary.newBooking")}
         className="fixed right-4 bottom-[calc(68px+0.75rem+max(0.75rem,env(safe-area-inset-bottom)))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_rgb(45_51_26/0.24),0_2px_6px_rgb(45_51_26/0.16)] active:translate-y-px disabled:hidden md:hidden"
@@ -818,43 +847,123 @@ export default function CalendarPage() {
         <Plus className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
       </button>
 
-      {/* A phone's side menu: whose day to show, one at a time. */}
+      {/* A phone's side menu: the view (one person's day, or everyone's week
+          as a list), then whose: one at a time for a day, ticked for the list. */}
       <Sheet open={teamOpen && isPhone} onOpenChange={setTeamOpen}>
-        <SheetContent side="left" className="gap-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <SheetHeader className="px-5 pt-5 pb-2">
-            <SheetTitle className="font-heading text-lg">{t("diary.team")}</SheetTitle>
+        <SheetContent side="left" className="gap-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <SheetHeader className="px-5 pt-5 pb-0">
+            <SheetTitle className="font-heading text-lg">{t("nav.diary")}</SheetTitle>
           </SheetHeader>
-          <div role="radiogroup" aria-label={t("diary.stylist")} className="flex flex-col gap-1 overflow-y-auto px-3">
-            {columns.map((c) => {
-              const on = c.name === phoneColumn?.name;
-              return (
-                <button
-                  key={c.name}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => {
-                    setPhonePick(c.name);
-                    setTeamOpen(false);
-                  }}
-                  className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold transition-colors ${
-                    on ? "bg-muted" : "active:bg-muted/60"
-                  }`}
-                >
-                  <StylistBadge stylist={c} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{c.name}</span>
-                    {!c.worksToday && !c.former && (
-                      <span className="block text-[13px] font-normal text-muted-foreground">{t("diary.offToday")}</span>
-                    )}
-                  </span>
-                  {on && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
-                </button>
-              );
-            })}
+          <div className="flex flex-col gap-1.5 px-3">
+            <p id="diary-view-label" className="px-2 text-[13px] font-semibold text-muted-foreground">{t("diary.view")}</p>
+            <div role="radiogroup" aria-labelledby="diary-view-label" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-[3px]">
+              {(["day", "agenda"] as const).map((m) => {
+                const on = mode === m || (m === "day" && mode === "week");
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => {
+                      setMode(m);
+                      setTeamOpen(false);
+                    }}
+                    className={`flex h-11 items-center justify-center gap-2 rounded-[9px] text-sm font-semibold transition-colors ${
+                      on ? "bg-card font-bold shadow-sm" : "text-muted-foreground active:bg-card/60"
+                    }`}
+                  >
+                    {m === "day" ? <CalendarDays className="h-4 w-4" aria-hidden="true" /> : <List className="h-4 w-4" aria-hidden="true" />}
+                    {t(m === "day" ? "diary.dayView" : "diary.agendaView")}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+          {columns.length > 1 && (
+            <div className="flex min-h-0 flex-col gap-1 px-3">
+              <p id="diary-team-label" className="px-2 pb-0.5 text-[13px] font-semibold text-muted-foreground">{t("diary.team")}</p>
+              {mode === "agenda" ? (
+                <div role="group" aria-labelledby="diary-team-label" className="flex flex-col gap-1 overflow-y-auto">
+                  {columns
+                    .filter((c) => !c.former)
+                    .map((c) => {
+                      const on = !hiddenStylists.includes(c.name.toLowerCase());
+                      return (
+                        <button
+                          key={c.name}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          onClick={() => toggleStylist(c.name)}
+                          className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold active:bg-muted/60"
+                        >
+                          <span className={on ? "" : "opacity-40"}>
+                            <StylistBadge stylist={{ ...c, worksToday: true }} />
+                          </span>
+                          <span className={`min-w-0 flex-1 truncate ${on ? "" : "text-muted-foreground"}`}>{c.name}</span>
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] ${
+                              on ? "bg-foreground text-background" : "border-[1.5px] border-muted-foreground/60"
+                            }`}
+                          >
+                            {on && <Check className="h-3 w-3" strokeWidth={3.5} />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  <p className="px-3 pt-1 text-xs text-muted-foreground">{t("diary.teamTickHint")}</p>
+                </div>
+              ) : (
+                <div role="radiogroup" aria-labelledby="diary-team-label" className="flex flex-col gap-1 overflow-y-auto">
+                  {columns.map((c) => {
+                    const on = c.name === phoneColumn?.name;
+                    return (
+                      <button
+                        key={c.name}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => {
+                          setPhonePick(c.name);
+                          setTeamOpen(false);
+                        }}
+                        className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold transition-colors ${
+                          on ? "bg-muted" : "active:bg-muted/60"
+                        }`}
+                      >
+                        <StylistBadge stylist={c} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{c.name}</span>
+                          {!c.worksToday && !c.former && (
+                            <span className="block text-[13px] font-normal text-muted-foreground">{t("diary.offToday")}</span>
+                          )}
+                        </span>
+                        {on && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </SheetContent>
       </Sheet>
+
+      <PickTimeDialog
+        date={bookDay}
+        people={bookDay ? bookablePeople(bookDay) : []}
+        hoursFor={hoursFor}
+        appointments={weekAppointments}
+        timeZone={timeZone}
+        nowMin={bookDay === today && clock ? minutesOfDay(clock, timeZone) : null}
+        onClose={() => setBookDay(null)}
+        onPick={(slotPicked) => {
+          setBookDay(null);
+          pickSlot(slotPicked);
+        }}
+      />
 
       {/* What is left of setting up: one row unless opened, so the diary keeps its room. */}
       <GettingStartedCard className="mb-3 mt-1 phone:mb-2.5 phone:mt-0" />
@@ -875,7 +984,22 @@ export default function CalendarPage() {
         </div>
       )}
 
-      {mode === "week" && !isPhone ? (
+      {mode === "agenda" ? (
+        <AgendaView
+          days={weekOf(selected)}
+          selected={selected}
+          today={today}
+          now={clock}
+          appointments={weekAppointments}
+          stylists={shownColumns}
+          tones={tones}
+          timeZone={timeZone}
+          closed={closedOn}
+          nobodyIn={nobodyInOn}
+          onOpen={showAppointment}
+          onBookDay={setBookDay}
+        />
+      ) : mode === "week" && !isPhone ? (
         <WeekView
           days={weekOf(selected)}
           selected={selected}

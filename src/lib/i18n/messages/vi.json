@@ -300,7 +300,18 @@
     "showingWho": "Đang xem lịch của {name}. Chọn người khác",
     "offToday": "Hôm nay nghỉ",
     "teamShown": "Hiện trên lịch",
-    "teamKeepOne": "Lịch cần hiện ít nhất một người"
+    "teamKeepOne": "Lịch cần hiện ít nhất một người",
+    "agendaView": "Danh sách",
+    "bookOn": "Đặt lịch mới vào {date}",
+    "countOne": "1 lịch hẹn",
+    "countMany": "{n} lịch hẹn",
+    "teamTickHint": "Chọn những người hiện trong danh sách.",
+    "pickKicker": "Lịch hẹn mới",
+    "pickTitle": "Khi nào, và với ai?",
+    "pickWith": "Với",
+    "pickFree": "Giờ trống của {name}",
+    "pickNone": "{name} không còn giờ trống ngày này.",
+    "pickHint": "Giờ đã có lịch được bỏ qua. Chọn một giờ để chọn khách."
   },
   "grid": {
     "notOnTeam": "không còn trong nhóm",

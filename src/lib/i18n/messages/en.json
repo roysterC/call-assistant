@@ -300,7 +300,18 @@
     "showingWho": "Showing {name}'s diary. Choose someone else",
     "offToday": "Not working today",
     "teamShown": "Shown on the diary",
-    "teamKeepOne": "At least one person stays on the diary"
+    "teamKeepOne": "At least one person stays on the diary",
+    "agendaView": "Agenda",
+    "bookOn": "New booking on {date}",
+    "countOne": "1 booking",
+    "countMany": "{n} bookings",
+    "teamTickHint": "Tick who to show in the agenda.",
+    "pickKicker": "New booking",
+    "pickTitle": "When, and with who?",
+    "pickWith": "With",
+    "pickFree": "Free times with {name}",
+    "pickNone": "{name} has no free time this day.",
+    "pickHint": "Times already booked are left out. Pick one to go on to the client."
   },
   "grid": {
     "notOnTeam": "not on the team",
