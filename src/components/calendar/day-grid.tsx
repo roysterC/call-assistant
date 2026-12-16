@@ -9,7 +9,7 @@
  * A stylist who is not working today is shaded and refuses clicks instead.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -246,6 +246,20 @@ interface DayGridProps {
   ) => void;
   /** A swipe across the day: a day on (1) or back (-1). */
   onSwipeDay?: (step: 1 | -1) => void;
+  /** The days before and after, lying beside this one to be swiped to. */
+  prev?: DayPane | null;
+  next?: DayPane | null;
+}
+
+/** One day's lanes, as the days beside the one showing are drawn. */
+export interface DayPane {
+  date: string;
+  stylists: CalendarStylist[];
+  appointments: CalendarAppointment[];
+  blocks: DiaryBlock[];
+  open: { openMin: number; closeMin: number } | null;
+  nowMinutes: number | null;
+  isPastDay: boolean;
 }
 
 /** A booking being dragged, and where on it the pointer took hold. */
@@ -275,6 +289,8 @@ export function DayGrid({
   onOpenBlock,
   onMoveAppointment,
   onSwipeDay,
+  prev = null,
+  next = null,
   hourHeightPx = HOUR_HEIGHT_PX,
   showHeader = true,
 }: DayGridProps) {
@@ -306,29 +322,73 @@ export function DayGrid({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A swipe across the day moves a day on or back. The day follows the
-  // finger, held back, and settles as it changes. Only when it is not
-  // scrolling sideways itself (several team members on a narrow screen), and
-  // only for a swipe that is mostly sideways.
-  const swipe = useRef<{ x: number; y: number; dx: number; on: boolean } | null>(null);
-  const SWIPE_PX = 60;
-  const moveTo = (dx: number) => {
-    const c = scroller.current?.firstElementChild as HTMLElement | null;
+  // The days either side lie beside this one, off screen, and a swipe
+  // drags the strip of them under a still clock: the lanes follow the finger
+  // one for one, the next day sliding in with its own bookings, and on
+  // letting go spring on to it (a third of the way, or a flick) or back.
+  // A two-finger sideways swipe on a trackpad does the same. Only when the
+  // day is not scrolling sideways itself (several team members on a narrow
+  // screen), and only for a swipe that is mostly sideways.
+  const content = useRef<HTMLDivElement>(null);
+  const lane = useRef<HTMLDivElement>(null);
+  const setSwipe = (x: number, animate: boolean) => {
+    const c = content.current;
     if (!c) return;
-    c.style.transition = dx === 0 ? "transform 220ms cubic-bezier(0.16, 1, 0.3, 1)" : "none";
-    c.style.transform = dx === 0 ? "" : `translateX(${dx}px)`;
+    c.style.setProperty("--swipe-t", animate ? "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)" : "none");
+    c.style.setProperty("--swipe", `${x}px`);
+    // The tile showing where a press would book has no place mid-swipe.
+    if (x === 0) delete c.dataset.swiping;
+    else c.dataset.swiping = "";
   };
+  const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const settling = useRef(false);
+  const settle = (dx: number, velocity: number) => {
+    const width = lane.current?.clientWidth ?? 0;
+    const step: 1 | -1 = dx < 0 ? 1 : -1;
+    const go =
+      Boolean(onSwipeDay) &&
+      width > 0 &&
+      Boolean(step === 1 ? next : prev) &&
+      (Math.abs(dx) > width / 3 || (Math.abs(velocity) > 0.45 && Math.abs(dx) > 24));
+    if (!go) {
+      setSwipe(0, !reduceMotion());
+      return;
+    }
+    if (reduceMotion()) {
+      onSwipeDay!(step);
+      return;
+    }
+    settling.current = true;
+    setSwipe(step === 1 ? -width : width, true);
+    window.setTimeout(() => {
+      settling.current = false;
+      onSwipeDay!(step);
+    }, 320);
+  };
+  // The new day is where the next one was: back to the middle, unmoved.
+  useLayoutEffect(() => {
+    setSwipe(0, false);
+  }, [date]);
+  const sideways = () => {
+    const el = scroller.current;
+    return !el || el.scrollWidth > el.clientWidth + 1;
+  };
+  // Held back past the last day there is to show.
+  const resisted = (dx: number) => ((dx < 0 && !next) || (dx > 0 && !prev) ? dx * 0.25 : dx);
+  const swipe = useRef<{ x: number; y: number; dx: number; on: boolean; lastX: number; lastT: number; v: number } | null>(null);
+  const wheel = useRef<{ x: number; timer: number | null; quietUntil: number }>({ x: 0, timer: null, quietUntil: 0 });
   const swipeHandlers = onSwipeDay
     ? {
         onTouchStart: (e: React.TouchEvent) => {
-          const el = scroller.current;
-          if (e.touches.length !== 1 || !el || el.scrollWidth > el.clientWidth + 1) return;
-          swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false };
+          if (e.touches.length !== 1 || settling.current || sideways()) return;
+          const t0 = e.touches[0];
+          swipe.current = { x: t0.clientX, y: t0.clientY, dx: 0, on: false, lastX: t0.clientX, lastT: e.timeStamp, v: 0 };
         },
         onTouchMove: (e: React.TouchEvent) => {
           const g = swipe.current;
           if (!g) return;
-          const dx = e.touches[0].clientX - g.x;
+          const x = e.touches[0].clientX;
+          const dx = x - g.x;
           const dy = e.touches[0].clientY - g.y;
           if (!g.on) {
             if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
@@ -338,23 +398,40 @@ export function DayGrid({
             if (Math.abs(dx) < 10) return;
             g.on = true;
           }
+          const dt = e.timeStamp - g.lastT;
+          if (dt > 0) g.v = (x - g.lastX) / dt;
+          g.lastX = x;
+          g.lastT = e.timeStamp;
           g.dx = dx;
-          if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) moveTo(dx * 0.35);
+          setSwipe(resisted(dx), false);
         },
         onTouchEnd: () => {
           const g = swipe.current;
           swipe.current = null;
-          if (!g?.on) return;
-          moveTo(0);
-          if (Math.abs(g.dx) >= SWIPE_PX) onSwipeDay(g.dx < 0 ? 1 : -1);
+          if (g?.on) settle(g.dx, g.v);
         },
         onTouchCancel: () => {
           swipe.current = null;
-          moveTo(0);
+          setSwipe(0, !reduceMotion());
+        },
+        onWheel: (e: React.WheelEvent) => {
+          const w = wheel.current;
+          if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || settling.current || e.timeStamp < w.quietUntil || sideways()) return;
+          w.x -= e.deltaX;
+          setSwipe(resisted(w.x), false);
+          if (w.timer !== null) window.clearTimeout(w.timer);
+          w.timer = window.setTimeout(() => {
+            const dx = w.x;
+            w.x = 0;
+            w.timer = null;
+            // The trackpad's own glide keeps sending after the fingers lift.
+            w.quietUntil = performance.now() + 600;
+            settle(dx, 0);
+          }, 120);
         },
       }
     : {};
-  const { t, clock } = useT();
+  const { clock } = useT();
   const marks = hourMarks(win);
   const lines = quarterMarks(win);
   const shaded = closedBands(open, win);
@@ -373,46 +450,45 @@ export function DayGrid({
       {/* min-width keeps columns readable; the container scrolls rather than
           letting four stylists squeeze into thumbnails on a laptop. One
           column (a phone) needs no such help. */}
-      <div className={stylists.length > 1 ? "min-w-[560px]" : undefined}>
+      <div
+        ref={content}
+        className={stylists.length > 1 ? "min-w-[560px]" : undefined}
+        style={{ "--swipe": "0px", "--swipe-t": "none" } as React.CSSProperties}
+      >
         {showHeader && (
-        <div ref={names} className="flex sticky top-0 z-20 bg-card border-b border-border">
-          <div className="w-14 shrink-0" />
-          {stylists.map((s) => (
-            <div
-              key={s.name}
-              className="flex-1 min-w-0 px-2 py-2 border-l-[6px] border-card flex items-center justify-center gap-2"
-            >
-              <StylistBadge stylist={s} />
-              <div className="min-w-0 text-left">
-                <div className="text-sm font-semibold leading-tight truncate">{s.name}</div>
-                <div
-                  className={cn(
-                    "text-[11px] leading-tight truncate",
-                    s.former ? "font-medium text-papaya-whip-100" : "text-muted-foreground"
-                  )}
-                >
-                  {s.former
-                    ? t("grid.notOnTeam")
-                    : !s.bookable
-                      ? t("grid.noCalendar")
-                      : s.worksToday
-                        ? null
-                        : t("grid.notIn")}
-                </div>
+          <div ref={names} className="flex sticky top-0 z-20 bg-card border-b border-border">
+            <div className="w-14 shrink-0" />
+            <div className="relative min-w-0 flex-1 overflow-x-clip">
+              <div className="flex" style={TRACK}>
+                {stylists.map((s) => (
+                  <StylistName key={s.name} stylist={s} />
+                ))}
               </div>
+              {[prev, next].map(
+                (p, k) =>
+                  p && (
+                    <div
+                      key={p.date}
+                      aria-hidden="true"
+                      inert
+                      className={cn("absolute inset-y-0 flex w-full", k === 0 ? "right-full" : "left-full")}
+                      style={TRACK}
+                    >
+                      {p.stylists.map((s) => (
+                        <StylistName key={s.name} stylist={s} />
+                      ))}
+                    </div>
+                  )
+              )}
             </div>
-          ))}
-        </div>
+          </div>
         )}
 
         <EdgeStrip count={stylists.length} />
         <div
           ref={body}
           className="flex relative"
-          style={{
-            height: `${hours * hourPx}px`,
-            ...UNAVAILABLE_BG,
-          }}
+          style={{ height: `${hours * hourPx}px` }}
         >
           {/* The clock: every time at one small size, the hours a little
               heavier and darker than the half hours between them. The pill
@@ -456,64 +532,164 @@ export function DayGrid({
             )}
           </div>
 
-          {stylists.map((s) => (
-            <StylistColumn
-              key={s.name}
-              stylist={s}
-              dayOffLabel={!nobodyToday}
-              timeZone={timeZone}
-              win={win}
-              open={open}
-              shaded={shaded}
-              lines={lines}
-              nowMinutes={nowMinutes}
-              isPastDay={isPastDay}
-              tones={tones}
-              appointments={appointments.filter(
-                (a) =>
-                  isTechnicians(a, s) &&
-                  // The fetch is bounded to this day, but a block is placed by
-                  // its time of day alone — so anything that slipped through
-                  // would be drawn here at the right hour on the wrong date.
-                  isOnDate(new Date(a.startsAt), date, timeZone)
-              )}
-              blocks={blocks.filter((b) => blocksTechnician(b, s))}
-              date={date}
-              onPickSlot={onPickSlot}
-              onOpenAppointment={onOpenAppointment}
-              onOpenBlock={onOpenBlock}
-              drag={onMoveAppointment ? drag : null}
-              dropRow={dropAt?.stylistName === s.name ? dropAt.row : null}
-              onDragStart={onMoveAppointment ? setDrag : undefined}
-              onDragHover={(row) =>
-                setDropAt(row === null ? null : { stylistName: s.name, row })
-              }
-              onDrop={(row) => {
-                if (drag && onMoveAppointment) {
-                  onMoveAppointment(drag.appointment, s.name, timeOfRow(row, win));
-                }
-                setDrag(null);
-                setDropAt(null);
-              }}
-              onDragEnd={() => {
-                setDrag(null);
-                setDropAt(null);
-              }}
-            />
-          ))}
-          {/* A day with nobody to book says so, rather than looking like an
-              empty, open day until a click is refused. */}
-          {nobodyToday && (
-            <div className="pointer-events-none absolute inset-x-0 top-8 z-20 flex justify-center px-4">
-              <span className="rounded-full bg-card px-4 py-2 text-center text-sm font-semibold shadow-raised ring-1 ring-border">
-                {!open ? t("grid.closedDay") : t("grid.nobodyIn")}
-              </span>
+          {/* The lanes: this day, with the days either side lying off
+              screen beside it, all moved together by a swipe under the
+              clock, which stays where it is. */}
+          <div ref={lane} className="relative min-w-0 flex-1 overflow-x-clip">
+            <div className="relative flex h-full" style={{ ...TRACK, ...UNAVAILABLE_BG }}>
+              {stylists.map((s) => (
+                <StylistColumn
+                  key={s.name}
+                  stylist={s}
+                  dayOffLabel={!nobodyToday}
+                  timeZone={timeZone}
+                  win={win}
+                  open={open}
+                  shaded={shaded}
+                  lines={lines}
+                  nowMinutes={nowMinutes}
+                  isPastDay={isPastDay}
+                  tones={tones}
+                  appointments={appointments.filter(
+                    (a) =>
+                      isTechnicians(a, s) &&
+                      // The fetch is bounded to this day, but a block is placed by
+                      // its time of day alone — so anything that slipped through
+                      // would be drawn here at the right hour on the wrong date.
+                      isOnDate(new Date(a.startsAt), date, timeZone)
+                  )}
+                  blocks={blocks.filter((b) => blocksTechnician(b, s))}
+                  date={date}
+                  onPickSlot={onPickSlot}
+                  onOpenAppointment={onOpenAppointment}
+                  onOpenBlock={onOpenBlock}
+                  drag={onMoveAppointment ? drag : null}
+                  dropRow={dropAt?.stylistName === s.name ? dropAt.row : null}
+                  onDragStart={onMoveAppointment ? setDrag : undefined}
+                  onDragHover={(row) =>
+                    setDropAt(row === null ? null : { stylistName: s.name, row })
+                  }
+                  onDrop={(row) => {
+                    if (drag && onMoveAppointment) {
+                      onMoveAppointment(drag.appointment, s.name, timeOfRow(row, win));
+                    }
+                    setDrag(null);
+                    setDropAt(null);
+                  }}
+                  onDragEnd={() => {
+                    setDrag(null);
+                    setDropAt(null);
+                  }}
+                />
+              ))}
+              {/* A day with nobody to book says so, rather than looking like an
+                  empty, open day until a click is refused. */}
+              {nobodyToday && <NobodyIn open={open} />}
             </div>
-          )}
+            {[prev, next].map(
+              (p, k) =>
+                p && (
+                  <div
+                    key={p.date}
+                    aria-hidden="true"
+                    inert
+                    className={cn("absolute inset-y-0 flex w-full", k === 0 ? "right-full" : "left-full")}
+                    style={{ ...TRACK, ...UNAVAILABLE_BG }}
+                  >
+                    <NeighbourDay pane={p} timeZone={timeZone} win={win} lines={lines} tones={tones} />
+                  </div>
+                )
+            )}
+          </div>
         </div>
         <EdgeStrip count={stylists.length} />
       </div>
     </div>
+  );
+}
+
+/** Both lanes' strips (names and days) move by the same swipe. */
+const TRACK: React.CSSProperties = { transform: "translateX(var(--swipe))", transition: "var(--swipe-t)" };
+
+/** A team member's name over their lane, and why it cannot be booked if it cannot. */
+function StylistName({ stylist: s }: { stylist: CalendarStylist }) {
+  const { t } = useT();
+  return (
+    <div className="flex-1 min-w-0 px-2 py-2 border-l-[6px] border-card flex items-center justify-center gap-2">
+      <StylistBadge stylist={s} />
+      <div className="min-w-0 text-left">
+        <div className="text-sm font-semibold leading-tight truncate">{s.name}</div>
+        <div
+          className={cn(
+            "text-[11px] leading-tight truncate",
+            s.former ? "font-medium text-papaya-whip-100" : "text-muted-foreground"
+          )}
+        >
+          {s.former ? t("grid.notOnTeam") : !s.bookable ? t("grid.noCalendar") : s.worksToday ? null : t("grid.notIn")}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NobodyIn({ open }: { open: { openMin: number; closeMin: number } | null }) {
+  const { t } = useT();
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-8 z-20 flex justify-center px-4">
+      <span className="rounded-full bg-card px-4 py-2 text-center text-sm font-semibold shadow-raised ring-1 ring-border">
+        {!open ? t("grid.closedDay") : t("grid.nobodyIn")}
+      </span>
+    </div>
+  );
+}
+
+/** A day beside the one showing, drawn as it will be, to be swiped to; nothing in it can be pressed. */
+function NeighbourDay({
+  pane: p,
+  timeZone,
+  win,
+  lines,
+  tones,
+}: {
+  pane: DayPane;
+  timeZone: string;
+  win: DiaryWindow;
+  lines: Array<{ minutes: number; topPct: number; major: boolean; half: boolean }>;
+  tones: Map<string, ServiceTone>;
+}) {
+  const shaded = closedBands(p.open, win);
+  const nobody = p.stylists.length > 0 && (!p.open || p.stylists.every((s) => !s.worksToday));
+  const none = () => {};
+  return (
+    <>
+      {p.stylists.map((s) => (
+        <StylistColumn
+          key={s.name}
+          stylist={s}
+          dayOffLabel={!nobody}
+          timeZone={timeZone}
+          win={win}
+          open={p.open}
+          shaded={shaded}
+          lines={lines}
+          nowMinutes={p.nowMinutes}
+          isPastDay={p.isPastDay}
+          tones={tones}
+          appointments={p.appointments.filter((a) => isTechnicians(a, s) && isOnDate(new Date(a.startsAt), p.date, timeZone))}
+          blocks={p.blocks.filter((b) => blocksTechnician(b, s))}
+          date={p.date}
+          onPickSlot={none}
+          onOpenAppointment={none}
+          onOpenBlock={none}
+          drag={null}
+          dropRow={null}
+          onDragHover={none}
+          onDrop={none}
+          onDragEnd={none}
+        />
+      ))}
+      {nobody && <NobodyIn open={p.open} />}
+    </>
   );
 }
 
@@ -779,7 +955,7 @@ function StylistColumn({
       {ghost !== null && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-1.5 z-[4] flex items-start gap-1.5 overflow-hidden rounded-[12px] border-[1.5px] border-dashed border-tea-green-400 bg-tea-green-800/95 px-2.5 pt-1.5 text-[13px] font-bold tabular-nums text-tea-green-100 animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none"
+          className="pointer-events-none absolute inset-x-1.5 z-[4] flex items-start [[data-swiping]_&]:hidden gap-1.5 overflow-hidden rounded-[12px] border-[1.5px] border-dashed border-tea-green-400 bg-tea-green-800/95 px-2.5 pt-1.5 text-[13px] font-bold tabular-nums text-tea-green-100 animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none"
           style={{
             top: `${minutePct(win.startMin + ghost * SLOT_MINUTES, win)}%`,
             height: `${(Math.min(GHOST_MINUTES, win.endMin - (win.startMin + ghost * SLOT_MINUTES)) / (win.endMin - win.startMin)) * 100}%`,
