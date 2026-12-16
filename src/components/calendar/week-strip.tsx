@@ -2,9 +2,10 @@
 
 /**
  * The week the diary is on, as seven equal days under the date: the day's
- * name, its number, and a dot when anything is booked. The day showing is
- * dark; a day the salon is closed is faded. The same on a phone (short
- * names) and a wide screen (full names, with arrows to move a week).
+ * letter and its number, no buttons drawn round them. The day showing has
+ * its number in a dark rounded square; today, when another day is showing,
+ * in a pale one; a day the salon is closed is faded. The same on a phone
+ * and a wide screen, which adds arrows to move a week.
  */
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -23,43 +24,38 @@ export function weekOf(date: string): string[] {
 export function WeekStrip({
   selected,
   today,
-  busy,
   closed,
   onSelect,
   onShiftWeek,
-  long = false,
 }: {
   selected: string;
   today: string;
-  /** Days with something booked. */
-  busy: Set<string>;
   /** Days the salon is shut. */
   closed: (date: string) => boolean;
   onSelect: (date: string) => void;
   /** A week back or on (−7 or 7); a wide screen shows arrows for it. */
   onShiftWeek?: (days: number) => void;
-  long?: boolean;
 }) {
   const { t, lang } = useT();
   const days = weekOf(selected);
-  const name = (date: string) =>
-    new Date(`${date}T12:00:00Z`).toLocaleDateString(INTL_LOCALE[lang], { weekday: long ? "long" : "short", timeZone: "UTC" });
+  // "M", "T", "W"… in every language: one letter fits the column, and the
+  // owner asked for the same letters in Vietnamese.
+  const letter = (date: string) =>
+    new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "narrow", timeZone: "UTC" });
+  const arrow =
+    "flex w-9 shrink-0 items-center justify-center rounded-[9px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
 
   return (
-    <div className="flex items-stretch gap-1.5">
+    <div className="flex items-stretch gap-1">
       {onShiftWeek && (
-        <button
-          type="button"
-          onClick={() => onShiftWeek(-7)}
-          aria-label={t("diary.prevWeek")}
-          className="flex w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted"
-        >
+        <button type="button" onClick={() => onShiftWeek(-7)} aria-label={t("diary.prevWeek")} className={arrow}>
           <ChevronLeft className="h-4 w-4" />
         </button>
       )}
-      <div role="tablist" aria-label={t("diary.thisWeek")} className="grid flex-1 grid-cols-7 gap-1 md:gap-1.5">
+      <div role="tablist" aria-label={t("diary.thisWeek")} className="grid flex-1 grid-cols-7">
         {days.map((date) => {
           const on = date === selected;
+          const isToday = date === today;
           const shut = closed(date);
           return (
             <button
@@ -67,6 +63,7 @@ export function WeekStrip({
               type="button"
               role="tab"
               aria-selected={on}
+              aria-current={isToday ? "date" : undefined}
               aria-label={new Date(`${date}T12:00:00Z`).toLocaleDateString(INTL_LOCALE[lang], {
                 weekday: "long",
                 day: "numeric",
@@ -75,32 +72,37 @@ export function WeekStrip({
               })}
               onClick={() => onSelect(date)}
               className={cn(
-                "flex h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors",
-                on ? "bg-foreground text-background" : "bg-card text-foreground hover:bg-muted",
-                shut && !on && "opacity-50",
-                date === today && !on && "ring-1 ring-inset ring-tea-green-600"
+                "group flex h-12 min-w-0 flex-col items-center justify-start gap-0.5 rounded-[9px] outline-none",
+                shut && !on && !isToday && "opacity-50"
               )}
             >
-              <span className="max-w-full truncate px-1 text-[11px] font-semibold opacity-80 md:text-xs">{name(date)}</span>
-              <span className="text-[17px] font-semibold leading-none tabular-nums">{Number(date.slice(8))}</span>
               <span
-                aria-hidden="true"
                 className={cn(
-                  "h-[5px] w-[5px] rounded-full",
-                  busy.has(date) ? (on ? "bg-tea-green-800" : "bg-tea-green-400") : "bg-transparent"
+                  "text-[11px] font-semibold leading-[14px]",
+                  on || isToday ? "text-foreground" : "text-muted-foreground"
                 )}
-              />
+              >
+                {letter(date)}
+              </span>
+              <span
+                className={cn(
+                  "flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-[14px] leading-none tabular-nums transition-colors md:h-8 md:w-8 md:text-[15px]",
+                  "group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
+                  on
+                    ? "bg-foreground font-bold text-background"
+                    : isToday
+                      ? "bg-tea-green-700 font-bold text-foreground"
+                      : "font-medium text-foreground group-hover:bg-muted"
+                )}
+              >
+                {Number(date.slice(8))}
+              </span>
             </button>
           );
         })}
       </div>
       {onShiftWeek && (
-        <button
-          type="button"
-          onClick={() => onShiftWeek(7)}
-          aria-label={t("diary.nextWeek")}
-          className="flex w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted"
-        >
+        <button type="button" onClick={() => onShiftWeek(7)} aria-label={t("diary.nextWeek")} className={arrow}>
           <ChevronRight className="h-4 w-4" />
         </button>
       )}

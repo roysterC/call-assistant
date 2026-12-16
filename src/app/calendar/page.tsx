@@ -431,12 +431,6 @@ export default function CalendarPage() {
     loadWeek();
   }, [loadWeek]);
 
-  const weekBusy = useMemo(() => {
-    const days = new Set<string>();
-    for (const a of weekAppointments) if (a.status !== "cancelled") days.add(salonDate(new Date(a.startsAt), timeZone));
-    return days;
-  }, [weekAppointments, timeZone]);
-
   // What is waiting elsewhere: callbacks (the menu's own count) and quotes.
   const callbacksWaiting = usePendingCallbacks(true);
   useEffect(() => {
@@ -750,12 +744,10 @@ export default function CalendarPage() {
           {t("diary.newBooking")}
         </Button>
       </div>
-      <div className="hidden md:block shrink-0 pb-3 pt-2.5">
+      <div className="hidden md:block shrink-0 pb-2 pt-1.5">
         <WeekStrip
-          long
           selected={selected}
           today={today}
-          busy={weekBusy}
           closed={closedOn}
           onSelect={pickDay}
           onShiftWeek={(n) => jump(shiftDate(selected, n))}
@@ -766,7 +758,7 @@ export default function CalendarPage() {
           whose day it is, the bell, Today and New booking on one slim line,
           and the week. Nothing above it: the app's own bar is gone, so the
           diary has the height. */}
-      <div className="md:hidden shrink-0 space-y-2 pb-2.5">
+      <div className="md:hidden shrink-0 space-y-1 pb-2">
         <div className="flex items-center gap-1">
           {columns.length > 1 && (
             <button
@@ -833,7 +825,7 @@ export default function CalendarPage() {
             <Plus className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
           </button>
         </div>
-        <WeekStrip selected={selected} today={today} busy={weekBusy} closed={closedOn} onSelect={pickDay} />
+        <WeekStrip selected={selected} today={today} closed={closedOn} onSelect={pickDay} />
       </div>
 
       {/* A phone's side menu: whose day to show, one at a time. */}
