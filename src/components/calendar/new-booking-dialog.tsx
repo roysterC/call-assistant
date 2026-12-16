@@ -251,16 +251,6 @@ export function NewBookingDialog({
         {slot && step.kind === "service" && (
           <ServiceStep
             kicker={kicker(2)}
-            context={
-              <div className="flex flex-wrap gap-2">
-                <span className={chip}>{clientName(step.client)}</span>
-                <span className={chip}>
-                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                  {choosing ? slotWhen : `${slotWhen} · ${slotTime}`}
-                </span>
-                {!choosing && <span className={chip}>{t("new.withStylist", { stylist: slot.stylistName })}</span>}
-              </div>
-            }
             services={services}
             menu={menu}
             initial={chosen?.serviceNames ?? slot.serviceNames ?? []}

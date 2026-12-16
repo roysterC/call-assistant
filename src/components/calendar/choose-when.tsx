@@ -114,7 +114,6 @@ function StepHeader({
 /** What it is for: the price menu where the salon has one, else the form's own service cards. */
 export function ServiceStep({
   kicker,
-  context,
   services,
   menu,
   initial,
@@ -124,7 +123,6 @@ export function ServiceStep({
   onNext,
 }: {
   kicker: string;
-  context: React.ReactNode;
   services: SalonService[];
   menu?: SalonMenu | null;
   initial: string[];
@@ -148,7 +146,7 @@ export function ServiceStep({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <StepHeader kicker={kicker} title={t("diary.pickServiceTitle")} context={context} onBack={onBack} onClose={onClose} />
+      <StepHeader kicker={kicker} title={t("diary.pickServiceTitle")} onBack={onBack} onClose={onClose} />
       {byMenu && menu ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-2 md:max-h-[460px] phone:px-4">
           <MenuPicker menu={menu} picked={names} onChange={setNames} />
