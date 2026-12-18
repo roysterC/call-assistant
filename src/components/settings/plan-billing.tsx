@@ -16,7 +16,7 @@ import { useT } from "@/components/providers/language-provider";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { apiFetch } from "@/lib/api-fetch";
 import { INTL_LOCALE } from "@/lib/i18n";
-import { ADDONS, addonsNeeding, addonsWith, formatPence, SELF_SERVE_ADDONS, type Addon } from "@/lib/plan";
+import { ADDONS, addonsNeeding, addonsWith, forSale, formatPence, SELF_SERVE_ADDONS, type Addon } from "@/lib/plan";
 import type { BillingSummary } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
@@ -69,6 +69,10 @@ export function PlanBilling() {
     );
 
   const { plan } = b;
+  // Priced at 0 in Admin: not offered yet, unless the salon has it (or has it to the month's end).
+  const shown = ADDONS.filter(
+    (a) => plan.addons.includes(a) || plan.addonsEnding?.[a] || !addonsWith(a).some((x) => b.prices[x] === 0)
+  );
   const money = (pence: number) => formatPence(pence, INTL_LOCALE[lang]);
   const day = (iso: string) => new Date(iso).toLocaleDateString(INTL_LOCALE[lang], { day: "numeric", month: "short" });
 
@@ -150,7 +154,11 @@ export function PlanBilling() {
       const d = await res.json();
       if (!res.ok) return notify(d.code === "card_needed" ? t("plan.cardFirst") : d.code === "busy" ? t("plan.busy") : t("plan.addonFailed"));
       setB({ ...b!, ...d });
-      notify(d.requested ? t("plan.requested") : on ? t("plan.added") : t("plan.removed"), "success");
+      const until: string | undefined = d.plan?.addonsEnding?.[a];
+      notify(
+        d.requested ? t("plan.requested") : on ? t("plan.added") : until ? t("plan.removedUntil", { date: day(until) }) : t("plan.removed"),
+        "success"
+      );
     } finally {
       setBusy(null);
     }
@@ -279,12 +287,15 @@ export function PlanBilling() {
           </div>
         </SettingsSection>
 
+        {shown.length > 0 && (
         <SettingsSection id="ai-tools" title={t("plan.tools")} description={t("plan.toolsHint")}>
           <ul className="divide-y divide-border">
-            {ADDONS.map((a) => {
+            {shown.map((a) => {
               const Icon = ICON[a];
               const price = b.prices[a];
               const on = plan.addons.includes(a);
+              // Taken off, and working to the end of the month already paid for.
+              const until = plan.addonsEnding?.[a];
               const asked = b.addonRequests.includes(a);
               const selfServe = SELF_SERVE_ADDONS.includes(a) && plan.status !== "free";
               const working = plan.addonActive[a];
@@ -298,10 +309,11 @@ export function PlanBilling() {
                     <p className="text-xs text-muted-foreground">{t(`plan.addon.${a}.does`)}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {price == null || !addonsWith(a).every((x) => b.prices[x] != null) ? (
-                      <span className="text-xs text-muted-foreground">{t("plan.soon")}</span>
+                    {until ? null : !forSale(b.prices, a) ? (
+                      // Kept free (priced at 0) by a salon that has it: no price to show.
+                      price === 0 ? null : <span className="text-xs text-muted-foreground">{t("plan.soon")}</span>
                     ) : (
-                      <span className="text-sm font-semibold tabular-nums">{t("plan.perMonth", { price: money(price) })}</span>
+                      <span className="text-sm font-semibold tabular-nums">{t("plan.perMonth", { price: money(price!) })}</span>
                     )}
                     {plan.status === "free" ? (
                       working && <Pill>{t("plan.includedPill")}</Pill>
@@ -312,9 +324,16 @@ export function PlanBilling() {
                           {t("plan.remove")}
                         </Button>
                       </>
+                    ) : until ? (
+                      <>
+                        <Pill muted>{t("plan.until", { date: day(until) })}</Pill>
+                        <Button size="sm" variant="outline" disabled={busy !== null || plan.access !== "full"} onClick={() => void setAddon(a, true)}>
+                          {t("plan.keepAddon")}
+                        </Button>
+                      </>
                     ) : asked ? (
                       <Pill muted>{t("plan.asked")}</Pill>
-                    ) : addonsWith(a).every((x) => b.prices[x] != null) && plan.access === "full" ? (
+                    ) : forSale(b.prices, a) && plan.access === "full" ? (
                       <Button
                         size="sm"
                         variant={selfServe ? "default" : "outline"}
@@ -332,6 +351,7 @@ export function PlanBilling() {
           {plan.status === "trialing" && !plan.hasCard && <p className="pt-2 text-xs text-muted-foreground">{t("plan.cardFirst")}</p>}
           {plan.access === "restricted" && <p className="pt-2 text-xs text-muted-foreground">{t("plan.toolsPaused")}</p>}
         </SettingsSection>
+        )}
       </div>
       {/* Cancelling: the owner's own, at the end of the paid month. */}
       {b.cardPayments && plan.hasCard && plan.billed && !plan.endsAt && (

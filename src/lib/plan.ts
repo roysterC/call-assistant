@@ -86,6 +86,33 @@ const TRIAL_DAYS = 14;
 /** Pence a month for each price key; an add-on missing is not for sale. */
 export type PriceList = Partial<Record<PriceKey, number>>;
 
+/**
+ * Whether the salon can add this add-on (and what it works through) itself:
+ * each has a price above nothing. A price of 0 keeps an add-on out of the
+ * salon's Plan & billing while it is not ready; Kikai can still put it on a
+ * plan in Admin, and a salon that has it keeps it, free.
+ */
+export function forSale(prices: PriceList, a: Addon): boolean {
+  return addonsWith(a).every((x) => (prices[x] ?? 0) > 0);
+}
+
+/**
+ * Add-ons taken off the plan that still work until the end of the month (or
+ * trial) already paid for, by when each stops (ISO). Stored as a JSON object
+ * on the salon (addonsEnding); anything not an add-on, or not a date, or
+ * already past, is left out.
+ */
+export function endingAddons(raw: unknown, now: Date = new Date()): Partial<Record<Addon, string>> {
+  const out: Partial<Record<Addon, string>> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isAddon(k) || typeof v !== "string") continue;
+    const at = new Date(v);
+    if (!Number.isNaN(at.getTime()) && at.getTime() > now.getTime()) out[k] = at.toISOString();
+  }
+  return out;
+}
+
 export function withDefaults(prices: PriceList): PriceList {
   return { ...DEFAULT_PENCE, ...prices };
 }
@@ -100,6 +127,8 @@ export interface PlanInput {
   addons: string[];
   paymentFailedAt?: Date | string | null;
   cancelAt?: Date | string | null;
+  /** Taken off, still working to the end of the paid month (endingAddons). */
+  addonsEnding?: unknown;
 }
 
 type Warning = "trialEnding" | "trialNoCard" | "paymentFailed" | "restricted" | null;
@@ -116,6 +145,8 @@ export interface PlanState {
   billed: boolean;
   /** Whether each add-on works now. */
   addonActive: Record<Addon, boolean>;
+  /** Taken off the plan, and working until then (ISO): the month is paid for. */
+  addonsEnding: Partial<Record<Addon, string>>;
   /** Add-ons on the plan (paid for, or to be paid for at the trial's end). */
   addons: Addon[];
   /** What to tell the owner, most urgent first. */
@@ -134,6 +165,7 @@ function asDate(v: Date | string | null | undefined): Date | null {
 
 export function planState(o: PlanInput, now: Date = new Date()): PlanState {
   const addons = ADDONS.filter((a) => o.addons.includes(a));
+  const ending = endingAddons(o.addonsEnding, now);
   const hasCard = Boolean(o.stripeSubscriptionId);
   const trialEnd = asDate(o.trialEndsAt);
   // An unknown state is the safe one for us: a typo costs the salon its
@@ -153,7 +185,7 @@ export function planState(o: PlanInput, now: Date = new Date()): PlanState {
     if (access === "restricted") return false;
     // On trial with no card there is nothing to bill an add-on to.
     if (status === "trialing" && !hasCard) return false;
-    return addonsWith(a).every((x) => addons.includes(x));
+    return addonsWith(a).every((x) => addons.includes(x) || ending[x] !== undefined);
   };
   const addonActive = Object.fromEntries(ADDONS.map((a) => [a, on(a)])) as Record<Addon, boolean>;
 
@@ -170,6 +202,7 @@ export function planState(o: PlanInput, now: Date = new Date()): PlanState {
     hasCard,
     billed: status !== "free",
     addonActive,
+    addonsEnding: status === "free" ? {} : ending,
     addons,
     warning,
     endsAt: cancelAt ? cancelAt.toISOString() : null,
@@ -253,12 +286,12 @@ export interface BillLine {
   pence: number;
 }
 
-/** The month's bill, line by line, and its total. An add-on with no price is left off. */
+/** The month's bill, line by line, and its total. An add-on with no price, or a price of 0, is left off. */
 export function monthlyBill(prices: PriceList, seats: number, addons: readonly Addon[]): { lines: BillLine[]; total: number } {
   const p = withDefaults(prices);
   const lines: BillLine[] = [{ key: "base", quantity: 1, pence: p.base! }];
   if (seats > 0) lines.push({ key: "seat", quantity: seats, pence: p.seat! * seats });
-  for (const a of ADDONS) if (addons.includes(a) && p[a] != null) lines.push({ key: a, quantity: 1, pence: p[a]! });
+  for (const a of ADDONS) if (addons.includes(a) && (p[a] ?? 0) > 0) lines.push({ key: a, quantity: 1, pence: p[a]! });
   return { lines, total: lines.reduce((n, l) => n + l.pence, 0) };
 }
 

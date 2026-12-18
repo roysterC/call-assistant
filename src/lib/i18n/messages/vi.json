@@ -261,7 +261,10 @@
     "checkTitle": "Xem tình hình tiệm",
     "voiceUpgradeTitle": "Trợ lý cá nhân là một gói AI bổ sung",
     "voiceUpgradeBody": "Thêm gói này trong Gói và thanh toán để nói hoặc gõ cho trợ lý: đặt, đổi, huỷ lịch và hỏi về ngày làm việc.",
-    "voiceUpgradeLink": "Thêm trong Gói và thanh toán"
+    "voiceUpgradeLink": "Thêm trong Gói và thanh toán",
+    "soonTitle": "Trợ lý cá nhân sắp ra mắt",
+    "soonBody": "Sắp tới bạn có thể nói hoặc gõ cho trợ lý để đặt, đổi, huỷ lịch và hỏi về ngày làm việc.",
+    "askOwner": "Nhờ chủ tiệm thêm gói này trong Gói và thanh toán, sau đó bạn có thể nói hoặc gõ cho trợ lý tại đây."
   },
   "diary": {
     "today": "Hôm nay",
@@ -1925,6 +1928,9 @@
     "requested": "Đã gửi yêu cầu. Chúng tôi sẽ liên hệ để cài đặt.",
     "added": "Đã thêm vào gói của bạn.",
     "removed": "Đã bỏ khỏi gói của bạn.",
+    "until": "Đến {date}",
+    "keepAddon": "Giữ lại",
+    "removedUntil": "Đã gỡ. Gói vẫn hoạt động đến {date}, hết tháng bạn đã trả tiền.",
     "paused": {
       "title": "Gói của bạn đang tạm dừng",
       "text": "Lịch hẹn của bạn vẫn an toàn: bạn vẫn xem được, thanh toán cho khách và huỷ hẹn. Để đặt lịch mới, thêm người vào nhóm hoặc dùng công cụ AI, hãy cập nhật thẻ.",

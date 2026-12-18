@@ -261,7 +261,10 @@
     "checkTitle": "Check the business",
     "voiceUpgradeTitle": "Your personal assistant is an AI add-on",
     "voiceUpgradeBody": "Add it in Plan & billing to talk or type to it: book, move and cancel by asking, and ask about your day.",
-    "voiceUpgradeLink": "Add it in Plan & billing"
+    "voiceUpgradeLink": "Add it in Plan & billing",
+    "soonTitle": "Your personal assistant is coming soon",
+    "soonBody": "Soon you'll be able to talk or type to it to book, move and cancel, and ask about your day.",
+    "askOwner": "Ask the salon owner to add it in Plan & billing, then you can talk or type to it here."
   },
   "diary": {
     "today": "Today",
@@ -1925,6 +1928,9 @@
     "requested": "Asked for. We'll be in touch to set it up.",
     "added": "Added to your plan.",
     "removed": "Removed from your plan.",
+    "until": "Until {date}",
+    "keepAddon": "Keep it",
+    "removedUntil": "Removed. It keeps working until {date}, the end of the month you've paid for.",
     "paused": {
       "title": "Your plan is paused",
       "text": "Your bookings are safe: you can see them, check clients out and cancel. To make new bookings, add to your team or use AI tools, update your card.",

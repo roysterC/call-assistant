@@ -6,6 +6,8 @@ import {
   SELF_SERVE_ADDONS,
   changedAddons,
   countPeople,
+  endingAddons,
+  forSale,
   formatPence,
   fromStripeStatus,
   monthlyBill,
@@ -125,6 +127,31 @@ describe("add-ons", () => {
   it("work only while on the plan", () => {
     const s = paying(["receptionist"]);
     expect(s.addonActive).toEqual({ assistant: false, receptionist: true, chatReplies: false, chatBooking: false, rebookTexts: false });
+  });
+
+  it("keep working, once taken off, to the end of the month paid for", () => {
+    const ending = (until: Date) =>
+      planState({ billingStatus: "active", trialEndsAt: null, stripeSubscriptionId: "sub_1", addons: [], addonsEnding: { assistant: until.toISOString() } }, NOW);
+    expect(ending(day(12)).addonActive.assistant).toBe(true);
+    expect(ending(day(12)).addonsEnding.assistant).toBe(day(12).toISOString());
+    expect(ending(day(-1)).addonActive.assistant).toBe(false);
+    expect(ending(day(-1)).addonsEnding).toEqual({});
+  });
+
+  it("read what is ending leniently", () => {
+    expect(endingAddons(null, NOW)).toEqual({});
+    expect(endingAddons(["assistant"], NOW)).toEqual({});
+    expect(endingAddons({ assistant: "soon", nope: day(3).toISOString(), chatReplies: day(3).toISOString() }, NOW)).toEqual({
+      chatReplies: day(3).toISOString(),
+    });
+  });
+
+  it("are for sale only at a price above 0, with what they work through", () => {
+    expect(forSale({ assistant: 900 }, "assistant")).toBe(true);
+    expect(forSale({ assistant: 0 }, "assistant")).toBe(false);
+    expect(forSale({}, "assistant")).toBe(false);
+    expect(forSale({ chatBooking: 500, chatReplies: 0 }, "chatBooking")).toBe(false);
+    expect(monthlyBill({ assistant: 0 }, 0, ["assistant"]).lines.map((l) => l.key)).toEqual(["base"]);
   });
 
   it("work only with what they work through", () => {

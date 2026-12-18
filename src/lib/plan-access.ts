@@ -32,6 +32,7 @@ const PLAN_SELECT = {
   addons: true,
   paymentFailedAt: true,
   cancelAt: true,
+  addonsEnding: true,
 } as const;
 
 export async function loadPlan(organizationId: string, now: Date = new Date()): Promise<PlanState | null> {

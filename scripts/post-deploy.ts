@@ -20,6 +20,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { splitName } from "../src/lib/client-name";
 import { cleanUpSocialPlaceholders } from "../src/lib/social-placeholders";
 import { backfillTechnicians } from "../src/lib/technicians";
+import { ADDONS } from "../src/lib/plan";
 
 const BATCH = 500;
 
@@ -107,6 +108,37 @@ async function unverifyLinkInviteLogins(prisma: PrismaClient): Promise<string> {
   return `${n} unmarked`;
 }
 
+/**
+ * The AI add-ons are not ready for salons yet: each is priced at 0, which
+ * keeps it out of Plan & billing (forSale, src/lib/plan.ts) until Kikai sets
+ * a real price in Admin. And the personal assistant, now an add-on of its
+ * own, is put on the plan of every billed salon that already had an AI
+ * add-on, since its voice came with those before. Once only, so prices set
+ * in Admin afterwards are kept.
+ */
+const AI_ADDONS_NOT_YET = "ai-addons-at-zero-and-assistant-2026-12";
+
+async function aiAddonsNotYet(prisma: PrismaClient): Promise<string> {
+  if (await prisma.dataMigration.findUnique({ where: { id: AI_ADDONS_NOT_YET } })) return "done before, left alone";
+  for (const key of ADDONS) {
+    const was = await prisma.billingPrice.findUnique({ where: { key } });
+    if (!was) await prisma.billingPrice.create({ data: { key, pence: 0 } });
+    else if (was.pence !== 0) await prisma.billingPrice.update({ where: { key }, data: { pence: 0, stripePriceId: null } });
+  }
+  const salons = await prisma.organization.findMany({
+    where: { billingStatus: { not: "free" }, NOT: { addons: { has: "assistant" } } },
+    select: { id: true, addons: true },
+  });
+  let given = 0;
+  for (const o of salons) {
+    if (!o.addons.some((a) => (ADDONS as readonly string[]).includes(a))) continue;
+    await prisma.organization.update({ where: { id: o.id }, data: { addons: { push: "assistant" } } });
+    given++;
+  }
+  await prisma.dataMigration.create({ data: { id: AI_ADDONS_NOT_YET } });
+  return `${ADDONS.length} add-ons at £0, the assistant given to ${given} salons`;
+}
+
 async function main() {
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
@@ -124,6 +156,7 @@ async function main() {
     });
     console.log(`  ✓ Diaries switched on for salons that had one through the phone or messages: ${diaries.count}`);
     console.log(`  ✓ Logins from copied invite links, email no longer counted as confirmed: ${await unverifyLinkInviteLogins(prisma)}`);
+    console.log(`  ✓ AI add-ons held back: ${await aiAddonsNotYet(prisma)}`);
     // Nail technicians by id: every salon's team given ids, and every booking,
     // block, callback and rebook text pointed at its technician. Every deploy,
     // for anything the old build wrote while this one was on its way. Reported,

@@ -66,6 +66,10 @@ model Organization {
   // Add-ons the owner asked for that Kikai sets up first (the receptionist
   // needs a phone number): shown to Kikai in Admin.
   addonRequests           String[] @default([])
+  // Add-ons taken off the plan that still work to the end of the month (or
+  // trial) already paid for: { addon: ISO date } (endingAddons in
+  // src/lib/plan.ts). Their Stripe line goes at once, with no refund.
+  addonsEnding            Json     @default("{}")
   // The extra team members last sent to Stripe, so a change is sent once.
   billedSeats             Int?
   // The first failed payment of the current run of failures; null once paid.

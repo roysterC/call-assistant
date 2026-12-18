@@ -218,7 +218,7 @@ export function BillingPrices() {
       <CardContent className="space-y-3">
         <p className="text-xs text-muted-foreground">
           A month. A new price is for salons that subscribe from now: those already paying keep the price
-          they joined on. An add-on with no price is not for sale.
+          they joined on. An add-on with no price is not for sale; at £0 it is hidden from salons, and free for any that have it.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           {PRICE_KEYS.map((key) => {
