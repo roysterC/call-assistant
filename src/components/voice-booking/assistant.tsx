@@ -166,9 +166,8 @@ export function Assistant() {
   const player = useRef<HTMLAudioElement | null>(null);
   const [silent, setSilent] = useState(false);
   /**
-   * The plan has no AI add-on, so the microphone and reading aloud are off
-   * (assistantVoiceOn, src/lib/plan.ts). Their buttons stay; a press shows
-   * what to add instead. Typing works on every plan.
+   * The microphone and reading aloud are off (the add-on below, as the
+   * route reports it). Their buttons stay; a press shows what to add.
    */
   const voiceLocked = useRef(false);
   /** The same, for drawing: the speaker shows off while voice is locked. */
@@ -178,6 +177,12 @@ export function Assistant() {
     setLockedState(v);
   };
   const [upsell, setUpsell] = useState(false);
+  /**
+   * The assistant is not on the salon's plan: it is an AI add-on of its own
+   * (assistantOn, src/lib/plan.ts). The panel still opens, and says how to
+   * add it in place of the chat; nothing can be said or typed to it.
+   */
+  const [offPlan, setOffPlan] = useState(false);
 
   // Opened by /assistant (Siri, Google Assistant, the app icon): start
   // listening straight away, and take the flag off the address so a reload
@@ -376,7 +381,8 @@ export function Assistant() {
       body: JSON.stringify({ warm: true }),
     })
       .then((r) => r.json())
-      .then((d: { sessionId?: string; voice?: boolean }) => {
+      .then((d: { sessionId?: string; voice?: boolean; allowed?: boolean }) => {
+        if (typeof d.allowed === "boolean") setOffPlan(!d.allowed);
         if (d.sessionId && !session.current) session.current = d.sessionId;
         // Added an AI add-on since: the buttons work again.
         if (typeof d.voice === "boolean") setLocked(!d.voice);
@@ -394,8 +400,12 @@ export function Assistant() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(action ? { sessionId: session.current, action } : { sessionId: session.current, text }),
       });
-      const data = (await res.json()) as Reply;
+      const data = (await res.json()) as Reply & { code?: string };
       if (data.sessionId) session.current = data.sessionId;
+      if (res.status === 402 && data.code === "assistant_upgrade") {
+        setOffPlan(true);
+        return;
+      }
       if (!res.ok) {
         setError(data.error ?? t("assistant.errFailed"));
         return;
@@ -424,6 +434,7 @@ export function Assistant() {
   async function startListening(opts: { unprompted?: boolean; pressedMic?: boolean } = {}) {
     setError(null);
     setNeedsTap(false);
+    if (offPlan) return;
     if (voiceLocked.current) {
       if (opts.pressedMic) setUpsell(true);
       return;
@@ -432,9 +443,8 @@ export function Assistant() {
     try {
       const res = await apiFetch("/api/voice-booking/token", { method: "POST" });
       const data = await res.json();
-      if (res.status === 402 && data.code === "voice_upgrade") {
-        setLocked(true);
-        if (opts.pressedMic) setUpsell(true);
+      if (res.status === 402 && data.code === "assistant_upgrade") {
+        setOffPlan(true);
         setConnecting(false);
         return;
       }
@@ -623,7 +633,7 @@ export function Assistant() {
                 <span className="text-xs text-muted-foreground">{t("assistant.needsTap")}</span>
               </button>
             )}
-            {upsell && (
+            {(upsell || offPlan) && (
               <div role="status" className="flex gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
                 <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                 <div className="min-w-0 flex-1 space-y-2">
@@ -633,17 +643,19 @@ export function Assistant() {
                     {t("assistant.voiceUpgradeLink")}
                   </Link>
                 </div>
-                <button
-                  type="button"
-                  aria-label={t("common.close")}
-                  onClick={() => setUpsell(false)}
-                  className="-m-1 h-7 w-7 shrink-0 rounded-md text-muted-foreground hover:bg-muted"
-                >
-                  <X className="mx-auto h-4 w-4" />
-                </button>
+                {!offPlan && (
+                  <button
+                    type="button"
+                    aria-label={t("common.close")}
+                    onClick={() => setUpsell(false)}
+                    className="-m-1 h-7 w-7 shrink-0 rounded-md text-muted-foreground hover:bg-muted"
+                  >
+                    <X className="mx-auto h-4 w-4" />
+                  </button>
+                )}
               </div>
             )}
-            {lines.length === 0 && !heard && !needsTap && (
+            {!offPlan && lines.length === 0 && !heard && !needsTap && (
               <div className="space-y-3 text-sm">
                 {lang !== "en" && <p className="text-muted-foreground">{t("assistant.englishOnly")}</p>}
                 {STARTERS.map((g) => (
@@ -808,6 +820,7 @@ export function Assistant() {
               type="button"
               size="icon-sm"
               variant={listening ? "default" : "outline"}
+              disabled={offPlan}
               aria-label={listening ? t("assistant.stopListening") : t("assistant.startListening")}
               onClick={() => {
                 stopSpeaking();
@@ -824,9 +837,10 @@ export function Assistant() {
               onChange={(e) => setTyped(e.target.value)}
               placeholder={t("assistant.typePlaceholder")}
               aria-label={t("assistant.typeLabel")}
+              disabled={offPlan}
               className="h-8"
             />
-            <Button type="submit" size="icon-sm" variant="ghost" aria-label={t("assistant.send")} disabled={!typed.trim() || busy}>
+            <Button type="submit" size="icon-sm" variant="ghost" aria-label={t("assistant.send")} disabled={offPlan || !typed.trim() || busy}>
               <Send />
             </Button>
           </form>

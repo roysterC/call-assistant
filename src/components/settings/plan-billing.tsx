@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Bot, CalendarCheck, MessageCircle, Phone, RefreshCw } from "lucide-react";
+import { Bot, CalendarCheck, MessageCircle, Mic, Phone, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/ui/load-error";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -24,6 +24,7 @@ import { Loading, Skeleton } from "@/components/ui/skeleton";
 type Summary = BillingSummary & { cardPayments: boolean };
 
 const ICON: Record<Addon, typeof Phone> = {
+  assistant: Mic,
   receptionist: Phone,
   chatReplies: MessageCircle,
   chatBooking: CalendarCheck,

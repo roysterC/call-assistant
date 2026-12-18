@@ -54,6 +54,7 @@ export function stripe(): Stripe {
 const PRODUCT_NAME: Record<PriceKey, string> = {
   base: "Kikai salon plan",
   seat: "Extra team member",
+  assistant: "Personal assistant",
   receptionist: "Phone receptionist",
   chatReplies: "AI chat replies",
   chatBooking: "Booking by message",

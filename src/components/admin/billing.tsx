@@ -161,6 +161,7 @@ export function BillingOverview() {
 const PRICE_LABEL: Record<PriceKey, string> = {
   base: "Base plan (owner included)",
   seat: "Each extra team member",
+  assistant: "Personal assistant",
   receptionist: "Phone receptionist",
   chatReplies: "AI chat replies",
   chatBooking: "Booking by message",

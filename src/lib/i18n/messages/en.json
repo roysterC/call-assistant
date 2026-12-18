@@ -259,9 +259,9 @@
     "findTitle": "Find a client",
     "bookTitle": "Book someone in",
     "checkTitle": "Check the business",
-    "voiceUpgradeTitle": "Talking to your assistant is an AI add-on",
-    "voiceUpgradeBody": "Speaking and hearing replies read aloud come with any of Kikai's AI add-ons. You can still type to it on every plan.",
-    "voiceUpgradeLink": "See AI add-ons"
+    "voiceUpgradeTitle": "Your personal assistant is an AI add-on",
+    "voiceUpgradeBody": "Add it in Plan & billing to talk or type to it: book, move and cancel by asking, and ask about your day.",
+    "voiceUpgradeLink": "Add it in Plan & billing"
   },
   "diary": {
     "today": "Today",
@@ -1978,6 +1978,10 @@
     "on": "On",
     "noStripe": "Card payments are not switched on yet. We'll be in touch before your trial ends.",
     "addon": {
+      "assistant": {
+        "name": "Personal assistant",
+        "does": "Talk or type to it to book, move and cancel, and ask about your day."
+      },
       "receptionist": {
         "name": "Phone receptionist",
         "does": "Answers your phone and books calls into the diary."

@@ -10,13 +10,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { signVoicePass } from "@/lib/receptionist/voice/token";
-import { assistantVoiceAllowed, VOICE_UPGRADE } from "@/lib/plan-access";
+import { assistantAllowed, ASSISTANT_UPGRADE } from "@/lib/plan-access";
 
 export async function POST(req: NextRequest) {
   const ctx = await requireTenant(req, { members: true });
   if (isErrorResponse(ctx)) return ctx;
-  // Speech to text comes with the AI add-ons (src/lib/plan.ts).
-  if (!(await assistantVoiceAllowed(ctx.organizationId, ctx))) return NextResponse.json(VOICE_UPGRADE, { status: 402 });
+  // Only with the personal assistant add-on (src/lib/plan.ts).
+  if (!(await assistantAllowed(ctx.organizationId, ctx))) return NextResponse.json(ASSISTANT_UPGRADE, { status: 402 });
 
   const base = process.env.RECEPTIONIST_VOICE_URL?.replace(/\/+$/, "");
   const secret = process.env.RECEPTIONIST_VOICE_SECRET;

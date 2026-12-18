@@ -12,7 +12,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
-  assistantVoiceOn,
+  assistantOn,
   countPeople,
   isAddon,
   planState,
@@ -66,19 +66,19 @@ export async function refuseIfRestricted(
 }
 
 /**
- * Whether the assistant may listen and speak for this salon now
- * (assistantVoiceOn). Kikai's super-admins, helping a salon, always may.
+ * Whether the personal assistant works for this salon now (assistantOn).
+ * Kikai's super-admins, helping a salon, always may use it.
  */
-export async function assistantVoiceAllowed(organizationId: string, ctx?: { isSuperAdmin?: boolean }): Promise<boolean> {
+export async function assistantAllowed(organizationId: string, ctx?: { isSuperAdmin?: boolean }): Promise<boolean> {
   if (ctx?.isSuperAdmin) return true;
   const plan = await loadPlan(organizationId);
-  return Boolean(plan && assistantVoiceOn(plan));
+  return Boolean(plan && assistantOn(plan));
 }
 
-/** What the assistant's microphone and voice answer when the plan has no AI add-on. */
-export const VOICE_UPGRADE = {
-  error: "Talking to your assistant comes with Kikai's AI add-ons. Typing works on every plan.",
-  code: "voice_upgrade",
+/** What the assistant answers when it is not on the plan. */
+export const ASSISTANT_UPGRADE = {
+  error: "The personal assistant is an AI add-on. Add it in Settings → Plan & billing.",
+  code: "assistant_upgrade",
 } as const;
 
 /** Everyone the salon pays for: the team, and logins that are not on it. */

@@ -8,7 +8,8 @@
  * price for each other person on the team, whether or not they sign in or
  * take bookings (seatsFor).
  *
- * The AI tools are add-ons, each with its own price (ADDONS). On a billed
+ * The AI tools are add-ons, each with its own price (ADDONS), the personal
+ * assistant (talking or typing to the app) among them. On a billed
  * salon an add-on works only while it is on the plan; the settings switches
  * (voiceEnabled and the rest) still say whether it is switched on and set up.
  *
@@ -31,7 +32,7 @@
  *                  database fills (src/lib/purge.ts).
  */
 
-export const ADDONS = ["receptionist", "chatReplies", "chatBooking", "rebookTexts"] as const;
+export const ADDONS = ["assistant", "receptionist", "chatReplies", "chatBooking", "rebookTexts"] as const;
 export type Addon = (typeof ADDONS)[number];
 
 export function isAddon(v: unknown): v is Addon {
@@ -42,7 +43,7 @@ export function isAddon(v: unknown): v is Addon {
  * Add-ons the owner adds herself. The receptionist needs a phone number set
  * up by Kikai first, so asking for it is a request Kikai answers in Admin.
  */
-export const SELF_SERVE_ADDONS: readonly Addon[] = ["chatReplies", "chatBooking", "rebookTexts"];
+export const SELF_SERVE_ADDONS: readonly Addon[] = ["assistant", "chatReplies", "chatBooking", "rebookTexts"];
 
 /**
  * What an add-on works through: booking by message books in the chats, and a
@@ -201,14 +202,12 @@ export function fromStripeStatus(s: string): BillingStatus | null {
 }
 
 /**
- * Whether the personal assistant may listen and speak (speech to text, and
- * replies read aloud). Both cost us per minute and per word, so they come
- * with the AI add-ons: a billed salon needs at least one working. A salon
- * not billed ("free") has them as before. Typing to the assistant works on
- * every plan.
+ * Whether the personal assistant works: talking or typing to it, and its
+ * replies read aloud. It is an add-on of its own; a salon not billed
+ * ("free") has it as before.
  */
-export function assistantVoiceOn(plan: PlanState): boolean {
-  return plan.status === "free" || ADDONS.some((a) => plan.addonActive[a]);
+export function assistantOn(plan: PlanState): boolean {
+  return plan.addonActive.assistant;
 }
 
 /** People on the team: the owner is in the base price, each other one is a seat. */

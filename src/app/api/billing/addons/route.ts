@@ -9,6 +9,7 @@ import { addonsWith, changedAddons, isAddon, SELF_SERVE_ADDONS, type Addon } fro
 import { BillingBusyError, syncLinesNow, withBillingLock } from "@/lib/stripe-billing";
 
 const ADDON_NAME: Record<Addon, string> = {
+  assistant: "the personal assistant",
   receptionist: "the phone receptionist",
   chatReplies: "AI chat replies",
   chatBooking: "booking by message",
