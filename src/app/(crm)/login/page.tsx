@@ -184,7 +184,7 @@ function LoginForm() {
         </Button>
       </form>
 
-      {/* A salon signs itself up (src/app/signup); staff are invited by their owner. */}
+      {/* A salon signs itself up (src/app/(crm)/signup); staff are invited by their owner. */}
       <div className="mt-8 space-y-1.5 border-t border-border pt-5">
         <p className="text-sm text-muted-foreground">
           {t("signup.newHere")}{" "}

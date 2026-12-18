@@ -40,6 +40,7 @@ import {
   SITE_ADDRESS_MAX,
   SITE_HEADLINE_MAX,
 } from "@/lib/online-booking/catalogue";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 const DEFAULT_SETTINGS = {
   businessName: "Our Business",
@@ -250,7 +251,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       settings: forClient(team ? { ...settings, teamMembers: team } : settings, ctx.isSuperAdmin),
-      // Onboarding first (src/app/onboarding), until the owner finishes it.
+      // Onboarding first (src/app/(crm)/onboarding), until the owner finishes it.
       // Never for a super-admin, who sets salons up from Admin instead.
       startPage: org?.needsOnboarding && !ctx.isSuperAdmin ? "/onboarding" : startPage,
       needsOnboarding: Boolean(org?.needsOnboarding) && !ctx.isSuperAdmin,
@@ -436,6 +437,8 @@ export async function PUT(req: NextRequest) {
 
     // The same masking as GET: an owner saving their hours must not get the
     // salon's keys back in the response.
+    // Its website shows most of this: name, hours, services, team, options.
+    await refreshSalonPages(ctx.organizationId);
     return NextResponse.json({ settings: forClient(settings, ctx.isSuperAdmin) });
   } catch (error) {
     console.error("[SETTINGS API] PUT error:", error);

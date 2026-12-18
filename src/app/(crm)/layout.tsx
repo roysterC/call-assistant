@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
-import "./globals.css";
+import "../globals.css";
+import { appFonts } from "../fonts";
 import { MainWrapper } from "@/components/dashboard/main-wrapper";
 import { SessionProvider } from "@/components/providers/session-provider";
 import { MeProvider } from "@/components/providers/me-provider";
@@ -14,54 +14,6 @@ import { CLOCK_COOKIE, DEFAULT_LANG, LANG_COOKIE, isClock, isLang } from "@/lib/
 import { messagesFor } from "@/lib/i18n/load";
 import { readStaffCookie, STAFF_COOKIE, staffWords, withStaffWords } from "@/lib/staff-word";
 import { PSEUDO, pseudoMessages } from "@/lib/i18n/pseudo";
-
-// The fonts ship with the app (the @fontsource-variable packages, OFL) rather
-// than coming from Google Fonts. next/font/google downloads them during every
-// build, so a bad answer from Google failed the deploy: one did, with
-// "next/font/google queries have exactly one entry", on a change that never
-// touched them. Latin, variable weight, as the Google versions were.
-//
-// Vietnamese takes letters the Latin files do not have (ơ, ư, đ, ạ…). Each
-// face therefore comes in two files, Latin then Vietnamese, listed one after
-// the other in the font stack (globals.css): a letter missing from the first
-// is drawn from the second, in the same typeface. The Latin files carry no
-// metric-matched fallback, which would otherwise come between the two and
-// draw those letters in Arial.
-const inter = localFont({
-  src: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
-  weight: "100 900",
-  variable: "--font-sans",
-  adjustFontFallback: false,
-});
-const interVietnamese = localFont({
-  src: "../../node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2",
-  weight: "100 900",
-  variable: "--font-sans-vi",
-  adjustFontFallback: false,
-  preload: false,
-});
-
-// Titles and headline figures. Geometric, with a little warmth to it, so the
-// app reads as designed rather than defaulted; Inter carries everything else.
-const jakarta = localFont({
-  src: "../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
-  weight: "200 800",
-  variable: "--font-display",
-  adjustFontFallback: false,
-});
-const jakartaVietnamese = localFont({
-  src: "../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-vietnamese-wght-normal.woff2",
-  weight: "200 800",
-  variable: "--font-display-vi",
-  adjustFontFallback: false,
-  preload: false,
-});
-
-const jetbrainsMono = localFont({
-  src: "../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2",
-  weight: "100 800",
-  variable: "--font-geist-mono",
-});
 
 export const metadata: Metadata = {
   title: "Kikai",
@@ -100,12 +52,14 @@ export default async function RootLayout({
   const clock = isClock(chosenClock) ? chosenClock : null;
   // And what the salon calls its team, as this device last knew it.
   const staff = readStaffCookie(jar.get(STAFF_COOKIE)?.value);
-  const fonts = `${inter.variable} ${interVietnamese.variable} ${jakarta.variable} ${jakartaVietnamese.variable} ${jetbrainsMono.variable} h-full antialiased`;
+  const fonts = appFonts;
 
   // The booking address and salons' own addresses (src/lib/booking-host.ts)
   // serve only salons' public pages, under paths the CRM's own chrome does
-  // not recognise (/<slug> or /, not /s/<slug>). They need none of the CRM around them: no sign-in session,
-  // no sidebar, no assistant, no booking pop-ups.
+  // not recognise. They need none of the CRM around them: no sign-in session,
+  // no sidebar, no assistant, no booking pop-ups. The salon pages themselves
+  // have a root layout of their own, (salon)/layout.tsx; what reaches this
+  // one on those addresses is the booking embed (/embed/book/<slug>).
   if (servesOnlySalonPages(requestHostname(await headers(), ""))) {
     return (
       <html lang="en" className={fonts}>

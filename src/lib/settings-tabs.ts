@@ -1,5 +1,5 @@
 /**
- * The Settings page's tabs (src/app/settings/page.tsx): which a salon has,
+ * The Settings page's tabs (src/app/(crm)/settings/page.tsx): which a salon has,
  * which one an address opens on, and what setup still needs, with the tab
  * each step is on.
  *

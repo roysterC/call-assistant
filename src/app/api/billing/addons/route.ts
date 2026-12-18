@@ -7,6 +7,7 @@ import { billingSummary } from "@/lib/billing";
 import { loadPlan, loadPrices } from "@/lib/plan-access";
 import { changedAddons, endingAddons, forSale, isAddon, SELF_SERVE_ADDONS, type Addon } from "@/lib/plan";
 import { BillingBusyError, paidUntil, syncLinesNow, withBillingLock } from "@/lib/stripe-billing";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 const ADDON_NAME: Record<Addon, string> = {
   assistant: "the personal assistant",
@@ -136,5 +137,7 @@ export async function POST(req: NextRequest) {
     console.error("[BILLING] add-on change:", e);
     return NextResponse.json({ error: "Could not reach Stripe, so nothing changed. Try again in a minute." }, { status: 502 });
   }
+  // Website chat is an add-on (salon-chat.ts): on or off, the page shows it.
+  await refreshSalonPages(ctx.organizationId);
   return NextResponse.json(await billingSummary(ctx.organizationId));
 }

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The pages a rebooking text links to (src/app/r): a client on their phone,
+ * The pages a rebooking text links to (src/app/(crm)/r): a client on their phone,
  * not logged in, so no CRM around them, just the salon and what to do.
  */
 

@@ -1068,8 +1068,8 @@ where the salon uses the diary. Code: `src/lib/online-booking/`.
   only salon pages and what they need (`/api/book/`, `/embed/book/`,
   `/book.js`, and the salon's chat: `/widget.js`, `/embed`,
   `/api/website-chat/`); the CRM, its login and the rest of its API are not served
-  there, and the root layout renders the pages without the CRM's session or
-  chrome. Any other path is read as a salon's slug and shows "not found".
+  there, and the pages have a root layout of their own, without the CRM's
+  session or chrome. Any other path is read as a salon's slug and shows "not found".
   Without `BOOKING_URL`, everything below is at `/s/<slug>` on the app.
   With `SALON_DOMAIN` set too (production: `getkikai.com`), each salon's
   page is at `<slug>.getkikai.com/` and its booking at `/book` there; the
@@ -1077,6 +1077,19 @@ where the salon uses the diary. Code: `src/lib/online-booking/`.
   once it is known to exist: a typo is "not found" where it was typed), and
   that address serves nothing else (no other salon's pages or booking API,
   no CRM).
+- **Cached.** The page and the booking flow are rendered once and served to
+  everyone (ISR, `revalidate = 60`): `src/app/(salon)/salon-page/<via>/<slug>`,
+  which the proxy rewrites each address onto, `<via>` saying which one
+  (`own`, `book` or `app`: the links and canonical address differ). Nothing
+  in them reads a cookie, a header or the query: the salon pages have their
+  own root layout (`src/app/(salon)/layout.tsx`), separate from the CRM's,
+  and the booking flow reads `?service=` and the rest in the browser. A
+  salon's save in Settings (and Kikai's in Admin) refreshes its pages at once
+  (`src/lib/online-booking/page-cache.ts`); anything else shows within a
+  minute. Free times and bookings are never cached (`/api/book/`). Only
+  salons that have a page are cached (`src/lib/online-booking/live-slugs.ts`):
+  any other name, and a salon with an address of its own opened somewhere
+  else, goes to `/s/<slug>`, rendered per request.
 - **`/s/<slug>`**: a one-page website built from the salon's settings
   (services and prices, team, opening hours, phone), plus a headline, about
   text, address and brand colour set in that section. A "Next free" button

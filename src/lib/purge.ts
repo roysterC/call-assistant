@@ -30,6 +30,7 @@ import { translate } from "@/lib/i18n/server";
 import { planState } from "@/lib/plan";
 import { cancelSubscriptionNow, stripeConfigured } from "@/lib/stripe-billing";
 import { deleteSalonPhotos } from "@/lib/photos";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 const IDLE_DAYS = 90;
 const WARN_DAYS = 14;
@@ -94,6 +95,7 @@ export async function purgePaused(origin: string, now: Date = new Date(), opts: 
     select: {
       id: true,
       name: true,
+      slug: true,
       billingStatus: true,
       trialEndsAt: true,
       stripeSubscriptionId: true,
@@ -154,6 +156,8 @@ export async function purgePaused(origin: string, now: Date = new Date(), opts: 
         prisma.organization.delete({ where: { id: org.id } }),
       ]);
       report.deleted.push(org.name);
+      // Its website goes with it, not in a minute.
+      await refreshSalonPages(null, [org.slug]);
       const files = await deleteSalonPhotos(org.id);
       if (files.error) report.errors.push(`${org.name}: deleted, but its photos are still in storage (${files.error})`);
     } catch (e) {

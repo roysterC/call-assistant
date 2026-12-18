@@ -8,7 +8,7 @@
  *    Hoang Nail Salon"
  *
  * Why a link and not "reply YES": salon texts go from a one-way sender (the
- * salon's name), so a reply never arrives. The link (/r/<id>, src/app/r)
+ * salon's name), so a reply never arrives. The link (/r/<id>, src/app/(crm)/r)
  * opens WhatsApp with the message written for them, or for Instagram, which
  * cannot be given one, shows it with a button to copy it and open the chat.
  *

@@ -11,6 +11,7 @@ import {
   type SiteProfile,
 } from "@/lib/prompt-template";
 import { isSafeCTAUrl } from "@/lib/website-chat";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 export async function GET(req: NextRequest) {
   const ctx = await requireTenant(req);
@@ -187,6 +188,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // The chat on the salon's page is one of these (src/lib/salon-chat.ts).
+    await refreshSalonPages(organizationId);
     return NextResponse.json(site);
   } catch (error) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

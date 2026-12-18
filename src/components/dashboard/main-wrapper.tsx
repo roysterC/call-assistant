@@ -23,12 +23,12 @@ export function MainWrapper({ children }: { children: React.ReactNode }) {
     "/s/",
     "/login",
     "/meet",
-    // Rebooking text links, opened by clients (src/app/r).
+    // Rebooking text links, opened by clients (src/app/(crm)/r).
     "/r/",
     "/privacy-policy",
     "/terms-of-service",
     "/data-deletion",
-    // An owner's invite link, and setting the salon up (src/app/onboarding).
+    // An owner's invite link, and setting the salon up (src/app/(crm)/onboarding).
     "/invite/",
     // A salon signing itself up.
     "/signup",

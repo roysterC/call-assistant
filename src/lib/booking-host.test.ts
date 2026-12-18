@@ -4,6 +4,9 @@ import {
   hasOwnSubdomain,
   isBookingHost,
   redirectToBookingHost,
+  routeOnAppHost,
+  salonPageRewrite,
+  cachedSalonPageSlug,
   requestHostname,
   routeOnBookingHost,
   routeOnSalonHost,
@@ -15,6 +18,7 @@ import {
 } from "./booking-host";
 
 const ORIGIN = "https://book.getkikai.com";
+const DOMAIN = "getkikai.com";
 
 describe("bookingOrigin", () => {
   it("is the origin of BOOKING_URL, or null", () => {
@@ -47,10 +51,13 @@ describe("routeOnBookingHost", () => {
   const route = (path: string, search = "") => routeOnBookingHost(path, search, ORIGIN);
 
   it("serves a salon's page and booking flow from /<slug>", () => {
-    expect(route("/maison-hair")).toEqual({ kind: "rewrite", path: "/s/maison-hair" });
-    expect(route("/maison-hair/")).toEqual({ kind: "rewrite", path: "/s/maison-hair" });
-    expect(route("/maison-hair/book")).toEqual({ kind: "rewrite", path: "/s/maison-hair/book" });
-    expect(route("/iconic-hair")).toEqual({ kind: "rewrite", path: "/s/iconic-hair" });
+    expect(route("/maison-hair")).toEqual({ kind: "rewrite", path: "/salon-page/book/maison-hair" });
+    expect(route("/maison-hair/")).toEqual({ kind: "rewrite", path: "/salon-page/book/maison-hair" });
+    expect(route("/maison-hair/book")).toEqual({ kind: "rewrite", path: "/salon-page/book/maison-hair/book" });
+    expect(route("/iconic-hair")).toEqual({ kind: "rewrite", path: "/salon-page/book/iconic-hair" });
+    // A salon may be called that too: only the app's address refuses the path.
+    expect(route("/salon-page")).toEqual({ kind: "rewrite", path: "/salon-page/book/salon-page" });
+    expect(route("/salon-page/own/rival-salon")).toEqual({ kind: "not_found" });
   });
 
   it("passes through what the pages need", () => {
@@ -86,10 +93,12 @@ describe("routeOnBookingHost", () => {
       "/maison-hair/book/extra",
       "/Maison-Hair",
     ]) {
-      // Either nothing, or read as a salon's name: only ever /s/<slug>,
-      // which shows a salon or "not found".
+      // Either nothing, or read as a salon's name: only ever its page as
+      // served on this address, which shows a salon or "not found".
       const r = route(p);
-      expect(r.kind === "not_found" || (r.kind === "rewrite" && /^\/s\/[a-z0-9-]+(\/book)?$/.test(r.path))).toBe(true);
+      expect(
+        r.kind === "not_found" || (r.kind === "rewrite" && /^\/salon-page\/book\/[a-z0-9-]+(\/book)?$/.test(r.path))
+      ).toBe(true);
     }
     expect(route("/api/settings")).toEqual({ kind: "not_found" });
     expect(route("/maison-hair/book/extra")).toEqual({ kind: "not_found" });
@@ -136,7 +145,6 @@ describe("salonUrls", () => {
 });
 
 describe("salons' own addresses (SALON_DOMAIN)", () => {
-  const DOMAIN = "getkikai.com";
 
   it("reads the domain, and nothing that isn't one", () => {
     expect(salonDomain("getkikai.com")).toBe(DOMAIN);
@@ -171,9 +179,9 @@ describe("salons' own addresses (SALON_DOMAIN)", () => {
 
   it("serves the page at / and booking at /book on the salon's address", () => {
     const route = (p: string, q = "") => routeOnSalonHost(p, q, "maison-nails", DOMAIN);
-    expect(route("/")).toEqual({ kind: "rewrite", path: "/s/maison-nails" });
-    expect(route("/book")).toEqual({ kind: "rewrite", path: "/s/maison-nails/book" });
-    expect(route("/book/")).toEqual({ kind: "rewrite", path: "/s/maison-nails/book" });
+    expect(route("/")).toEqual({ kind: "rewrite", path: "/salon-page/own/maison-nails" });
+    expect(route("/book")).toEqual({ kind: "rewrite", path: "/salon-page/own/maison-nails/book" });
+    expect(route("/book/")).toEqual({ kind: "rewrite", path: "/salon-page/own/maison-nails/book" });
     expect(route("/_next/static/chunks/x.js")).toEqual({ kind: "pass" });
     expect(route("/api/book/maison-nails/availability")).toEqual({ kind: "pass" });
     expect(route("/widget.js")).toEqual({ kind: "pass" });
@@ -182,16 +190,19 @@ describe("salons' own addresses (SALON_DOMAIN)", () => {
       location: "https://maison-nails.getkikai.com/book?service=Gel",
     });
     // Nothing of the CRM, and no other salon's pages.
-    for (const p of ["/login", "/settings", "/api/settings", "/s/other-salon", "/other-salon"]) {
+    for (const p of ["/login", "/settings", "/api/settings", "/s/other-salon", "/other-salon", "/salon-page/own/other-salon"]) {
       expect(route(p)).toEqual({ kind: "not_found" });
     }
   });
 
   it("leaves sending a salon on to its own address to its page, which knows it exists", () => {
-    const route = (p: string, q = "") => routeOnBookingHost(p, q, ORIGIN);
-    // A typo is "not found" on the booking address, not a redirect to a name with no certificate.
+    const route = (p: string, q = "") => routeOnBookingHost(p, q, ORIGIN, DOMAIN);
+    // A typo is "not found" on the booking address, not a redirect to a name
+    // with no certificate: the page rendered per request, which checks.
     expect(route("/maison-nails")).toEqual({ kind: "rewrite", path: "/s/maison-nails" });
     expect(route("/maison-nails/book")).toEqual({ kind: "rewrite", path: "/s/maison-nails/book" });
+    // One that can have no address of its own is the cached page.
+    expect(route("/demo")).toEqual({ kind: "rewrite", path: "/salon-page/book/demo" });
     expect(route("/s/maison-nails")).toEqual({ kind: "redirect", location: `${ORIGIN}/maison-nails` });
     // The booking script and embeds stay where salons' websites load them.
     expect(route("/book.js")).toEqual({ kind: "pass" });
@@ -235,5 +246,49 @@ describe("salons' own addresses (SALON_DOMAIN)", () => {
     expect(servesOnlySalonPages("app.getkikai.com", env)).toBe(false);
     expect(servesOnlySalonPages("maison-nails.getkikai.com", { BOOKING_URL: ORIGIN })).toBe(false);
     expect(servesOnlySalonPages("crm.getkikai.com", { ...env, AUTH_URL: "https://crm.getkikai.com" })).toBe(false);
+  });
+});
+
+describe("routeOnAppHost", () => {
+  it("serves /s/<slug> from the cached page as served on the app's address", () => {
+    expect(routeOnAppHost("/s/maison-nails", null)).toEqual({ kind: "rewrite", path: "/salon-page/app/maison-nails" });
+    expect(routeOnAppHost("/s/maison-nails/book", null)).toEqual({
+      kind: "rewrite",
+      path: "/salon-page/app/maison-nails/book",
+    });
+  });
+
+  it("leaves a salon with an address of its own to the page that sends it there", () => {
+    expect(routeOnAppHost("/s/maison-nails", DOMAIN)).toEqual({ kind: "pass" });
+    expect(routeOnAppHost("/s/demo", DOMAIN)).toEqual({ kind: "rewrite", path: "/salon-page/app/demo" });
+  });
+
+  it("never serves the cached pages by their own name", () => {
+    for (const p of ["/salon-page", "/salon-page/", "/salon-page/own/maison-nails", "/salon-page/book/x/book"]) {
+      expect(routeOnAppHost(p, DOMAIN)).toEqual({ kind: "not_found" });
+    }
+  });
+
+  it("passes the CRM", () => {
+    for (const p of ["/", "/login", "/settings", "/api/settings", "/salon-pages", "/s/Bad_Slug"]) {
+      expect(routeOnAppHost(p, DOMAIN)).toEqual({ kind: "pass" });
+    }
+  });
+});
+
+describe("salonPageRewrite", () => {
+  it("keys the cached page by the address it is served on", () => {
+    expect(salonPageRewrite("maison-nails", false, "own", DOMAIN)).toBe("/salon-page/own/maison-nails");
+    expect(salonPageRewrite("maison-nails", true, "book", null)).toBe("/salon-page/book/maison-nails/book");
+    expect(salonPageRewrite("maison-nails", false, "app", null)).toBe("/salon-page/app/maison-nails");
+  });
+});
+
+describe("cachedSalonPageSlug", () => {
+  it("reads the salon back from the cached page's path, and nothing else", () => {
+    expect(cachedSalonPageSlug("/salon-page/own/maison-nails")).toEqual({ slug: "maison-nails", book: false });
+    expect(cachedSalonPageSlug("/salon-page/book/demo/book")).toEqual({ slug: "demo", book: true });
+    expect(cachedSalonPageSlug("/s/demo")).toBeNull();
+    expect(cachedSalonPageSlug("/salon-page/elsewhere/demo")).toBeNull();
   });
 });

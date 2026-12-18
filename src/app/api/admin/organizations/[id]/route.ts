@@ -4,6 +4,7 @@ import { requireSuperAdmin, isErrorResponse } from "@/lib/tenant";
 import { smsConfigured } from "@/lib/sms";
 import { cancelSubscriptionNow, stripeConfigured } from "@/lib/stripe-billing";
 import { deleteSalonPhotos } from "@/lib/photos";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 export async function GET(
   _req: NextRequest,
@@ -80,6 +81,8 @@ export async function PUT(
       where: { id },
       data,
     });
+    // Its name, or switched off: its website shows the one, or goes.
+    await refreshSalonPages(id);
 
     return NextResponse.json(org);
   } catch (error) {
@@ -103,7 +106,7 @@ export async function DELETE(
     // A salon paying by card has its subscription cancelled first, so the
     // card is never charged for a salon that no longer exists. If Stripe
     // refuses, the salon stays.
-    const org = await prisma.organization.findUnique({ where: { id }, select: { stripeSubscriptionId: true } });
+    const org = await prisma.organization.findUnique({ where: { id }, select: { stripeSubscriptionId: true, slug: true } });
     if (org?.stripeSubscriptionId) {
       if (!stripeConfigured()) {
         return NextResponse.json(
@@ -129,6 +132,8 @@ export async function DELETE(
     ]);
     // Its website photos in storage, now nothing points at them.
     await deleteSalonPhotos(id);
+    // Its website goes with it, not in a minute.
+    await refreshSalonPages(null, [org?.slug]);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[ADMIN ORG] DELETE error:", error);

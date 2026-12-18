@@ -8,9 +8,10 @@ import { staffWordsOf } from "@/lib/staff-word";
 import { bookingReadiness, missingText } from "@/lib/booking/readiness";
 import { ONBOARDING_STEPS, type OnboardingStep } from "@/lib/onboarding";
 import { freeSlug, slugMadeFrom } from "@/lib/signup";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 /**
- * A salon's owner setting it up (src/app/onboarding). Hours, services and
+ * A salon's owner setting it up (src/app/(crm)/onboarding). Hours, services and
  * team are saved through /api/settings like anywhere else; this is for what
  * only onboarding does: naming the salon, and finishing.
  */
@@ -96,6 +97,8 @@ export async function PUT(req: NextRequest) {
       ? [prisma.organizationSettings.update({ where: { organizationId: ctx.organizationId }, data: settingsData })]
       : []),
   ]);
+  // A new name (and with it, maybe, a new address): the old address's page goes too.
+  await refreshSalonPages(ctx.organizationId, [org.slug]);
   return NextResponse.json({ ok: true });
 }
 

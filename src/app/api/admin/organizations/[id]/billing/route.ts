@@ -5,6 +5,7 @@ import { billingSummary } from "@/lib/billing";
 import { cleanAddons, loadPrices } from "@/lib/plan-access";
 import { trialEnd } from "@/lib/plan";
 import { stopBillingForFree, syncLinesNow, withBillingLock } from "@/lib/stripe-billing";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 /** Its invoices (our copy of Stripe's) and the Stripe notices about it. */
 async function history(organizationId: string) {
@@ -166,5 +167,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   } else {
     await prisma.organization.update({ where: { id }, data });
   }
+  // Add-ons, among them the website chat (salon-chat.ts), are set here too.
+  await refreshSalonPages(id);
   return NextResponse.json({ ...(await billingSummary(id)), ...(await history(id)) });
 }

@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { refuseIfRestricted } from "@/lib/plan-access";
 import { addPhoto, MAX_UPLOAD_BYTES, MAX_WORK_PHOTOS, PhotoError, photosReady, salonPhotos, type PhotoKind } from "@/lib/photos";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 const KINDS: readonly PhotoKind[] = ["cover", "work", "team"];
 
@@ -71,6 +72,7 @@ export async function POST(req: NextRequest) {
       },
       { name: file.name, type: file.type, size: file.size, data: Buffer.from(await file.arrayBuffer()) }
     );
+    await refreshSalonPages(ctx.organizationId);
     return NextResponse.json(photo, { status: 201 });
   } catch (e) {
     if (e instanceof PhotoError) return NextResponse.json({ error: e.message }, { status: 422 });
