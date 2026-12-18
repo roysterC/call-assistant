@@ -30,7 +30,8 @@ import {
 import { recordUsage } from "@/lib/usage/record";
 import { fakeBookingModel } from "@/lib/voice-booking/fake-model";
 import { logAssistantSession } from "@/lib/voice-booking/session-log";
-import { assistantVoiceAllowed, refuseIfRestricted } from "@/lib/plan-access";
+import { ASSISTANT_UPGRADE, assistantAllowed, loadPrices, refuseIfRestricted } from "@/lib/plan-access";
+import { forSale } from "@/lib/plan";
 
 type Body = { text?: unknown; sessionId?: unknown; action?: unknown; warm?: unknown };
 
@@ -41,8 +42,27 @@ export async function POST(req: NextRequest) {
   const paused = await refuseIfRestricted(ctx.organizationId, ctx);
   if (paused) return paused;
   const body = ((await req.json().catch(() => null)) ?? {}) as Body;
+  // The assistant is an add-on (src/lib/plan.ts). Opening the panel without
+  // it says so, so the panel can show how to add it; anything said is refused.
   const sessionId = typeof body.sessionId === "string" ? body.sessionId : undefined;
   let session = findSession(sessionId, ctx.organizationId, ctx.userId);
+  const allowed = await assistantAllowed(ctx.organizationId, ctx);
+  if (!allowed) {
+    // A booking it drafted can still be let go once the add-on has ended.
+    if (body.action === "discard" && session?.pending) return out(session, discard(session));
+    if (body.warm === true) {
+      // How the panel says so: the owner is sent to add it, anyone else to
+      // ask the owner, and an add-on not on sale yet is "coming soon".
+      const { prices } = await loadPrices();
+      return NextResponse.json({
+        voice: false,
+        allowed: false,
+        forSale: forSale(prices, "assistant"),
+        owner: ctx.role === "admin" || ctx.isSuperAdmin,
+      });
+    }
+    return NextResponse.json(ASSISTANT_UPGRADE, { status: 402 });
+  }
 
   // --- The buttons ------------------------------------------------------------------
   if (body.action === "save" || body.action === "discard") {
@@ -60,11 +80,11 @@ export async function POST(req: NextRequest) {
       if (started instanceof NextResponse) return started;
       session = started;
     } else {
-      // Checked again on every opening, so adding an AI add-on shows at once.
-      session.voice = await assistantVoiceAllowed(ctx.organizationId, ctx);
+      // Checked again on every opening, so adding the add-on shows at once.
+      session.voice = allowed;
     }
     void session.engine.prewarm();
-    return NextResponse.json({ sessionId: session.id, voice: session.voice });
+    return NextResponse.json({ sessionId: session.id, voice: session.voice, allowed: true });
   }
 
   // --- Something said -----------------------------------------------------------------
@@ -261,7 +281,8 @@ async function newSession(ctx: TenantContext): Promise<VoiceBookingSession | Nex
     speaker: await speakerName(ctx),
     client: fake ? fakeBookingModel() : undefined,
   });
-  session.voice = await assistantVoiceAllowed(ctx.organizationId, ctx);
+  // Reached only once the add-on is checked (POST), so its voice is on too.
+  session.voice = true;
   keepSession(session);
   return session;
 }

@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   addonsNeeding,
   addonsWith,
-  assistantVoiceOn,
+  assistantOn,
+  SELF_SERVE_ADDONS,
   changedAddons,
   countPeople,
+  endingAddons,
+  forSale,
   formatPence,
   fromStripeStatus,
   monthlyBill,
@@ -123,7 +126,32 @@ describe("add-ons", () => {
 
   it("work only while on the plan", () => {
     const s = paying(["receptionist"]);
-    expect(s.addonActive).toEqual({ receptionist: true, chatReplies: false, chatBooking: false, rebookTexts: false });
+    expect(s.addonActive).toEqual({ assistant: false, receptionist: true, chatReplies: false, chatBooking: false, rebookTexts: false });
+  });
+
+  it("keep working, once taken off, to the end of the month paid for", () => {
+    const ending = (until: Date) =>
+      planState({ billingStatus: "active", trialEndsAt: null, stripeSubscriptionId: "sub_1", addons: [], addonsEnding: { assistant: until.toISOString() } }, NOW);
+    expect(ending(day(12)).addonActive.assistant).toBe(true);
+    expect(ending(day(12)).addonsEnding.assistant).toBe(day(12).toISOString());
+    expect(ending(day(-1)).addonActive.assistant).toBe(false);
+    expect(ending(day(-1)).addonsEnding).toEqual({});
+  });
+
+  it("read what is ending leniently", () => {
+    expect(endingAddons(null, NOW)).toEqual({});
+    expect(endingAddons(["assistant"], NOW)).toEqual({});
+    expect(endingAddons({ assistant: "soon", nope: day(3).toISOString(), chatReplies: day(3).toISOString() }, NOW)).toEqual({
+      chatReplies: day(3).toISOString(),
+    });
+  });
+
+  it("are for sale only at a price above 0, with what they work through", () => {
+    expect(forSale({ assistant: 900 }, "assistant")).toBe(true);
+    expect(forSale({ assistant: 0 }, "assistant")).toBe(false);
+    expect(forSale({}, "assistant")).toBe(false);
+    expect(forSale({ chatBooking: 500, chatReplies: 0 }, "chatBooking")).toBe(false);
+    expect(monthlyBill({ assistant: 0 }, 0, ["assistant"]).lines.map((l) => l.key)).toEqual(["base"]);
   });
 
   it("work only with what they work through", () => {
@@ -184,25 +212,27 @@ describe("a failed payment", () => {
   });
 });
 
-describe("the assistant's voice", () => {
-  const voice = (o: Partial<PlanInput>) => assistantVoiceOn(planState({ ...base, ...o }, NOW));
+describe("the personal assistant", () => {
+  const on = (o: Partial<PlanInput>) => assistantOn(planState({ ...base, ...o }, NOW));
 
-  it("is off on a trial or a paid plan with no AI add-on", () => {
-    expect(voice({})).toBe(false);
-    expect(voice({ stripeSubscriptionId: "sub_1" })).toBe(false);
-    expect(voice({ billingStatus: "active", stripeSubscriptionId: "sub_1" })).toBe(false);
+  it("is an add-on of its own: off without it, whatever else is on the plan", () => {
+    expect(on({})).toBe(false);
+    expect(on({ billingStatus: "active", stripeSubscriptionId: "sub_1" })).toBe(false);
+    expect(on({ billingStatus: "active", stripeSubscriptionId: "sub_1", addons: ["chatReplies", "receptionist"] })).toBe(false);
   });
 
-  it("is on with any AI add-on that works", () => {
-    expect(voice({ billingStatus: "active", stripeSubscriptionId: "sub_1", addons: ["chatReplies"] })).toBe(true);
-    expect(voice({ billingStatus: "active", stripeSubscriptionId: "sub_1", addons: ["receptionist"] })).toBe(true);
-    // On trial, an add-on works once a card is on file.
-    expect(voice({ stripeSubscriptionId: "sub_1", addons: ["chatReplies"] })).toBe(true);
-    expect(voice({ addons: ["chatReplies"] })).toBe(false);
+  it("is on with it, once there is a card to bill it to", () => {
+    expect(on({ billingStatus: "active", stripeSubscriptionId: "sub_1", addons: ["assistant"] })).toBe(true);
+    expect(on({ stripeSubscriptionId: "sub_1", addons: ["assistant"] })).toBe(true);
+    expect(on({ addons: ["assistant"] })).toBe(false);
   });
 
   it("is on for a salon that isn't billed, and off once restricted", () => {
-    expect(voice({ billingStatus: "free", trialEndsAt: null })).toBe(true);
-    expect(voice({ billingStatus: "restricted", addons: ["chatReplies"] })).toBe(false);
+    expect(on({ billingStatus: "free", trialEndsAt: null })).toBe(true);
+    expect(on({ billingStatus: "restricted", addons: ["assistant"] })).toBe(false);
+  });
+
+  it("is one the owner adds herself", () => {
+    expect(SELF_SERVE_ADDONS).toContain("assistant");
   });
 });

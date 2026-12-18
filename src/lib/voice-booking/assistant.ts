@@ -315,7 +315,7 @@ export interface VoiceBookingSession {
   busy: boolean;
   /** Replies waiting to be spoken, by id, each taken once (keepSpeech). */
   speech: Map<string, string>;
-  /** The plan lets the assistant listen and speak (assistantVoiceOn); set by the route. */
+  /** The plan has the assistant, voice and all (assistantOn); set by the route. */
   voice?: boolean;
 }
 

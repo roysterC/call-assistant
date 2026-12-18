@@ -54,6 +54,7 @@ export function stripe(): Stripe {
 const PRODUCT_NAME: Record<PriceKey, string> = {
   base: "Kikai salon plan",
   seat: "Extra team member",
+  assistant: "Personal assistant",
   receptionist: "Phone receptionist",
   chatReplies: "AI chat replies",
   chatBooking: "Booking by message",
@@ -129,7 +130,8 @@ async function wantedLines(organizationId: string, existing: ReadonlySet<PriceKe
   // An add-on with no price is billed only on a line it already has: one
   // newly on the plan waits for a price rather than stopping the card or
   // every later change (ensurePrice cannot make a Price without an amount).
-  for (const a of ADDONS) if (org?.addons.includes(a) && (prices[a] != null || existing.has(a))) lines.push({ key: a, quantity: 1 });
+  // One at a price of 0 has nothing to bill: no line, unless it has one already.
+  for (const a of ADDONS) if (org?.addons.includes(a) && ((prices[a] ?? 0) > 0 || existing.has(a))) lines.push({ key: a, quantity: 1 });
   return lines;
 }
 
@@ -284,11 +286,29 @@ export async function syncSubscription(
  * syncSubscription for a caller already holding the salon's billing lease
  * (withBillingLock), which must not wait on itself.
  */
-export async function syncLinesNow(organizationId: string): Promise<{ ok: true; changed: boolean }> {
+export async function syncLinesNow(
+  organizationId: string,
+  opts: { prorate?: boolean } = {}
+): Promise<{ ok: true; changed: boolean }> {
   if (!stripeConfigured()) return { ok: true, changed: false };
   const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { stripeSubscriptionId: true } });
   if (!org?.stripeSubscriptionId) return { ok: true, changed: false };
-  return syncLines(organizationId, org.stripeSubscriptionId);
+  return syncLines(organizationId, org.stripeSubscriptionId, opts.prorate ?? true);
+}
+
+/**
+ * When the month (or trial) the salon has paid for ends: an add-on taken off
+ * now works until then. Null with no subscription, or Stripe not set up.
+ */
+export async function paidUntil(organizationId: string): Promise<Date | null> {
+  if (!stripeConfigured()) return null;
+  const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { stripeSubscriptionId: true } });
+  if (!org?.stripeSubscriptionId) return null;
+  const sub = await stripe().subscriptions.retrieve(org.stripeSubscriptionId);
+  if (sub.status === "canceled" || sub.status === "incomplete_expired") return null;
+  const ends = sub.items?.data?.map((i) => i.current_period_end).filter(Boolean) ?? [];
+  if (ends.length) return new Date(Math.max(...ends) * 1000);
+  return sub.trial_end ? new Date(sub.trial_end * 1000) : null;
 }
 
 /** Another change to the salon's billing held its lease for the whole wait. */
@@ -344,7 +364,12 @@ export async function withBillingLock<T>(organizationId: string, fn: () => Promi
   }
 }
 
-async function syncLines(organizationId: string, subscriptionId: string): Promise<{ ok: true; changed: boolean }> {
+/**
+ * prorate false: no part-month charge or refund. An add-on taken off has had
+ * its month paid and works to its end (addonsEnding); one put back before
+ * then is charged from the next month.
+ */
+async function syncLines(organizationId: string, subscriptionId: string, prorate = true): Promise<{ ok: true; changed: boolean }> {
   const s = stripe();
   const sub = await s.subscriptions.retrieve(subscriptionId);
   if (sub.status === "canceled" || sub.status === "incomplete_expired") return { ok: true, changed: false };
@@ -365,7 +390,7 @@ async function syncLines(organizationId: string, subscriptionId: string): Promis
   await dropUnpricedAddons(organizationId, existing);
   for (const w of wanted) if (!have.has(w.key) && w.quantity > 0) items.push({ price: await ensurePrice(w.key), quantity: w.quantity });
   if (items.length) {
-    await s.subscriptions.update(sub.id, { items, proration_behavior: "create_prorations" });
+    await s.subscriptions.update(sub.id, { items, proration_behavior: prorate ? "create_prorations" : "none" });
   }
   const seats = wanted.find((w) => w.key === "seat")?.quantity ?? 0;
   await prisma.organization.update({ where: { id: organizationId }, data: { billedSeats: seats } });

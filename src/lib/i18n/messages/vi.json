@@ -259,9 +259,12 @@
     "findTitle": "Tìm khách hàng",
     "bookTitle": "Đặt lịch cho khách",
     "checkTitle": "Xem tình hình tiệm",
-    "voiceUpgradeTitle": "Nói chuyện với trợ lý là một gói AI bổ sung",
-    "voiceUpgradeBody": "Nói và nghe trợ lý đọc câu trả lời đi kèm với bất kỳ gói AI bổ sung nào của Kikai. Bạn vẫn có thể gõ cho trợ lý với mọi gói.",
-    "voiceUpgradeLink": "Xem các gói AI bổ sung"
+    "voiceUpgradeTitle": "Trợ lý cá nhân là một gói AI bổ sung",
+    "voiceUpgradeBody": "Thêm gói này trong Gói và thanh toán để nói hoặc gõ cho trợ lý: đặt, đổi, huỷ lịch và hỏi về ngày làm việc.",
+    "voiceUpgradeLink": "Thêm trong Gói và thanh toán",
+    "soonTitle": "Trợ lý cá nhân sắp ra mắt",
+    "soonBody": "Sắp tới bạn có thể nói hoặc gõ cho trợ lý để đặt, đổi, huỷ lịch và hỏi về ngày làm việc.",
+    "askOwner": "Nhờ chủ tiệm thêm gói này trong Gói và thanh toán, sau đó bạn có thể nói hoặc gõ cho trợ lý tại đây."
   },
   "diary": {
     "today": "Hôm nay",
@@ -1925,6 +1928,9 @@
     "requested": "Đã gửi yêu cầu. Chúng tôi sẽ liên hệ để cài đặt.",
     "added": "Đã thêm vào gói của bạn.",
     "removed": "Đã bỏ khỏi gói của bạn.",
+    "until": "Đến {date}",
+    "keepAddon": "Giữ lại",
+    "removedUntil": "Đã gỡ. Gói vẫn hoạt động đến {date}, hết tháng bạn đã trả tiền.",
     "paused": {
       "title": "Gói của bạn đang tạm dừng",
       "text": "Lịch hẹn của bạn vẫn an toàn: bạn vẫn xem được, thanh toán cho khách và huỷ hẹn. Để đặt lịch mới, thêm người vào nhóm hoặc dùng công cụ AI, hãy cập nhật thẻ.",
@@ -1978,6 +1984,10 @@
     "on": "Đang bật",
     "noStripe": "Chưa bật thanh toán bằng thẻ. Chúng tôi sẽ liên hệ trước khi hết thời gian dùng thử.",
     "addon": {
+      "assistant": {
+        "name": "Trợ lý cá nhân",
+        "does": "Nói hoặc gõ để đặt, đổi, huỷ lịch và hỏi về ngày làm việc."
+      },
       "receptionist": {
         "name": "Lễ tân điện thoại",
         "does": "Nghe máy và đặt lịch cuộc gọi vào sổ hẹn."

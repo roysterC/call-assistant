@@ -42,6 +42,7 @@ export async function billingSummary(organizationId: string): Promise<BillingSum
       addonRequests: true,
       paymentFailedAt: true,
       cancelAt: true,
+      addonsEnding: true,
     },
   });
   if (!org) return null;

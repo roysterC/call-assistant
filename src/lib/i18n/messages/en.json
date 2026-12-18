@@ -259,9 +259,12 @@
     "findTitle": "Find a client",
     "bookTitle": "Book someone in",
     "checkTitle": "Check the business",
-    "voiceUpgradeTitle": "Talking to your assistant is an AI add-on",
-    "voiceUpgradeBody": "Speaking and hearing replies read aloud come with any of Kikai's AI add-ons. You can still type to it on every plan.",
-    "voiceUpgradeLink": "See AI add-ons"
+    "voiceUpgradeTitle": "Your personal assistant is an AI add-on",
+    "voiceUpgradeBody": "Add it in Plan & billing to talk or type to it: book, move and cancel by asking, and ask about your day.",
+    "voiceUpgradeLink": "Add it in Plan & billing",
+    "soonTitle": "Your personal assistant is coming soon",
+    "soonBody": "Soon you'll be able to talk or type to it to book, move and cancel, and ask about your day.",
+    "askOwner": "Ask the salon owner to add it in Plan & billing, then you can talk or type to it here."
   },
   "diary": {
     "today": "Today",
@@ -1925,6 +1928,9 @@
     "requested": "Asked for. We'll be in touch to set it up.",
     "added": "Added to your plan.",
     "removed": "Removed from your plan.",
+    "until": "Until {date}",
+    "keepAddon": "Keep it",
+    "removedUntil": "Removed. It keeps working until {date}, the end of the month you've paid for.",
     "paused": {
       "title": "Your plan is paused",
       "text": "Your bookings are safe: you can see them, check clients out and cancel. To make new bookings, add to your team or use AI tools, update your card.",
@@ -1978,6 +1984,10 @@
     "on": "On",
     "noStripe": "Card payments are not switched on yet. We'll be in touch before your trial ends.",
     "addon": {
+      "assistant": {
+        "name": "Personal assistant",
+        "does": "Talk or type to it to book, move and cancel, and ask about your day."
+      },
       "receptionist": {
         "name": "Phone receptionist",
         "does": "Answers your phone and books calls into the diary."
