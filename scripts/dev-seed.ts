@@ -1,5 +1,5 @@
 /**
- * Dev-only seed script. Creates a full DOAI org with enough sample data
+ * Dev-only seed script. Creates a full Kikai org with enough sample data
  * to exercise every dashboard page.
  *
  * Usage:
@@ -55,15 +55,15 @@ async function main() {
   try {
     console.log("🌱 Seeding dev database...");
 
-    // 1. DOAI organization
+    // 1. Kikai organization
     const org = await prisma.organization.upsert({
       where: { slug: "doai" },
       update: {},
       create: {
         id: DOAI_ORG_ID,
-        name: "DOAI Systems",
+        name: "Kikai",
         slug: "doai",
-        planTier: "custom",
+        billingStatus: "free",
       },
     });
     console.log("  ✓ Organization:", org.name);
@@ -140,15 +140,10 @@ async function main() {
     console.log("  ✓ Demo website config (siteId=demo)");
 
     // 5. Sample lead
-    const lead = await prisma.lead.upsert({
-      where: {
-        organizationId_phone: {
-          organizationId: org.id,
-          phone: "+447700900000",
-        },
-      },
-      update: {},
-      create: {
+    const lead =
+      (await prisma.lead.findFirst({ where: { organizationId: org.id, phone: "+447700900000" } })) ??
+      (await prisma.lead.create({
+      data: {
         organizationId: org.id,
         phone: "+447700900000",
         name: "Jane Example",
@@ -158,7 +153,7 @@ async function main() {
         source: "phone",
         status: "new",
       },
-    });
+    }));
     console.log("  ✓ Sample lead:", lead.name);
 
     // 6. Sample call

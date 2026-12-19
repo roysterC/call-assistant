@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   filterSlotsByPreference,
-  opennessRatio,
   parseTimeOfDay,
   summariseSlotsForSpeech,
 } from "./availability";
@@ -140,33 +139,5 @@ describe("summariseSlotsForSpeech", () => {
     const doubled = slots.flatMap((s) => [s, { ...s, stylistName: "Jo" }]);
     const out = summariseSlotsForSpeech(doubled, { minGapMinutes: 45 });
     expect(new Set(out.map((s) => s.start)).size).toBe(out.length);
-  });
-});
-
-describe("opennessRatio", () => {
-  const window = {
-    start: zonedWallTimeToUtc(2026, 9, 16, 11, 0, TZ),
-    end: zonedWallTimeToUtc(2026, 9, 16, 19, 0, TZ),
-  };
-
-  function slotsEvery(minutes: number, count: number): TimeSlot[] {
-    return Array.from({ length: count }, (_, i) => {
-      const start = new Date(window.start.getTime() + i * minutes * 60000);
-      return { start: start.toISOString(), end: start.toISOString() };
-    });
-  }
-
-  it("reads a wide-open day as open", () => {
-    // Quarter-hourly across the whole window.
-    expect(opennessRatio(slotsEvery(15, 29), window, 45)).toBeGreaterThan(0.9);
-  });
-
-  it("reads a busy day as not open", () => {
-    expect(opennessRatio(slotsEvery(15, 3), window, 45)).toBeLessThan(0.3);
-  });
-
-  it("is zero with no slots or no window", () => {
-    expect(opennessRatio([], window, 45)).toBe(0);
-    expect(opennessRatio(slotsEvery(15, 5), null, 45)).toBe(0);
   });
 });

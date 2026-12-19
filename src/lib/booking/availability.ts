@@ -14,12 +14,14 @@
 import {
   addCalendarDays,
   type BusinessHours,
+  nextOpenMorning,
   openWindowFor,
   parseDateOnly,
   zonedParts,
   zonedWallTimeToUtc,
 } from "@/lib/business-hours";
 import {
+  isBookable,
   type SalonService,
   type Stylist,
   stylistWorksOn,
@@ -37,7 +39,7 @@ export interface StylistAvailability {
   busy: BusyBlock[];
 }
 
-export interface SlotComputationInput {
+interface SlotComputationInput {
   /** YYYY-MM-DD in `timeZone`. */
   date: string;
   timeZone: string;
@@ -55,9 +57,9 @@ export interface SlotComputationInput {
   patchTestLeadHours?: number;
 }
 
-export const DEFAULT_MIN_LEAD_MINUTES = 120;
-export const DEFAULT_GRANULARITY_MINUTES = 15;
-export const DEFAULT_PATCH_TEST_LEAD_HOURS = 48;
+const DEFAULT_MIN_LEAD_MINUTES = 120;
+const DEFAULT_GRANULARITY_MINUTES = 15;
+const DEFAULT_PATCH_TEST_LEAD_HOURS = 48;
 
 const MINUTE = 60 * 1000;
 
@@ -76,13 +78,20 @@ function overlaps(
  * Exported because the tool handler needs to explain the constraint to the
  * caller ("a colour needs a skin test 48 hours before"), and the explanation
  * and the filter must come from the same number.
+ *
+ * Given the salon's hours, the skin test's 48 hours start when the salon is
+ * next open to do it, not now. Rung at half five on a Saturday by a salon
+ * shut on Sundays and Mondays, the receptionist otherwise booked a new
+ * client's colour for nine on Tuesday: 48 hours from the call, and no hour
+ * in between when anyone could have done the test.
  */
 export function earliestBookableStart(
   service: SalonService,
   clientType: "new" | "returning" | "unknown",
   now: Date,
   minLeadMinutes = DEFAULT_MIN_LEAD_MINUTES,
-  patchTestLeadHours = DEFAULT_PATCH_TEST_LEAD_HOURS
+  patchTestLeadHours = DEFAULT_PATCH_TEST_LEAD_HOURS,
+  salon?: { hours: BusinessHours; timeZone: string }
 ): { at: Date; reason: "lead_time" | "patch_test" } {
   const leadFloor = new Date(now.getTime() + minLeadMinutes * MINUTE);
 
@@ -92,7 +101,8 @@ export function earliestBookableStart(
   const needsPatchTest = service.requiresPatchTest && clientType !== "returning";
   if (!needsPatchTest) return { at: leadFloor, reason: "lead_time" };
 
-  const patchFloor = new Date(now.getTime() + patchTestLeadHours * 60 * MINUTE);
+  const testFrom = (salon && nextOpenMorning(salon.hours, salon.timeZone, now)) || now;
+  const patchFloor = new Date(testFrom.getTime() + patchTestLeadHours * 60 * MINUTE);
   return patchFloor > leadFloor
     ? { at: patchFloor, reason: "patch_test" }
     : { at: leadFloor, reason: "lead_time" };
@@ -130,34 +140,31 @@ export function computeBookableSlots(input: SlotComputationInput): TimeSlot[] {
     clientType,
     now,
     minLeadMinutes,
-    patchTestLeadHours
+    patchTestLeadHours,
+    { hours, timeZone }
   ).at;
 
   const durationMs = service.durationMinutes * MINUTE;
-  const bufferMs = service.bufferMinutes * MINUTE;
   const stepMs = granularityMinutes * MINUTE;
 
   const slots: TimeSlot[] = [];
 
   for (const { stylist, busy } of candidates) {
-    if (!stylist.googleCalendarId) continue;
+    if (!isBookable(stylist)) continue;
     if (!stylistWorksOn(stylist, weekday)) continue;
 
     for (
       let start = new Date(openWindow.start.getTime());
-      // The service itself must finish before close. The tidy-up buffer may
-      // run past closing time — that is how a salon actually works — but it
-      // still has to be free of other bookings, checked below.
+      // The service must finish by closing time.
       start.getTime() + durationMs <= openWindow.end.getTime();
       start = new Date(start.getTime() + stepMs)
     ) {
       if (start < floor) continue;
 
       const serviceEnd = new Date(start.getTime() + durationMs);
-      const blockEnd = new Date(serviceEnd.getTime() + bufferMs);
 
       const clash = busy.some((b) =>
-        overlaps(start, blockEnd, b.start, b.end)
+        overlaps(start, serviceEnd, b.start, b.end)
       );
       if (clash) continue;
 
@@ -178,7 +185,7 @@ export function computeBookableSlots(input: SlotComputationInput): TimeSlot[] {
   return slots;
 }
 
-export interface ForwardSearchInput
+interface ForwardSearchInput
   extends Omit<SlotComputationInput, "date"> {
   /** YYYY-MM-DD in `timeZone` — the first day to consider. */
   fromDate: string;
@@ -196,7 +203,7 @@ export interface ForwardSearchInput
 }
 
 export const DEFAULT_SEARCH_DAYS = 14;
-export const DEFAULT_MAX_DAYS_WITH_SLOTS = 3;
+const DEFAULT_MAX_DAYS_WITH_SLOTS = 3;
 
 /**
  * Bookable slots across consecutive days, soonest first.
@@ -234,7 +241,7 @@ export function computeForwardSlots(input: ForwardSearchInput): TimeSlot[] {
 
 export type SlotPreference = "earliest" | "any";
 
-export interface SummariseOptions {
+interface SummariseOptions {
   max?: number;
   /**
    * Minimum minutes between offered times.
@@ -313,36 +320,11 @@ export function summariseSlotsForSpeech(
   return picked.length > 0 ? picked : [unique[0]];
 }
 
-/**
- * Roughly what proportion of the day is still open.
- *
- * A wide-open day offered as three specific times is three arbitrary times.
- * Knowing the day is largely free lets the agent ask what suits instead of
- * reading options at someone, which is both a better call and a shorter one.
- */
-export function opennessRatio(
-  slots: TimeSlot[],
-  openWindow: { start: Date; end: Date } | null,
-  serviceDurationMinutes: number,
-  granularityMinutes = DEFAULT_GRANULARITY_MINUTES
-): number {
-  if (!openWindow || slots.length === 0) return 0;
-  const usableMs =
-    openWindow.end.getTime() -
-    openWindow.start.getTime() -
-    serviceDurationMinutes * MINUTE;
-  if (usableMs <= 0) return 0;
-
-  const possible = Math.floor(usableMs / (granularityMinutes * MINUTE)) + 1;
-  const distinct = new Set(slots.map((s) => s.start)).size;
-  return Math.min(1, distinct / possible);
-}
-
 // -------------------------------------------------------------------------
 // Caller preferences
 // -------------------------------------------------------------------------
 
-export type TimeOfDay = "morning" | "afternoon" | "evening";
+type TimeOfDay = "morning" | "afternoon" | "evening";
 
 /** Local-time boundaries, in minutes from midnight. */
 const TIME_OF_DAY_WINDOWS: Record<TimeOfDay, [number, number]> = {
@@ -351,7 +333,7 @@ const TIME_OF_DAY_WINDOWS: Record<TimeOfDay, [number, number]> = {
   evening: [17 * 60, 24 * 60],
 };
 
-export interface TimePreference {
+interface TimePreference {
   timeOfDay?: TimeOfDay;
   /** "HH:MM" local — no start before this. */
   after?: string;

@@ -11,6 +11,7 @@ import {
   type SiteProfile,
 } from "@/lib/prompt-template";
 import { isSafeCTAUrl } from "@/lib/website-chat";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 export async function GET(req: NextRequest) {
   const ctx = await requireTenant(req);
@@ -49,7 +50,6 @@ export async function POST(req: NextRequest) {
       name,
       botName,
       greeting,
-      quickReplies,
       brandColor,
       allowedOrigins,
       siteUrl,
@@ -180,7 +180,6 @@ export async function POST(req: NextRequest) {
         botName: botName || "Assistant",
         systemPrompt,
         greeting: greeting || null,
-        quickReplies: quickReplies || [],
         brandColor: brandColor || "#2563eb",
         allowedOrigins: origins,
         ctaLabel: ctaLabel?.trim().slice(0, 40) || null,
@@ -189,6 +188,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // The chat on the salon's page is one of these (src/lib/salon-chat.ts).
+    await refreshSalonPages(organizationId);
     return NextResponse.json(site);
   } catch (error) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -4,12 +4,32 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * A phone turned on its side is wide enough for the desktop layout but far
+ * too short for it: the menu squeezed to two rows, dialogs showing one. So
+ * the larger layouts also need the height of a tablet (500px), and a short
+ * screen of any width gets the phone's. `phone:` is the rest, the opposite of
+ * `md:` (Tailwind's own `max-md:` reads width alone, so it is not used); its
+ * media query is also what useIsPhone (src/lib/use-is-phone.ts) asks.
+ * `sm:` stays width alone: it tunes the phone layout for larger phones.
+ */
+@custom-variant md (@media (width >= 48rem) and (height >= 31.25rem));
+@custom-variant lg (@media (width >= 64rem) and (height >= 31.25rem));
+@custom-variant xl (@media (width >= 80rem) and (height >= 31.25rem));
+@custom-variant 2xl (@media (width >= 96rem) and (height >= 31.25rem));
+@custom-variant phone (@media not all and (width >= 48rem) and (height >= 31.25rem));
+/* A short screen (a phone on its side): pages that fit themselves to the
+   screen's height get a floor instead, and the page scrolls (main-wrapper). */
+@custom-variant short (@media (height < 31.25rem));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-sans), var(--font-sans-vi), sans-serif;
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-display), var(--font-display-vi), var(--font-sans), var(--font-sans-vi), sans-serif;
+  --shadow-surface: var(--elev-surface);
+  --shadow-raised: var(--elev-raised);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -18,6 +38,14 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-strong: var(--sidebar-strong);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-icon: var(--sidebar-icon);
+  --color-sidebar-icon-strong: var(--sidebar-icon-strong);
+  --color-sidebar-accent-icon: var(--sidebar-accent-icon);
+  --color-sidebar-chip: var(--sidebar-chip);
+  --color-sidebar-chip-ring: var(--sidebar-chip-ring);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -48,93 +76,158 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  /* Dark thumb on a light surface. The CRM never renders light, but the embed
-     widget does, and it shares this stylesheet. */
-  --scrollbar-thumb: oklch(0 0 0 / 20%);
-  --scrollbar-thumb-hover: oklch(0 0 0 / 32%);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+/*
+ * The palette: Sage.
+ *
+ * Five scales (tea green, beige, cornsilk, papaya whip, light bronze), each
+ * 100 darkest to 900 lightest with the named colour at 500. They are usable
+ * as Tailwind colours by name (bg-tea-green-200, text-light-bronze-100), and
+ * the theme tokens below are drawn from them.
+ *
+ * The scales are soft. Their 400-500 steps are too pale for text or buttons
+ * on a light ground, so text and buttons use 100-200 and the pale steps are
+ * kept for grounds, badges and hovers. Red stays for warnings and errors: the
+ * palette has no colour that reads as "stop".
+ */
+@theme {
+  --color-tea-green-100: #2d331a;
+  --color-tea-green-200: #5b6635;
+  --color-tea-green-300: #88994f;
+  --color-tea-green-400: #acbb7b;
+  --color-tea-green-500: #ccd5ae;
+  --color-tea-green-600: #d6debe;
+  --color-tea-green-700: #e1e6cf;
+  --color-tea-green-800: #ebeedf;
+  --color-tea-green-900: #f5f7ef;
+
+  --color-beige-100: #3d4216;
+  --color-beige-200: #79842c;
+  --color-beige-300: #b3c146;
+  --color-beige-400: #ced788;
+  --color-beige-500: #e9edc9;
+  --color-beige-600: #edf1d4;
+  --color-beige-700: #f2f4df;
+  --color-beige-800: #f6f8ea;
+  --color-beige-900: #fbfbf4;
+
+  --color-cornsilk-100: #5d5103;
+  --color-cornsilk-200: #baa206;
+  --color-cornsilk-300: #f8dc27;
+  --color-cornsilk-400: #fbeb84;
+  --color-cornsilk-500: #fefae0;
+  --color-cornsilk-600: #fefbe7;
+  --color-cornsilk-700: #fefced;
+  --color-cornsilk-800: #fffdf3;
+  --color-cornsilk-900: #fffef9;
+
+  --color-papaya-whip-100: #533e08;
+  --color-papaya-whip-200: #a57b10;
+  --color-papaya-whip-300: #eab227;
+  --color-papaya-whip-400: #f2d079;
+  --color-papaya-whip-500: #faedcd;
+  --color-papaya-whip-600: #fbf1d6;
+  --color-papaya-whip-700: #fcf4e0;
+  --color-papaya-whip-800: #fdf8eb;
+  --color-papaya-whip-900: #fefbf5;
+
+  --color-light-bronze-100: #32210f;
+  --color-light-bronze-200: #64411f;
+  --color-light-bronze-300: #96622e;
+  --color-light-bronze-400: #c58341;
+  --color-light-bronze-500: #d4a373;
+  --color-light-bronze-600: #dcb68f;
+  --color-light-bronze-700: #e5c8ab;
+  --color-light-bronze-800: #eedac7;
+  --color-light-bronze-900: #f6ede3;
 }
 
 /*
- * The app runs dark permanently, and it used to run two dark palettes at once:
- * these tokens were the stock neutral greys, while the dashboard, sidebar and
- * conversation pane hardcoded a blue-tinted set (#0d1117 / #161b22 / white/10)
- * in 39 places. A card on the dashboard and a card on the leads page were
- * visibly different colours, which is the sort of thing that reads as unfinished
- * long before anyone can say why.
- *
- * The hardcoded set won — it is what the product actually looks like — so it
- * now lives here as tokens and nothing hardcodes a hex. Converted to oklch to
- * match the format of the rest of the file; the source hex is noted on each.
+ * The theme, from the palette above. A near-white beige canvas, white
+ * surfaces, deep tea-green text and a single sage accent; the menu is the
+ * darkest tea green with light text. Text contrast on white: foreground
+ * 13.1:1, muted-foreground (tea green 200) 6.2:1 (5.9:1 on the canvas), so
+ * even 11px secondary text clears WCAG AA; button text on sage 6.1:1; menu
+ * text 10.3:1, its icons and labels 6.3:1.
  */
-.dark {
-  --background: oklch(0.1763 0.014 258.36); /* #0d1117 */
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.2202 0.0157 256.82); /* #161b22 */
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.2202 0.0157 256.82);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.2666 0.015 256.8); /* #21262d */
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.2458 0.0153 256.81); /* #1c2128 */
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.2666 0.015 256.8);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.7 0.14 254);
-  --chart-2: oklch(0.75 0.16 162);
-  --chart-3: oklch(0.78 0.15 78);
-  --chart-4: oklch(0.7 0.16 16);
-  --chart-5: oklch(0.66 0.15 300);
-  --sidebar: oklch(0.2202 0.0157 256.82);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.2666 0.015 256.8);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-  /* Slightly stronger than --border (10%): a border only has to be noticed,
-     a scrollbar has to be grabbable. */
-  --scrollbar-thumb: oklch(1 0 0 / 16%);
-  --scrollbar-thumb-hover: oklch(1 0 0 / 28%);
+:root {
+  --background: #fbfbf4; /* beige 900 */
+  --foreground: #2d331a; /* tea green 100 */
+  --card: #ffffff;
+  --card-foreground: #2d331a;
+  --popover: #ffffff;
+  --popover-foreground: #2d331a;
+  --primary: #5b6635; /* tea green 200 */
+  --primary-foreground: #fffef9; /* cornsilk 900 */
+  --secondary: #f5f7ef; /* tea green 900 */
+  --secondary-foreground: #2d331a;
+  --muted: #f5f7ef;
+  --muted-foreground: #5b6635;
+  --accent: #ebeedf; /* tea green 800: hover surface */
+  --accent-foreground: #2d331a;
+  --destructive: oklch(0.55 0.21 27);
+  --border: #e1e6cf; /* tea green 700 */
+  --input: #d6debe; /* tea green 600, a touch firmer than borders */
+  --ring: #88994f; /* tea green 300 */
+  --chart-1: #5b6635;
+  --chart-2: #c58341;
+  --chart-3: #b3c146;
+  --chart-4: #a57b10;
+  --chart-5: #88994f;
+  --radius: 1rem;
+  --scrollbar-thumb: rgb(45 51 26 / 18%);
+  --scrollbar-thumb-hover: rgb(45 51 26 / 32%);
+  /* The menu: dark. */
+  --sidebar: #2d331a; /* tea green 100 */
+  --sidebar-foreground: #e1e6cf; /* tea green 700 */
+  --sidebar-primary: #ccd5ae;
+  --sidebar-primary-foreground: #2d331a;
+  --sidebar-accent: #5b6635; /* active item */
+  --sidebar-accent-foreground: #fefae0; /* cornsilk */
+  --sidebar-muted: #acbb7b; /* tea green 400: headings, second lines */
+  --sidebar-border: rgb(225 230 207 / 14%);
+  --sidebar-ring: #acbb7b;
+  /* What the menu draws on itself: names, the hover wash, icons, the chip
+     behind the chosen language. Dark here; .sidebar-light swaps them. */
+  --sidebar-strong: #fefae0; /* cornsilk 500 */
+  --sidebar-hover: rgb(255 255 255 / 8%);
+  --sidebar-icon: #d6debe; /* tea green 600 */
+  --sidebar-icon-strong: #e1e6cf;
+  --sidebar-accent-icon: #e1e6cf;
+  --sidebar-chip: rgb(255 255 255 / 12%);
+  --sidebar-chip-ring: rgb(255 255 255 / 30%);
+  /* The diary's current-time line and its pill (ink on it is 5.0:1). */
+  --now: #e5894b;
+  /* A free stretch of a diary column. */
+  --diary-lane: #f7f8f1;
+  /* Surfaces lift off the canvas with a hairline and the faintest shadow.
+     Anything heavier looks like a 2014 dashboard. */
+  --elev-surface: 0 1px 2px 0 rgb(45 51 26 / 0.04),
+    0 1px 3px 0 rgb(45 51 26 / 0.04);
+  --elev-raised: 0 4px 6px -2px rgb(45 51 26 / 0.05),
+    0 12px 24px -6px rgb(45 51 26 / 0.1);
+}
+
+/*
+ * The menu, light: sage on the page's own ground, the page itself a raised
+ * panel beside it, the current page a dark pill. Put on the menu, the phone's
+ * header and its tab bar; dark surfaces elsewhere (the snackbar) keep :root's.
+ * Contrast on #f5f7ef: text 12.4:1, muted 5.9:1; pill text 13.6:1.
+ */
+.sidebar-light {
+  --sidebar: #f5f7ef; /* tea green 900 */
+  --sidebar-foreground: #2d331a;
+  --sidebar-strong: #2d331a;
+  --sidebar-muted: #5b6635;
+  --sidebar-hover: rgb(45 51 26 / 7%);
+  --sidebar-icon: #5b6635;
+  --sidebar-icon-strong: #2d331a;
+  --sidebar-accent: #2d331a;
+  --sidebar-accent-foreground: #fefae0;
+  --sidebar-accent-icon: #e1e6cf;
+  --sidebar-border: #e1e6cf;
+  --sidebar-ring: #5b6635;
+  --sidebar-chip: #ffffff;
+  --sidebar-chip-ring: #d6debe;
 }
 
 @layer base {
@@ -146,6 +239,22 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Page and section titles in the display face; body copy stays in Inter,
+     which is the better reader at small sizes and has tabular figures for
+     times and money. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), var(--font-display-vi), var(--font-sans), var(--font-sans-vi), sans-serif;
+  }
+  /* Plus Jakarta Sans sets its word space narrow; at heading sizes, and with
+     any negative tracking, "Call volume" starts reading as one word. */
+  h1,
+  h2,
+  h3,
+  .font-heading {
+    word-spacing: 0.08em;
   }
 
   /*
@@ -196,4 +305,29 @@
   *::-webkit-scrollbar-corner {
     background: transparent;
   }
+}
+
+/*
+ * Feeling like an app on a phone. Outside @layer on purpose: unlayered rules
+ * win over Tailwind's utilities, which every text box sets its size with.
+ */
+
+/* iPhones zoom the whole page into any text box whose writing is under 16px,
+   and leave it zoomed. 16px stops that; pinch-zoom still works. iOS only
+   (-webkit-touch-callout exists nowhere else): Android and computers do not
+   zoom, so they keep the smaller writing. No text box here is bigger than
+   16px, so nothing shrinks. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* No pull-to-refresh reloading the page, and no sideways overscroll that
+   Chrome on Android turns into "go back". The diary refreshes itself. */
+html,
+body {
+  overscroll-behavior: none;
 }

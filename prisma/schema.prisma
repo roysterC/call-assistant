@@ -15,15 +15,101 @@ model Organization {
   id                      String   @id @default(cuid())
   name                    String
   slug                    String   @unique
-  planTier                String   @default("starter")
+  // Withdrawn: the old starter/pro/custom tier. Billing (src/lib/plan.ts)
+  // decides everything it did. @ignore keeps it out of the Prisma client
+  // while the column stays until dropped by hand (README, schema-change
+  // policy).
+  planTier                String   @default("starter") @ignore
+  // What kind of business it is (src/lib/business-types.ts): "hair",
+  // "nails", "beauty" or "barber". Set by Kikai, not the salon. Changes what
+  // the receptionist and chat bots know about the trade, never the diary.
+  businessType            String   @default("hair")
+  // Other types it also offers, e.g. ["beauty"] for a hair and beauty salon.
+  alsoOffers              String[] @default([])
   anthropicApiKeyOverride String?
+  // What owners are charged for AI calls, as a percentage on top of what the
+  // calls cost us: 100 means they see double our cost. Null hides charges from
+  // owners altogether, so a salon is never shown a figure nobody has priced.
+  // Only super-admins see the underlying cost.
+  usageMarkupPercent      Int?
   enabled                 Boolean  @default(true)
+  // The next booking number this salon will hand out. Taken with an atomic
+  // increment in the same transaction as the appointment it numbers, so two
+  // bookings saved at once (desk and phone) can never share one.
+  nextBookingNumber       Int      @default(1001)
+  // On for a salon made with an owner invite (src/lib/invitations.ts):
+  // its owner is taken through /onboarding (name, type, hours, services,
+  // team) before anything else, and finishing turns it off. Off by default,
+  // so salons set up by hand never see onboarding.
+  needsOnboarding         Boolean  @default(false)
+  // The onboarding step the owner has reached (src/lib/onboarding.ts), for
+  // Kikai to see where they are. Null before they start.
+  onboardingStep          String?
+  // ── Billing (src/lib/plan.ts) ──
+  // Every salon has the base plan: diary, clients, booking, sales and its
+  // website. "free": not billed (salons from before billing, Kikai's own),
+  // with everything it has switched on. "trialing": the 14-day free trial,
+  // then Stripe's own state ("active", "past_due"), and "restricted" when the
+  // trial ended without a card or Stripe gave up on a payment: bookings stay,
+  // making new ones stops (src/lib/plan-access.ts).
+  billingStatus           String   @default("free")
+  // When the free trial ends. Set when the owner first signs in (or when a
+  // salon is made without an owner invite), so an invite left unread for a
+  // week does not eat the trial.
+  trialEndsAt             DateTime?
+  stripeCustomerId        String?  @unique
+  stripeSubscriptionId    String?  @unique
+  // The paid add-ons on the salon's plan (ADDONS in src/lib/plan.ts). What
+  // is switched on is still the settings' own switches; an add-on missing
+  // here keeps its switch from working on a billed salon.
+  addons                  String[] @default([])
+  // Add-ons the owner asked for that Kikai sets up first (the receptionist
+  // needs a phone number): shown to Kikai in Admin.
+  addonRequests           String[] @default([])
+  // Add-ons taken off the plan that still work to the end of the month (or
+  // trial) already paid for: { addon: ISO date } (endingAddons in
+  // src/lib/plan.ts). Their Stripe line goes at once, with no refund.
+  addonsEnding            Json     @default("{}")
+  // The extra team members last sent to Stripe, so a change is sent once.
+  billedSeats             Int?
+  // The first failed payment of the current run of failures; null once paid.
+  paymentFailedAt         DateTime?
+  // The last "your trial is ending" email sent to the owner of a trial with
+  // no card (src/lib/plan-emails.ts): "3" or "1" days before. Cleared when
+  // the trial's end moves.
+  trialReminderSent       String?
+  // When the owner's cancelled plan ends: the end of the month (or trial)
+  // already paid for, from Stripe. Null while it carries on.
+  cancelAt                DateTime?
+  // When someone at the salon last used the app (signed in, opened a page):
+  // updated at most hourly (src/lib/tenant.ts). Paused salons are wiped
+  // least recently used first (src/lib/purge.ts).
+  lastActiveAt            DateTime @default(now())
+  // When the owner was told a paused salon will be wiped; cleared when it
+  // pays or is used again (src/lib/purge.ts).
+  purgeWarnedAt           DateTime?
+  // Held while the salon's Stripe subscription is being changed, so two
+  // changes never run at once (src/lib/stripe-billing.ts): a short lease on
+  // the row, not a held database connection. Null, or past, when free.
+  billingLockUntil        DateTime?
+  // Withdrawn: "premium chat" (the better model, no "Powered by Kikai").
+  // Every chat is on Haiku 5.5 and shows the line (src/lib/claude.ts,
+  // src/lib/branding.ts). No longer read; drop the column by hand.
+  premiumChat             Boolean  @default(false) @ignore
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 
   users                 User[]
   leads                 Lead[]
   calls                 Call[]
+  assistantSessions     AssistantSession[]
+  chatSessions          ChatSession[]
+  chatPhotos            ChatPhoto[]
+  quotes                Quote[]
+  rebookTexts           RebookText[]
+  technicians           Technician[]
+  sitePhotos            SitePhoto[]
+  usageRecords          UsageRecord[]
   callbacks             Callback[]
   settings              OrganizationSettings?
   whatsappConversations WhatsAppConversation[]
@@ -32,26 +118,108 @@ model Organization {
   socialConversations   SocialConversation[]
   phoneNumbers          PhoneNumber[]
   appointments          Appointment[]
+  timeBlocks            TimeBlock[]
+  invitations           Invitation[]
+  billingInvoices       BillingInvoice[]
 
   @@map("ca_organizations")
 }
 
 model User {
-  id             String        @id @default(cuid())
-  email          String        @unique
-  name           String?
-  emailVerified  DateTime?
-  image          String?
-  passwordHash   String?
-  role           String        @default("member") // member, admin, superAdmin
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id])
-  accounts       Account[]
-  sessions       Session[]
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id                 String             @id @default(cuid())
+  email              String             @unique
+  name               String?
+  emailVerified      DateTime?
+  image              String?
+  passwordHash       String?
+  role               String             @default("member") // member, admin, superAdmin
+  organizationId     String?
+  // Withdrawn: stylist logins (role "stylist") were removed. @ignore keeps
+  // these out of the Prisma client, so nothing loads them, while the columns
+  // stay until they are dropped by hand on the box; the deploy refuses to
+  // drop columns itself (see README, schema-change policy). Delete these
+  // lines once the columns are gone.
+  stylistName        String?            @ignore
+  diaryScope         String             @default("salon") @ignore
+  canSeeTakings      Boolean            @default(true) @ignore
+  mustChangePassword Boolean            @default(false)
+  /// The language this person reads the CRM in ("en", "vi"), chosen in
+  /// Account or on the login page. Null until they choose: the device's
+  /// choice (the kikai-lang cookie) stands until then.
+  language           String?
+  /// The clock this person reads times on ("12h", "24h"), chosen in Account.
+  /// Null until they choose: it follows their language until then.
+  clock              String?
+  /// Copied into the login cookie at sign-in. Raising it (a password changed
+  /// or reset) ends every session signed in before, on their next request.
+  sessionVersion     Int                @default(0)
+  organization       Organization?      @relation(fields: [organizationId], references: [id])
+  accounts           Account[]
+  sessions           Session[]
+  bookingNotices     BookingNotice[]
+  pushSubscriptions  PushSubscription[]
+  /// The nail technician this login is, if any (Technician.userId).
+  technician         Technician?
+  authTokens         AuthToken[]
+  /// This person's Getting started card on the diary
+  /// (src/lib/getting-started.ts): { hiddenAt?, phoneAt?, linkCopiedAt?,
+  /// doneSteps?, goneAt? }. Null until a step is done or the card hidden.
+  gettingStarted     Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
 
   @@map("ca_users")
+}
+
+/// A link that lets someone make their own login for a salon: Kikai creates
+/// the salon, invites its owner, and sends them the link. Only a SHA-256 of
+/// the link's token is kept, so a copy of the database cannot be used to sign
+/// up. Works once, until `expiresAt`. See src/lib/invitations.ts.
+model Invitation {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  /// The role the new login gets: "admin" (owner) or "member" (staff).
+  role           String       @default("admin")
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  /// "email": sent to the address by the app, and the link never shown to
+  /// anyone else, so accepting it proves the address. "link": shown to
+  /// Kikai to pass on, so it proves nothing about the address.
+  delivery       String       @default("link")
+  /// The language the email is written in and the invite page opens in
+  /// ("en", "vi"); the new login starts in whichever they end up choosing.
+  language       String       @default("en")
+  /// Kikai's own words to them, after the call: shown at the top of the email.
+  note           String?
+  /// When the "your login is waiting" reminder went, so it goes once.
+  remindedAt     DateTime?
+  /// The super-admin who sent it.
+  createdById    String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+  @@map("ca_invitations")
+}
+
+/// A one-time link emailed to a login's own address: to set a new password
+/// ("reset") or to confirm the address is theirs ("verify"). Only a SHA-256
+/// of the token is kept. See src/lib/auth-tokens.ts.
+model AuthToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, purpose])
+  @@map("ca_auth_tokens")
 }
 
 model Account {
@@ -100,12 +268,43 @@ model OrganizationSettings {
   teamMembers             Json         @default("[]")
   whatsappSystemPrompt    String?
   whatsappEnabled         Boolean      @default(false)
+  // Set for every salon: the diary, clients, sales and callbacks are the base
+  // plan (src/lib/plan.ts), so the menu no longer reads it. The chats still
+  // do, to tell a salon from an organisation with no diary, such as Kikai's
+  // own (chatMode in src/lib/chat-booking.ts).
+  diaryEnabled            Boolean      @default(false)
+  // Clients due back for a service (its rebookWeeks) get a text with a link
+  // into the salon's WhatsApp or Instagram chat to book (src/lib/rebook.ts).
+  // The salon's own choice, in Settings; off until switched on.
+  rebookTextsEnabled      Boolean      @default(false)
+  // Who the salon's texts come from: a name of up to 11 characters ("HOANG
+  // NAILS") or a number, set by Kikai in Admin (src/lib/sms-sender.ts). Null:
+  // a texting number of its own, else the server's TWILIO_DEFAULT_SENDER.
+  smsSender               String?
+  // The salon's Instagram @username, for the link in a rebooking text when it
+  // has no WhatsApp: ig.me/m/<username>. Without the @.
+  instagramUsername       String?
+  // WhatsApp, Instagram and Messenger may book into the diary, with the same
+  // checks and read-back as the phone (src/lib/chat-booking.ts). Off until
+  // Kikai switches it on; the salon's own diary must be set up as well.
+  chatBookingEnabled      Boolean      @default(false)
   chatbotEnabled          Boolean      @default(false)
   voiceEnabled            Boolean      @default(false)
   // Cal.com v2 integration (opt-in). When both are set, callbacks created
   // via the Vapi function call will also be booked as Cal.com events.
   calComApiKey            String?
   calComEventTypeId       String?
+  // Where the salon's diary lives. "native": our own appointments table is
+  // the diary — availability is read from it and a booking is the row itself,
+  // so no stylist needs an outside calendar. "google": each stylist's Google
+  // Calendar is the diary, as before; kept so a salon that runs its day in
+  // Google can stay there, and as the way back if native ever misbehaves.
+  diaryProvider           String       @default("native")
+  // No longer used: it was a chosen start page (Settings → Start page), and
+  // the diary is now everyone's start page (resolveStartPage in
+  // src/lib/navigation.ts). Left in place because schema changes here only
+  // ever add; drop it in a deliberate migration.
+  startPage               String?
   // Salon diary. The booking provider is chosen from what is configured here:
   // Google calendar ids on teamMembers -> google; Cal.com creds -> calcom;
   // otherwise the manual provider, which cannot claim availability at all.
@@ -120,12 +319,24 @@ model OrganizationSettings {
   // every message has to say where to ring if the time does not suit.
   contactPhone            String?
   services                Json         @default("[]")
+  // The price list as treatments, finishes and extras (src/lib/nail-menu.ts).
+  // When set, `services` is made from it on every save; null when the list
+  // was last written flat, and a menu is then made from `services` to show.
+  menu                    Json?
   // Voice prompt body, matching the per-channel convention used by
   // whatsappSystemPrompt / instagramSystemPrompt / facebookSystemPrompt. The
   // availability stance and opening hours are generated and prepended at sync
   // time so they cannot drift from what the code enforces.
   voiceSystemPrompt       String?
+  // The salon's own answers to common questions (address, parking, policies,
+  // vouchers), written by the owner in Settings. Given to the phone
+  // receptionist and the chat bots, which answer questions about the salon
+  // only from this and the settings above. See src/lib/salon-knowledge.ts.
+  salonFaq                String?
   vapiAssistantId         String?
+  // What the salon calls its team: a key of STAFF_KINDS ("therapist",
+  // "barber"…), null for "team member" (src/lib/staff-word.ts).
+  staffWord               String?
   // Instagram Direct Messages (Meta Graph API). When enabled, inbound
   // messages land in /conversations and Claude auto-replies via the
   // per-org instagramSystemPrompt (fallback: generic prompt).
@@ -138,6 +349,43 @@ model OrganizationSettings {
   facebookSystemPrompt    String?
   facebookPageId          String?
   facebookPageAccessToken String?
+  // The salon's own Meta app, which carries its WhatsApp, Instagram and
+  // Messenger. Meta signs every webhook with the app's secret, and the
+  // subscribe handshake echoes the verify token typed into the app's webhook
+  // settings. Per salon, so no salon's messages can be forged with another's
+  // keys (src/lib/meta-credentials.ts).
+  metaAppSecret           String?
+  // Instagram's own app secret (Instagram → API setup with Instagram login),
+  // which Meta signs Instagram webhooks with instead of the app secret above.
+  // Either one vouches for an Instagram or Messenger delivery.
+  instagramAppSecret      String?
+  metaVerifyToken         String?
+  // WhatsApp Cloud API token for sending; the number it sends from is the
+  // PhoneNumber row the customer wrote to.
+  whatsappAccessToken     String?
+  // Online booking (src/lib/online-booking): the salon's own website at
+  // /s/<slug>, and the same booking flow as a link or embed on a site the
+  // salon already has. The salon's own choice, in Settings; off until then.
+  // Services, team, hours and prices come from the fields above, so the site
+  // can never disagree with the diary; these are only what the site adds.
+  onlineBookingEnabled    Boolean      @default(false)
+  siteHeadline            String?
+  siteAbout               String?
+  siteAddress             String?
+  // "#RRGGBB", checked on the way in. Null: the default.
+  siteBrandColor          String?
+  // How far ahead clients may book online, in days.
+  onlineMaxDaysAhead      Int          @default(56)
+  // Whether clients may pick who they see, or are only offered "anyone".
+  onlineStylistChoice     Boolean      @default(true)
+  // Services clients cannot book online (a consultation, colour correction),
+  // by name. Hidden rather than listed-as-bookable, so a new service is
+  // bookable online by default, the way it is by phone.
+  onlineHiddenServices    String[]     @default([])
+  // A chat from Websites (WebsiteConfig.siteId) shown on the salon's own
+  // page and booking page, with its button opening online booking. Only
+  // while website chat is on for the salon (chatbotEnabled); null for none.
+  siteChatSiteId          String?
   updatedAt               DateTime     @updatedAt
 
   @@map("ca_organization_settings")
@@ -170,8 +418,13 @@ model Call {
   id             String       @id @default(cuid())
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  vapiCallId     String       @unique
+  // Set for calls Vapi answered; null for our own receptionist's calls.
+  vapiCallId     String?      @unique
   phoneNumber    String
+  // What the call came to, for our own receptionist: any of booked,
+  // rescheduled, cancelled, message, enquiry, hung_up. No transcript or
+  // summary is kept for these calls; this is the whole record.
+  outcomes       String[]     @default([])
   status         String       @default("completed") // completed, transferred, voicemail, failed
   duration       Int          @default(0)
   transcript     Json?
@@ -191,11 +444,147 @@ model Call {
   @@map("ca_calls")
 }
 
+// A photo a client sent on WhatsApp, Instagram or Messenger, usually of the
+// nails they want (src/lib/chat-photos.ts). Kept for the salon, and linked
+// to the booking made in that conversation so the technician sees it with
+// the appointment. The bytes are kept here: a few hundred kilobytes each.
+model ChatPhoto {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channel        String
+  conversationId String
+  mediaType      String
+  data           Bytes
+  caption        String?
+  appointmentId  String?
+  appointment    Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+
+  @@index([channel, conversationId])
+  @@index([appointmentId])
+  @@map("ca_chat_photos")
+}
+
+// A client's request for a price on designs they sent in a chat (photos),
+// and the salon's answer (src/lib/quotes.ts). The receptionist files it
+// instead of a call back; whoever answers enters a price, and optionally a
+// time, for each design, and the reply goes back in the same chat.
+model Quote {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // The chat it came from: whatsapp, instagram or facebook, and its conversation.
+  channel        String
+  conversationId String
+  clientName     String?
+  // E.164, when they gave one: the reply goes by text once the chat's
+  // 24-hour window has closed.
+  clientPhone    String?
+  // What they asked for, in the receptionist's words: service, length,
+  // shape, when they would like it.
+  request        String
+  // One per design, in the order sent: { photoId, priceMinor, minutes, declined }.
+  items          Json
+  // requested, then sent.
+  status         String       @default("requested")
+  sentAt         DateTime?
+  sentBy         String?
+  // How the reply went: "chat", or "sms" after the chat's window closed.
+  sentVia        String?
+  // When the client booked a design from it in the chat: a quote is used
+  // for one booking, so a later one in the same chat is at the price list.
+  bookedAt       DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, status])
+  @@index([channel, conversationId])
+  @@map("ca_quotes")
+}
+
+// A rebooking text: "your infill is due, Thursday 3pm is free", with a short
+// link (/r/<id>) into the salon's WhatsApp or Instagram chat to book it
+// (src/lib/rebook.ts). Kept so a client is not texted twice for one visit,
+// and so the salon can see how many were opened and led to a booking.
+model RebookText {
+  // Short and unguessable: it is the link in the text.
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leadId         String
+  // The visit it follows on from; one text per visit.
+  appointmentId  String       @unique
+  service        String
+  stylist        String?
+  /// The technician offered, by id.
+  technicianId   String?
+  technician     Technician?  @relation(fields: [technicianId], references: [id], onDelete: SetNull)
+  // The free time it offered, if one was found.
+  slotStartsAt   DateTime?
+  sentAt         DateTime     @default(now())
+  sendError      String?
+  openedAt       DateTime?
+  stoppedAt      DateTime?
+
+  @@index([organizationId, sentAt])
+  @@index([leadId])
+  @@map("ca_rebook_texts")
+}
+
+// Where a booking conversation on WhatsApp, Instagram or Messenger stands
+// between messages (src/lib/chat-booking.ts): the model's history with its
+// diary checks, and what was last read back, so a "yes" in the next message
+// books what was read back. The messages themselves stay in the channel's
+// own tables. Started afresh after a quiet spell.
+model ChatSession {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channel        String
+  conversationId String
+  messages       Json
+  state          Json
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([channel, conversationId])
+  @@index([organizationId])
+  @@map("ca_chat_sessions")
+}
+
+// A conversation with the personal assistant (src/lib/voice-booking), kept
+// for review while it is in testing, as the receptionist's calls are on Call.
+// Written after every turn, so a session the server forgets is still kept.
+// Text only: what was said or typed, the replies, and each tool with its
+// answer. Kept indefinitely for now, like call transcripts.
+model AssistantSession {
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  speaker        String?
+  transcript     Json
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+  @@index([createdAt])
+  @@map("ca_assistant_sessions")
+}
+
 model Lead {
   id                    String                 @id @default(cuid())
   organizationId        String
   organization          Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name                  String?
+  // `name` split for the client list, which sorts and searches on each half.
+  // Derived from `name` by the Prisma client whenever a channel writes only
+  // the full name (src/lib/prisma.ts), and set directly by the desk's client
+  // form, which asks for them separately. `name` stays the display form every
+  // other screen and the voice agent read.
+  firstName             String?
+  lastName              String?
   // Stored lower-cased for the website channel, because it is that channel's
   // identity key and "Sam@x.co.uk" must not become a second lead.
   email                 String?
@@ -209,6 +598,33 @@ model Lead {
   status                String                 @default("new") // new, callback_booked, contacted, resolved, lost
   source                String                 @default("phone") // phone, manual, whatsapp, website, instagram, facebook
   notes                 String?
+  // The day of the client's most recent skin (patch) test, recorded at the
+  // desk on the client's page. Stored at noon UTC so the date reads the same
+  // in any timezone. Null when none is on record.
+  patchTestAt           DateTime?
+  // Set when the salon deleted this client. Their name, number, email and
+  // notes are wiped, but the row stays so their past bookings, and the
+  // takings on them, still have a client to belong to; screens show them as
+  // "Deleted client" and leave them out of every list (lib/client-delete).
+  anonymisedAt          DateTime?
+  // Asked to stop rebooking texts (the stop link in each one, src/lib/rebook.ts).
+  rebookTextsOff        Boolean                @default(false)
+  // Reached through another client's number: a child booked on a parent's
+  // phone has a record of their own, with their own history, but no number.
+  // Their texts go to the contact's number, and a call from that number can
+  // manage their bookings. Unset once they have a number of their own, or
+  // left in place if the family still wants the parent to hear.
+  contactLeadId         String?
+  contactLead           Lead?                  @relation("ContactThrough", fields: [contactLeadId], references: [id], onDelete: SetNull)
+  dependents            Lead[]                 @relation("ContactThrough")
+  // Made from details nobody proved (typed on the website, or in an Instagram
+  // or Messenger chat) that another client already has: anyone can type a
+  // client's number or email, so they never open her card. This is the card
+  // they matched, for the salon to merge the two or clear the flag
+  // (src/lib/client-identity.ts).
+  possibleDuplicateOfId String?
+  possibleDuplicateOf   Lead?                  @relation("PossibleDuplicate", fields: [possibleDuplicateOfId], references: [id], onDelete: SetNull)
+  possibleDuplicates    Lead[]                 @relation("PossibleDuplicate")
   calls                 Call[]
   callbacks             Callback[]
   appointments          Appointment[]
@@ -218,19 +634,17 @@ model Lead {
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
 
-  // Two identity keys, one per kind of channel.
-  //
-  // Phone channels (voice, WhatsApp) know a number and nothing else, so that
-  // is what they deduplicate on. The website knows an email and often no
-  // number at all, and keying it on phone was wrong in both directions: two
-  // people sharing one number — a reception line, a couple — collapsed into a
-  // single lead, while one person returning in a new session became several.
-  //
-  // Postgres permits many NULLs in a unique index, so leads missing either
-  // field coexist happily under both constraints.
-  @@unique([organizationId, phone])
-  @@unique([organizationId, email])
+  // One card per person, and a number or email is not a person: a family
+  // shares a phone, a couple an email. So neither is unique. Who a number
+  // reaches is decided in one place, src/lib/client-identity.ts: its first
+  // card, with the rest told apart by name, and only for a number the channel
+  // proved (caller ID, WhatsApp) or the salon's staff typed.
+  @@index([organizationId, phone])
+  @@index([organizationId, email])
+  @@index([possibleDuplicateOfId])
   @@index([organizationId])
+  @@index([organizationId, lastName, firstName])
+  @@index([contactLeadId])
   @@index([status])
   @@index([createdAt])
   @@map("ca_leads")
@@ -243,20 +657,38 @@ model Callback {
   leadId          String
   lead            Lead         @relation(fields: [leadId], references: [id])
   assignedTo      String
+  /// The technician it is for, by id; null for "Team" (anyone).
+  technicianId    String?
+  technician      Technician?  @relation(fields: [technicianId], references: [id], onDelete: SetNull)
   scheduledAt     DateTime
-  status          String       @default("pending") // pending | completed | cancelled
-  // Outcome captured when operator marks the callback complete.
-  // One of: converted | no_answer | not_interested | follow_up | other
+  status          String       @default("pending") // pending | completed | missed
+  // Outcome captured when the salon marks the callback done.
+  // Now one of: booked | sorted | not_needed. Older rows may hold
+  // converted | no_answer | not_interested | follow_up | other.
   outcome         String?
   completedAt     DateTime?
   notes           String?
   calendarEventId String?
+  // Where the message was left: "call", or the chat it came from
+  // (whatsapp, instagram, facebook, website), with that chat's id so the
+  // Callbacks page can open it. Null on messages from before this was kept.
+  channel         String?
+  conversationId  String?
+  // Rung with no answer: how many times, and the last, so the list says
+  // "Tried 2× · no answer" and the callback stays on it.
+  attempts        Int          @default(0)
+  lastAttemptAt   DateTime?
+  // Who marked it done (a name, as the screens show it), and what they
+  // noted about it ("booked Thu 3:30 with Lan").
+  handledBy       String?
+  resultNote      String?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
   @@index([organizationId])
   @@index([scheduledAt])
   @@index([status])
+  @@index([organizationId, technicianId])
   @@map("ca_callbacks")
 }
 
@@ -282,6 +714,12 @@ model Appointment {
   lead           Lead         @relation(fields: [leadId], references: [id])
   callId         String?
 
+  // The number staff and clients quote ("booking 1043"). Unique per salon,
+  // allocated from Organization.nextBookingNumber when the appointment is
+  // written. Nullable only for rows written before numbering existed, which
+  // scripts/post-deploy.ts numbers after each deploy.
+  bookingNumber Int?
+
   // Verbatim as spoken, then resolved against OrganizationSettings.services.
   // Stored as text rather than a foreign key: the agent hears "a half head of
   // highlights with Jo" down a phone line, and a wrong FK match would book a
@@ -290,6 +728,12 @@ model Appointment {
   serviceText     String
   durationMinutes Int
   stylistName     String
+  /// The technician, by id: what clashes, busy times and takings match on, so
+  /// renaming her changes nothing that books. stylistName is her name, kept in
+  /// step on a rename (src/lib/technicians.ts). Null only on rows the
+  /// post-deploy backfill has not reached yet.
+  technicianId    String?
+  technician      Technician? @relation(fields: [technicianId], references: [id], onDelete: SetNull)
 
   startsAt DateTime
   endsAt   DateTime
@@ -301,8 +745,17 @@ model Appointment {
   clientType        String  @default("unknown") // new | returning | unknown
   patchTestRequired Boolean @default(false)
 
+  // What was actually taken, in pence. Null until the appointment is marked
+  // done — the price list is a guide, and the figure that belongs in a sales
+  // report is the one the client paid, not the one the catalogue hoped for.
+  amountMinor      Int?
+  // The price the salon quoted for this design in the chat, in pence:
+  // what the diary shows instead of the price list's, which is for the
+  // plain service ("Acrylic infill £27" for a £55 design).
+  quotedPriceMinor Int?
+
   status String  @default("booked") // booked | cancelled | completed | no_show
-  source String  @default("voice") // voice | manual
+  source String  @default("voice") // voice | manual | website
   notes  String?
 
   // SMS state. Columns rather than a message table: the only question staff
@@ -314,13 +767,58 @@ model Appointment {
   reminderSentAt     DateTime?
   reminderError      String?
 
+  notices BookingNotice[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Photos the client sent when booking by message.
+  photos ChatPhoto[]
+
+  @@unique([organizationId, bookingNumber])
   @@index([organizationId, startsAt])
   @@index([organizationId, status])
   @@index([leadId])
+  @@index([organizationId, technicianId, startsAt])
   @@map("ca_appointments")
+}
+
+// A booking the receptionist took, for one person at the salon: a pop-up on
+// their screen until they close it or open the booking, and its own colour in
+// the diary until they open it (src/lib/booking-notices.ts). One row per
+// person, because each has their own screen and their own idea of "seen".
+model BookingNotice {
+  id             String      @id @default(cuid())
+  organizationId String
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointmentId  String
+  appointment    Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  createdAt      DateTime    @default(now())
+  // The pop-up was closed, or the booking opened.
+  dismissedAt    DateTime?
+  // The booking was opened.
+  seenAt         DateTime?
+
+  @@unique([userId, appointmentId])
+  @@index([userId, dismissedAt])
+  @@map("ca_booking_notices")
+}
+
+// A phone or computer that asked for push notifications, as the browser's
+// push service describes it. Removed when the service says it has gone.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("ca_push_subscriptions")
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -351,6 +849,11 @@ model WhatsAppConversation {
   // shows the full history — only the prompt-construction path filters.
   // NULL = no reset, feed all history (default behaviour).
   personaResetAt DateTime?
+  // When someone at the salon marked the client's last message as dealt
+  // with (Conversations: "Dealt with"), having answered it outside Kikai:
+  // the chat leaves "Needs you" until the client writes again
+  // (src/lib/conversation-state.ts).
+  dealtWithAt    DateTime?
 
   @@unique([organizationId, waId])
   @@index([organizationId])
@@ -415,15 +918,11 @@ model WebsiteConfig {
   theme      String @default("light") // "light" | "dark" | "auto"
   fontFamily String @default("system") // see FONT_STACKS in the embed page
 
-  // Which Claude model answers for this site. null means "best the plan
-  // allows". Always re-clamped against the org's planTier at request time, so
-  // a stored choice cannot outlive a downgrade.
-  chatModel String?
-
-  // White-label. Only honoured on plans permitted to remove attribution —
-  // re-checked server-side per request, so a downgrade restores it without
-  // anyone rewriting stored rows.
-  hideBranding Boolean @default(false)
+  // No longer read: every website chat answers on Haiku 5.5, and every
+  // widget shows the attribution (src/lib/claude.ts, src/lib/branding.ts).
+  // Drop both columns by hand, then delete these lines.
+  chatModel String? @ignore
+  hideBranding Boolean @default(false) @ignore
 
   // Proactive teaser: a small prompt that appears beside the collapsed
   // launcher after a delay, to open a conversation rather than waiting to be
@@ -490,6 +989,8 @@ model WebsiteConversation {
 
   // See WhatsAppConversation for personaResetAt rationale.
   personaResetAt DateTime?
+  // See WhatsAppConversation for dealtWithAt.
+  dealtWithAt    DateTime?
 
   @@index([organizationId])
   @@index([siteId])
@@ -549,6 +1050,8 @@ model SocialConversation {
 
   // See WhatsAppConversation for personaResetAt rationale.
   personaResetAt DateTime?
+  // See WhatsAppConversation for dealtWithAt.
+  dealtWithAt    DateTime?
 
   @@unique([organizationId, channel, externalUserId])
   @@index([organizationId])
@@ -574,4 +1077,249 @@ model SocialMessage {
   @@index([conversationId])
   @@index([createdAt])
   @@map("ca_social_messages")
+}
+
+/// Time a stylist (or the whole salon) cannot be booked: lunch, a holiday,
+/// training, a bank holiday closure.
+///
+/// Two shapes. A one-off block is a pair of instants, which covers an hour, a
+/// day or a fortnight's holiday alike. A weekly block is a rule — these
+/// weekdays, this wall-clock window, between these dates — expanded per day in
+/// the salon's timezone when read (src/lib/time-blocks.ts), so "1pm to 2pm"
+/// stays 1pm to 2pm across the clock change. Storing each week as its own row
+/// would drift at the change and need topping up forever.
+model TimeBlock {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  /// Null blocks everyone: the salon is shut.
+  stylistName  String?
+  /// The technician kept out, by id; null with stylistName for the whole salon.
+  technicianId String?
+  technician   Technician? @relation(fields: [technicianId], references: [id], onDelete: SetNull)
+  label        String
+  allDay       Boolean     @default(false)
+
+  /// "none" | "weekly"
+  repeat String @default("none")
+
+  // One-off: the instants it runs between.
+  startsAt DateTime?
+  endsAt   DateTime?
+
+  // Weekly: 0 = Sunday ... 6 = Saturday, "HH:MM" wall-clock times ("24:00"
+  // for end of day), and the YYYY-MM-DD dates it runs from and until
+  // (inclusive, until optional). skipDates are single weeks taken out.
+  weekdays  Int[]    @default([])
+  startTime String?
+  endTime   String?
+  fromDate  String?
+  untilDate String?
+  skipDates String[] @default([])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId])
+  @@index([organizationId, technicianId])
+  @@map("ca_time_blocks")
+}
+
+// What our own receptionist cost to run, one row per call (or per typed lab
+// turn). Vapi calls are not here: Vapi reports its own cost, kept on Call.
+//
+// The cost is worked out from the usage when the row is written and stored in
+// US dollars (the currency the providers bill in), in millionths, so a later
+// price change never rewrites what an old call cost.
+model UsageRecord {
+  id               String       @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // "lab_voice" and "lab_chat" today; "phone" once our receptionist answers
+  // real calls. Lab usage is ours, not the salon's, and is never charged.
+  source           String
+  // Groups the turns of one typed lab conversation into one "call".
+  sessionKey       String?
+  startedAt        DateTime
+  durationSeconds  Int          @default(0)
+  model            String?
+  inputTokens      Int          @default(0)
+  outputTokens     Int          @default(0)
+  cacheReadTokens  Int          @default(0)
+  cacheWriteTokens Int          @default(0)
+  sttSeconds       Float        @default(0)
+  ttsCharacters    Int          @default(0)
+  telephonySeconds Int          @default(0)
+  costMicros       Int
+  createdAt        DateTime     @default(now())
+
+  @@index([organizationId, startedAt])
+  @@map("ca_usage_records")
+}
+
+/// One-off data changes the deploy has made (scripts/post-deploy.ts), so each
+/// runs exactly once however many deploys follow.
+model DataMigration {
+  id    String   @id
+  ranAt DateTime @default(now())
+
+  @@map("ca_data_migrations")
+}
+
+/// A salon's nail technician, by a permanent id, and everything about her:
+/// role, working days, services, calendar, place in the list, whether she
+/// takes bookings, and her login. Bookings, blocked time, callbacks and rebook
+/// texts point at her rather than at a name. OrganizationSettings.teamMembers
+/// is a copy written in the same transaction, kept for one release so a
+/// rollback still has the team. Renaming her changes `name` here and the name copied onto those
+/// rows, in one transaction. Removing her archives the row: her history keeps
+/// her name, and a technician added later with the same name is someone else
+/// unless she is the one brought back (src/lib/technicians.ts).
+model Technician {
+  id               String        @id @default(cuid())
+  organizationId   String
+  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name             String
+  /// "Owner", "Senior nail technician": shown to staff and told to callers.
+  role             String?
+  /// A line or two about them for the salon's website (140 characters).
+  bio              String?
+  /// Their photo on the website: a SitePhoto of kind "team".
+  sitePhotos       SitePhoto[]
+  email            String?
+  phone            String?
+  /// Her Google Calendar, on a salon whose diary is Google's.
+  googleCalendarId String?
+  /// 0 = Sunday ... 6 = Saturday. Empty: any day the salon is open.
+  workingDays      Int[]         @default([])
+  /// Service names she does. Empty: all of them.
+  services         String[]      @default([])
+  /// Her place in the team list, the diary's columns and the online picker.
+  sortOrder        Int           @default(0)
+  /// On the team but not booked into (a receptionist, an owner who no longer
+  /// does nails): the diary, the phone and online booking leave her out.
+  takesBookings    Boolean       @default(true)
+  /// Her login, when she has one: what a per-person diary or permissions hang on.
+  userId           String?       @unique
+  user             User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Set when she is taken off the team. Null while she is on it.
+  archivedAt       DateTime?
+  appointments     Appointment[]
+  timeBlocks       TimeBlock[]
+  callbacks        Callback[]
+  rebookTexts      RebookText[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([organizationId])
+  @@map("ca_technicians")
+}
+
+/// What Kikai charges, in pence a month (Kikai is not VAT registered): "base" (the plan,
+/// owner included), "seat" (each other team member) and each add-on
+/// (src/lib/plan.ts). A missing base or seat row is the founder price; an
+/// add-on with no row is not for sale yet. stripePriceId is the Stripe Price
+/// made for this amount; a new amount makes a new Price, and salons already
+/// subscribed keep the one they joined on.
+model BillingPrice {
+  key           String   @id
+  pence         Int
+  stripePriceId String?
+  updatedAt     DateTime @updatedAt
+
+  @@map("ca_billing_prices")
+}
+
+/// Every notice Stripe sends to /api/stripe/webhook, kept once by its id
+/// (src/lib/stripe-events.ts): a notice sent again is skipped, one that
+/// failed is retried when Stripe sends it again or Kikai replays it in
+/// Admin, and Kikai has a record of what Stripe said and when.
+model StripeEvent {
+  /// Stripe's event id, "evt_...".
+  id             String    @id
+  type           String
+  /// The salon it was for, once known.
+  organizationId String?
+  /// What it was about: the subscription, invoice or Checkout page id.
+  objectId       String?
+  /// "processing", "done" or "failed".
+  status         String
+  error          String?
+  attempts       Int       @default(1)
+  payload        Json
+  receivedAt     DateTime  @default(now())
+  /// When the latest try began: one "processing" long after is stuck.
+  attemptedAt    DateTime  @default(now())
+  processedAt    DateTime?
+
+  @@index([organizationId, receivedAt])
+  @@index([status, receivedAt])
+  @@map("ca_stripe_events")
+}
+
+/// A copy of each Stripe invoice for a salon, kept up to date from Stripe's
+/// notices and the nightly check (src/lib/stripe-invoices.ts): what was
+/// billed, what was paid and when, and what is overdue, for Admin. Stripe's
+/// own copy is the record; this one can always be made again from it.
+model BillingInvoice {
+  /// Stripe's invoice id, "in_...".
+  id                 String       @id
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number             String?
+  /// Stripe's: "draft", "open", "paid", "uncollectible" or "void".
+  status             String
+  currency           String
+  /// In pence.
+  total              Int
+  amountDue          Int
+  amountPaid         Int
+  amountRemaining    Int
+  periodStart        DateTime?
+  periodEnd          DateTime?
+  /// When Stripe made it.
+  issuedAt           DateTime
+  /// When it was due, for one sent to be paid by hand.
+  dueAt              DateTime?
+  paidAt             DateTime?
+  /// Tries at taking payment so far, and when Stripe will try next.
+  attemptCount       Int          @default(0)
+  nextPaymentAttempt DateTime?
+  hostedInvoiceUrl   String?
+  updatedAt          DateTime     @updatedAt
+
+  @@index([organizationId, issuedAt])
+  @@index([status])
+  @@map("ca_billing_invoices")
+}
+
+/// A photo on a salon's own website (src/lib/photos): its cover, its work,
+/// or a team member. The files are in the R2 bucket under `folder`, one WebP
+/// per width in `widths` ("<folder>/<width>.webp"), never on this box.
+model SitePhoto {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// "cover" (one per salon), "work" (the gallery) or "team" (one per person).
+  kind           String
+  /// For "team": whose photo it is.
+  technicianId   String?
+  technician     Technician?  @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+  /// For "work": the menu group it shows, by name ("Hair"); null for none.
+  serviceGroup   String?
+  /// What it shows, for screen readers.
+  alt            String?
+  folder         String
+  widths         Int[]
+  /// The largest size's pixels.
+  width          Int
+  height         Int
+  /// Its place in the gallery.
+  sortOrder      Int          @default(0)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, kind, sortOrder])
+  @@index([technicianId])
+  @@map("ca_site_photos")
 }

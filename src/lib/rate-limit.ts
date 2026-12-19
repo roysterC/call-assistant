@@ -16,12 +16,14 @@
  * the last 15 minutes.
  */
 
-export interface RateLimitResult {
+import { clientIp } from "@/lib/client-ip";
+
+interface RateLimitResult {
   allowed: boolean;
   retryAfterMs?: number;
 }
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   /** Max tokens in the bucket (burst size). Default 10. */
   tokens?: number;
   /** Tokens added per second as the bucket refills. Default 1. */
@@ -102,22 +104,9 @@ export function rateLimit(
 }
 
 /**
- * Best-effort client IP extraction for rate-limit keying. Not for
- * security-sensitive use — headers are trusted because Caddy sets them.
+ * The client's address for rate-limit keys (see client-ip.ts). Requests the
+ * proxy says nothing about share one "unknown" key.
  */
 export function clientIpFromHeaders(headers: Headers): string {
-  return (
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers.get("x-real-ip") ||
-    "unknown"
-  );
-}
-
-// Test-only escape hatch; not exported from the public barrel (src/lib).
-export function __resetRateLimitForTests(): void {
-  buckets.clear();
-  if (sweepTimer) {
-    clearInterval(sweepTimer);
-    sweepTimer = null;
-  }
+  return clientIp(headers) ?? "unknown";
 }

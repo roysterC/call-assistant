@@ -1,6 +1,11 @@
+import { hasOwnSubdomain, RESERVED_SUBDOMAINS } from "@/lib/booking-host";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, isErrorResponse } from "@/lib/tenant";
+import { createInvitation, emailInvitation, isLeftoverLogin, normaliseEmail } from "@/lib/invitations";
+import { emailAvailable } from "@/lib/email";
+import { linkOrigin } from "@/lib/app-origin";
+import { trialEnd } from "@/lib/plan";
 
 export async function GET() {
   const ctx = await requireSuperAdmin();
@@ -37,7 +42,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { name, slug, planTier } = body;
+    const { name, slug } = body;
 
     if (!name || !slug) {
       return NextResponse.json(
@@ -53,20 +58,83 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // The slug is the salon's web address, <slug>.getkikai.com
+    // (src/lib/booking-host.ts): a name DNS accepts, and not one of ours.
+    if (!hasOwnSubdomain(slug)) {
+      return NextResponse.json(
+        {
+          error: RESERVED_SUBDOMAINS.includes(slug)
+            ? `"${slug}" is kept for Kikai's own addresses. Choose another slug.`
+            : "slug must start with a letter or number, not end with a dash, and be at most 63 characters",
+        },
+        { status: 400 }
+      );
+    }
+
+    // With an owner's email, the salon is made ready for them to set up
+    // themselves: they get an invite link and land on onboarding. Checked
+    // before the salon is made, so a bad address leaves nothing behind.
+    const ownerEmail = body.ownerEmail ? normaliseEmail(body.ownerEmail) : null;
+    if (body.ownerEmail && !ownerEmail) {
+      return NextResponse.json({ error: "The owner's email address does not look right." }, { status: 400 });
+    }
+    const ownerLogin = ownerEmail
+      ? await prisma.user.findUnique({ where: { email: ownerEmail }, select: { organizationId: true, role: true } })
+      : null;
+    // A login left by a deleted salon does not count: the invite replaces it.
+    if (ownerLogin && !isLeftoverLogin(ownerLogin)) {
+      return NextResponse.json(
+        { error: "The owner's email already has a login. Use a different address." },
+        { status: 409 }
+      );
+    }
+
     const org = await prisma.organization.create({
       data: {
         name,
+        needsOnboarding: Boolean(ownerEmail),
         slug,
-        planTier: planTier || "starter",
+        // The 14-day free trial (src/lib/plan.ts). With an owner invite it
+        // starts when the owner first signs in (acceptInvitation); a salon
+        // Kikai sets up by hand starts it now. "free" for one Kikai does not
+        // bill (asked for by name).
+        billingStatus: body.billingStatus === "free" ? "free" : "trialing",
+        trialEndsAt: body.billingStatus === "free" || ownerEmail ? null : trialEnd(),
         settings: {
           create: {
             businessName: name,
+            // No longer read: the diary is the base plan every salon has.
+            diaryEnabled: true,
+            // An empty price list: the salon adds its own groups and
+            // treatments in Settings, or fills it from a photo of its menu.
+            menu: { treatments: [], extras: [] },
+            services: [],
           },
         },
       },
       include: { settings: true },
     });
 
+    if (ownerEmail) {
+      const base = {
+        organizationId: org.id,
+        email: ownerEmail,
+        role: "admin",
+        createdById: ctx.userId,
+        language: body.ownerLanguage,
+        note: body.ownerNote,
+      };
+      // Emailed where email is set up, unless asked for a link to copy.
+      if ((body.ownerDelivery ?? (emailAvailable() ? "email" : "link")) === "email") {
+        const sent = await emailInvitation({ ...base, origin: linkOrigin(req.nextUrl.origin) });
+        if (sent.ok) return NextResponse.json({ ...org, invitation: sent.invitation, inviteEmailed: true });
+        return NextResponse.json({ ...org, inviteError: sent.error });
+      }
+      const invite = await createInvitation(base);
+      if (invite.ok) return NextResponse.json({ ...org, invitation: invite.invitation, inviteToken: invite.token });
+      // The salon is made; the invite can be sent again from its page.
+      return NextResponse.json({ ...org, inviteError: invite.error });
+    }
     return NextResponse.json(org);
   } catch (error) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

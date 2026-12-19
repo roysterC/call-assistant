@@ -6,13 +6,13 @@ import {
   isErrorResponse,
 } from "@/lib/tenant";
 import { isSafeCTAUrl } from "@/lib/website-chat";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 // Fields any org user (member/admin) can edit
 const TENANT_FIELDS = [
   "name",
   "botName",
   "greeting",
-  "quickReplies",
   "brandColor",
   "allowedOrigins",
   "enabled",
@@ -26,15 +26,12 @@ const TENANT_FIELDS = [
   "launcherIcon",
   "theme",
   "fontFamily",
-  "hideBranding",
   "ctaLabel",
   "ctaSelector",
   "ctaUrl",
 ];
 // Fields only super-admins can edit
-// chatModel is a pricing lever, not a customer preference — a plan decides
-// what a site gets, and the request path re-clamps it regardless.
-const SUPER_ADMIN_FIELDS = ["systemPrompt", "chatModel"];
+const SUPER_ADMIN_FIELDS = ["systemPrompt"];
 
 export async function GET(
   req: NextRequest,
@@ -49,9 +46,6 @@ export async function GET(
       where: { id },
       include: {
         _count: { select: { conversations: true } },
-        // The editor needs the plan to know whether white-label is available
-        // to this org, so it can explain rather than silently ignore a toggle.
-        organization: { select: { planTier: true } },
       },
     });
     if (!site || site.organizationId !== ctx.organizationId) {
@@ -146,6 +140,8 @@ export async function PUT(
       where: { id },
       data: updateData,
     });
+    // The chat on the salon's page is one of these (src/lib/salon-chat.ts).
+    await refreshSalonPages(existing.organizationId);
     return NextResponse.json(site);
   } catch (error) {
     console.error("[WEBSITE API] PUT error:", error);
@@ -168,13 +164,14 @@ export async function DELETE(
     const { id } = await params;
     const existing = await prisma.websiteConfig.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, organizationId: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     await prisma.websiteConfig.delete({ where: { id } });
+    await refreshSalonPages(existing.organizationId);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[WEBSITE API] DELETE error:", error);

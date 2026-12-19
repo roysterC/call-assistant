@@ -4,9 +4,9 @@
  * colour, label) in one place so visual identity stays consistent.
  *
  * Adding a new channel: add a new entry here + extend the `Channel` union
- * + update any code that switches on channel by name. The
- * `instanceof`-style checks in /api/conversations/[id]/route.ts and the
- * sidebar's feature-gate matcher are the other places to remember.
+ * + update any code that switches on channel by name. The inbox's reads
+ * and writes in src/lib/conversation-store.ts and the sidebar's
+ * feature-gate matcher are the other places to remember.
  */
 
 import {
@@ -25,7 +25,7 @@ export type Channel =
   | "facebook"
   | "phone";
 
-export interface ChannelMeta {
+interface ChannelMeta {
   icon: LucideIcon;
   /** Tailwind background class for the badge dot. */
   bg: string;
@@ -33,6 +33,8 @@ export interface ChannelMeta {
   label: string;
 }
 
+// Each channel keeps its own brand colour, not the CRM's palette, so it reads
+// as WhatsApp or Messenger at a glance.
 // Lucide 1.x removed Meta brand icons (licensing). We use evocative
 // generics: Camera for Instagram (the app's original camera-shutter
 // branding), Send (paper-plane) for Messenger, Phone for voice.
@@ -45,7 +47,7 @@ export const CHANNEL_META: Record<Channel, ChannelMeta> = {
 };
 
 /**
- * Get a stable colour class for an avatar background based on a name
+ * Get stable avatar colour classes (fill and text) based on a name
  * or identifier. Same string always produces the same colour.
  */
 export function avatarColorFor(seed: string): string {
@@ -53,15 +55,15 @@ export function avatarColorFor(seed: string): string {
   for (let i = 0; i < seed.length; i++) {
     hash = seed.charCodeAt(i) + ((hash << 5) - hash);
   }
+  // Soft tint with a strong initial, rather than a saturated disc with white
+  // text: a page of forty leads in solid colour reads as confetti on a light
+  // background. One per Sage scale (globals.css); each pair clears 7:1.
   const colors = [
-    "bg-blue-600",
-    "bg-emerald-600",
-    "bg-purple-600",
-    "bg-amber-600",
-    "bg-rose-600",
-    "bg-cyan-600",
-    "bg-indigo-600",
-    "bg-orange-600",
+  "bg-tea-green-800 text-tea-green-100",
+  "bg-cornsilk-600 text-cornsilk-100",
+  "bg-papaya-whip-600 text-papaya-whip-100",
+  "bg-beige-800 text-beige-100",
+  "bg-light-bronze-900 text-light-bronze-100",
   ];
   return colors[Math.abs(hash) % colors.length];
 }
@@ -74,13 +76,22 @@ export function initialsFor(
   name: string | null | undefined,
   fallback: string
 ): string {
-  if (name && name.trim()) {
-    return name
-      .split(" ")
-      .map((w) => w[0])
+  // Words that start with a letter or digit only: "Yuki | ゆき" is "Yゆ",
+  // not "Y|", and a stray "-" or "@" never becomes an initial.
+  const words = String(name ?? "").trim().split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
+  if (words.length > 0) {
+    return words
+      .map((w) => Array.from(w)[0])
       .join("")
       .toUpperCase()
       .slice(0, 2);
   }
   return fallback.slice(-2).toUpperCase();
+}
+
+/** A channel's name to show: the brand's own, or "Website chat" and "Phone" in the reader's language. */
+export function channelLabel(channel: string, t: (key: "channel.website" | "channel.phone") => string): string {
+  if (channel === "website") return t("channel.website");
+  if (channel === "phone") return t("channel.phone");
+  return CHANNEL_META[channel as Channel]?.label ?? channel;
 }

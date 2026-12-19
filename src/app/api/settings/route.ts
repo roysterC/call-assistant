@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isStaleTeamList, loadTeam, syncTeam } from "@/lib/technicians";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import {
   openWeekdays,
@@ -13,11 +14,70 @@ import {
   parseStylists,
   type Stylist,
 } from "@/lib/salon-config";
+import { Prisma } from "@/generated/prisma/client";
+import { flattenMenu, menuOf, parseMenu } from "@/lib/price-menu";
+import { getSalonConfig, selectProvider } from "@/lib/booking";
+import { featureFlags, resolveStartPage } from "@/lib/navigation";
+import { loadPlan, refuseIfRestricted } from "@/lib/plan-access";
+import { contactNumberForTexts } from "@/lib/phone";
+import { parseSmsSender } from "@/lib/sms-sender";
+import { smsStatus } from "@/lib/sms";
+import { parseSalonFaq } from "@/lib/salon-knowledge";
+import { checkSiteChat } from "@/lib/salon-chat";
+import { bookingOrigin, salonDomain, salonOrigin } from "@/lib/booking-host";
+import { wrongWayDay } from "@/lib/onboarding";
+import type { DayHours } from "@/lib/business-hours";
+
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+import { afterTeamChange } from "@/lib/stripe-billing";
+import { DEFAULT_STAFF_KIND, staffKindOf } from "@/lib/staff-word";
+import {
+  parseBrandColor,
+  parseDaysAhead,
+  parseHiddenServices,
+  parseSiteText,
+  SITE_ABOUT_MAX,
+  SITE_ADDRESS_MAX,
+  SITE_HEADLINE_MAX,
+} from "@/lib/online-booking/catalogue";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 const DEFAULT_SETTINGS = {
   businessName: "Our Business",
   teamMembers: [],
 };
+
+// Fields only super-admins can change. Non-super-admins attempting to set
+// these have them silently stripped from the update payload.
+const SUPER_ADMIN_ONLY_FIELDS = [
+  "whatsappSystemPrompt",
+  "whatsappEnabled",
+  "chatBookingEnabled",
+  "diaryEnabled",
+  "chatbotEnabled",
+  "voiceEnabled",
+  "calComApiKey",
+  "calComEventTypeId",
+  // Social channels — per-org tokens and system prompts stay behind the
+  // super-admin gate, never mutable by regular tenants, and the
+  // salon's own Meta app (meta-credentials.ts).
+  "instagramEnabled",
+  "instagramSystemPrompt",
+  "instagramBusinessId",
+  "instagramUsername",
+  "instagramAccessToken",
+  "facebookEnabled",
+  "facebookSystemPrompt",
+  "facebookPageId",
+  "facebookPageAccessToken",
+  "metaAppSecret",
+  "instagramAppSecret",
+  "metaVerifyToken",
+  "whatsappAccessToken",
+  // Who the salon's texts come from (src/lib/sms-sender.ts). Set by Kikai: a
+  // sender name has to be one the text service accepts.
+  "smsSender",
+] as const;
 
 // Every column a tenant may write, by name.
 //
@@ -28,26 +88,37 @@ const DEFAULT_SETTINGS = {
 // Anything not named here is dropped.
 const WRITABLE_FIELDS = [
   "businessName",
+  // Printed in every confirmation and reminder text. Missing from this list
+  // for months, so the Settings field looked saved and was silently dropped,
+  // and every text went out without a number to call.
+  "contactPhone",
+  // What the salon calls its team (src/lib/staff-word.ts).
+  "staffWord",
   "teamMembers",
   "businessHours",
   "timezone",
   "services",
+  // The price list as treatments (src/lib/price-menu.ts): `services` is made from it.
+  "menu",
   "voiceSystemPrompt",
-  "vapiAssistantId",
-  "whatsappSystemPrompt",
-  "whatsappEnabled",
-  "chatbotEnabled",
-  "voiceEnabled",
-  "calComApiKey",
-  "calComEventTypeId",
-  "instagramEnabled",
-  "instagramSystemPrompt",
-  "instagramBusinessId",
-  "instagramAccessToken",
-  "facebookEnabled",
-  "facebookSystemPrompt",
-  "facebookPageId",
-  "facebookPageAccessToken",
+  // The salon's FAQ, read by the receptionist and the chat bots.
+  "salonFaq",
+  // Rebooking texts: the salon's own choice (src/lib/rebook.ts).
+  "rebookTextsEnabled",
+  // Online booking and the salon's own website (src/lib/online-booking):
+  // the salon's own choice, like rebooking texts.
+  "onlineBookingEnabled",
+  "siteHeadline",
+  "siteAbout",
+  "siteAddress",
+  "siteBrandColor",
+  "onlineMaxDaysAhead",
+  "onlineStylistChoice",
+  "onlineHiddenServices",
+  // The salon's chat on its page (src/lib/salon-chat.ts): checked in PUT.
+  "siteChatSiteId",
+  // And the ones only a super-admin may set, above.
+  ...SUPER_ADMIN_ONLY_FIELDS,
 ] as const;
 
 /**
@@ -66,38 +137,77 @@ function sanitiseSettingsPayload(
   }
 
   if ("businessHours" in out) out.businessHours = parseBusinessHours(out.businessHours);
-  if ("services" in out) out.services = parseServices(out.services);
+  // The menu is the price list and the flat services are made from it, so
+  // the two cannot disagree. A flat list written on its own (an older screen)
+  // clears the menu, and one is then made from the list to show.
+  if ("menu" in out) {
+    const menu = parseMenu(out.menu);
+    if (menu) {
+      out.menu = menu;
+      out.services = flattenMenu(menu);
+    } else delete out.menu;
+  } else if ("services" in out) {
+    out.services = parseServices(out.services);
+    out.menu = Prisma.DbNull;
+  }
   if ("timezone" in out) out.timezone = parseTimezone(out.timezone);
   // teamMembers carries stylist calendar ids and working days now, so it goes
   // through the same treatment rather than being stored as arbitrary JSON.
   if ("teamMembers" in out) out.teamMembers = parseStylists(out.teamMembers);
+  if ("salonFaq" in out) out.salonFaq = parseSalonFaq(out.salonFaq);
+  // One of the list (staff-word.ts); "team member", the default, is stored as nothing.
+  if ("staffWord" in out) {
+    const kind = staffKindOf(out.staffWord);
+    out.staffWord = kind === DEFAULT_STAFF_KIND ? null : kind;
+  }
+  if ("rebookTextsEnabled" in out) out.rebookTextsEnabled = out.rebookTextsEnabled === true;
+  if ("onlineBookingEnabled" in out) out.onlineBookingEnabled = out.onlineBookingEnabled === true;
+  if ("onlineStylistChoice" in out) out.onlineStylistChoice = out.onlineStylistChoice !== false;
+  if ("siteHeadline" in out) out.siteHeadline = parseSiteText(out.siteHeadline, SITE_HEADLINE_MAX);
+  if ("siteAbout" in out) out.siteAbout = parseSiteText(out.siteAbout, SITE_ABOUT_MAX);
+  if ("siteAddress" in out) out.siteAddress = parseSiteText(out.siteAddress, SITE_ADDRESS_MAX);
+  if ("siteBrandColor" in out) out.siteBrandColor = parseBrandColor(out.siteBrandColor);
+  if ("onlineMaxDaysAhead" in out) out.onlineMaxDaysAhead = parseDaysAhead(out.onlineMaxDaysAhead);
+  if ("onlineHiddenServices" in out) out.onlineHiddenServices = parseHiddenServices(out.onlineHiddenServices);
+  // As in ig.me/m/<username>: letters, digits, dots and underscores, no @.
+  if ("instagramUsername" in out) {
+    const u = typeof out.instagramUsername === "string" ? out.instagramUsername.trim().replace(/^@/, "") : "";
+    out.instagramUsername = /^[A-Za-z0-9._]{1,30}$/.test(u) ? u : null;
+  }
 
   return out;
 }
 
-// Fields only super-admins can change. Non-super-admins attempting to set
-// these have them silently stripped from the update payload.
-const SUPER_ADMIN_ONLY_FIELDS = [
-  "whatsappSystemPrompt",
-  "whatsappEnabled",
-  "chatbotEnabled",
-  "voiceEnabled",
+/**
+ * The salon's keys and tokens are set by a super-admin and read only by the
+ * server. Anyone else is told whether one is set, never what it is.
+ */
+const SECRET_FIELDS = [
   "calComApiKey",
-  "calComEventTypeId",
-  // Social channels — per-org tokens and system prompts stay behind the
-  // super-admin gate, never mutable by regular tenants.
-  "instagramEnabled",
-  "instagramSystemPrompt",
-  "instagramBusinessId",
   "instagramAccessToken",
-  "facebookEnabled",
-  "facebookSystemPrompt",
-  "facebookPageId",
   "facebookPageAccessToken",
-];
+  "metaAppSecret",
+  "instagramAppSecret",
+  "metaVerifyToken",
+  "whatsappAccessToken",
+] as const;
+
+function withoutSecrets<T extends Record<string, unknown>>(settings: T): T {
+  const out: Record<string, unknown> = { ...settings };
+  for (const f of SECRET_FIELDS) out[f] = settings[f] ? "set" : null;
+  return out as T;
+}
+
+/**
+ * The settings as the screens read them: keys masked for anyone but Kikai,
+ * and always a menu, made from the services where none is saved.
+ */
+function forClient<T extends Record<string, unknown>>(settings: T, superAdmin: boolean) {
+  return { ...(superAdmin ? settings : withoutSecrets(settings)), menu: menuOf(settings) };
+}
 
 export async function GET(req: NextRequest) {
-  const ctx = await requireTenant(req);
+  const ctx = await requireTenant(req, { members: true });
   if (isErrorResponse(ctx)) return ctx;
 
   try {
@@ -119,16 +229,71 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ settings });
+    // Where this login opens, resolved here so the sidebar and the root
+    // route agree without each re-deriving the diary's state.
+    const cfg = await getSalonConfig(ctx.organizationId);
+    // What the salon's plan lets it use now (src/lib/plan.ts).
+    const plan = await loadPlan(ctx.organizationId);
+    const startPage = resolveStartPage({
+      flags: featureFlags(settings, plan?.addonActive),
+      diaryTakesBookings: selectProvider(cfg).capabilities.createBooking,
+    });
+
+    // The name the sidebar heads with: this organisation's, including the one
+    // a super-admin is viewing as, so it never shows another name first.
+    const org = await prisma.organization.findUnique({
+      where: { id: ctx.organizationId },
+      select: { name: true, slug: true, needsOnboarding: true },
+    });
+
+    // The team as its records have it: the saved list is only a copy.
+    const team = await loadTeam(prisma, ctx.organizationId);
+
+    return NextResponse.json({
+      settings: forClient(team ? { ...settings, teamMembers: team } : settings, ctx.isSuperAdmin),
+      // Onboarding first (src/app/(crm)/onboarding), until the owner finishes it.
+      // Never for a super-admin, who sets salons up from Admin instead.
+      startPage: org?.needsOnboarding && !ctx.isSuperAdmin ? "/onboarding" : startPage,
+      needsOnboarding: Boolean(org?.needsOnboarding) && !ctx.isSuperAdmin,
+      plan,
+      organizationName: org?.name ?? null,
+      // The salon's web address, /s/<slug> (src/lib/online-booking).
+      organizationSlug: org?.slug ?? null,
+      // Where salons' pages are given out (BOOKING_URL), or null for /s/<slug>
+      // on the app's own address (src/lib/booking-host.ts).
+      bookingOrigin: bookingOrigin(),
+      // The salon's own address, https://<slug>.getkikai.com, when salons get
+      // one (SALON_DOMAIN) and its slug can be one.
+      salonSite: org?.slug ? salonOrigin(org.slug, salonDomain()) : null,
+      // Whether the salon's texts can go, and from whom (sms-sender.ts).
+      texts: await smsStatus(ctx.organizationId),
+    });
   } catch (error) {
     console.error("[SETTINGS API] GET error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
+/** The first name given to two entries of a team list, or null. */
+function duplicateTechnicianName(raw: unknown): string | null {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<string>();
+  for (const e of raw) {
+    const name = e && typeof e === "object" ? String((e as { name?: unknown }).name ?? "").trim() : "";
+    if (!name) continue;
+    if (seen.has(name.toLowerCase())) return name;
+    seen.add(name.toLowerCase());
+  }
+  return null;
+}
+
 export async function PUT(req: NextRequest) {
   const ctx = await requireTenant(req);
   if (isErrorResponse(ctx)) return ctx;
+  // The salon's setup (its team among it) waits while the plan is paused;
+  // Plan & billing has its own routes (src/lib/plan.ts).
+  const paused = await refuseIfRestricted(ctx.organizationId, ctx);
+  if (paused) return paused;
 
   try {
     const raw = await req.json();
@@ -137,9 +302,79 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
 
+    // A day that closes before it opens: refused with the day, not dropped
+    // (parseBusinessHours leaves it out, which would close the salon that
+    // day without a word). `code` lets a screen say it in its own language.
+    const hoursRaw = (raw as Record<string, unknown>).businessHours;
+    if (Array.isArray(hoursRaw)) {
+      const day = wrongWayDay(
+        hoursRaw.filter((h): h is DayHours => !!h && typeof h === "object" && Number.isInteger((h as DayHours).day))
+      );
+      if (day !== null) {
+        return NextResponse.json(
+          { error: `${DAY_NAMES[day]} closes before it opens. Check its hours.`, code: "hoursOrder", day },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Two technicians with one name: refused, not quietly merged into one
+    // (parseStylists keeps the first), which would lose the second's settings
+    // and leave nothing able to tell their bookings apart.
+    const sameName = duplicateTechnicianName((raw as Record<string, unknown>).teamMembers);
+    if (sameName) {
+      return NextResponse.json(
+        { error: `Two people on the team are called "${sameName}". Give one of them a different name.` },
+        { status: 400 }
+      );
+    }
+
     // Allowlist first — anything not explicitly writable is dropped, which
     // also covers the row id and org link.
     const data = sanitiseSettingsPayload(raw as Record<string, unknown>);
+
+    // A team list from a page opened before technicians had ids: saving it
+    // would make a renamed technician someone new, her bookings left behind.
+    const seenRaw = (raw as Record<string, unknown>).teamSeen;
+    const teamSeen = Array.isArray(seenRaw) ? seenRaw.filter((x): x is string => typeof x === "string") : undefined;
+    if ("teamMembers" in data && (await isStaleTeamList(prisma, ctx.organizationId, data.teamMembers as Stylist[], teamSeen))) {
+      return NextResponse.json(
+        { error: "The team has changed since this page was opened. Reload the page and make the change again." },
+        { status: 409 }
+      );
+    }
+
+    // Refused rather than stored as typed: a number nobody can ring is worse
+    // in a text than no number, and the screen can say what is wrong.
+    if ("contactPhone" in data) {
+      const contact = contactNumberForTexts(data.contactPhone);
+      if (!contact.ok) {
+        return NextResponse.json(
+          { error: `That contact number does not look right: ${contact.reason}`, code: "contactPhone" },
+          { status: 400 }
+        );
+      }
+      data.contactPhone = contact.value;
+    }
+
+    // A sender name the networks accept, or a number; refused with why, as
+    // the contact number is, rather than stored and failing every text.
+    if ("smsSender" in data) {
+      const sender = parseSmsSender(data.smsSender);
+      if (!sender.ok) {
+        return NextResponse.json({ error: `That text sender does not look right: ${sender.reason}` }, { status: 400 });
+      }
+      data.smsSender = sender.value;
+    }
+
+    // Only one of this salon's own chats, from Websites.
+    if ("siteChatSiteId" in data) {
+      const chat = await checkSiteChat(ctx.organizationId, data.siteChatSiteId);
+      if (chat === "invalid") {
+        return NextResponse.json({ error: "That chat isn't one of this salon's." }, { status: 400 });
+      }
+      data.siteChatSiteId = chat;
+    }
 
     // Strip super-admin-only fields unless the caller is a super-admin.
     if (ctx.role !== "superAdmin") {
@@ -166,25 +401,45 @@ export async function PUT(req: NextRequest) {
           select: { businessHours: true, teamMembers: true },
         });
         hours = hours ?? parseBusinessHours(current?.businessHours);
-        stylists = stylists ?? parseStylists(current?.teamMembers);
+        stylists =
+          stylists ?? (await loadTeam(prisma, ctx.organizationId)) ?? parseStylists(current?.teamMembers);
       }
 
       data.teamMembers = constrainWorkingDays(stylists, openWeekdays(hours));
     }
 
-    const settings = await prisma.organizationSettings.upsert({
-      where: { organizationId: ctx.organizationId },
-      update: data,
-      create: {
-        organizationId: ctx.organizationId,
-        businessName:
-          (data.businessName as string | undefined) ||
-          DEFAULT_SETTINGS.businessName,
-        ...data,
-      },
-    });
+    // The team and its Technician rows in one write: each entry gets its
+    // permanent id, a rename is written onto her bookings, blocks, callbacks
+    // and rebook texts, and anyone taken off is archived with her history
+    // (src/lib/technicians.ts).
+    // A rename rewrites every row of hers, so a long-serving technician's
+    // can take longer than the default five seconds.
+    const settings = await prisma.$transaction(async (tx) => {
+      if ("teamMembers" in data) {
+        const { team } = await syncTeam(tx, ctx.organizationId, data.teamMembers as Stylist[]);
+        data.teamMembers = team;
+      }
+      return tx.organizationSettings.upsert({
+        where: { organizationId: ctx.organizationId },
+        update: data,
+        create: {
+          organizationId: ctx.organizationId,
+          businessName:
+            (data.businessName as string | undefined) ||
+            DEFAULT_SETTINGS.businessName,
+          ...data,
+        },
+      });
+    }, { timeout: 30_000, maxWait: 10_000 });
 
-    return NextResponse.json({ settings });
+    // Someone added to or taken off the team changes the bill (src/lib/plan.ts).
+    if ("teamMembers" in data) after(() => afterTeamChange(ctx.organizationId));
+
+    // The same masking as GET: an owner saving their hours must not get the
+    // salon's keys back in the response.
+    // Its website shows most of this: name, hours, services, team, options.
+    await refreshSalonPages(ctx.organizationId);
+    return NextResponse.json({ settings: forClient(settings, ctx.isSuperAdmin) });
   } catch (error) {
     console.error("[SETTINGS API] PUT error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

@@ -16,29 +16,23 @@ const FLAG_FIELD: Record<Channel, "whatsappEnabled" | "chatbotEnabled" | "instag
 };
 
 /**
- * Resolve whether a channel is enabled for an organization.
+ * Which channels are switched on for an organization: every one off when it
+ * has no settings row, the safe default.
  *
- * Used by every conversation read/write endpoint so that a tenant who
- * disables a channel can't be probed via direct URLs (commit `f8c1159`
- * gated the list endpoint; the detail/read/star endpoints inherit the
- * same gate via this helper).
- *
- * Returns false if the org has no settings row, mirroring the safe-by-
- * default behaviour of the list endpoint.
+ * Read by every conversation endpoint, so a channel a salon switches off
+ * hides its conversations from the list and cannot be probed by direct URL
+ * either; they stay in the database and come back if it is switched on.
  */
-export async function isChannelEnabled(
-  organizationId: string,
-  channel: Channel
-): Promise<boolean> {
+export async function enabledChannels(organizationId: string): Promise<Record<Channel, boolean>> {
   const settings = await prisma.organizationSettings.findUnique({
     where: { organizationId },
-    select: {
-      whatsappEnabled: true,
-      chatbotEnabled: true,
-      instagramEnabled: true,
-      facebookEnabled: true,
-    },
+    select: { whatsappEnabled: true, chatbotEnabled: true, instagramEnabled: true, facebookEnabled: true },
   });
-  if (!settings) return false;
-  return Boolean(settings[FLAG_FIELD[channel]]);
+  const on = (c: Channel) => Boolean(settings?.[FLAG_FIELD[c]]);
+  return { whatsapp: on("whatsapp"), website: on("website"), instagram: on("instagram"), facebook: on("facebook") };
+}
+
+/** Whether one channel is switched on for an organization (enabledChannels). */
+export async function isChannelEnabled(organizationId: string, channel: Channel): Promise<boolean> {
+  return (await enabledChannels(organizationId))[channel];
 }

@@ -10,24 +10,18 @@
  * review, and OAuth would add refresh-token storage, rotation and revocation
  * handling. A service account needs none of that and works with personal
  * Gmail calendars as well as Workspace.
+ *
+ * A calendar shared read-only, or no longer shared, still answers
+ * availability: it fails only when a booking is written to it, so a share
+ * must be "Make changes to events".
  */
 
 import { google, type calendar_v3 } from "googleapis";
-import type { BusinessHours } from "@/lib/business-hours";
-import {
-  matchService,
-  matchStylist,
-  stylistsForService,
-  type SalonService,
-  type Stylist,
-} from "@/lib/salon-config";
-import {
-  computeForwardSlots,
-  DEFAULT_SEARCH_DAYS,
-  type BusyBlock,
-  type StylistAvailability,
-} from "../availability";
-import { addCalendarDays } from "@/lib/business-hours";
+import { matchStylist, type Stylist } from "@/lib/salon-config";
+import type { BusyBlock } from "../availability";
+import { prisma } from "@/lib/prisma";
+import { blocksBetween } from "../diary";
+import { readAvailability, type DiaryConfig, type LoadBusy } from "./shared";
 import type {
   AvailabilityQuery,
   BookingProvider,
@@ -38,12 +32,7 @@ import type {
 
 const SCOPES = ["https://www.googleapis.com/auth/calendar"];
 
-export interface GoogleProviderConfig {
-  timeZone: string;
-  hours: BusinessHours;
-  services: SalonService[];
-  stylists: Stylist[];
-}
+type GoogleProviderConfig = DiaryConfig;
 
 export function googleCredentialsConfigured(): boolean {
   return Boolean(
@@ -72,11 +61,6 @@ function calendarClient(): calendar_v3.Calendar {
   const auth = new google.auth.JWT({ email, key, scopes: SCOPES });
   cachedClient = google.calendar({ version: "v3", auth });
   return cachedClient;
-}
-
-/** Exposed for the health check on the admin sync button. */
-export function resetGoogleClientCache(): void {
-  cachedClient = null;
 }
 
 // -------------------------------------------------------------------------
@@ -131,6 +115,21 @@ async function fetchBusy(
   return out;
 }
 
+/**
+ * Busy time from each stylist's Google calendar, keyed by name in lower
+ * case: for "who is free now" (free-now.ts), which reads the day rather than
+ * asking for slots. Throws when a calendar cannot be read, as fetchBusy does.
+ */
+export async function googleBusyByStylist(
+  stylists: Stylist[],
+  from: Date,
+  to: Date
+): Promise<Map<string, BusyBlock[]>> {
+  const withCalendar = stylists.filter((s) => s.googleCalendarId);
+  const busy = await fetchBusy(withCalendar.map((s) => s.googleCalendarId as string), from, to);
+  return new Map(withCalendar.map((s) => [s.name.toLowerCase(), busy.get(s.googleCalendarId as string) ?? []]));
+}
+
 // -------------------------------------------------------------------------
 // Provider
 // -------------------------------------------------------------------------
@@ -138,41 +137,17 @@ async function fetchBusy(
 export function createGoogleProvider(
   cfg: GoogleProviderConfig
 ): BookingProvider {
-  async function candidatesFor(
-    service: SalonService,
-    stylistPreference: string | undefined,
-    dayStart: Date,
-    dayEnd: Date
-  ): Promise<StylistAvailability[]> {
-    let pool = stylistsForService(service, cfg.stylists);
-
-    const preferred = matchStylist(stylistPreference, cfg.stylists);
-    if (preferred) {
-      // Only if they actually do this service. This used to honour the name
-      // regardless, on the reasoning that "I always see Jo" matters more than
-      // a possibly-incomplete roster — which was right while the service
-      // lists were guesses, and wrong once a salon sets them deliberately.
-      // A colour specialist pinned to colour was still being booked for cuts.
-      //
-      // The handler checks this first and explains who does do it, so
-      // returning nothing here is a backstop rather than the caller's answer.
-      pool = pool.filter((s) => s.name === preferred.name);
-    }
-
-    const ids = pool
-      .map((s) => s.googleCalendarId)
-      .filter((id): id is string => Boolean(id));
+  /** Busy time from each stylist's calendar, in one free/busy request. */
+  const loadBusy: LoadBusy = async (pool, from, to) => {
+    const withCalendar = pool.filter((s) => s.googleCalendarId);
+    const ids = withCalendar.map((s) => s.googleCalendarId as string);
     if (ids.length === 0) return [];
-
-    const busyByCalendar = await fetchBusy(ids, dayStart, dayEnd);
-
-    return pool
-      .filter((s) => s.googleCalendarId)
-      .map((stylist) => ({
-        stylist,
-        busy: busyByCalendar.get(stylist.googleCalendarId as string) ?? [],
-      }));
-  }
+    const busyByCalendar = await fetchBusy(ids, from, to);
+    return withCalendar.map((stylist) => ({
+      stylist,
+      busy: busyByCalendar.get(stylist.googleCalendarId as string) ?? [],
+    }));
+  };
 
   return {
     id: "google",
@@ -188,45 +163,10 @@ export function createGoogleProvider(
       availabilityIsAdvisory: false,
     },
 
-    async getAvailability(q: AvailabilityQuery): Promise<TimeSlot[]> {
-      const service = matchService(q.serviceName, cfg.services);
-      if (!service) return [];
-
-      // Two weeks is the cap rather than the default: a search is only ever
-      // this wide when the caller asked for the soonest, and `freebusy` takes
-      // the whole range in one request regardless of its width.
-      const searchDays = Math.min(
-        Math.max(1, q.searchDays ?? 1),
-        DEFAULT_SEARCH_DAYS
+    getAvailability(q: AvailabilityQuery): Promise<TimeSlot[]> {
+      return readAvailability(cfg, q, loadBusy, (from, to) =>
+        blocksBetween(prisma, q.organizationId, from, to, cfg.timeZone)
       );
-      const lastDate = addCalendarDays(q.date, searchDays - 1);
-
-      // Widen the free/busy window by a day either side so appointments that
-      // straddle midnight in the salon's timezone are still seen.
-      const timeMin = new Date(
-        new Date(`${q.date}T00:00:00Z`).getTime() - 24 * 60 * 60 * 1000
-      );
-      const timeMax = new Date(
-        new Date(`${lastDate}T00:00:00Z`).getTime() + 48 * 60 * 60 * 1000
-      );
-
-      const candidates = await candidatesFor(
-        service,
-        q.stylistName,
-        timeMin,
-        timeMax
-      );
-      if (candidates.length === 0) return [];
-
-      return computeForwardSlots({
-        fromDate: q.date,
-        searchDays,
-        timeZone: cfg.timeZone,
-        hours: cfg.hours,
-        service,
-        candidates,
-        clientType: q.clientType ?? "unknown",
-      });
     },
 
     async createBooking(r: BookingWrite): Promise<BookingWriteResult> {
@@ -244,25 +184,31 @@ export function createGoogleProvider(
       // Re-check immediately before writing. Between the agent offering 2pm
       // and the caller saying yes, thirty seconds may pass — and a second
       // caller may be on another line. The window is small; it is not zero.
-      try {
-        const busy = await fetchBusy([stylist.googleCalendarId], start, end);
-        const blocks = busy.get(stylist.googleCalendarId) ?? [];
-        const clash = blocks.some((b) => start < b.end && b.start < end);
-        if (clash) {
+      //
+      // Skipped for a deliberate overbook from the desk: the check exists to
+      // stop a caller being promised a chair that has gone, and the person
+      // standing at the desk is looking at the clash they are creating.
+      if (!r.allowOverlap) {
+        try {
+          const busy = await fetchBusy([stylist.googleCalendarId], start, end);
+          const blocks = busy.get(stylist.googleCalendarId) ?? [];
+          const clash = blocks.some((b) => start < b.end && b.start < end);
+          if (clash) {
+            return {
+              ok: false,
+              conflict: true,
+              reason: "That time was taken while we were talking.",
+            };
+          }
+        } catch (err) {
+          // Could not verify, so do not write. Claiming a booking we could
+          // not confirm is the worst outcome available here.
+          console.error("[GOOGLE] Pre-insert free/busy check failed:", err);
           return {
             ok: false,
-            conflict: true,
-            reason: "That time was taken while we were talking.",
+            reason: "Could not verify the diary is still free.",
           };
         }
-      } catch (err) {
-        // Could not verify, so do not write. Claiming a booking we could not
-        // confirm is the worst outcome available here.
-        console.error("[GOOGLE] Pre-insert free/busy check failed:", err);
-        return {
-          ok: false,
-          reason: "Could not verify the diary is still free.",
-        };
       }
 
       try {
@@ -321,61 +267,4 @@ export function createGoogleProvider(
       await calendarClient().events.delete({ calendarId, eventId: ref });
     },
   };
-}
-
-/**
- * Confirm every configured calendar is readable AND writable.
- *
- * Surfaced on the admin "Sync voice agent" button. A revoked share or a
- * deleted calendar otherwise fails silently at 11pm, when nobody is looking.
- */
-export async function checkGoogleCalendarAccess(
-  stylists: Stylist[]
-): Promise<Array<{ stylist: string; calendarId: string; ok: boolean; error?: string }>> {
-  const client = calendarClient();
-  const results: Array<{
-    stylist: string;
-    calendarId: string;
-    ok: boolean;
-    error?: string;
-  }> = [];
-
-  for (const s of stylists) {
-    if (!s.googleCalendarId) {
-      results.push({
-        stylist: s.name,
-        calendarId: "",
-        ok: false,
-        error: "No calendar id configured",
-      });
-      continue;
-    }
-    try {
-      const meta = await client.calendars.get({
-        calendarId: s.googleCalendarId,
-      });
-      // `calendars.get` succeeds with read access, so check the access role
-      // explicitly — a read-only share would fail only at booking time.
-      const entry = await client.calendarList
-        .get({ calendarId: s.googleCalendarId })
-        .catch(() => null);
-      const role = entry?.data.accessRole ?? null;
-      const writable = role === null || role === "writer" || role === "owner";
-      results.push({
-        stylist: s.name,
-        calendarId: s.googleCalendarId,
-        ok: Boolean(meta.data.id) && writable,
-        error: writable ? undefined : `Access role is "${role}", needs writer`,
-      });
-    } catch (err) {
-      results.push({
-        stylist: s.name,
-        calendarId: s.googleCalendarId,
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
-
-  return results;
 }

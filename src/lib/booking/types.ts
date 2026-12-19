@@ -28,6 +28,14 @@ export interface AvailabilityQuery {
   serviceName?: string;
   /** Caller's stylist preference, if any. */
   stylistName?: string;
+  /**
+   * How long it takes, when that is not the service's own length: a design
+   * the salon quoted "about 2h" for. Left out, the service's length is used.
+   * The booking is written at the quoted length, so the times offered must
+   * be found at it too: found at the service's 60 minutes, 11am was offered
+   * for a two-hour design with a client at 12, and then refused at booking.
+   */
+  durationMinutes?: number;
   /** Drives the patch-test lead time for colour services. */
   clientType?: "new" | "returning" | "unknown";
   /**
@@ -40,6 +48,13 @@ export interface AvailabilityQuery {
    * instead of claiming a fortnight was searched.
    */
   searchDays?: number;
+  /**
+   * Stop the forward search once this many days have produced slots.
+   * Defaults to DEFAULT_MAX_DAYS_WITH_SLOTS, which suits a caller asking for
+   * the soonest; the online booking page asks for every day in its window so
+   * it can show a week at a time.
+   */
+  maxDaysWithSlots?: number;
 }
 
 export interface BookingWrite {
@@ -55,6 +70,16 @@ export interface BookingWrite {
   notes?: string;
   /** Written into the calendar event so a booking can be traced back. */
   leadId?: string;
+  /**
+   * Write even if the stylist is already busy then.
+   *
+   * Only ever set by a person at the desk. A caller on the phone must not be
+   * double-booked — they cannot see the diary and would arrive to find the
+   * chair taken. Someone standing in the salon can see exactly what they are
+   * doing, and squeezing a regular in beside an existing booking is a normal
+   * thing for a salon to decide.
+   */
+  allowOverlap?: boolean;
 }
 
 /**
@@ -98,7 +123,7 @@ export interface BookingCapabilities {
 }
 
 export interface BookingProvider {
-  readonly id: "manual" | "calcom" | "google";
+  readonly id: "manual" | "calcom" | "google" | "native";
   readonly capabilities: BookingCapabilities;
   /** Present only when `capabilities.readAvailability`. */
   getAvailability?(q: AvailabilityQuery): Promise<TimeSlot[]>;

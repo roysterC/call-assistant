@@ -1,149 +1,68 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
-import { isChannelEnabled, type Channel } from "@/lib/channel-flags";
-import { websiteVisitorLabel } from "@/lib/visitor-label";
+import { addStates, loadConversation, requestedChannel, type StateRow } from "@/lib/conversation-store";
+import type { Channel } from "@/lib/channel-flags";
+import { conversationExtras } from "@/lib/conversation-client";
+import { getSalonConfig } from "@/lib/booking";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const ctx = await requireTenant(req);
+  const ctx = await requireTenant(req, { members: true });
   if (isErrorResponse(ctx)) return ctx;
 
   try {
     const { id } = await params;
-    const { searchParams } = new URL(req.url);
-    const channelRaw = searchParams.get("channel") || "whatsapp";
-    if (
-      channelRaw !== "whatsapp" &&
-      channelRaw !== "website" &&
-      channelRaw !== "instagram" &&
-      channelRaw !== "facebook"
-    ) {
-      return NextResponse.json({ error: "Invalid channel" }, { status: 400 });
-    }
-    const channel = channelRaw as Channel;
+    // Gated like the list: a switched-off channel 404s even by direct link.
+    const channel = await requestedChannel(req, ctx.organizationId);
+    if (channel instanceof NextResponse) return channel;
 
-    // Match the list endpoint's flag gating — disabled channels 404 even on
-    // direct-link / deep-link access.
-    if (!(await isChannelEnabled(ctx.organizationId, channel))) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
+    // The salon's own conversation only: an id alone never reaches another's.
+    const where = { id, organizationId: ctx.organizationId };
+    const found = await loadConversation(channel, where);
+    if (!found) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const { conv, own } = found;
 
-    if (channel === "website") {
-      const conv = await prisma.websiteConversation.findUnique({
-        where: { id },
-        include: {
-          lead: true,
-          site: { select: { name: true, siteId: true, botName: true } },
-          messages: { orderBy: { createdAt: "asc" } },
-        },
-      });
-
-      if (!conv || conv.organizationId !== ctx.organizationId) {
-        return NextResponse.json({ error: "Not found" }, { status: 404 });
-      }
-
-      return NextResponse.json({
-        id: conv.id,
-        channel: "website",
-        // Falls back to the same label the list shows, so a conversation does
-        // not change its name when you click into it.
-        contactName:
-          conv.visitorName ||
-          conv.lead?.name ||
-          conv.visitorEmail ||
-          websiteVisitorLabel(conv.sessionId),
-        phoneNumber: conv.visitorPhone || "",
-        visitorEmail: conv.visitorEmail,
-        visitorPhone: conv.visitorPhone,
-        status: conv.status,
-        isRead: conv.isRead,
-        starred: conv.starred,
-        createdAt: conv.createdAt,
-        lastMessageAt: conv.lastMessageAt,
-        personaResetAt: conv.personaResetAt,
-        // Without this the inbox could never tell which side was handling the
-        // conversation: the status line and the take-over/hand-back button
-        // both read it, and it was being dropped by this normalisation.
-        handoffState: conv.handoffState,
-        userAgent: conv.userAgent,
-        referrer: conv.referrer,
-        site: conv.site,
-        lead: conv.lead,
-        messages: conv.messages,
-      });
-    }
-
-    if (channel === "instagram" || channel === "facebook") {
-      const conv = await prisma.socialConversation.findUnique({
-        where: { id },
-        include: {
-          lead: true,
-          messages: { orderBy: { createdAt: "asc" } },
-        },
-      });
-
-      if (!conv || conv.organizationId !== ctx.organizationId) {
-        return NextResponse.json({ error: "Not found" }, { status: 404 });
-      }
-
-      return NextResponse.json({
-        id: conv.id,
-        channel: conv.channel,
-        contactName: conv.contactName,
-        // IG/FB don't have a phone number — externalUserId is a Meta-
-        // internal sender id, not a phone, and surfacing it caused the
-        // UI to render strings like "4399588490370035" under the
-        // contact name. Frontend falls back to @handle / channel
-        // placeholder when this is empty.
-        phoneNumber: "",
-        status: conv.status,
-        isRead: conv.isRead,
-        starred: conv.starred,
-        createdAt: conv.createdAt,
-        lastMessageAt: conv.lastMessageAt,
-        personaResetAt: conv.personaResetAt,
-        lead: conv.lead,
-        messages: conv.messages,
-        profilePicUrl: conv.profilePicUrl,
-        handle: conv.contactHandle,
-      });
-    }
-
-    const conversation = await prisma.whatsAppConversation.findUnique({
-      where: { id },
-      include: {
-        lead: true,
-        messages: { orderBy: { createdAt: "asc" } },
-      },
+    const extras = await conversationExtras({
+      organizationId: ctx.organizationId,
+      channel: own.channel,
+      conversationId: conv.id,
+      conversationStartedAt: conv.createdAt,
+      leadId: conv.leadId,
+      messages: conv.messages,
+      timeZone: (await getSalonConfig(ctx.organizationId)).timeZone,
     });
 
-    if (!conversation || conversation.organizationId !== ctx.organizationId) {
-      return NextResponse.json(
-        { error: "Conversation not found" },
-        { status: 404 }
-      );
-    }
+    // Where it stands, worked out as the list does: a chat opened from a
+    // link, or one a filter has since hidden, still says whether it needs you.
+    const last = conv.messages[conv.messages.length - 1];
+    const row: StateRow = {
+      id: conv.id,
+      channel: own.channel as Channel,
+      lead: conv.lead ? { id: conv.lead.id, name: conv.lead.name, company: conv.lead.company } : null,
+      lastMessageAt: conv.lastMessageAt.toISOString(),
+      lastRole: last?.role ?? null,
+      handoffState: "handoffState" in own ? own.handoffState : null,
+      dealtWithAt: conv.dealtWithAt?.toISOString() ?? null,
+    };
+    await addStates(ctx.organizationId, [row]);
 
-    // Hand-pick fields to match the canonical shape used by the website
-    // and social branches. Earlier we spread `...conversation` which leaked
-    // internal columns (waId, organizationId, raw timestamps, etc.) and
-    // diverged from the other branches' shapes.
+    // Hand-picked, one shape for every channel: spreading the row leaked
+    // internal columns (waId, organizationId) and let the channels drift apart.
     return NextResponse.json({
-      id: conversation.id,
-      channel: "whatsapp",
-      contactName: conversation.contactName,
-      phoneNumber: conversation.phoneNumber,
-      status: conversation.status,
-      isRead: conversation.isRead,
-      starred: conversation.starred,
-      createdAt: conversation.createdAt,
-      lastMessageAt: conversation.lastMessageAt,
-      personaResetAt: conversation.personaResetAt,
-      lead: conversation.lead,
-      messages: conversation.messages,
+      ...extras,
+      id: conv.id,
+      ...own,
+      status: conv.status,
+      isRead: conv.isRead,
+      starred: conv.starred,
+      createdAt: conv.createdAt,
+      lastMessageAt: conv.lastMessageAt,
+      personaResetAt: conv.personaResetAt,
+      lead: conv.lead,
+      messages: conv.messages,
+      state: row.state,
     });
   } catch (error) {
     console.error("[CONVERSATION API] GET error:", error);

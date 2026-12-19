@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkCORS, corsHeaders, isValidEmail } from "@/lib/website-chat";
+import { chatOriginAllowed, corsHeaders, isValidEmail, isValidSessionId, ownChatHosts } from "@/lib/website-chat";
+import { requestHostname } from "@/lib/booking-host";
 import { rateLimit, clientIpFromHeaders } from "@/lib/rate-limit";
 import { upsertWebsiteLead } from "@/lib/website-lead";
 
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { siteId, sessionId, name, email, phone, notes } = body;
 
-    if (!siteId || !sessionId || !email) {
+    if (!siteId || !isValidSessionId(sessionId) || !email) {
       return NextResponse.json(
         { error: "siteId, sessionId, email required" },
         { status: 400, headers }
@@ -63,7 +64,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!checkCORS(origin, site.allowedOrigins as string[])) {
+    if (
+      !chatOriginAllowed({
+        origin,
+        hostOrigin: body?.hostOrigin,
+        requestHost: requestHostname(req.headers, req.nextUrl.host),
+        ownHosts: ownChatHosts(),
+        allowedOrigins: site.allowedOrigins as string[],
+      })
+    ) {
       return NextResponse.json(
         { error: "Origin not allowed" },
         { status: 403, headers }
@@ -74,7 +83,8 @@ export async function POST(req: NextRequest) {
       where: { sessionId },
     });
 
-    if (!conversation) {
+    // Only this site's own conversation: see the message route.
+    if (!conversation || conversation.siteId !== siteId) {
       return NextResponse.json(
         { error: "Conversation not found" },
         { status: 404, headers }
@@ -95,6 +105,7 @@ export async function POST(req: NextRequest) {
       name,
       phone,
       notes,
+      leadId: conversation.leadId,
     });
 
     await prisma.websiteConversation.update({

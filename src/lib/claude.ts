@@ -1,6 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { execFile } from "child_process";
 import { prisma } from "@/lib/prisma";
+import { getSalonConfig } from "@/lib/booking";
+import { parseSalonFaq, salonFactsForChat } from "@/lib/salon-knowledge";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -8,6 +10,12 @@ interface ChatMessage {
 }
 
 /** Marks turns a human operator typed, not the bot. See buildChatContext(). */
+/**
+ * What a client is sent when no reply could be written: never an error
+ * message, which is for us and is logged.
+ */
+export const CHAT_UNAVAILABLE = "Sorry, I can't reply just now. Please try again in a few minutes.";
+
 const AGENT_PREFIX = "[Human colleague]";
 
 /**
@@ -84,19 +92,25 @@ export function buildChatContext(
   };
 }
 
-interface LeadExtractionTarget {
-  /** Lead row id to upsert extracted details onto. */
-  leadId: string;
-}
+type LeadExtractionTarget =
+  | {
+      /** Lead row id to upsert extracted details onto. */
+      leadId: string;
+    }
+  | {
+      /**
+       * No client yet (an Instagram or Messenger chat before they gave a
+       * number): a new one is made when they give an email, and handed to
+       * onLead to file the chat under. Nothing is made for a name alone.
+       */
+      organizationId: string;
+      source: string;
+      onLead: (leadId: string) => Promise<void>;
+    };
 
 interface ChatOptions {
   organizationId?: string;
   allowCLI?: boolean;
-  /**
-   * Model for this request, already clamped to the caller's plan by
-   * resolveModelForSite(). Overridden by CHAT_MODEL in the environment.
-   */
-  chatModel?: ChatModelName;
   /**
    * Which messaging channel triggered this — used by the CLI path to
    * label the trailing instruction ("Be concise — this is a {channel}
@@ -115,8 +129,8 @@ interface ChatOptions {
 }
 
 /**
- * Anthropic tool definition. Mirrors the shape of Vapi's existing
- * save_customer_details function so all channels populate Lead fields
+ * Anthropic tool definition. Mirrors the shape of the phone receptionist's
+ * save_customer_details tool so all channels populate Lead fields
  * consistently.
  *
  * Earlier (cautious) wording made the model under-call the tool. Current
@@ -176,13 +190,18 @@ interface TextBlock {
 
 type ContentBlock = ToolUseBlock | TextBlock | { type: string };
 
+// What a chat may write onto a client already on file: gaps only, and what
+// they want now. Whoever is typing has proved nothing (client-identity.ts).
+export { fillGaps } from "./client-identity";
+import { fillGaps, newClientFromTyped } from "./client-identity";
+
 /**
  * Apply customer details extracted by Claude to the lead row. Truncates
  * each field to a sensible length. Failures are logged and swallowed —
  * never blocks the user reply.
  */
 async function applyCustomerDetails(
-  leadId: string,
+  target: LeadExtractionTarget,
   details: {
     issue?: string;
     name?: string;
@@ -205,8 +224,29 @@ async function applyCustomerDetails(
   }
   if (Object.keys(data).length === 0) return;
 
+  if (!("leadId" in target)) {
+    if (!data.email) return;
+    try {
+      // A new card, even for an email a client has: typing it proves
+      // nothing, so it is marked as possibly her for the salon to merge.
+      const lead = await newClientFromTyped(prisma, target.organizationId, { ...data, source: target.source });
+      await target.onLead(lead.id);
+    } catch (err) {
+      console.error("[CLAUDE] Lead from chat details failed:", err);
+    }
+    return;
+  }
+  const leadId = target.leadId;
+
   try {
-    await prisma.lead.update({ where: { id: leadId }, data });
+    const current = await prisma.lead.findUnique({
+      where: { id: leadId },
+      select: { name: true, email: true, company: true },
+    });
+    if (!current) return;
+    const update = fillGaps(current, data);
+    if (Object.keys(update).length === 0) return;
+    await prisma.lead.update({ where: { id: leadId }, data: update });
     console.log(
       `[CLAUDE] Lead ${leadId} updated via save_customer_details:`,
       Object.keys(data).join(", ")
@@ -216,7 +256,7 @@ async function applyCustomerDetails(
   }
 }
 
-export type MessagingChannel = "whatsapp" | "instagram" | "facebook";
+type MessagingChannel = "whatsapp" | "instagram" | "facebook";
 
 const CHANNEL_LABEL: Record<MessagingChannel, string> = {
   whatsapp: "WhatsApp",
@@ -248,19 +288,53 @@ export async function buildSystemPrompt(
       ? settings?.instagramSystemPrompt
       : settings?.facebookSystemPrompt;
 
-  if (customPrompt) return customPrompt;
+  if (customPrompt) return withSalonFacts(organizationId, customPrompt);
 
   const businessName = settings?.businessName || "Our Business";
   const label = CHANNEL_LABEL[channel];
 
-  return `You are a helpful ${label} assistant for ${businessName}.
+  return withSalonFacts(
+    organizationId,
+    `You are a helpful ${label} assistant for ${businessName}.
 
 Guidelines:
-- Be friendly, professional, and concise (${label} messages should be brief).
+- Be friendly and brief: one to three short sentences. This is a ${label} chat,
+  read on a phone.
+- One question per message, at the end. No headings, bullet points or emojis.
 - Answer what you can. If you can't, say so honestly — don't make up information
   about pricing, availability, or services.
-- If someone needs to speak to a person, let them know the team will follow up.
-- Keep responses under 500 words.`;
+- If someone needs to speak to a person, let them know the team will follow up.`
+  );
+}
+
+/**
+ * A chat bot's prompt with the salon's facts after it: hours, services and
+ * their starting prices, the team, and the salon's FAQ, from Settings. So a
+ * chat bot answers "how much is a cut?" from the same figures as the phone,
+ * and a hand-written prompt cannot go stale on them. A business with no
+ * services and no FAQ gets its prompt back unchanged.
+ */
+export async function withSalonFacts(organizationId: string, prompt: string): Promise<string> {
+  try {
+    const [settings, cfg] = await Promise.all([
+      prisma.organizationSettings.findUnique({
+        where: { organizationId },
+        select: { businessName: true, contactPhone: true, salonFaq: true },
+      }),
+      getSalonConfig(organizationId),
+    ]);
+    const facts = salonFactsForChat({
+      cfg,
+      faq: parseSalonFaq(settings?.salonFaq),
+      businessName: settings?.businessName ?? "",
+      contactPhone: settings?.contactPhone ?? null,
+    });
+    return facts ? `${prompt}\n\n---\n\n${facts}` : prompt;
+  } catch (err) {
+    // The chat still answers without them; it just knows less.
+    console.error("[CLAUDE] Could not load the salon's facts:", err);
+    return prompt;
+  }
 }
 
 // --- Claude Code CLI method (Max plan, local testing only) ---
@@ -325,135 +399,36 @@ async function getChatResponseCLI(
           console.error("[CLAUDE CLI] Error:", error.message);
           if (stderr) console.error("[CLAUDE CLI] Stderr:", stderr);
           resolve(
-            "Sorry, I was unable to generate a response right now. Please try again."
+            CHAT_UNAVAILABLE
           );
           return;
         }
         const response = stdout.trim();
-        resolve(response || "Sorry, I was unable to generate a response.");
+        resolve(response || CHAT_UNAVAILABLE);
       }
     );
   });
 }
 
-// --- Chat model selection ---
+// --- Chat model ---
 
 /**
- * Per-model request parameters for the chat path.
+ * The one model every chat answers on: website, WhatsApp and Instagram.
+ * Adaptive thinking at low effort: the level meant for chat, where it thinks
+ * briefly or not at all. Thinking counts towards max_tokens, which has room
+ * for it. It caches prompts from 512 tokens, so the system prompt below is
+ * cached. Its params travel with it: another model may refuse them (Haiku
+ * 4.5 refused output_config.effort outright).
  *
- * These travel with the model on purpose: the two are not interchangeable.
- * Haiku 4.5 has no adaptive thinking and rejects `output_config.effort`
- * outright (400), while Sonnet 5 wants both. Swapping only the model string
- * would either error or silently run Sonnet at default effort, so the shape
- * is bound to the choice.
- *
- * Quality note, measured over 3 runs each on the same prompt and input:
- * Haiku invented sales statistics in 2 of 3 responses ("an extra 5-10 calls a
- * week", "3-4 warm leads") despite the prompt forbidding invented stats.
- * Sonnet did it 0 times in 6, and was fractionally faster (4.9s vs 5.4s).
- *
- * Haiku is the default while we're testing, because dev traffic is sporadic
- * enough that most requests cold-start and pay the cache-write premium, where
- * the cheaper base rate actually tells. Go to Sonnet before this faces
- * prospects — fabricated social proof is not something to ship.
+ * Haiku 4.5 invented sales figures here despite the prompt forbidding it
+ * (2 of 3 runs; Sonnet 0 of 6). Haiku 5.5 follows instructions much better
+ * but has not been measured on this: check it on Kikai's own sales chat.
  */
-const CHAT_MODELS = {
-  "claude-haiku-4-5": {
-    model: "claude-haiku-4-5",
-    // No `thinking` and no `output_config` — both are rejected on this model.
-    //
-    // Also expect cache_read/cache_write to stay 0 on this model: Haiku 4.5
-    // requires a 4096-token minimum cacheable prefix and our system prompt
-    // tokenizes to ~3970 here, so the cache_control marker below is silently
-    // ignored. No error, just no caching. (The same prompt is ~5546 tokens
-    // under Sonnet's tokenizer, comfortably over its 1024 minimum.)
-    //
-    // Don't pad the prompt to cross the threshold — for the sporadic traffic
-    // this default exists to serve, a cold Sonnet request costs more than an
-    // uncached Haiku one anyway.
-  },
-  "claude-sonnet-5": {
-    model: "claude-sonnet-5",
-    thinking: { type: "adaptive" },
-    output_config: { effort: "low" },
-  },
+const CHAT_MODEL = {
+  model: "claude-haiku-5-5",
+  thinking: { type: "adaptive" },
+  output_config: { effort: "low" },
 } as const;
-
-export type ChatModelName = keyof typeof CHAT_MODELS;
-
-export const CHAT_MODEL_NAMES = Object.keys(CHAT_MODELS) as ChatModelName[];
-
-/** Change this one line to switch models (or set CHAT_MODEL in .env). */
-const DEFAULT_CHAT_MODEL: ChatModelName = "claude-haiku-4-5";
-
-/**
- * Which models each plan may use, cheapest first.
- *
- * This is the pricing lever: without it a starter customer simply selects the
- * expensive model in their own site settings. Unknown tiers deliberately fall
- * back to the most restrictive list rather than the most permissive — a typo
- * in a plan name should cost us nothing.
- */
-export const PLAN_MODELS: Record<string, ChatModelName[]> = {
-  starter: ["claude-haiku-4-5"],
-  pro: ["claude-haiku-4-5", "claude-sonnet-5"],
-  // Bespoke arrangements get the full set.
-  custom: ["claude-haiku-4-5", "claude-sonnet-5"],
-};
-
-export function modelsForPlan(planTier: string | null | undefined) {
-  return PLAN_MODELS[planTier ?? ""] ?? PLAN_MODELS.starter;
-}
-
-/**
- * Resolve the model for a request, clamped to the plan.
- *
- * Re-clamped on every request rather than validated only on save: a customer
- * who downgrades must degrade to their new plan's model immediately, without
- * anyone remembering to rewrite stored site rows.
- */
-export function resolveModelForSite(
-  planTier: string | null | undefined,
-  requested: string | null | undefined
-): ChatModelName {
-  const allowed = modelsForPlan(planTier);
-  if (requested && (allowed as string[]).includes(requested)) {
-    return requested as ChatModelName;
-  }
-  // No explicit choice (or one the plan no longer permits) gets the best the
-  // plan allows — a paying customer shouldn't be quietly left on the cheap
-  // model because nobody ticked a box.
-  return allowed[allowed.length - 1];
-}
-
-/**
- * Precedence: CHAT_MODEL in the environment, then the caller's plan-clamped
- * choice, then the built-in default.
- *
- * The env var deliberately wins. It is an operator switch set in .env on the
- * server — a level above any per-site setting — and it exists so the whole
- * deployment can be moved between models without a rebuild. It is logged
- * whenever it overrides a caller's choice so that never looks like a bug.
- */
-function resolveChatModel(requested?: ChatModelName) {
-  const fromEnv = process.env.CHAT_MODEL as ChatModelName | undefined;
-  if (fromEnv && fromEnv in CHAT_MODELS) {
-    if (requested && requested !== fromEnv) {
-      console.log(
-        `[CLAUDE] CHAT_MODEL=${fromEnv} overriding site model ${requested}`
-      );
-    }
-    return CHAT_MODELS[fromEnv];
-  }
-  if (fromEnv) {
-    console.warn(
-      `[CLAUDE] Unknown CHAT_MODEL "${fromEnv}", falling back to ${DEFAULT_CHAT_MODEL}. ` +
-        `Known: ${Object.keys(CHAT_MODELS).join(", ")}`
-    );
-  }
-  if (requested && requested in CHAT_MODELS) return CHAT_MODELS[requested];
-  return CHAT_MODELS[DEFAULT_CHAT_MODEL];
-}
 
 // --- Anthropic API method (production) ---
 
@@ -461,8 +436,7 @@ async function getChatResponseAPI(
   messages: ChatMessage[],
   systemPrompt: string,
   apiKey: string,
-  extractToLead?: LeadExtractionTarget,
-  chatModel?: ChatModelName
+  extractToLead?: LeadExtractionTarget
 ): Promise<string> {
   const anthropic = new Anthropic({ apiKey });
   const recentMessages = messages.slice(-30);
@@ -470,8 +444,8 @@ async function getChatResponseAPI(
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const baseRequest: any = {
-    // Model plus its required per-model params — see CHAT_MODELS above.
-    ...resolveChatModel(chatModel),
+    // Model plus its required params — see CHAT_MODEL above.
+    ...CHAT_MODEL,
     max_tokens: 4096,
 
     // The system prompt is multi-thousand tokens and byte-identical on every
@@ -534,7 +508,7 @@ async function getChatResponseAPI(
     for (const block of toolUses) {
       if (block.name === "save_customer_details") {
         await applyCustomerDetails(
-          extractToLead.leadId,
+          extractToLead,
           block.input as {
             issue?: string;
             name?: string;
@@ -586,13 +560,13 @@ async function getChatResponseAPI(
         `used=${followText?.text ? "follow-up" : firstText?.text ? "first-turn" : "none"}`
     );
 
-    return resolved || "Sorry, I was unable to generate a response.";
+    return resolved || CHAT_UNAVAILABLE;
   }
 
   const textBlock = firstContent.find(
     (b): b is TextBlock => b.type === "text"
   );
-  return textBlock?.text || "Sorry, I was unable to generate a response.";
+  return textBlock?.text || CHAT_UNAVAILABLE;
 }
 
 // --- Public entry point: routes between API and CLI based on org config ---
@@ -614,12 +588,11 @@ export async function getChatResponse(
         messages,
         systemPrompt,
         org.anthropicApiKeyOverride,
-        options.extractToLead,
-        options.chatModel
+        options.extractToLead
       );
     }
 
-    // Claude CLI fallback - only allowed for the DOAI org and only if no shared key is set
+    // Claude CLI fallback - only allowed for the Kikai org (slug "doai") and only if no shared key is set
     if (
       options.allowCLI &&
       org?.slug === "doai" &&
@@ -637,8 +610,7 @@ export async function getChatResponse(
       messages,
       systemPrompt,
       process.env.ANTHROPIC_API_KEY,
-      options?.extractToLead,
-      options?.chatModel
+      options?.extractToLead
     );
   }
 
@@ -647,5 +619,7 @@ export async function getChatResponse(
     return getChatResponseCLI(messages, systemPrompt, options.channel);
   }
 
-  return "Sorry, the AI service isn't configured yet. Please contact support.";
+  // Never "not configured" to a client: that is for us, in the log.
+  console.error("[CLAUDE] No Anthropic key for this chat; sent the client a short apology.");
+  return CHAT_UNAVAILABLE;
 }

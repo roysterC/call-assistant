@@ -12,29 +12,90 @@
  * from the language model.
  */
 
+import { parseColour } from "@/lib/colour";
+import { formatMoneyShort } from "@/lib/money";
+
 export interface SalonService {
   name: string;
   durationMinutes: number;
   /** Colour work needs a skin test 48h ahead for clients we have not seen. */
   requiresPatchTest: boolean;
-  /** Tidy-up time booked after the appointment; excluded from the slot. */
-  bufferMinutes: number;
+  /**
+   * List price in pence, or null when the salon has not set one.
+   *
+   * A guide rather than a fixed figure: hair pricing moves with length and
+   * thickness, which is why the agent is told not to quote. The desk records
+   * what was actually taken on the appointment; this is what it starts from.
+   */
+  priceMinor: number | null;
+  /**
+   * Weeks after a visit for this that the client is due again, for the
+   * rebooking text (src/lib/rebook.ts): 3 for an infill, 6 for a cut. Unset:
+   * no rebooking text for it.
+   */
+  rebookWeeks?: number;
+  /** What they are due for instead, when not this again: a new set's infill. */
+  rebookAs?: string;
+  /** Its group's diary colour, "#rrggbb" (service-colours.ts). Unset: grey. */
+  colour?: string;
+  /**
+   * An extra from the salon's menu (src/lib/price-menu.ts): nail art, a
+   * removal. Booked only on top of a treatment, never on its own.
+   */
+  extra?: boolean;
+  /** Priced from a photo of the design: its price is where it starts. */
+  photoQuote?: boolean;
+  /** What it includes, for clients (MenuKind.details in price-menu.ts). */
+  details?: string;
+  /** The menu treatment it was made from ("Acrylic"), for grouping lists. */
+  treatment?: string;
 }
 
+/** The weeks a rebooking text can be set to: a fortnight to six months. */
+export const REBOOK_WEEKS_MIN = 1;
+export const REBOOK_WEEKS_MAX = 26;
+
 export interface Stylist {
+  /**
+   * Her permanent id (the Technician row, src/lib/technicians.ts). What her
+   * bookings, blocked time and callbacks point at. Missing only on an entry
+   * not yet saved through the settings API or the post-deploy backfill.
+   */
+  id?: string;
   name: string;
   email?: string;
   phone?: string;
   role?: string;
-  /** Google Calendar id. Without one the stylist cannot be booked. */
+  /** Google Calendar id. Only needed when the salon's diary is Google. */
   googleCalendarId?: string;
+  /**
+   * Whether the stylist can be booked into at all. Set from the salon's diary
+   * mode when the config is read (getSalonConfig): everyone on our own diary,
+   * only stylists with a calendar on Google's. Unset means the Google rule,
+   * which is what every stylist parsed without a diary mode gets.
+   */
+  bookable?: boolean;
+  /**
+   * The owner's switch: false for someone on the team who is not booked into
+   * (a receptionist). Missing means she takes bookings.
+   */
+  takesBookings?: boolean;
+  /**
+   * The login she signs in with (a User id), null for none. Missing on a
+   * list from before logins were linked: whatever is on her record stays.
+   */
+  userId?: string | null;
+  /**
+   * A line or two about her on the salon's website (Settings › Website), up to
+   * BIO_MAX. Missing on a list that does not carry bios: hers is kept.
+   */
+  bio?: string;
   /** 0 = Sunday ... 6 = Saturday. Empty means "any day the salon is open". */
   workingDays: number[];
   /** Service names this stylist performs. Empty means "all services". */
   services: string[];
 }
 
-const DEFAULT_BUFFER_MINUTES = 0;
 
 // -------------------------------------------------------------------------
 // Parsing
@@ -65,23 +126,50 @@ export function parseServices(raw: unknown): SalonService[] {
     // A single appointment longer than a working day is a data-entry error.
     if (durationMinutes > 12 * 60) continue;
 
-    const bufferRaw = Number(e.bufferMinutes);
-    const bufferMinutes =
-      Number.isFinite(bufferRaw) && bufferRaw >= 0
-        ? bufferRaw
-        : DEFAULT_BUFFER_MINUTES;
+    // A service may still carry the tidy-up minutes it was saved with. There
+    // is no tidy-up any more: a booking blocks exactly its service's time, so
+    // they are left behind here, and dropped from settings at the next save.
+
+    // Null and zero are different facts: "not priced yet" must not total as
+    // a free service, so only a real number becomes a price.
+    // Number(null) is 0, so null and "" are caught before the conversion
+    // rather than coming out as a free service.
+    const priceRaw =
+      e.priceMinor === null || e.priceMinor === "" ? NaN : Number(e.priceMinor);
+    const priceMinor =
+      Number.isFinite(priceRaw) && priceRaw >= 0 ? Math.round(priceRaw) : null;
+
+    // Kept only when set, so a service without them reads as before.
+    const weeks = Number(e.rebookWeeks);
+    const rebookWeeks =
+      Number.isInteger(weeks) && weeks >= REBOOK_WEEKS_MIN && weeks <= REBOOK_WEEKS_MAX ? weeks : undefined;
+    const rebookAs = typeof e.rebookAs === "string" && e.rebookAs.trim() ? e.rebookAs.trim().slice(0, 120) : undefined;
+    // Its group's diary colour (service-colours.ts); stored as `group`, a name, before colours were picked freely.
+    const colour = parseColour(e.colour ?? e.group) ?? undefined;
+    const treatment = typeof e.treatment === "string" && e.treatment.trim() ? e.treatment.trim().slice(0, 80) : undefined;
+    const details = typeof e.details === "string" ? e.details.trim().replace(/\s+/g, " ").slice(0, 300) : "";
 
     seen.add(key);
     out.push({
       name,
       durationMinutes: Math.round(durationMinutes),
       requiresPatchTest: Boolean(e.requiresPatchTest),
-      bufferMinutes: Math.round(bufferMinutes),
+      priceMinor,
+      ...(rebookWeeks ? { rebookWeeks } : {}),
+      ...(rebookWeeks && rebookAs ? { rebookAs } : {}),
+      ...(colour ? { colour } : {}),
+      ...(e.extra === true ? { extra: true } : {}),
+      ...(e.photoQuote === true ? { photoQuote: true } : {}),
+      ...(treatment ? { treatment } : {}),
+      ...(details ? { details } : {}),
     });
   }
 
   return out;
 }
+
+/** How long a team member's bio on the salon's website can be. */
+export const BIO_MAX = 140;
 
 export function parseStylists(raw: unknown): Stylist[] {
   if (!Array.isArray(raw)) return [];
@@ -115,12 +203,17 @@ export function parseStylists(raw: unknown): Stylist[] {
 
     const googleCalendarId = String(e.googleCalendarId ?? "").trim();
 
+    const id = typeof e.id === "string" && e.id.trim() ? e.id.trim() : undefined;
     out.push({
+      ...(id ? { id } : {}),
       name,
       email: String(e.email ?? "").trim() || undefined,
       phone: String(e.phone ?? "").trim() || undefined,
       role: String(e.role ?? "").trim() || undefined,
       googleCalendarId: googleCalendarId || undefined,
+      ...(e.takesBookings === false ? { takesBookings: false } : {}),
+      ...("userId" in e ? { userId: typeof e.userId === "string" && e.userId.trim() ? e.userId.trim() : null } : {}),
+      ...(typeof e.bio === "string" ? { bio: e.bio.trim().replace(/\s+/g, " ").slice(0, BIO_MAX) } : {}),
       workingDays,
       services,
     });
@@ -141,6 +234,9 @@ export function parseStylists(raw: unknown): Stylist[] {
 function normalise(s: string): string {
   return s
     .toLowerCase()
+    // "Men's" is "mens", as a caller says it and a transcript spells it,
+    // rather than "men s", which "mens cut" could never match.
+    .replace(/['’]/g, "")
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -154,6 +250,228 @@ function tokens(s: string): string[] {
   return normalise(s)
     .split(" ")
     .filter((t) => t && !STOPWORDS.has(t));
+}
+
+/** How callers say it, onto the words service names use. */
+const SAYS_AS: Record<string, string> = {
+  haircut: "cut",
+  haircuts: "cut",
+  trim: "cut",
+  kids: "childrens",
+  kid: "childrens",
+  child: "childrens",
+  children: "childrens",
+  gents: "mens",
+  man: "mens",
+  men: "mens",
+  womens: "ladies",
+  color: "colour",
+  blowdry: "blow",
+};
+
+/** Words that say nothing about which service: "hair", "done", "a". */
+const VAGUE_FILLER = new Set(["hair", "done", "new", "sorted", "service", "treatment", "please"]);
+
+function sameWord(a: string, b: string): boolean {
+  return a === b || a === `${b}s` || b === `${a}s`;
+}
+
+/**
+ * The services a vague request could mean: every service whose name has all
+ * the words asked for. "blow dry" is the three wash-and-blow-dries, "cut" is
+ * every cut, "highlights" is top, half and full head.
+ *
+ * For telling the receptionist what to ask, never for booking: a booking
+ * still needs one service named outright, so a request that could be any of
+ * three is asked about rather than guessed.
+ */
+export function servicesLike(spoken: string | undefined, services: SalonService[]): SalonService[] {
+  const want = tokens(spoken ?? "")
+    .map((t) => SAYS_AS[t] ?? t)
+    .filter((t) => !SERVICE_FILLER.has(t) && !VAGUE_FILLER.has(t));
+  if (want.length === 0) return [];
+  return services.filter((s) => {
+    const have = tokens(s.name);
+    return want.every((w) => have.some((h) => sameWord(h, w)));
+  });
+}
+
+/**
+ * Several services booked back to back as one appointment.
+ *
+ * Shaped like a `SalonService` so that every call site reading `name`,
+ * `durationMinutes` or `requiresPatchTest` keeps working unchanged — the
+ * combination is just a service whose length is the sum of its parts.
+ */
+interface CombinedService extends SalonService {
+  parts: SalonService[];
+}
+
+/** How a combined service reads in the diary, and how it is split back up. */
+const SERVICE_JOINER = " + ";
+
+/**
+ * Words that turn up around a service name and are not themselves a service.
+ *
+ * Deliberately generous. A false "I did not understand that" sends the agent
+ * off asking a pointless question mid-call — which is exactly what the first
+ * version of this code did to a caller who asked for a cut and finish. A
+ * genuine second service is a noun phrase; a stray "for me" is not worth
+ * interrogating.
+ */
+const SERVICE_FILLER = new Set([
+  "a", "an", "and", "the", "of", "for", "with", "please", "my", "some",
+  "also", "plus", "just", "only", "want", "wants", "wanted", "would", "like",
+  "need", "needs", "get", "getting", "have", "having", "do", "doing", "book",
+  "booking", "appointment", "appointments", "session", "too", "as", "well",
+  "me", "i", "im", "thanks", "thank", "you", "to", "in", "on", "at", "it",
+  "that", "this", "then", "or", "can", "could",
+]);
+
+/** Split a stored `serviceText` back into the names that made it. */
+export function splitServiceText(text: string): string[] {
+  return String(text ?? "")
+    .split(SERVICE_JOINER)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Resolve spoken text to every service it names.
+ *
+ * A caller who asks for "a haircut and to dye my hair" wants two things, and
+ * booking only one of them is how a stylist ends up with a two hour slot for
+ * two and a half hours of work.
+ *
+ * Done by scanning the phrase for service names, longest first, blanking each
+ * as it is found — not by splitting on "and" and matching the pieces. The
+ * splitting version shipped and was wrong within the hour: `matchService` is
+ * fuzzy, so "finish" alone resolves to "Cut and finish" while "cut" stays
+ * ambiguous, and the phrase "cut and finish" therefore came apart into one
+ * match and one complaint. A live caller was asked whether they wanted "a cut
+ * and finish, or just a cut". Scanning for whole names sidesteps the question:
+ * a service name either appears in the phrase or it does not.
+ *
+ * Unmatched words are returned rather than dropped, so the caller can be asked
+ * about the half that was not understood.
+ */
+export function matchServices(
+  spoken: string | undefined,
+  services: SalonService[]
+): { matched: SalonService[]; unmatched: string[] } {
+  const raw = (spoken ?? "").trim();
+  if (!raw) return { matched: [], unmatched: [] };
+
+  // Longest name first, so "Cut and finish" claims its words before "Gents
+  // cut" can match the "cut" sitting inside them.
+  const byLength = [...services]
+    .map((s) => ({ service: s, key: normalise(s.name) }))
+    .filter((e) => e.key.length > 0)
+    .sort((a, b) => b.key.length - a.key.length);
+
+  // Padded at both ends so ` ${name} ` gives whole-word matching without a
+  // regex — "cut" must not match inside "haircut".
+  let remaining = ` ${normalise(raw)} `;
+  const matched: SalonService[] = [];
+
+  for (const { service, key } of byLength) {
+    let at = remaining.indexOf(` ${key} `);
+    if (at === -1) continue;
+    matched.push(service);
+    // Blank every occurrence, so a service said twice is booked once and its
+    // words cannot be read back as something left over.
+    while (at !== -1) {
+      remaining =
+        remaining.slice(0, at + 1) + remaining.slice(at + 1 + key.length);
+      at = remaining.indexOf(` ${key} `);
+    }
+  }
+
+  if (matched.length === 0) {
+    // Nothing named outright. Fall back to the fuzzy single-service match, so
+    // "highlights" and the like behave exactly as they always did.
+    const fuzzy = matchService(raw, services);
+    return fuzzy
+      ? { matched: [fuzzy], unmatched: [] }
+      : { matched: [], unmatched: [raw] };
+  }
+
+  const leftover = normalise(remaining)
+    .split(" ")
+    .filter((t) => t && !SERVICE_FILLER.has(t));
+
+  return {
+    matched,
+    unmatched: leftover.length > 0 ? [leftover.join(" ")] : [],
+  };
+}
+
+/** Fold several services into the one appointment they will be booked as. */
+export function combineServices(parts: SalonService[]): CombinedService {
+  if (parts.length === 1) return { ...parts[0], parts: [parts[0]] };
+
+  // Longest first, so the diary label leads with the main job and the colour
+  // coding follows the work that fills most of the slot.
+  const ordered = [...parts].sort(
+    (a, b) => b.durationMinutes - a.durationMinutes
+  );
+
+  return {
+    name: ordered.map((p) => p.name).join(SERVICE_JOINER),
+    // Back to back in one slot, so the times add up.
+    durationMinutes: ordered.reduce((n, p) => n + p.durationMinutes, 0),
+    // Any colour in the mix brings its patch-test rule with it.
+    requiresPatchTest: ordered.some((p) => p.requiresPatchTest),
+    // A total is only a total when every part of it has a price. Adding up
+    // the ones that do would quote the caller less than the appointment costs.
+    priceMinor: ordered.every((p) => p.priceMinor !== null)
+      ? ordered.reduce((n, p) => n + (p.priceMinor ?? 0), 0)
+      : null,
+    parts: ordered,
+  };
+}
+
+/**
+ * Services picked from the list at the desk, as the one appointment they make.
+ *
+ * Each must be on the list exactly: fuzzy matching is for what a caller says,
+ * not for a value chosen from a list, where a near miss means the list and
+ * the catalogue have drifted and guessing would book the wrong length.
+ */
+export function servicesPicked(
+  names: string[],
+  services: SalonService[]
+): { ok: true; service: CombinedService } | { ok: false; missing: string } {
+  const parts: SalonService[] = [];
+  for (const name of names) {
+    const found = services.find(
+      (s) => s.name.toLowerCase() === name.trim().toLowerCase()
+    );
+    if (!found) return { ok: false, missing: name };
+    parts.push(found);
+  }
+  if (parts.length === 0) return { ok: false, missing: "" };
+  return { ok: true, service: combineServices(parts) };
+}
+
+/**
+ * Resolve spoken text to the single service an appointment will be booked as,
+ * or say what could not be understood.
+ *
+ * Shared by availability, booking and rescheduling so the three cannot come to
+ * different conclusions about how long the same request takes.
+ */
+export function resolveBookedService(
+  spoken: string | undefined,
+  services: SalonService[]
+):
+  | { ok: true; service: CombinedService }
+  | { ok: false; matched: SalonService[]; unmatched: string[] } {
+  const { matched, unmatched } = matchServices(spoken, services);
+  if (matched.length === 0 || unmatched.length > 0) {
+    return { ok: false, matched, unmatched };
+  }
+  return { ok: true, service: combineServices(matched) };
 }
 
 /**
@@ -230,16 +548,25 @@ export function matchStylist(
   return null;
 }
 
+/** Whether a stylist can be booked into. See `Stylist.bookable`. */
+export function isBookable(stylist: Stylist): boolean {
+  return stylist.bookable ?? Boolean(stylist.googleCalendarId);
+}
+
 /** Stylists who can perform `service` and are bookable at all. */
 export function stylistsForService(
-  service: SalonService,
+  service: SalonService | CombinedService,
   stylists: Stylist[]
 ): Stylist[] {
+  // Several services in one appointment (combineServices): one person does
+  // the lot, so only someone who does every part. Matched on the combined
+  // name, only those set to "all services" ever qualified.
+  const parts = "parts" in service && service.parts.length > 1 ? service.parts : [service];
   return stylists.filter((s) => {
-    if (!s.googleCalendarId) return false; // not bookable without a calendar
+    if (!isBookable(s)) return false;
     if (s.services.length === 0) return true; // empty means "all services"
-    return s.services.some(
-      (name) => normalise(name) === normalise(service.name)
+    return parts.every((part) =>
+      s.services.some((name) => normalise(name) === normalise(part.name))
     );
   });
 }
@@ -278,11 +605,35 @@ export function stylistWorksOn(stylist: Stylist, weekday: number): boolean {
   return stylist.workingDays.includes(weekday);
 }
 
-/** Service catalogue for the voice prompt, generated from the same config. */
+/**
+ * Whether anyone who performs `service` is rostered on `weekday` at all.
+ *
+ * Distinct from "nothing free": a day with no eligible stylist is not busy,
+ * it is unstaffed for that service, and it will be unstaffed next week too.
+ * A caller told Saturday is full rings back about the Saturday after and
+ * hears the same thing forever, so the agent has to be able to tell the two
+ * apart. Ignores the diary entirely — this is a roster question.
+ *
+ * Says nothing about whether the salon is open that day; check the hours
+ * first, because shut beats unstaffed as an explanation.
+ */
+export function serviceIsStaffedOn(
+  service: SalonService,
+  stylists: Stylist[],
+  weekday: number
+): boolean {
+  return stylistsForService(service, stylists).some((s) =>
+    stylistWorksOn(s, weekday)
+  );
+}
+
+/**
+ * Service catalogue for the bots, generated from the same config. The price is
+ * the starting figure set in Settings; services without one are listed bare.
+ */
 export function describeServicesForPrompt(services: SalonService[]): string {
   if (services.length === 0) return "No services are configured.";
-  return services
-    .map((s) => {
+  const line = (s: SalonService) => {
       const hours = Math.floor(s.durationMinutes / 60);
       const mins = s.durationMinutes % 60;
       const dur =
@@ -292,9 +643,20 @@ export function describeServicesForPrompt(services: SalonService[]): string {
             : `${hours}h`
           : `${mins} minutes`;
       const patch = s.requiresPatchTest ? " (patch test for new clients)" : "";
-      return `- ${s.name} — about ${dur}${patch}`;
-    })
-    .join("\n");
+      const price = s.priceMinor !== null ? `, from ${formatMoneyShort(s.priceMinor)}` : "";
+      const photo = s.photoQuote ? " (priced from a photo of the design)" : "";
+      return `- ${s.name} — about ${dur}${price}${patch}${photo}`;
+  };
+  const main = services.filter((s) => !s.extra).map(line);
+  const extras = services.filter((s) => s.extra).map(line);
+  if (extras.length === 0) return main.join("\n");
+  // Extras (price-menu.ts) add their time and price to the treatment they go on.
+  return [
+    ...main,
+    "",
+    "Extras, added on top of a treatment and never booked on their own: book them in the same booking as the treatment, naming both:",
+    ...extras,
+  ].join("\n");
 }
 
 const DAY_NAMES_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -308,7 +670,8 @@ const DAY_NAMES_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
  * fails — which is how a roster change turns into a bad phone call weeks later.
  *
  * Bookable and unbookable are listed separately and deliberately. A stylist
- * with no calendar can still be asked for by name, and the agent needs to know
+ * who cannot be booked (on a Google diary, one with no calendar) can still be
+ * asked for by name, and the agent needs to know
  * that taking a message is the right answer rather than discovering mid-call
  * that it cannot book them.
  */
@@ -333,8 +696,8 @@ export function describeTeamForPrompt(
     return live.length > 0 ? live.join(", ") : "everything";
   };
 
-  const bookable = stylists.filter((s) => s.googleCalendarId);
-  const unbookable = stylists.filter((s) => !s.googleCalendarId);
+  const bookable = stylists.filter(isBookable);
+  const unbookable = stylists.filter((s) => !isBookable(s));
 
   const lines: string[] = [];
 
@@ -373,4 +736,22 @@ export function stylistDoesService(
   return stylist.services.some(
     (name) => normalise(name) === normalise(service.name)
   );
+}
+
+/** Shortest and longest a quoted length can be, in minutes. */
+const QUOTED_MINUTES_MIN = 15;
+const QUOTED_MINUTES_MAX = 480;
+
+/**
+ * The service as long as a quote said, when the salon quoted a time for a
+ * design (src/lib/quotes.ts): "3D flowers, about 2 hours" books 2 hours of
+ * the diary, not the service's usual hour. Anything not a sensible length
+ * leaves the service as it is.
+ */
+export function withQuotedMinutes<T extends { durationMinutes: number }>(service: T, minutes: unknown): T {
+  const m = typeof minutes === "string" ? Number(minutes) : minutes;
+  if (typeof m !== "number" || !Number.isFinite(m)) return service;
+  const rounded = Math.round(m / 5) * 5;
+  if (rounded < QUOTED_MINUTES_MIN || rounded > QUOTED_MINUTES_MAX) return service;
+  return { ...service, durationMinutes: rounded };
 }

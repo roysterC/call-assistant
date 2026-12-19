@@ -17,11 +17,13 @@
 
 import { prisma } from "@/lib/prisma";
 import { normalisePhone } from "@/lib/phone";
+import { smsSize, toGsm } from "@/lib/sms-encoding";
+import { textsStatus, type TextsStatus } from "@/lib/sms-sender";
 
 const TWILIO_API = "https://api.twilio.com/2010-04-01";
 
 export type SmsResult =
-  | { ok: true; sid: string; sender: string }
+  | { ok: true; sid: string; sender: string; segments: number }
   | { ok: false; reason: string; configured: boolean };
 
 export function smsConfigured(): boolean {
@@ -30,21 +32,34 @@ export function smsConfigured(): boolean {
   );
 }
 
+/** Who a salon's texts come from, and whether they can go (sms-sender.ts). */
+export async function smsStatus(organizationId: string): Promise<TextsStatus> {
+  const [row, settings] = await Promise.all([
+    prisma.phoneNumber.findFirst({
+      where: { organizationId, channel: "sms", active: true },
+      select: { number: true, smsSenderId: true },
+    }),
+    prisma.organizationSettings.findUnique({ where: { organizationId }, select: { smsSender: true } }),
+  ]);
+  return textsStatus({
+    configured: smsConfigured(),
+    smsNumber: row ? row.smsSenderId || row.number : null,
+    salonSender: settings?.smsSender ?? null,
+    defaultSender: process.env.TWILIO_DEFAULT_SENDER || null,
+  });
+}
+
 /**
  * The sender a given organization's texts come from.
  *
- * A `PhoneNumber` row with channel "sms" wins; otherwise the shared default.
- * An alphanumeric sender ID ("SHOGO") is allowed and is what we recommend —
- * it is cheap and needs no number, at the cost of being one-way. That is why
- * every message body carries the salon's landline.
+ * A `PhoneNumber` row with channel "sms" wins; then the name set in Admin
+ * (OrganizationSettings.smsSender); otherwise the shared default. An
+ * alphanumeric sender ID ("SHOGO") is what we recommend: it is cheap and
+ * needs no number, at the cost of being one-way. That is why every message
+ * body carries the salon's landline.
  */
 async function resolveSender(organizationId: string): Promise<string | null> {
-  const row = await prisma.phoneNumber.findFirst({
-    where: { organizationId, channel: "sms", active: true },
-    select: { number: true, smsSenderId: true },
-  });
-  if (row) return row.smsSenderId || row.number;
-  return process.env.TWILIO_DEFAULT_SENDER || null;
+  return (await smsStatus(organizationId)).sender;
 }
 
 export async function sendSms(
@@ -81,15 +96,22 @@ export async function sendSms(
     return {
       ok: false,
       configured: false,
+      // Read by textFailureKey (text-failure.ts): keep the wording.
       reason: "No SMS sender configured for this organization",
     };
   }
+
+  // Plain characters only, where there is a plain equivalent: one curly
+  // apostrophe or long dash would bill the whole text at 70 characters a
+  // segment instead of 160. See sms-encoding.ts.
+  const text = toGsm(body);
+  const size = smsSize(text);
 
   try {
     const params = new URLSearchParams({
       To: recipient.e164,
       From: sender,
-      Body: body,
+      Body: text,
     });
 
     const res = await fetch(`${TWILIO_API}/Accounts/${accountSid}/Messages.json`, {
@@ -109,7 +131,10 @@ export async function sendSms(
       return { ok: false, configured: true, reason };
     }
 
-    return { ok: true, sid: data.sid, sender };
+    console.log(
+      `[SMS] sent ${data.sid}: ${size.segments} segment${size.segments === 1 ? "" : "s"} (${size.encoding}, ${size.length} chars)`
+    );
+    return { ok: true, sid: data.sid, sender, segments: size.segments };
   } catch (err) {
     const reason = err instanceof Error ? err.message : "SMS request failed";
     console.error("[SMS] send threw:", reason);
@@ -133,6 +158,42 @@ export interface AppointmentMessageInput {
   whenText: string;
   businessName: string;
   contactPhone: string | null;
+  /**
+   * The salon's number for the booking. Quoting it on the phone is enough to
+   * move or cancel it, whoever is ringing, so it goes on every text that
+   * describes a booking that still stands.
+   */
+  bookingNumber?: number | null;
+  /**
+   * Set when the text goes to the person a client is reached through (a
+   * parent), and `clientName` is then theirs: "Hi Claire — Amy is booked in".
+   */
+  forName?: string | null;
+}
+
+/** "you're" or "Amy is", "your" or "Amy's", as the text is for them or about them. */
+function subject(i: AppointmentMessageInput): { is: string; whose: string } {
+  return i.forName ? { is: `${i.forName} is`, whose: `${i.forName}'s` } : { is: "you're", whose: "your" };
+}
+
+/**
+ * The first wording that goes as one segment, or else the last (the
+ * tightest). Each text tries the friendlier wording first and only falls back
+ * to the clipped one when a long service name or date would tip it into a
+ * second segment, which doubles what it costs.
+ */
+function oneSegment(...wordings: string[]): string {
+  return wordings.find((w) => smsSize(toGsm(w)).segments === 1) ?? wordings[wordings.length - 1];
+}
+
+function greeting(i: AppointmentMessageInput): string {
+  return i.clientName ? `Hi ${i.clientName}, ` : "";
+}
+
+/** "Booking no. 1042. " or, when room is short, "Ref 1042. ". */
+function bookingRef(n: number | null | undefined, short = false): string {
+  if (!n) return "";
+  return short ? `Ref ${n}. ` : `Booking no. ${n}. `;
 }
 
 /**
@@ -150,44 +211,48 @@ function withArticle(serviceName: string): string {
   return `${/^[aeiou]/.test(name) ? "an" : "a"} ${name}`;
 }
 
-function signOff(contactPhone: string | null, businessName: string): string {
-  return contactPhone
-    ? `Call us on ${contactPhone} if that doesn't suit. ${businessName}`
-    : `${businessName}`;
+/** How to change it, then who it is from. The sender is one-way, so the number matters. */
+function signOff(i: AppointmentMessageInput, short = false): string {
+  if (!i.contactPhone) return i.businessName;
+  return short
+    ? `To change, call ${i.contactPhone}. ${i.businessName}`
+    : `Call us on ${i.contactPhone} if that doesn't suit. ${i.businessName}`;
 }
 
 export function confirmationBody(i: AppointmentMessageInput): string {
-  const greeting = i.clientName ? `Hi ${i.clientName} — ` : "";
-  return (
-    `${greeting}you're booked in ${i.whenText} for ${withArticle(i.serviceName)} ` +
-    `with ${i.stylistName}. ${signOff(i.contactPhone, i.businessName)}`
-  );
+  const say = (short: boolean) =>
+    `${greeting(i)}${subject(i).is} booked in ${i.whenText} for ${withArticle(i.serviceName)} ` +
+    `with ${i.stylistName}. ${bookingRef(i.bookingNumber, short)}${signOff(i, short)}`;
+  return oneSegment(say(false), say(true));
 }
 
 export function reminderBody(i: AppointmentMessageInput): string {
-  const greeting = i.clientName ? `Hi ${i.clientName} — ` : "";
-  return (
-    `${greeting}a reminder you're booked in ${i.whenText} for ` +
+  const say = (short: boolean) =>
+    `${greeting(i)}${short ? "reminder:" : "a reminder"} ${subject(i).is} booked in ${i.whenText} for ` +
     `${withArticle(i.serviceName)} with ${i.stylistName}. ` +
-    `${signOff(i.contactPhone, i.businessName)}`
-  );
+    `${bookingRef(i.bookingNumber, short)}${signOff(i, short)}`;
+  return oneSegment(say(false), say(true));
 }
 
 export function cancellationBody(i: AppointmentMessageInput): string {
-  const greeting = i.clientName ? `Hi ${i.clientName} — ` : "";
-  return (
-    `${greeting}your appointment ${i.whenText} for ${withArticle(i.serviceName)} ` +
-    `has been cancelled. ${signOff(i.contactPhone, i.businessName)}`
-  );
+  const rebook = (short: boolean) =>
+    !i.contactPhone
+      ? i.businessName
+      : short
+        ? `To rebook, call ${i.contactPhone}. ${i.businessName}`
+        : `Call us on ${i.contactPhone} to rebook. ${i.businessName}`;
+  const say = (short: boolean) =>
+    `${greeting(i)}${subject(i).whose} appointment ${i.whenText} for ${withArticle(i.serviceName)} ` +
+    `has been cancelled. ${rebook(short)}`;
+  return oneSegment(say(false), say(true));
 }
 
 export function rescheduleBody(
   i: AppointmentMessageInput & { previousWhenText: string }
 ): string {
-  const greeting = i.clientName ? `Hi ${i.clientName} — ` : "";
-  return (
-    `${greeting}your ${i.serviceName.toLowerCase()} has moved from ` +
+  const say = (short: boolean) =>
+    `${greeting(i)}${subject(i).whose} ${i.serviceName.toLowerCase()} has moved from ` +
     `${i.previousWhenText} to ${i.whenText} with ${i.stylistName}. ` +
-    `${signOff(i.contactPhone, i.businessName)}`
-  );
+    `${bookingRef(i.bookingNumber, short)}${signOff(i, short)}`;
+  return oneSegment(say(false), say(true));
 }

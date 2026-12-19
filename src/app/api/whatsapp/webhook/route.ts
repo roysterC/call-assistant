@@ -1,17 +1,21 @@
+import { downloadWhatsAppPhoto, photoLine, savePhoto } from "@/lib/chat-photos";
+import { replyWhenQuiet } from "@/lib/whatsapp-reply";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { clientForNumber } from "@/lib/client-identity";
 import {
   sendTextMessage,
-  markAsRead,
-  verifySignature,
   waIdToPhone,
+  type WhatsAppSender,
 } from "@/lib/whatsapp";
 import {
-  buildChatContext,
-  buildSystemPrompt,
-  getChatResponse,
-} from "@/lib/claude";
+  claimedOrganizations,
+  isKnownVerifyToken,
+  verifiedOrganizations,
+  whatsappSender,
+} from "@/lib/meta-credentials";
 import { rateLimit } from "@/lib/rate-limit";
+import { addonOn } from "@/lib/plan-access";
 
 // GET - Meta webhook verification
 export async function GET(request: Request) {
@@ -20,7 +24,7 @@ export async function GET(request: Request) {
   const token = url.searchParams.get("hub.verify_token");
   const challenge = url.searchParams.get("hub.challenge");
 
-  if (mode === "subscribe" && token === process.env.WHATSAPP_VERIFY_TOKEN) {
+  if (mode === "subscribe" && (await isKnownVerifyToken("whatsapp", token))) {
     console.log("[WHATSAPP WEBHOOK] Verification successful");
     return new Response(challenge, { status: 200 });
   }
@@ -34,21 +38,33 @@ export async function POST(request: Request) {
   const rawBody = await request.text();
   const signature = request.headers.get("x-hub-signature-256");
 
-  if (!verifySignature(rawBody, signature)) {
-    console.warn("[WHATSAPP WEBHOOK] Invalid signature");
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return new Response("Bad Request", { status: 400 });
+  }
+
+  // Checked with the secret of the salon each number belongs to. A number
+  // no salon has is ignored rather than refused, so Meta does not retry it.
+  const claimed = await claimedOrganizations("whatsapp", body);
+  if (!claimed.length) {
+    return NextResponse.json({ status: "ignored" }, { status: 200 });
+  }
+  const verified = await verifiedOrganizations("whatsapp", rawBody, signature, claimed);
+  if (!verified.size) {
+    console.warn("[WHATSAPP WEBHOOK] Invalid signature for", claimed.join(", "));
     return new Response("Unauthorized", { status: 401 });
   }
 
-  const body = JSON.parse(rawBody);
-
-  processWebhook(body).catch((err) =>
+  processWebhook(body, verified).catch((err) =>
     console.error("[WHATSAPP WEBHOOK] Processing error:", err)
   );
 
   return NextResponse.json({ status: "ok" }, { status: 200 });
 }
 
-async function processWebhook(body: Record<string, unknown>) {
+async function processWebhook(body: Record<string, unknown>, verified: Set<string>) {
   const entry = (body.entry as Array<Record<string, unknown>>)?.[0];
   if (!entry) return;
 
@@ -63,8 +79,7 @@ async function processWebhook(body: Record<string, unknown>) {
 
   // Route to the right org via the WhatsApp phone number ID
   const metadata = value.metadata as Record<string, unknown> | undefined;
-  const phoneNumberId =
-    (metadata?.phone_number_id as string) || process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const phoneNumberId = metadata?.phone_number_id as string | undefined;
 
   if (!phoneNumberId) {
     console.warn("[WHATSAPP WEBHOOK] No phone_number_id in payload");
@@ -85,6 +100,10 @@ async function processWebhook(body: Record<string, unknown>) {
   }
 
   const organizationId = phoneRecord.organizationId;
+  if (!verified.has(organizationId)) {
+    console.warn("[WHATSAPP WEBHOOK] Not signed by this salon's app, ignoring:", organizationId);
+    return;
+  }
 
   // Feature gate: org must have WhatsApp enabled
   const orgSettings = await prisma.organizationSettings.findUnique({
@@ -103,9 +122,16 @@ async function processWebhook(body: Record<string, unknown>) {
   const contactProfile = contacts?.[0]?.profile as Record<string, unknown>;
   const contactName = (contactProfile?.name as string) || null;
 
+  // Without a token the message is still kept for the inbox; only the
+  // bot's reply, which could not be sent, is skipped.
+  const sender = await whatsappSender(organizationId, phoneNumberId);
+  if (!sender) {
+    console.error("[WHATSAPP WEBHOOK] No WhatsApp token for this salon; storing without replying:", organizationId);
+  }
+
   for (const message of messages) {
     try {
-      await processMessage(message, contactName, organizationId);
+      await processMessage(message, contactName, organizationId, sender);
     } catch (err) {
       console.error("[WHATSAPP WEBHOOK] Error processing message:", err);
     }
@@ -115,7 +141,8 @@ async function processWebhook(body: Record<string, unknown>) {
 async function processMessage(
   message: Record<string, unknown>,
   contactName: string | null,
-  organizationId: string
+  organizationId: string,
+  sender: WhatsAppSender | null
 ) {
   const waId = message.from as string;
   const waMessageId = message.id as string;
@@ -146,15 +173,23 @@ async function processMessage(
     return;
   }
 
-  if (messageType !== "text") {
+  // A photo (usually the nails they want) is kept for the salon and shown in
+  // the conversation as a line of text (chat-photos.ts).
+  const image = messageType === "image" ? (message.image as { id?: string; caption?: string } | undefined) : undefined;
+  if (messageType !== "text" && !image?.id) {
+    if (!sender) return;
     await sendTextMessage(
+      sender,
       waId,
-      "Thanks for your message! I can currently only process text messages. Please send your question as text."
+      "Thanks for your message! I can only read text and photos here. Please send your question as text."
     );
     return;
   }
+  const photo = image?.id && sender ? await downloadWhatsAppPhoto(sender, image.id) : null;
 
-  const textBody = (message.text as Record<string, unknown>)?.body as string;
+  const textBody = image
+    ? photoLine(image.caption, Boolean(photo))
+    : ((message.text as Record<string, unknown>)?.body as string);
   if (!textBody) return;
 
   const phone = waIdToPhone(waId);
@@ -164,26 +199,11 @@ async function processMessage(
   });
 
   if (!conversation) {
-    // Upsert lead (scoped to this org). Earlier we did findUnique-then-
-    // create which raced under burst inbound: two near-simultaneous
-    // messages from the same sender both saw "no lead", both tried to
-    // create, and one hit @@unique([organizationId, phone]) → P2002 →
-    // 500 → Meta retries. upsert is atomic at DB level.
-    //
-    // Update branch is intentionally empty: WA profile names are basically
-    // constant per sender, and we don't want to clobber an operator-edited
-    // name. Backfilling first-time-null names on a later message is rare
-    // enough to defer.
-    const lead = await prisma.lead.upsert({
-      where: { organizationId_phone: { organizationId, phone } },
-      create: {
-        organizationId,
-        phone,
-        name: contactName,
-        source: "whatsapp",
-      },
-      update: {},
-    });
+    // The client this WhatsApp number reaches (WhatsApp proves it is
+    // theirs), made if there is none. Under a lock, so a burst of first
+    // messages makes one client, not one each (client-identity.ts). Their
+    // profile name only names a new one: an operator-edited name is kept.
+    const lead = await clientForNumber(organizationId, phone, { name: contactName, source: "whatsapp" });
 
     conversation = await prisma.whatsAppConversation.create({
       data: {
@@ -209,55 +229,18 @@ async function processMessage(
       waMessageId,
     },
   });
-
-  // Honour per-conversation persona reset: the admin can flip
-  // personaResetAt to NOW() after changing the org's system prompt, so the
-  // AI ignores history that referenced the old persona. Customer-facing
-  // inbox still shows the full history — only this prompt-construction
-  // path filters. NULL = no reset → feed all history (default).
-  const history = await prisma.whatsAppMessage.findMany({
-    where: {
-      conversationId: conversation.id,
-      ...(conversation.personaResetAt
-        ? { createdAt: { gte: conversation.personaResetAt } }
-        : {}),
-    },
-    orderBy: { createdAt: "asc" },
-    select: { role: true, content: true },
-  });
-
-  const { messages: chatMessages, systemPrompt } = buildChatContext(
-    history,
-    await buildSystemPrompt(organizationId)
-  );
-
-  const aiResponse = await getChatResponse(chatMessages, systemPrompt, {
-    organizationId,
-    channel: "whatsapp",
-    allowCLI: true,
-    // Let Claude extract issue / name / email / company onto the lead
-    // when the customer shares them. Mirrors the Vapi voice flow.
-    extractToLead: conversation.leadId
-      ? { leadId: conversation.leadId }
-      : undefined,
-  });
-
-  const sendResult = await sendTextMessage(waId, aiResponse);
-
-  await prisma.whatsAppMessage.create({
-    data: {
-      conversationId: conversation.id,
-      role: "assistant",
-      content: aiResponse,
-      waMessageId: sendResult.messageId,
-      status: sendResult.success ? "sent" : "failed",
-    },
-  });
+  if (photo) {
+    await savePhoto({ organizationId, channel: "whatsapp", conversationId: conversation.id, photo, caption: image?.caption });
+  }
 
   await prisma.whatsAppConversation.update({
     where: { id: conversation.id },
     data: { lastMessageAt: new Date(), isRead: false },
   });
 
-  markAsRead(waMessageId);
+  // Without a token the message is kept for the inbox, unanswered. With one,
+  // the reply goes once they have stopped sending (whatsapp-reply.ts).
+  // The AI chat replies are a paid add-on (src/lib/plan.ts): without them the
+  // message is kept for the inbox, unanswered.
+  if (sender && (await addonOn(organizationId, "chatReplies"))) replyWhenQuiet(organizationId, conversation.id, sender);
 }
