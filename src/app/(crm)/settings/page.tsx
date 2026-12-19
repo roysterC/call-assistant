@@ -25,7 +25,7 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { ChatsTab, type PhoneNumber } from "@/components/settings/chats-tab";
 import { TeamLogins } from "@/components/settings/team-logins";
-import { BannerSection, PhotosNotice, TeamOnWebsite, WithSitePhotos, WorkPhotosSection, type SitePhotosStore } from "@/components/settings/site-photos";
+import { BannerSection, PhotosNotice, WithSitePhotos, WorkPhotosSection, type SitePhotosStore } from "@/components/settings/site-photos";
 import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/i18n";
 import { settingsTabs, setupSteps, tabFromHash, type SettingsTab, type SetupStep } from "@/lib/settings-tabs";
@@ -410,6 +410,29 @@ export default function SettingsPage() {
   });
   const usesGoogle = settings.diaryProvider === "google";
 
+  // Settings › Team's people, with the owner's photos: each person's for the website, and their picture.
+  const teamSection = (photos: SitePhotosStore | null) => (
+    <SettingsSection
+      id="people"
+      title={t("settings.team.title")}
+      description={usesGoogle ? t("settings.team.descriptionGoogle") : t("settings.team.description")}
+      attention={needs("team")}
+    >
+      <StylistsEditor
+        value={settings.teamMembers}
+        services={settings.services}
+        businessHours={settings.businessHours}
+        usesGoogle={usesGoogle}
+        readOnly={!canEdit}
+        access={canEdit ? (access ?? {}) : null}
+        onInviteAgain={inviteAgain}
+        onChange={(teamMembers) => setSettings((cur) => (cur ? { ...cur, teamMembers } : cur))}
+        updateTeam={(change) => setSettings((cur) => (cur ? { ...cur, teamMembers: change(cur.teamMembers) } : cur))}
+        photos={photos}
+      />
+    </SettingsSection>
+  );
+
   // Settings › Website & booking, with the owner's photos when there are any to show.
   const onlineTab = (photos: SitePhotosStore | null) => (
     <OnlineBookingSettings
@@ -691,35 +714,10 @@ export default function SettingsPage() {
 
           {tab === "team" && (
             <>
-              {settings.hasDiary && (
-                <SettingsSection
-                  id="people"
-                  title={t("settings.team.title")}
-                  description={usesGoogle ? t("settings.team.descriptionGoogle") : t("settings.team.description")}
-                  attention={needs("team")}
-                >
-                  <StylistsEditor
-                    value={settings.teamMembers}
-                    services={settings.services}
-                    businessHours={settings.businessHours}
-                    usesGoogle={usesGoogle}
-                    readOnly={!canEdit}
-                    access={canEdit ? (access ?? {}) : null}
-                    onInviteAgain={inviteAgain}
-                    onChange={(teamMembers) => setSettings((cur) => (cur ? { ...cur, teamMembers } : cur))}
-                    updateTeam={(change) => setSettings((cur) => (cur ? { ...cur, teamMembers: change(cur.teamMembers) } : cur))}
-                  />
-                </SettingsSection>
-              )}
-
-              {/* Each person's photo and bio for the website: the owner's alone.
-                  Bios ride on the team list, so they save on the save bar. */}
-              {canEdit && settings.hasDiary && (
-                <TeamOnWebsite
-                  teamMembers={settings.teamMembers}
-                  onTeamChange={(teamMembers) => setSettings((cur) => (cur ? { ...cur, teamMembers } : cur))}
-                />
-              )}
+              {/* Each person's photo and bio for the website are in their
+                  edit, for the owner: the photos load with the tab. */}
+              {settings.hasDiary &&
+                (canEdit ? <WithSitePhotos>{(store) => teamSection(store)}</WithSitePhotos> : teamSection(null))}
 
               {/* Logins that belong to nobody on the team (from before logins
                   went with the team): shown only while there are any. */}

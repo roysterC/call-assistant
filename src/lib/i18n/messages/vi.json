@@ -2054,18 +2054,18 @@
       "notOnMenu": "không có trên bảng giá"
     },
     "team": {
-      "title": "Nhân viên trên website",
-      "description": "Một ảnh và một hai câu giới thiệu mỗi người, hiển thị trên website. Tên và vai trò đặt ở phần trên.",
+      "title": "Trên website",
+      "description": "Hiển thị trên website, và là ảnh của {name} ở đây trong Kikai.",
       "about": "Giới thiệu {name}",
       "placeholder": "Họ nổi tiếng về gì, trong một hai câu",
       "addPhoto": "Thêm ảnh",
       "changePhoto": "Đổi ảnh",
       "removePhoto": "Xóa ảnh",
       "unsaved": "Lưu trước rồi mới thêm ảnh",
-      "empty": "Thêm nhân viên ở phần trên, rồi thêm ảnh và vài dòng giới thiệu mỗi người.",
       "photoOf": "Ảnh của {name}",
       "removeTitle": "Xóa ảnh này?",
-      "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay."
+      "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay.",
+      "savesNow": "Lưu ngay khi tải lên."
     },
     "chars": "{n}/{max} ký tự"
   },

@@ -14,15 +14,20 @@ import { ServicePicker } from "@/components/settings/service-picker";
 import { apiFetch } from "@/lib/api-fetch";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import type { MemberAccess } from "@/lib/member-access";
+import { PersonOnWebsite, teamPhotoOf, type SitePhotosStore } from "@/components/settings/site-photos";
 
 /**
  * The team, and what makes each of them bookable.
  *
  * Like the price list: each person is one row saying what matters at a
  * glance (their days, how many treatments, whether they take bookings), and
- * opens in a drawer (a sheet from the bottom on a phone) with everything
- * about them. `readOnly` (a team member): the drawers open to be read, with
- * nothing in them that changes anything.
+ * opens with everything about them: a popup in the middle of a wide screen,
+ * a sheet from the bottom on a phone. For the owner (`photos`), that
+ * includes how the salon's website shows them: their photo and a line about
+ * them, beside the rest on a wide screen and under their name and role on a
+ * phone. Their website photo is their picture here too (the row, the
+ * popup's header); without one, their initials. `readOnly` (a team member):
+ * it opens to be read, with nothing in it that changes anything.
  *
  * Everyone added has an email, and saving the team emails them a link to make
  * their own login (src/lib/team-access.ts); the drawer shows where that has
@@ -36,8 +41,33 @@ import type { MemberAccess } from "@/lib/member-access";
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-/** A drawer down the right on a wide screen, a sheet from the bottom on a phone (as the price list's). */
-const DRAWER = "md:m-0 md:ml-auto md:h-dvh md:max-h-dvh md:w-[460px] md:max-w-none md:rounded-none";
+/**
+ * Someone's picture: their website photo (Settings › Team, src/lib/photos),
+ * cropped to a circle a little above the middle, where a face usually is;
+ * without one, their initials on a colour of their own.
+ */
+function Avatar({ person, colourKey, photos, size }: { person: Stylist; colourKey: string; photos?: SitePhotosStore | null; size: "row" | "header" }) {
+  const photo = teamPhotoOf(photos, person.id);
+  const box = size === "row" ? "h-9 w-9 text-[13px]" : "h-12 w-12 text-base";
+  if (photo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photo.src}
+        srcSet={photo.srcSet}
+        sizes={size === "row" ? "36px" : "48px"}
+        alt=""
+        aria-hidden="true"
+        className={cn("shrink-0 rounded-full bg-muted object-cover object-[50%_30%]", box)}
+      />
+    );
+  }
+  return (
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full font-bold", box, avatarColorFor(colourKey))} aria-hidden="true">
+      {initialsFor(person.name || null, "?")}
+    </span>
+  );
+}
 const label = "text-xs font-semibold text-muted-foreground";
 const box =
   "h-11 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-base focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-10 md:text-sm";
@@ -77,6 +107,7 @@ export function StylistsEditor({
   onInviteAgain,
   onChange,
   keptNote,
+  photos,
 }: {
   value: Stylist[];
   services: SalonService[];
@@ -105,6 +136,12 @@ export function StylistsEditor({
   onChange: (next: Stylist[]) => void;
   /** Under a drawer's Done: when what is typed is kept (default: the page's Save). */
   keptNote?: string;
+  /**
+   * The salon's website photos (the owner, in Settings): each person's edit
+   * then has their photo and bio for the website, and their photo is their
+   * picture. Not given, neither is shown.
+   */
+  photos?: SitePhotosStore | null;
 }) {
   const { t, locale } = useT();
   const { notify } = useDialogs();
@@ -266,6 +303,8 @@ export function StylistsEditor({
   }
 
   const person = open !== null ? value[open] ?? null : null;
+  // The owner's edit has the website column: a wider popup, in two columns.
+  const wide = Boolean(photos) && !readOnly;
 
   return (
     <div className="space-y-3">
@@ -284,12 +323,7 @@ export function StylistsEditor({
                   aria-label={t(readOnly ? "sty.view" : "sty.edit", { name })}
                   className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <span
-                    className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold", avatarColorFor(s.id ?? `new-${i}`))}
-                    aria-hidden="true"
-                  >
-                    {initialsFor(s.name || null, "?")}
-                  </span>
+                  <Avatar person={s} colourKey={s.id ?? `new-${i}`} photos={photos} size="row" />
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate text-sm font-semibold", !s.name && "text-muted-foreground")}>
                       {name}
@@ -322,15 +356,28 @@ export function StylistsEditor({
       )}
 
       <Dialog open={person !== null} onOpenChange={(o) => !o && close()}>
-        <DialogContent className={cn("gap-0 scroll-pb-36 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
+        <DialogContent className={cn("gap-0 scroll-pb-36 p-0 sm:max-w-[28rem]", wide && "md:max-w-[880px]", PHONE_SHEET)}>
           {person && open !== null && (
             // min-w-0: inside the dialog's grid, so a long name truncates. A
             // team member's copy reads the same, every control in it off.
-            <fieldset disabled={readOnly} className="flex min-h-full min-w-0 flex-col gap-5 px-[18px] pb-5 pt-3 md:px-6 md:pt-5">
-              <div className="mx-auto h-1.5 w-10 rounded-full bg-tea-green-700 md:hidden" aria-hidden="true" />
-              <DialogTitle className="truncate pr-12 font-heading text-xl font-semibold">{person.name || t("sty.newPerson")}</DialogTitle>
+            <fieldset disabled={readOnly} className="flex min-h-full min-w-0 flex-col">
+              <div className="flex flex-col gap-3 px-[18px] pt-3 md:border-b md:px-6 md:py-4">
+                <div className="mx-auto h-1.5 w-10 rounded-full bg-tea-green-700 md:hidden" aria-hidden="true" />
+                <div className="flex min-w-0 items-center gap-3 pr-12">
+                  <Avatar person={person} colourKey={person.id ?? `new-${open}`} photos={photos} size="header" />
+                  <DialogTitle className="truncate font-heading text-xl font-semibold">{person.name || t("sty.newPerson")}</DialogTitle>
+                </div>
+              </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              {/* On a phone one column: name and role, the website, then the
+                  rest. On a wide screen the website is a column of its own on the right. */}
+              <div
+                className={cn(
+                  "flex flex-col gap-5 px-[18px] pb-5 pt-4 md:px-6 md:pt-5",
+                  wide && "md:grid md:grid-cols-[minmax(0,1fr)_340px] md:grid-rows-[auto_1fr] md:gap-x-0 md:gap-y-5 md:p-0"
+                )}
+              >
+              <div className={cn("grid gap-3 sm:grid-cols-2", wide && "md:col-start-1 md:row-start-1 md:px-6 md:pt-5")}>
                 <label className="flex flex-col gap-1.5">
                   <span className={label}>{t("sty.nameLabel")}</span>
                   <input
@@ -351,6 +398,14 @@ export function StylistsEditor({
                   />
                 </label>
               </div>
+
+              {wide && photos && (
+                <aside className="rounded-[18px] bg-tea-green-900 p-4 md:col-start-2 md:row-span-2 md:row-start-1 md:rounded-none md:border-l md:p-6">
+                  <PersonOnWebsite store={photos} person={person} onBio={(bio) => update(open, { bio })} />
+                </aside>
+              )}
+
+              <div className={cn("flex min-w-0 flex-col gap-5", wide && "md:col-start-1 md:row-start-2 md:px-6 md:pb-6")}>
 
               <div className="flex items-center gap-3 rounded-[14px] bg-tea-green-900 px-3.5 py-3">
                 <div className="min-w-0 flex-1">
@@ -535,8 +590,17 @@ export function StylistsEditor({
                 </div>
               )}
 
-              {/* Done kept in sight at the bottom, however long the drawer. */}
-              <div className="sticky -bottom-5 z-10 -mx-[18px] -mb-5 mt-auto flex flex-col gap-1 bg-popover px-[18px] pb-5 pt-2 md:-mx-6 md:px-6">
+              </div>
+              </div>
+
+              {/* Done kept in sight at the bottom, however long it is. On a
+                  wide screen one row: Remove on the left, Done on the right. */}
+              <div
+                className={cn(
+                  "sticky bottom-0 z-10 mt-auto flex flex-col gap-1 border-t bg-popover px-[18px] pb-5 pt-2 md:px-6 md:py-4",
+                  wide && "md:flex-row-reverse md:items-center md:gap-4"
+                )}
+              >
                 {readOnly ? (
                   <p className="text-center text-xs text-muted-foreground">{t("settings.ownerOnly")}</p>
                 ) : (
@@ -544,11 +608,14 @@ export function StylistsEditor({
                     <button
                       type="button"
                       onClick={done}
-                      className="h-[52px] rounded-[14px] bg-primary text-base font-semibold text-primary-foreground md:h-11 md:text-[0.95rem]"
+                      className={cn(
+                        "h-[52px] rounded-[14px] bg-primary text-base font-semibold text-primary-foreground md:h-11 md:text-[0.95rem]",
+                        wide && "md:px-7"
+                      )}
                     >
                       {t("svc.done")}
                     </button>
-                    <p className="text-center text-xs text-muted-foreground">{keptNote ?? t("menu.saveAfter")}</p>
+                    <p className={cn("text-center text-xs text-muted-foreground", wide && "md:flex-1 md:text-right")}>{keptNote ?? t("menu.saveAfter")}</p>
                     <button
                       type="button"
                       onClick={() => void askToRemove(open)}

@@ -2054,18 +2054,18 @@
       "notOnMenu": "not on your menu"
     },
     "team": {
-      "title": "Your team on the website",
-      "description": "A photo and a line or two about each person, shown on your website. Names and roles are set above.",
+      "title": "On your website",
+      "description": "Shown on your website, and as {name}'s picture here in Kikai.",
       "about": "About {name}",
       "placeholder": "What they're known for, in a line or two",
       "addPhoto": "Add photo",
       "changePhoto": "Change photo",
       "removePhoto": "Remove photo",
       "unsaved": "Save first to add a photo",
-      "empty": "Add your team above, then a photo and a line about each person.",
       "photoOf": "{name}'s photo",
       "removeTitle": "Remove this photo?",
-      "removeBody": "It comes off your website straight away."
+      "removeBody": "It comes off your website straight away.",
+      "savesNow": "Saves as it uploads."
     },
     "chars": "{n} / {max}"
   },
