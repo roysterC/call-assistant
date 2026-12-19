@@ -111,7 +111,7 @@ interface ServiceLike {
   /** Its group's colour, "#rrggbb", if it has one. */
   colour?: string;
   /** Its group's name ("Facials"), to colour bookings under a name since changed. */
-  treatment?: string;
+  category?: string;
 }
 
 /** Words too common in service names to say which service a booking was. */
@@ -157,7 +157,7 @@ export function buildServiceTones(services: ServiceLike[]): Map<string, ServiceT
     const steps = stepsOf(colour);
     out.set(key, tone(colour, steps[index % steps.length]));
     // A word first seen in a group's name or a service's stands for its colour.
-    for (const w of [...keyWords(s.treatment ?? ""), ...keyWords(name)]) if (!words.has(w)) words.set(w, tone(colour, colour));
+    for (const w of [...keyWords(s.category ?? ""), ...keyWords(name)]) if (!words.has(w)) words.set(w, tone(colour, colour));
   }
   WORDS.set(out, words);
   return out;
@@ -189,11 +189,11 @@ export function toneFor(serviceText: string, tones: Map<string, ServiceTone>): S
   return GREY;
 }
 
-/** The diary's legend: the salon's groups that have a name, each with its colour, in price-list order. */
+/** The diary's legend: the salon's categories, each with its colour, in price-list order. */
 export function groupLegend(
-  menu: { treatments: Array<{ name: string; colour?: string }> } | null | undefined
+  categories: Array<{ name: string; colour?: string | null }> | null | undefined
 ): Array<{ name: string; colour: string }> {
-  return (menu?.treatments ?? [])
+  return (categories ?? [])
     .filter((t) => t.name.trim())
     .map((t) => ({ name: t.name.trim(), colour: parseColour(t.colour) ?? OTHER_COLOUR }));
 }

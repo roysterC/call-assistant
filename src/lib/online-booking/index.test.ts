@@ -42,7 +42,7 @@ function online(
   const services = [
     { name: "Cut", durationMinutes: 60, requiresPatchTest: false, priceMinor: 4500 },
     { name: "Root colour", durationMinutes: 90, requiresPatchTest: true, priceMinor: 6000 },
-    { name: "Consultation", durationMinutes: 15, requiresPatchTest: false, priceMinor: null },
+    { name: "Consultation", durationMinutes: 15, requiresPatchTest: false, priceMinor: null, bookableOnline: false },
   ];
   const stylists = over.stylists ?? [
     { name: "Jo", bookable: true, workingDays: [] as number[], services: [] as string[] },
@@ -56,7 +56,6 @@ function online(
     hours: HOURS,
     services,
     stylists,
-    hiddenServices: ["Consultation"],
     stylistChoice: over.stylistChoice ?? true,
     maxDaysAhead: over.maxDaysAhead ?? 56,
   });

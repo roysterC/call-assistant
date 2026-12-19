@@ -7,14 +7,14 @@
  * - Cover photo: the big one at the top. Replacing it stores the new one
  *   before the old one goes.
  * - Photos of their work: the "Our work" gallery, in order, each tagged with
- *   a menu group if they like. Dragged into order on a laptop; on a phone, or
+ *   a service category if they like. Dragged into order on a laptop; on a phone, or
  *   from the keyboard, a photo is tapped and moved with buttons.
  * - Their team: a photo and a short bio each.
- * - Each treatment's details, opened under "Details" on the page.
  *
- * Photos save as they upload, through /api/settings/photos. Bios and details
- * are part of the team list and the menu, so they save with the rest of
- * Settings, on the save bar.
+ * What each service includes is its description, written on the price list
+ * (Settings › Services). Photos save as they upload, through
+ * /api/settings/photos. Bios are part of the team list, so they save with
+ * the rest of Settings, on the save bar.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,8 +26,6 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
 import { useT } from "@/components/providers/language-provider";
 import { apiFetch, toLogin, withAsOrg } from "@/lib/api-fetch";
 import { BIO_MAX, type Stylist } from "@/lib/salon-config";
-import { DETAILS_MAX, type SalonMenu } from "@/lib/price-menu";
-import { formatPence } from "@/lib/plan";
 import { cn } from "@/lib/utils";
 
 /** A photo as /api/settings/photos gives it (ShownPhoto, src/lib/photos). */
@@ -101,14 +99,13 @@ function sendPhoto(file: File, fields: Record<string, string>, onProgress: (p: n
 export function WebsiteTab({
   teamMembers,
   onTeamChange,
-  menu,
-  onMenuChange,
+  categories,
   siteUrl,
 }: {
   teamMembers: Stylist[];
   onTeamChange: (team: Stylist[]) => void;
-  menu: SalonMenu;
-  onMenuChange: (menu: SalonMenu) => void;
+  /** The price list's categories that have services, in order: what a photo can be tagged with. */
+  categories: string[];
   /** The salon's public page, when it has an address. */
   siteUrl: string | null;
 }) {
@@ -224,7 +221,7 @@ export function WebsiteTab({
       <WorkSection
         photos={photos}
         setPhotos={setPhotos}
-        groups={menu.treatments.filter((g) => g.kinds.length > 0).map((g) => g.name)}
+        groups={categories}
         uploads={uploads.filter((u) => u.kind === "work")}
         onUpload={(f) => upload(f, "work")}
         onDismiss={dropUpload}
@@ -256,8 +253,6 @@ export function WebsiteTab({
           return ok ? remove(p) : false;
         }}
       />
-
-      <DetailsSection menu={menu} onChange={onMenuChange} />
     </div>
   );
 }
@@ -818,86 +813,4 @@ function TeamSection({
       )}
     </SettingsSection>
   );
-}
-
-/** How many treatments show before "Show all". */
-const DETAILS_SHOWN = 6;
-
-function DetailsSection({ menu, onChange }: { menu: SalonMenu; onChange: (menu: SalonMenu) => void }) {
-  const { t } = useT();
-  const [all, setAll] = useState(false);
-  const rows = menu.treatments.flatMap((g, gi) => g.kinds.map((k, ki) => ({ group: g.name, gi, ki, kind: k })));
-  const shown = all ? rows : rows.slice(0, DETAILS_SHOWN);
-  const written = rows.filter((r) => r.kind.details?.trim()).length;
-
-  const write = (gi: number, ki: number, details: string) =>
-    onChange({
-      ...menu,
-      treatments: menu.treatments.map((g, i) =>
-        i !== gi ? g : { ...g, kinds: g.kinds.map((k, j) => (j !== ki ? k : { ...k, details })) }
-      ),
-    });
-
-  return (
-    <SettingsSection
-      id="details"
-      title={t("website.details.title")}
-      description={t("website.details.description")}
-      actions={
-        rows.length > 0 && (
-          <span className="text-sm tabular-nums text-muted-foreground">{t("website.details.written", { done: written, total: rows.length })}</span>
-        )
-      }
-    >
-      {rows.length === 0 ? (
-        <p className="text-muted-foreground">{t("website.details.empty")}</p>
-      ) : (
-        <div className="space-y-3">
-          <ul className="divide-y">
-            {shown.map(({ group, gi, ki, kind }) => {
-              const id = `details-${gi}-${ki}`;
-              const value = kind.details ?? "";
-              return (
-                <li key={id} className="grid gap-x-4 gap-y-2 py-3.5 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,220px)_minmax(0,1fr)] md:items-start">
-                  <div className="min-w-0">
-                    <label htmlFor={id} className="block font-semibold">
-                      {kind.name}
-                    </label>
-                    <p className="text-muted-foreground">
-                      {group} · <span className="tabular-nums">{formatMinutes(kind.durationMinutes)}{kind.priceMinor !== null ? ` · ${formatPence(kind.priceMinor)}` : ""}</span>
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Textarea
-                      id={id}
-                      rows={2}
-                      maxLength={DETAILS_MAX}
-                      value={value}
-                      placeholder={t("website.details.placeholder")}
-                      onChange={(e) => write(gi, ki, e.target.value)}
-                      className="min-h-[4.5rem] resize-none"
-                    />
-                    <Counter n={value.length} max={DETAILS_MAX} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          {rows.length > DETAILS_SHOWN && (
-            <Button variant="outline" size="lg" className="min-h-11 w-full rounded-xl md:w-auto md:min-h-9" aria-expanded={all} onClick={() => setAll(!all)}>
-              {all ? t("website.details.showFewer") : t("website.details.showAll", { n: rows.length })}
-            </Button>
-          )}
-        </div>
-      )}
-    </SettingsSection>
-  );
-}
-
-/** "45 min", "1 hr", "1 hr 30 min". */
-function formatMinutes(m: number): string {
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  if (!h) return `${r} min`;
-  return r ? `${h} hr ${r} min` : `${h} hr`;
 }

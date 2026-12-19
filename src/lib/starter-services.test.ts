@@ -22,7 +22,7 @@ describe("starter services", () => {
 
   it("gives the ticked ones as services with no price, under the list's name", () => {
     const [first] = startersAsServices("nails", [0, 99], "vi");
-    expect(first).toMatchObject({ name: "Sơn gel tay", durationMinutes: 45, priceMinor: null, treatment: "Làm móng" });
+    expect(first).toMatchObject({ name: "Sơn gel tay", durationMinutes: 45, priceMinor: null, category: "Làm móng" });
     expect(startersAsServices("nails", [0, 99], "en")).toHaveLength(1);
   });
 });

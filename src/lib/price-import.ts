@@ -232,7 +232,7 @@ export function mergeIntoServices(services: SalonService[], kept: ImportRow[]): 
         durationMinutes: row.durationMinutes,
         requiresPatchTest: false,
         priceMinor: row.priceMinor,
-        ...(row.heading ? { treatment: row.heading } : {}),
+        ...(row.heading ? { category: row.heading } : {}),
       });
     }
   }

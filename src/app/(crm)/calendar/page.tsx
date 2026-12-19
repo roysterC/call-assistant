@@ -67,12 +67,11 @@ import {
 } from "@/components/calendar/new-booking-dialog";
 import type { ClientRow } from "@/components/calendar/client-picker";
 import {
-  parseServices,
   resolveBookedService,
   splitServiceText,
   type SalonService,
 } from "@/lib/salon-config";
-import { flattenMenu, type SalonMenu } from "@/lib/price-menu";
+import { EMPTY_CATALOGUE, servicesOf, type CatalogueCategory } from "@/lib/catalogue";
 import { addCalendarDays } from "@/lib/business-hours";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -230,7 +229,7 @@ export default function CalendarPage() {
 
   const [stylists, setStylists] = useState<Stylist[]>([]);
   const [services, setServices] = useState<SalonService[]>([]);
-  const [menu, setMenu] = useState<SalonMenu | null>(null);
+  const [categories, setCategories] = useState<CatalogueCategory[]>([]);
   const [hours, setHours] = useState<BusinessHour[]>([]);
   // On the salon's own diary everyone can be booked; on Google, only
   // stylists with a calendar shared to us.
@@ -293,8 +292,8 @@ export default function CalendarPage() {
   // Coloured by the salon's own groups, in the colours it chose (service-colours.ts).
   // From the price list where there is one, so the blocks and the legend are
   // the same colours even before a price list stored without them is saved.
-  const tones = useMemo(() => buildServiceTones(menu ? flattenMenu(menu) : services), [menu, services]);
-  const legend = useMemo(() => groupLegend(menu), [menu]);
+  const tones = useMemo(() => buildServiceTones(services), [services]);
+  const legend = useMemo(() => groupLegend(categories), [categories]);
 
   useEffect(() => {
     (async () => {
@@ -303,8 +302,9 @@ export default function CalendarPage() {
         const { settings } = await res.json();
         // Only those who take bookings have a column and can be booked.
         setStylists(((settings?.teamMembers ?? []) as Stylist[]).filter((s) => s.takesBookings !== false));
-        setServices(parseServices(settings?.services));
-        setMenu(settings?.menu ?? null);
+        // The price list from its tables, with ids (src/lib/catalogue.ts).
+        setServices(servicesOf(settings?.catalogue ?? EMPTY_CATALOGUE));
+        setCategories(settings?.catalogue?.categories ?? []);
         setHours(settings?.businessHours ?? []);
         setUsesGoogle(settings?.diaryProvider === "google");
         // Column is `timezone`; SalonConfig renames it to `timeZone` but the
@@ -1224,7 +1224,6 @@ export default function CalendarPage() {
       <NewBookingDialog
         slot={slot}
         services={services}
-        menu={menu}
         stylists={stylistNames}
         timeZone={timeZone}
         dayAppointments={appointments}
@@ -1249,7 +1248,6 @@ export default function CalendarPage() {
       <EditBookingDialog
         appointment={editing}
         services={services}
-        menu={menu}
         stylists={stylistNames}
         timeZone={timeZone}
         dayAppointments={appointments}

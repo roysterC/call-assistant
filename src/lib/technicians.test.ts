@@ -54,7 +54,8 @@ function table(name: string) {
     findUnique: async ({ where }: { where: Record<string, unknown> }) => rows().find((r) => matches(r, where)) ?? null,
     count: async ({ where }: { where: Record<string, unknown> }) => rows().filter((r) => matches(r, where)).length,
     create: async ({ data }: { data: Record<string, unknown> }) => {
-      const row = { id: `${name}-${++seq}`, archivedAt: null, ...data } as Row;
+      // A technician as the database makes one: doing everything, linked to nothing.
+      const row = { id: `${name}-${++seq}`, archivedAt: null, ...(name === "technician" ? { doesAllServices: true, serviceLinks: [] } : {}), ...data } as Row;
       rows().push(row);
       return row;
     },
@@ -157,7 +158,7 @@ describe("syncTeam", () => {
       { name: "Mai", role: " Owner ", phone: "07700 900111", workingDays: [1, 2], services: ["BIAB"], googleCalendarId: "mai@cal" },
       { name: "Kim", takesBookings: false, workingDays: [], services: [] },
     ]);
-    expect(techs()[0]).toMatchObject({ role: "Owner", phone: "07700 900111", workingDays: [1, 2], services: ["BIAB"], googleCalendarId: "mai@cal", sortOrder: 0, takesBookings: true });
+    expect(techs()[0]).toMatchObject({ role: "Owner", phone: "07700 900111", workingDays: [1, 2], googleCalendarId: "mai@cal", sortOrder: 0, takesBookings: true });
     expect(techs()[1]).toMatchObject({ takesBookings: false, sortOrder: 1, role: null });
   });
 

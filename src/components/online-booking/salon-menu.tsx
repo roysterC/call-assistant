@@ -202,7 +202,7 @@ export function SalonMenu({
                           Book
                         </BookLink>
                       )}
-                      {s.details && (
+                      {s.description && (
                         <>
                           <button
                             type="button"
@@ -224,7 +224,7 @@ export function SalonMenu({
                             className="col-span-full m-0 max-w-[62ch] pb-1 text-[15px] leading-relaxed sm:order-6"
                             style={{ color: "#3D3447" }}
                           >
-                            {s.details}
+                            {s.description}
                           </p>
                         </>
                       )}

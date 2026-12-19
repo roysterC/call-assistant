@@ -24,6 +24,7 @@ import {
 import { getBookingProvider, getSalonConfig } from "@/lib/booking";
 import { canCreateBooking } from "@/lib/booking/types";
 import { moveAppointment } from "@/lib/booking/diary";
+import { writeServiceLines } from "@/lib/services";
 import { matchStylist, servicesPicked } from "@/lib/salon-config";
 import { describeAppointmentWhen } from "@/lib/business-hours";
 import { rescheduleBody, sendSms } from "@/lib/sms";
@@ -196,6 +197,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       updatedStartsAt = result.appointment.startsAt;
     } else if (Object.keys(data).length > 0) {
       await prisma.appointment.update({ where: { id }, data });
+    }
+    // Its services by id (src/lib/services.ts), when they or their length changed.
+    if (serviceText !== appt.serviceText || durationMinutes !== appt.durationMinutes) {
+      await writeServiceLines(prisma, {
+        id,
+        organizationId: ctx.organizationId,
+        serviceText,
+        durationMinutes,
+        quotedPriceMinor: appt.quotedPriceMinor,
+      });
     }
 
     // --- Tell the client ---------------------------------------------------

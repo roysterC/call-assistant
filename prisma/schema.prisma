@@ -108,6 +108,8 @@ model Organization {
   quotes                Quote[]
   rebookTexts           RebookText[]
   technicians           Technician[]
+  serviceCategories     ServiceCategory[]
+  services              Service[]
   sitePhotos            SitePhoto[]
   usageRecords          UsageRecord[]
   callbacks             Callback[]
@@ -328,11 +330,15 @@ model OrganizationSettings {
   // Printed in outbound texts. The SMS sender is alphanumeric and one-way, so
   // every message has to say where to ring if the time does not suit.
   contactPhone            String?
-  services                Json         @default("[]")
-  // The price list as treatments, finishes and extras (src/lib/nail-menu.ts).
-  // When set, `services` is made from it on every save; null when the list
-  // was last written flat, and a menu is then made from `services` to show.
-  menu                    Json?
+  // Retired: the price list before its tables (Service, ServiceCategory).
+  // Read only by the post-deploy backfill, by raw SQL, until dropped by hand
+  // (README, "Retiring the JSON price list").
+  services                Json         @default("[]") @ignore
+  menu                    Json?        @ignore
+  // When this salon's price list was brought into the Service and
+  // ServiceCategory tables (src/lib/services-backfill.ts). Null: not yet, and
+  // the post-deploy backfill (or the next Settings visit) moves it.
+  servicesMigratedAt      DateTime?
   // Voice prompt body, matching the per-channel convention used by
   // whatsappSystemPrompt / instagramSystemPrompt / facebookSystemPrompt. The
   // availability stance and opening hours are generated and prepended at sync
@@ -388,10 +394,9 @@ model OrganizationSettings {
   onlineMaxDaysAhead      Int          @default(56)
   // Whether clients may pick who they see, or are only offered "anyone".
   onlineStylistChoice     Boolean      @default(true)
-  // Services clients cannot book online (a consultation, colour correction),
-  // by name. Hidden rather than listed-as-bookable, so a new service is
-  // bookable online by default, the way it is by phone.
-  onlineHiddenServices    String[]     @default([])
+  // Retired: services hidden from online booking, by name. Now
+  // Service.bookableOnline. Dropped by hand, as `services` above.
+  onlineHiddenServices    String[]     @default([]) @ignore
   // A chat from Websites (WebsiteConfig.siteId) shown on the salon's own
   // page and booking page, with its button opening online booking. Only
   // while website chat is on for the salon (chatbotEnabled); null for none.
@@ -525,7 +530,11 @@ model RebookText {
   leadId         String
   // The visit it follows on from; one text per visit.
   appointmentId  String       @unique
+  // The service's name as the text said it.
   service        String
+  /// The service, by id; null for a text sent before services had ids.
+  serviceId      String?
+  serviceRecord  Service?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   stylist        String?
   /// The technician offered, by id.
   technicianId   String?
@@ -778,6 +787,8 @@ model Appointment {
   reminderError      String?
 
   notices BookingNotice[]
+  /// The services booked, one line each, by id (src/lib/services-backfill.ts).
+  serviceLines AppointmentService[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1203,8 +1214,13 @@ model Technician {
   googleCalendarId String?
   /// 0 = Sunday ... 6 = Saturday. Empty: any day the salon is open.
   workingDays      Int[]         @default([])
-  /// Service names she does. Empty: all of them.
-  services         String[]      @default([])
+  /// Retired: the service names she did. Now doesAllServices and
+  /// serviceLinks. Dropped by hand, as OrganizationSettings.services.
+  services         String[]      @default([]) @ignore
+  /// She does every service the salon offers, including ones added later.
+  /// When false, she does only those in serviceLinks.
+  doesAllServices  Boolean       @default(true)
+  serviceLinks     TechnicianService[]
   /// Her place in the team list, the diary's columns and the online picker.
   sortOrder        Int           @default(0)
   /// On the team but not booked into (a receptionist, an owner who no longer
@@ -1318,8 +1334,12 @@ model SitePhoto {
   /// For "team": whose photo it is.
   technicianId   String?
   technician     Technician?  @relation(fields: [technicianId], references: [id], onDelete: Cascade)
-  /// For "work": the menu group it shows, by name ("Hair"); null for none.
-  serviceGroup   String?
+  /// Retired: the menu group it showed, by name. Now categoryId. Dropped by
+  /// hand, as OrganizationSettings.services.
+  serviceGroup   String?          @ignore
+  /// For "work": the service category it shows; null for none.
+  categoryId     String?
+  category       ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   /// What it shows, for screen readers.
   alt            String?
   folder         String
@@ -1333,5 +1353,107 @@ model SitePhoto {
 
   @@index([organizationId, kind, sortOrder])
   @@index([technicianId])
+  @@index([categoryId])
   @@map("ca_site_photos")
+}
+
+/// A heading on a salon's price list (Hair, Nails, Facials): its name, its
+/// colour in the diary and its place in the list. A service is in one
+/// category or none. Deleting one archives it, so photos and history keep
+/// pointing at a real row.
+model ServiceCategory {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  /// "#rrggbb", its services' colour in the diary. Null: grey.
+  colour         String?
+  sortOrder      Int          @default(0)
+  /// Set when it is deleted. Null while it is on the price list.
+  archivedAt     DateTime?
+  services       Service[]
+  sitePhotos     SitePhoto[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, sortOrder])
+  @@map("ca_service_categories")
+}
+
+/// Something a salon's clients can book: its name as it is said, how much of
+/// the diary it blocks, its from-price and the rest.
+/// Bookings, technicians and rebooking texts point at it by id, so renaming
+/// it changes nothing that books. Deleting one archives it: its history keeps
+/// its name, and a service added later with the same name is a new one.
+model Service {
+  id                String           @id @default(cuid())
+  organizationId    String
+  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  categoryId        String?
+  category          ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  /// Unique on the salon's price list, case aside (checked on save).
+  name              String
+  /// What it blocks in the diary: 1 to 720.
+  durationMinutes   Int
+  /// From-price in pence. Null: not priced yet, never "free".
+  priceMinor        Int?
+  /// A skin test 48 hours ahead for a client not seen before (colour, tint).
+  requiresPatchTest Boolean          @default(false)
+  /// What it is and what it includes, for clients: shown under "Details" on
+  /// the salon's website and in online booking. Up to 300 characters.
+  description       String?
+  /// Whether clients can book it online. Off for a consultation, say.
+  bookableOnline    Boolean          @default(true)
+  /// Weeks after a visit for it that the client is due again (1 to 26), for
+  /// the rebooking text. Null: no text.
+  rebookWeeks       Int?
+  /// What they are due for instead, when not this again: a full set's infill.
+  rebookServiceId   String?
+  rebookService     Service?         @relation("RebookAs", fields: [rebookServiceId], references: [id], onDelete: SetNull)
+  rebookedFrom      Service[]        @relation("RebookAs")
+  sortOrder         Int              @default(0)
+  /// Set when it is deleted. Null while it is on the price list.
+  archivedAt        DateTime?
+  technicianLinks   TechnicianService[]
+  appointmentLines  AppointmentService[]
+  rebookTexts       RebookText[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([organizationId, archivedAt])
+  @@index([categoryId])
+  @@map("ca_services")
+}
+
+/// A service a technician does, when she does not do them all
+/// (Technician.doesAllServices).
+model TechnicianService {
+  technicianId String
+  technician   Technician @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+  serviceId    String
+  service      Service    @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([technicianId, serviceId])
+  @@index([serviceId])
+  @@map("ca_technician_services")
+}
+
+/// One service in a booking, in the order done. Its name, length and price
+/// are as they were when it was booked: a later rename or new price does not
+/// rewrite history. serviceId is null for a service no longer on the list
+/// when the booking was linked (src/lib/services-backfill.ts).
+model AppointmentService {
+  id              String      @id @default(cuid())
+  appointmentId   String
+  appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  serviceId       String?
+  service         Service?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  position        Int
+  name            String
+  durationMinutes Int
+  priceMinor      Int?
+
+  @@unique([appointmentId, position])
+  @@index([serviceId])
+  @@map("ca_appointment_services")
 }

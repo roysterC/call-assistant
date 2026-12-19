@@ -151,7 +151,7 @@ export function BookingFlow({
   const [adding, setAdding] = useState(false);
   const [treatment, setTreatment] = useState<string | null>(() => {
     const t = (initialTreatment ?? "").trim().toLowerCase();
-    return (t && salon.services.find((s) => s.treatment?.toLowerCase() === t)?.treatment) || null;
+    return (t && salon.services.find((s) => s.category?.toLowerCase() === t)?.category) || null;
   });
   const [newClient, setNewClient] = useState(false);
   // "Book with Mai" on the salon's page comes with no service: keep Mai for
@@ -450,12 +450,12 @@ function ServiceStep({
   const uid = useId();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>(() =>
-    current ? { [current.treatment ?? "Other"]: true } : {},
+    current ? { [current.category ?? "Other"]: true } : {},
   );
-  const pool = treatment ? salon.services.filter((s) => s.treatment === treatment) : salon.services;
+  const pool = treatment ? salon.services.filter((s) => s.category === treatment) : salon.services;
   const shown = pool.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()));
   // Headed by treatment while browsing; a search lists what matches as one.
-  const headed = !treatment && !q.trim() && shown.some((s) => s.treatment);
+  const headed = !treatment && !q.trim() && shown.some((s) => s.category);
   const item = (s: PublicService) =>
     chosen.length > 0 ? (
       <AddCard service={s} added={chosen.includes(s)} off={chosen.includes(s) ? null : whyNot(s, chosen)} onAdd={onPick} />
@@ -484,7 +484,7 @@ function ServiceStep({
   }
   const groups: { heading: string | null; services: PublicService[] }[] = [];
   for (const s of shown) {
-    const heading = headed ? (s.treatment ?? "Other") : null;
+    const heading = headed ? (s.category ?? "Other") : null;
     const g = groups.find((x) => x.heading === heading);
     if (g) g.services.push(s);
     else groups.push({ heading, services: [s] });
@@ -515,7 +515,7 @@ function ServiceStep({
           />
         </label>
       )}
-      {/* Under the salon's treatments where it has a menu (price-menu.ts), each
+      {/* Under the salon's service categories where it has them, each
           closed until tapped (one group just shows); as one list otherwise. */}
       {headed && groups.length > 1 ? (
         <div className="flex flex-col gap-2.5 pt-1">
@@ -600,7 +600,7 @@ function ServiceButton({ service: s, onPick }: { service: PublicService; onPick:
       type="button"
       onClick={() => onPick(s)}
       className={`${PRESS_WIDE} flex w-full items-center gap-3 text-left ${
-        s.details
+        s.description
           ? "min-h-[56px] rounded-t-[19px] pb-1 pl-4 pr-3.5 pt-3 active:bg-[#FBF3EA]"
           : "min-h-[68px] rounded-[20px] border-[1.5px] border-[#D9CCE3] bg-white py-3 pl-4 pr-3.5 hover:-translate-y-px hover:border-[#16121A] active:border-[#16121A] active:bg-[#FBF3EA]"
       }`}
@@ -616,7 +616,7 @@ function ServiceButton({ service: s, onPick }: { service: PublicService; onPick:
       <ChevronRight className="h-4 w-4 text-[#5A4F63]" aria-hidden="true" />
     </button>
   );
-  if (!s.details) return pick;
+  if (!s.description) return pick;
   return (
     <div className="rounded-[20px] border-[1.5px] border-[#D9CCE3] bg-white transition-colors duration-200 hover:border-[#16121A] has-[>button:first-child:active]:border-[#16121A]">
       {pick}
@@ -634,7 +634,7 @@ function ServiceButton({ service: s, onPick }: { service: PublicService; onPick:
         />
       </button>
       <p id={id} hidden={!open} className="m-0 max-w-[62ch] px-4 pb-3.5 text-sm leading-relaxed text-[#3D3447]">
-        {s.details}
+        {s.description}
       </p>
     </div>
   );
@@ -689,7 +689,7 @@ function AddCard({
           </button>
         )}
       </div>
-      {s.details && !off && (
+      {s.description && !off && (
         <>
           <button
             type="button"
@@ -705,7 +705,7 @@ function AddCard({
             />
           </button>
           <p id={id} hidden={!open} className="m-0 max-w-[62ch] px-4 pb-3.5 text-sm leading-relaxed text-[#3D3447]">
-            {s.details}
+            {s.description}
           </p>
         </>
       )}

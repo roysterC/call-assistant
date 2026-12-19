@@ -49,7 +49,20 @@ const QUIET_DAYS = 14;
 const PER_SALON_PER_RUN = 40;
 
 /** The service a visit was for, as the salon's own list has it, with its rebook setting. */
-export function rebookServiceFor(serviceText: string, services: SalonService[]): SalonService | null {
+export function rebookServiceFor(
+  serviceText: string,
+  services: SalonService[],
+  /** The visit's services by id (its AppointmentService lines), when it has them. */
+  serviceIds?: readonly (string | null)[]
+): SalonService | null {
+  // By id first: a service renamed since the visit is still that service.
+  const ids = new Set((serviceIds ?? []).filter(Boolean));
+  if (ids.size) {
+    const byId = services
+      .filter((s) => s.rebookWeeks && s.id && ids.has(s.id))
+      .sort((a, b) => b.durationMinutes - a.durationMinutes || b.name.length - a.name.length);
+    if (byId[0]) return byId[0];
+  }
   const text = serviceText.toLowerCase();
   // The longest name it contains: "BIAB infill and gel removal" is the infill.
   const matches = services
@@ -208,6 +221,8 @@ interface RebookCandidate {
   firstName: string | null;
   forName: string | null;
   service: string;
+  /** The service they are due for, by id; null on a list without ids. */
+  serviceId: string | null;
   due: string;
   lastStylist: string;
   lastVisit: Date;
@@ -241,7 +256,14 @@ async function dueClients(organizationId: string, cfg: SalonConfig, now: Date): 
   const visits = await prisma.appointment.findMany({
     where: { organizationId, status: "completed", startsAt: { gte: since, lte: now } },
     orderBy: { startsAt: "desc" },
-    select: { id: true, leadId: true, serviceText: true, stylistName: true, startsAt: true },
+    select: {
+      id: true,
+      leadId: true,
+      serviceText: true,
+      stylistName: true,
+      startsAt: true,
+      serviceLines: { select: { serviceId: true } },
+    },
   });
   const latest = new Map<string, (typeof visits)[number]>();
   for (const v of visits) if (!latest.has(v.leadId)) latest.set(v.leadId, v);
@@ -274,7 +296,7 @@ async function dueClients(organizationId: string, cfg: SalonConfig, now: Date): 
   for (const lead of leads) {
     const visit = latest.get(lead.id)!;
     if (hasUpcoming.has(lead.id) || textedVisit.has(visit.id) || textedLead.has(lead.id)) continue;
-    const service = rebookServiceFor(visit.serviceText, cfg.services);
+    const service = rebookServiceFor(visit.serviceText, cfg.services, (visit.serviceLines ?? []).map((l) => l.serviceId));
     if (!service?.rebookWeeks) continue;
     const due = dueDate(zonedDateString(visit.startsAt, tz), service.rebookWeeks);
     if (!isDueToday(today, due)) continue;
@@ -288,6 +310,7 @@ async function dueClients(organizationId: string, cfg: SalonConfig, now: Date): 
       firstName: to.greet ? to.greet.trim().split(/\s+/)[0] : null,
       forName: to.forName,
       service: service.rebookAs || service.name,
+      serviceId: (service.rebookAs ? cfg.services.find((o) => o.name === service.rebookAs)?.id : service.id) ?? null,
       due,
       lastStylist: visit.stylistName,
       lastVisit: visit.startsAt,
@@ -366,6 +389,7 @@ export async function runRebookTexts(organizationId: string, opts: { now?: Date;
           leadId: c.leadId,
           appointmentId: c.appointmentId,
           service: c.service,
+          serviceId: c.serviceId,
           stylist,
           ...(await technicianFields(prisma, organizationId, stylist)),
           slotStartsAt: slot ? new Date(slot.start) : null,

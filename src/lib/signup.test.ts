@@ -188,7 +188,8 @@ describe("the code", () => {
     });
     // A placeholder address, which naming the salon moves.
     expect(slugMadeFrom(db.orgs[0].slug as string, "")).toBe(true);
-    expect((db.orgs[0].settings as { create: { services: unknown[] } }).create.services).toEqual([]);
+    // An empty price list, on its tables from the start.
+    expect((db.orgs[0].settings as { create: { servicesMigratedAt: unknown } }).create.servicesMigratedAt).toBeInstanceOf(Date);
     expect(db.users[0]).toMatchObject({ organizationId: "org1", emailVerified: later(120) });
   });
 

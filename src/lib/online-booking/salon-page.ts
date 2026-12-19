@@ -133,7 +133,7 @@ export function accentFor(brandHex: string): string {
 export function menuGroups(services: PublicService[]): { heading: string | null; services: PublicService[] }[] {
   const groups: { heading: string | null; services: PublicService[] }[] = [];
   for (const s of services) {
-    const heading = s.treatment?.trim() || null;
+    const heading = s.category?.trim() || null;
     const g = groups.find((x) => x.heading === heading);
     if (g) g.services.push(s);
     else groups.push({ heading, services: [s] });

@@ -65,7 +65,10 @@ export async function computeTakings(
       status: { not: "cancelled" },
       ...(stylistName ? byTechnician(await technicianIdFor(prisma, organizationId, stylistName), stylistName) : {}),
     },
-    include: { lead: { select: { name: true, phone: true, anonymisedAt: true } } },
+    include: {
+      lead: { select: { name: true, phone: true, anonymisedAt: true } },
+      serviceLines: { select: { serviceId: true, name: true }, orderBy: { position: "asc" } },
+    },
     orderBy: { startsAt: "asc" },
     // A year for a busy salon is a few thousand rows. Capped so one wide
     // query cannot pull the box over; the response says when it bit.
@@ -80,7 +83,17 @@ export async function computeTakings(
   // By technician id: a technician who left and a new one with her name are
   // two people. Shown under the name on her bookings (kept current on a rename).
   const byStylist = new Map<string, { name: string; minor: number; count: number }>();
-  const byService = new Map<string, { minor: number; count: number }>();
+  // By service id where a booking's services all have one, under their names
+  // now: a service renamed since is one row, not two (src/lib/services.ts).
+  const byService = new Map<string, { name: string; minor: number; count: number }>();
+  const nameNow = new Map(cfg.services.filter((s) => s.id).map((s) => [s.id!, s.name]));
+  const serviceKey = (a: { serviceText: string; serviceLines?: Array<{ serviceId: string | null; name: string }> }) => {
+    const lines = a.serviceLines ?? [];
+    if (lines.length && lines.every((l) => l.serviceId)) {
+      return { key: `id:${lines.map((l) => l.serviceId).join("+")}`, name: lines.map((l) => nameNow.get(l.serviceId!) ?? l.name).join(" + ") };
+    }
+    return { key: `text:${a.serviceText.toLowerCase()}`, name: a.serviceText };
+  };
 
   const rows = appointments.map((a) => {
     // A design quoted in the chat: its quoted price, not the plain service's.
@@ -106,10 +119,11 @@ export async function computeTakings(
       st.count++;
       byStylist.set(who, st);
 
-      const sv = byService.get(a.serviceText) ?? { minor: 0, count: 0 };
+      const k = serviceKey(a);
+      const sv = byService.get(k.key) ?? { name: k.name, minor: 0, count: 0 };
       sv.minor += contribution;
       sv.count++;
-      byService.set(a.serviceText, sv);
+      byService.set(k.key, sv);
     }
 
     return {
@@ -128,11 +142,6 @@ export async function computeTakings(
     };
   });
 
-  const rank = (m: Map<string, { minor: number; count: number }>) =>
-    [...m.entries()]
-      .map(([name, v]) => ({ name, ...v }))
-      .sort((x, y) => y.minor - x.minor);
-
 
   return {
     rows,
@@ -146,7 +155,7 @@ export async function computeTakings(
       bookedCount: rows.filter((r) => r.status === "booked").length,
       noShowCount: rows.filter((r) => r.status === "no_show").length,
       byStylist: [...byStylist.values()].sort((x, y) => y.minor - x.minor),
-      byService: rank(byService),
+      byService: [...byService.values()].sort((x, y) => y.minor - x.minor),
     },
     truncated: appointments.length >= 5000,
   };

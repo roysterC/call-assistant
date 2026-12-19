@@ -209,7 +209,6 @@ function detailsOf(s: Stylist, sortOrder: number) {
     phone: s.phone?.trim() || null,
     googleCalendarId: s.googleCalendarId?.trim() || null,
     workingDays: s.workingDays ?? [],
-    services: s.services ?? [],
     takesBookings: s.takesBookings !== false,
     // Only from a list that carries bios: one that does not leaves hers alone.
     ...(s.bio !== undefined ? { bio: s.bio.trim() || null } : {}),
@@ -227,6 +226,7 @@ export async function loadTeam(db: Db, organizationId: string): Promise<Stylist[
   const rows = await db.technician.findMany({
     where: { organizationId },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    include: { serviceLinks: { select: { serviceId: true, service: { select: { name: true, archivedAt: true, sortOrder: true } } } } },
   });
   if (rows.length === 0) return null;
   return rows
@@ -239,11 +239,23 @@ export async function loadTeam(db: Db, organizationId: string): Promise<Stylist[
       ...(r.phone ? { phone: r.phone } : {}),
       ...(r.googleCalendarId ? { googleCalendarId: r.googleCalendarId } : {}),
       workingDays: r.workingDays,
-      services: r.services,
+      // Who does what is by id (TechnicianService); names for prompts and screens.
+      doesAllServices: r.doesAllServices,
+      ...doneBy(r),
       ...(r.takesBookings ? {} : { takesBookings: false }),
       userId: r.userId,
       ...(r.bio ? { bio: r.bio } : {}),
     }));
+}
+
+/** The live services a technician does, in price-list order: none when she does them all. */
+function doneBy(r: {
+  doesAllServices: boolean;
+  serviceLinks: Array<{ serviceId: string; service: { name: string; archivedAt: Date | null; sortOrder: number } }>;
+}): { serviceIds: string[]; services: string[] } {
+  if (r.doesAllServices) return { serviceIds: [], services: [] };
+  const live = r.serviceLinks.filter((l) => !l.service.archivedAt).sort((a, b) => a.service.sortOrder - b.service.sortOrder);
+  return { serviceIds: live.map((l) => l.serviceId), services: live.map((l) => l.service.name) };
 }
 
 /**

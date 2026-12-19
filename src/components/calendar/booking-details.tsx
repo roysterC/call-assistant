@@ -30,8 +30,6 @@ import { DialogTitle } from "@/components/ui/dialog";
 import { ClientAvatar, ClientLink, CloseButton, DuplicateFlag, type ClientRow } from "./client-picker";
 import type { CalendarAppointment, DiaryBlock } from "./day-grid";
 import { useT } from "@/components/providers/language-provider";
-import type { SalonMenu } from "@/lib/price-menu";
-import { MenuPicker, menuCovers } from "./menu-picker";
 
 export interface BookingDraft {
   date: string;
@@ -52,8 +50,6 @@ interface EditingBooking {
 interface BookingDetailsProps {
   client: ClientRow | null;
   services: SalonService[];
-  /** The salon's menu (price-menu.ts): treatments, finishes and extras to choose from. */
-  menu?: SalonMenu | null;
   stylists: string[];
   timeZone: string;
   dayAppointments: CalendarAppointment[];
@@ -103,12 +99,10 @@ const toMinutes = (hhmm: string) => {
 /** The service filter's own values, which no group name can be (a group name is trimmed text). */
 const ALL = "\u0000all";
 const OTHER = "\u0000other";
-const EXTRAS = "\u0000extras";
 
 export function BookingDetails({
   client,
   services,
-  menu,
   stylists,
   timeZone,
   dayAppointments,
@@ -144,8 +138,6 @@ export function BookingDetails({
   const [walkInName, setWalkInName] = useState("");
   const [notifyClient, setNotifyClient] = useState(true);
   const [family, setFamily] = useState<string>(ALL);
-  // Chosen from the menu where it has finishes or extras and covers what is booked already.
-  const [byMenu] = useState(() => menuCovers(menu, initial.serviceNames ?? []));
   const [serviceQuery, setServiceQuery] = useState("");
   const dateRef = useRef<HTMLInputElement>(null);
   const { t, locale, clock } = useT();
@@ -236,14 +228,13 @@ export function BookingDetails({
   const toggle = (name: string) =>
     setPicked((ps) => (ps.includes(name) ? ps.filter((p) => p !== name) : [...ps, name]));
 
-  // The services under the salon's own groups (Facials, Waxing…), in
-  // price-list order, then Other for a service in no group. Extras go on top
-  // of a treatment, so they are under All only. The chips' own values start
-  // with a character no group name has, so a group called "all" or "Other"
-  // is its own chip.
-  const familyOf = (s: SalonService) => (s.extra ? EXTRAS : s.treatment?.trim() || OTHER);
+  // The services under the salon's own categories (Facials, Waxing…), in
+  // price-list order, then Other for a service in none. The chips' own
+  // values start with a character no category name has, so a category
+  // called "all" or "Other" is its own chip.
+  const familyOf = (s: SalonService) => s.category?.trim() || OTHER;
   const grouped = [...new Set(services.map(familyOf))];
-  const families = [...grouped.filter((f) => f !== OTHER && f !== EXTRAS), ...(grouped.includes(OTHER) ? [OTHER] : [])];
+  const families = [...grouped.filter((f) => f !== OTHER), ...(grouped.includes(OTHER) ? [OTHER] : [])];
   const query = serviceQuery.trim().toLowerCase();
   const shown = services.filter(
     (s) =>
@@ -470,10 +461,6 @@ export function BookingDetails({
         ) : (
         <section className="grid gap-2.5">
           <h3 className="text-[13px] font-bold">{t("form.services")}</h3>
-          {byMenu && menu ? (
-            <MenuPicker menu={menu} picked={picked} onChange={setPicked} />
-          ) : (
-            <>
           {(families.length > 1 || services.length > 10) && (
             <div className="flex flex-wrap items-center gap-1.5">
               {families.length > 1 &&
@@ -519,8 +506,6 @@ export function BookingDetails({
               <p className="col-span-full py-3 text-sm text-muted-foreground">{t("form.noServiceMatch", { q: serviceQuery.trim() })}</p>
             )}
           </div>
-            </>
-          )}
         </section>
         )}
 

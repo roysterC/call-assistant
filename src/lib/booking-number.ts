@@ -14,6 +14,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { technicianIdFor } from "@/lib/technicians";
+import { writeServiceLines } from "@/lib/services";
 import type { Prisma } from "@/generated/prisma/client";
 
 export type NewAppointment = Omit<
@@ -33,10 +34,13 @@ export async function insertNumberedAppointment(tx: Tx, data: NewAppointment) {
   });
   // Every booking points at its technician by id (src/lib/technicians.ts).
   const technicianId = data.technicianId ?? (await technicianIdFor(tx, data.organizationId, data.stylistName));
-  return tx.appointment.create({
+  const appointment = await tx.appointment.create({
     data: { ...data, technicianId, bookingNumber: org.nextBookingNumber - 1 },
     include: { lead: true },
   });
+  // And its services by id (src/lib/services.ts).
+  await writeServiceLines(tx, appointment);
+  return appointment;
 }
 
 export async function createNumberedAppointment(data: NewAppointment) {

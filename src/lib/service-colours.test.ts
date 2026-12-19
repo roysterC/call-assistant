@@ -70,7 +70,7 @@ describe("the diary's colours", () => {
 
   it("are named in the legend by the salon's groups, in its order", () => {
     expect(
-      groupLegend({ treatments: [{ name: "Facials", colour: "#7c4dff" }, { name: " ", colour: "#000000" }, { name: "Waxing" }] })
+      groupLegend([{ name: "Facials", colour: "#7c4dff" }, { name: " ", colour: "#000000" }, { name: "Waxing" }])
     ).toEqual([
       { name: "Facials", colour: "#7c4dff" },
       { name: "Waxing", colour: OTHER_COLOUR },
@@ -84,8 +84,8 @@ describe("the diary's colours", () => {
 
 describe("a booking under a name since changed", () => {
   const tones = buildServiceTones([
-    { name: "Gel polish, hands", colour: "#3f88d4", treatment: "Manicures" },
-    { name: "Hot stone massage", colour: "#c47726", treatment: "Massage" },
+    { name: "Gel polish, hands", colour: "#3f88d4", category: "Manicures" },
+    { name: "Hot stone massage", colour: "#c47726", category: "Massage" },
   ]);
 
   it("takes the colour of the group or service sharing its telling word", () => {

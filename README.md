@@ -255,8 +255,10 @@ ids and links every existing row ("Nail technicians by id: … rows linked"),
 and until a row is linked, matching falls back to its name.
 
 The `Technician` row is her whole record: role, contact details, calendar,
-working days, services, order on the team, whether she takes bookings, and
-(once linked) her login. Settings writes the rows, and the booking engine and
+working days, order on the team, whether she takes bookings, and (once
+linked) her login. Which services she does is by service id
+(`doesAllServices` and `ca_technician_services`: see "The price list:
+services and categories"). Settings writes the rows, and the booking engine and
 Settings read them (`loadTeam`); `teamMembers` in the settings is kept as a
 copy, written in the same transaction, for the screens that still read it. A
 salon the backfill could not do is named in the deploy log ("NOT done for
@@ -274,6 +276,32 @@ ALTER TABLE ca_appointments ALTER COLUMN "technicianId" SET NOT NULL;
 
 and in a later commit change `technicianId String?` on `Appointment` to
 `String` in `prisma/schema.prisma`.
+
+#### Retiring the JSON price list
+
+The price list is its tables (`ca_services`, `ca_service_categories`; see
+"The price list: services and categories"). Five columns that held it before
+are `@ignore` in the schema, so the app neither reads nor writes them:
+`ca_organization_settings.services`, `.menu` and `.onlineHiddenServices`,
+`ca_technicians.services` and `ca_site_photos."serviceGroup"`. The
+post-deploy backfill ("Services into tables: …") still reads them by SQL to
+move any salon not yet moved (`servicesMigratedAt` null), and links bookings,
+photos and rebooking texts by id; a salon it could not do is named in the log.
+
+Once a deploy has reported the backfill, check nothing is left to move, then
+drop the columns by hand on the box:
+
+```sql
+SELECT count(*) FROM ca_organization_settings WHERE "servicesMigratedAt" IS NULL;  -- expect 0
+SELECT count(*) FROM ca_site_photos WHERE "serviceGroup" IS NOT NULL AND "categoryId" IS NULL;  -- photos whose group matched no category: their tag is lost
+ALTER TABLE ca_organization_settings DROP COLUMN services, DROP COLUMN menu, DROP COLUMN "onlineHiddenServices";
+ALTER TABLE ca_technicians DROP COLUMN services;
+ALTER TABLE ca_site_photos DROP COLUMN "serviceGroup";
+```
+
+The backfill checks the columns are there before reading them, so it keeps
+working once they are gone. In a later commit, delete the five `@ignore`
+fields from `prisma/schema.prisma`.
 
 One sharp edge worth knowing: adding a unique constraint over rows that already
 violate it fails when Postgres builds the index. That is a safe failure — the
@@ -1230,35 +1258,38 @@ longer read.
 The prompts are held as snapshots (`trade.test.ts`).
 
 Not built yet, for spas and clinics: rooms and equipment that two people
-cannot use at once, treatment descriptions on the website, booking several
+cannot use at once, booking several
 treatments in one go, gift cards and deposits.
 
-### The price list: treatments, finishes and extras
+### The price list: services and categories
 
-A salon's price list is a menu (`OrganizationSettings.menu`,
-`src/lib/price-menu.ts`): groups (Facials, Acrylic), each with its
-treatments and their lengths and from-prices, the finishes they come in (the
-first included, the others adding price and minutes) and the extras that can
-go on them (a removal, hot stones: never booked alone). In the code a group
-is a "treatment" and its treatments are "kinds", from when it was nails only.
+A salon's price list is two tables (`src/lib/services.ts`): service
+categories (`ca_service_categories`: a name and a diary colour) and services
+(`ca_services`), each in one category or none, with its length, from-price,
+description (shown to clients), whether it needs a patch test, whether it can
+be booked online, and when the client is due again (and as which service).
+Everything refers to a service by id:
 
-Everything that books still reads the flat `services` list, which the
-settings API makes from the menu on every save: one service per service and
-finish, named as it is said ("Acrylic infill, French tip"), and one per extra,
-marked `extra`. So the phone, the chats, online booking, rebooking and sales
-work in service names as before, and a booking with an extra is two services
-in one appointment ("Acrylic infill, French tip + Nail art, tier 2").
+- who does it (`ca_technician_services`; `Technician.doesAllServices` is the
+  explicit "All services", a service added later included);
+- a booking's services (`ca_appointment_services`, one line each, with the
+  name, length and price as booked, so a later rename or price change does
+  not rewrite history);
+- a rebooking text (`RebookText.serviceId`) and a website photo's category
+  (`SitePhoto.categoryId`).
 
-- Settings → Services and onboarding edit the menu (`price-list-editor.tsx`).
-- The desk books by treatment, finish and extras (`menu-picker.tsx`) where the
-  menu has finishes or extras; otherwise, and for a booking whose services the
-  menu no longer makes, it shows the services as cards.
-- The bots are told which services are extras and which are priced from a
-  photo; online booking never offers an extra on its own, and lists services
-  under their treatments.
-- A salon whose list was last written flat (`menu` null) is shown a menu made
-  from it, each service on its own under its diary colour, so saving it
-  changes nothing that books.
+A deleted service or category is archived, not removed: its bookings,
+photos and texts keep it. Settings › Services (`services-editor.tsx`) and
+onboarding (`quick-services.tsx`) edit it as a `catalogue`
+(`src/lib/catalogue.ts`), which the settings API saves onto the tables; rows
+added on the page carry a temporary id until then, so a service can be put in
+a new category, or given to a technician, in the same save.
+
+Everything that books still reads services as `SalonService`
+(`getSalonConfig`), made from the tables. The settings' old `services`,
+`menu` and `onlineHiddenServices` are retired ("Retiring the JSON price
+list"); a page opened before the tables, sending any of them, is told to
+reload.
 
 ### WhatsApp, Instagram and Messenger keys
 

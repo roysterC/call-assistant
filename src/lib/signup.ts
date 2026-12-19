@@ -91,8 +91,8 @@ function starterSettings() {
   return {
     businessName: "",
     diaryEnabled: true,
-    menu: { treatments: [], extras: [] } as unknown as Prisma.InputJsonValue,
-    services: [] as unknown as Prisma.InputJsonValue,
+    // An empty price list, on its tables from the start (src/lib/services.ts).
+    servicesMigratedAt: new Date(),
   };
 }
 

@@ -16,6 +16,14 @@ import { parseColour } from "@/lib/colour";
 import { formatMoneyShort } from "@/lib/money";
 
 export interface SalonService {
+  /**
+   * Its permanent id (the Service row, src/lib/services.ts). Missing only on
+   * a list read from the settings of a salon whose services are not in the
+   * tables yet, or one being typed in an editor.
+   */
+  id?: string;
+  /** Its category's id (ServiceCategory); null or missing for none. */
+  categoryId?: string | null;
   name: string;
   durationMinutes: number;
   /** Colour work needs a skin test 48h ahead for clients we have not seen. */
@@ -36,19 +44,14 @@ export interface SalonService {
   rebookWeeks?: number;
   /** What they are due for instead, when not this again: a new set's infill. */
   rebookAs?: string;
-  /** Its group's diary colour, "#rrggbb" (service-colours.ts). Unset: grey. */
+  /** Its category's diary colour, "#rrggbb" (service-colours.ts). Unset: grey. */
   colour?: string;
-  /**
-   * An extra from the salon's menu (src/lib/price-menu.ts): nail art, a
-   * removal. Booked only on top of a treatment, never on its own.
-   */
-  extra?: boolean;
-  /** Priced from a photo of the design: its price is where it starts. */
-  photoQuote?: boolean;
-  /** What it includes, for clients (MenuKind.details in price-menu.ts). */
-  details?: string;
-  /** The menu treatment it was made from ("Acrylic"), for grouping lists. */
-  treatment?: string;
+  /** What it is and what it includes, for clients: "Details" on the website. */
+  description?: string;
+  /** Its category's name ("Hair"), for grouping lists. Unset: none. */
+  category?: string;
+  /** False when clients cannot book it online. Missing: they can. */
+  bookableOnline?: boolean;
 }
 
 /** The weeks a rebooking text can be set to: a fortnight to six months. */
@@ -92,8 +95,31 @@ export interface Stylist {
   bio?: string;
   /** 0 = Sunday ... 6 = Saturday. Empty means "any day the salon is open". */
   workingDays: number[];
-  /** Service names this stylist performs. Empty means "all services". */
+  /**
+   * Service names this stylist performs. Empty means "all services", unless
+   * doesAllServices says otherwise (use doesEverything to ask).
+   */
   services: string[];
+  /**
+   * Whether she does every service, new ones included. Missing on a team
+   * whose salon's services are not in the tables yet: then an empty
+   * `services` means everything, as it always did.
+   */
+  doesAllServices?: boolean;
+  /** The services she does, by id, when she does not do them all. */
+  serviceIds?: string[];
+}
+
+/** Whether a stylist does every service on the list. */
+export function doesEverything(stylist: Pick<Stylist, "services" | "doesAllServices">): boolean {
+  return stylist.doesAllServices ?? stylist.services.length === 0;
+}
+
+/** Whether a stylist does this one service: by id where both have one, else by name. */
+function doesOne(stylist: Stylist, service: Pick<SalonService, "id" | "name">): boolean {
+  if (doesEverything(stylist)) return true;
+  if (stylist.serviceIds && service.id) return stylist.serviceIds.includes(service.id);
+  return stylist.services.some((name) => normalise(name) === normalise(service.name));
 }
 
 
@@ -146,8 +172,11 @@ export function parseServices(raw: unknown): SalonService[] {
     const rebookAs = typeof e.rebookAs === "string" && e.rebookAs.trim() ? e.rebookAs.trim().slice(0, 120) : undefined;
     // Its group's diary colour (service-colours.ts); stored as `group`, a name, before colours were picked freely.
     const colour = parseColour(e.colour ?? e.group) ?? undefined;
-    const treatment = typeof e.treatment === "string" && e.treatment.trim() ? e.treatment.trim().slice(0, 80) : undefined;
-    const details = typeof e.details === "string" ? e.details.trim().replace(/\s+/g, " ").slice(0, 300) : "";
+    // Stored as `treatment` and `details` before services had categories.
+    const rawCategory = e.category ?? e.treatment;
+    const category = typeof rawCategory === "string" && rawCategory.trim() ? rawCategory.trim().slice(0, 80) : undefined;
+    const rawDescription = e.description ?? e.details;
+    const description = typeof rawDescription === "string" ? rawDescription.trim().replace(/\s+/g, " ").slice(0, 300) : "";
 
     seen.add(key);
     out.push({
@@ -158,10 +187,8 @@ export function parseServices(raw: unknown): SalonService[] {
       ...(rebookWeeks ? { rebookWeeks } : {}),
       ...(rebookWeeks && rebookAs ? { rebookAs } : {}),
       ...(colour ? { colour } : {}),
-      ...(e.extra === true ? { extra: true } : {}),
-      ...(e.photoQuote === true ? { photoQuote: true } : {}),
-      ...(treatment ? { treatment } : {}),
-      ...(details ? { details } : {}),
+      ...(category ? { category } : {}),
+      ...(description ? { description } : {}),
     });
   }
 
@@ -216,6 +243,10 @@ export function parseStylists(raw: unknown): Stylist[] {
       ...(typeof e.bio === "string" ? { bio: e.bio.trim().replace(/\s+/g, " ").slice(0, BIO_MAX) } : {}),
       workingDays,
       services,
+      ...(typeof e.doesAllServices === "boolean" ? { doesAllServices: e.doesAllServices } : {}),
+      ...(Array.isArray(e.serviceIds)
+        ? { serviceIds: [...new Set(e.serviceIds.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 64))] }
+        : {}),
     });
   }
 
@@ -562,13 +593,7 @@ export function stylistsForService(
   // the lot, so only someone who does every part. Matched on the combined
   // name, only those set to "all services" ever qualified.
   const parts = "parts" in service && service.parts.length > 1 ? service.parts : [service];
-  return stylists.filter((s) => {
-    if (!isBookable(s)) return false;
-    if (s.services.length === 0) return true; // empty means "all services"
-    return parts.every((part) =>
-      s.services.some((name) => normalise(name) === normalise(part.name))
-    );
-  });
+  return stylists.filter((s) => isBookable(s) && parts.every((part) => doesOne(s, part)));
 }
 
 /**
@@ -644,19 +669,9 @@ export function describeServicesForPrompt(services: SalonService[]): string {
           : `${mins} minutes`;
       const patch = s.requiresPatchTest ? " (patch test for new clients)" : "";
       const price = s.priceMinor !== null ? `, from ${formatMoneyShort(s.priceMinor)}` : "";
-      const photo = s.photoQuote ? " (priced from a photo of the design)" : "";
-      return `- ${s.name} — about ${dur}${price}${patch}${photo}`;
+      return `- ${s.name} — about ${dur}${price}${patch}`;
   };
-  const main = services.filter((s) => !s.extra).map(line);
-  const extras = services.filter((s) => s.extra).map(line);
-  if (extras.length === 0) return main.join("\n");
-  // Extras (price-menu.ts) add their time and price to the treatment they go on.
-  return [
-    ...main,
-    "",
-    "Extras, added on top of a treatment and never booked on their own: book them in the same booking as the treatment, naming both:",
-    ...extras,
-  ].join("\n");
+  return services.map(line).join("\n");
 }
 
 const DAY_NAMES_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -687,13 +702,16 @@ export function describeTeamForPrompt(
       : s.workingDays.map((d) => DAY_NAMES_SHORT[d]).join(", ");
 
   const describeServices = (s: Stylist) => {
-    if (s.services.length === 0) return "everything";
+    if (doesEverything(s)) return "everything";
     // Only name services that still exist — a stylist listed against a
     // service that was deleted would have the agent offering it.
     const live = s.services.filter((name) =>
       services.some((sv) => sv.name.toLowerCase() === name.toLowerCase())
     );
-    return live.length > 0 ? live.join(", ") : "everything";
+    // A list of names all since deleted: on a team from before the tables
+    // that read as everything; one whose services are by id does nothing.
+    if (live.length > 0) return live.join(", ");
+    return s.doesAllServices === false ? "nothing that can be booked" : "everything";
   };
 
   const bookable = stylists.filter(isBookable);
@@ -727,15 +745,12 @@ export function describeTeamForPrompt(
   return lines.join("\n");
 }
 
-/** Whether a stylist performs a given service. Empty list means all of them. */
+/** Whether a stylist performs a given service (doesEverything, else by id or name). */
 export function stylistDoesService(
   stylist: Stylist,
   service: SalonService
 ): boolean {
-  if (stylist.services.length === 0) return true;
-  return stylist.services.some(
-    (name) => normalise(name) === normalise(service.name)
-  );
+  return doesOne(stylist, service);
 }
 
 /** Shortest and longest a quoted length can be, in minutes. */

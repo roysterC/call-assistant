@@ -11,6 +11,7 @@ import { freeSlug, slugMadeFrom } from "@/lib/signup";
 import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 import { putOwnerOnTeam } from "@/lib/team-access";
 import { afterTeamChange } from "@/lib/stripe-billing";
+import { loadCatalogue } from "@/lib/services";
 
 /**
  * A salon's owner setting it up (src/app/(crm)/onboarding). Hours, services and
@@ -123,17 +124,18 @@ export async function POST(req: NextRequest) {
     const current = await readOrg(ctx.organizationId);
     if (current?.needsOnboarding) ownerAdded = await putOwnerOnTeam(ctx.organizationId, ctx.userId);
   }
-  const [org, settings] = await Promise.all([
+  const [org, settings, catalogue] = await Promise.all([
     readOrg(ctx.organizationId),
     prisma.organizationSettings.findUnique({
       where: { organizationId: ctx.organizationId },
-      select: { services: true, teamMembers: true, businessHours: true, diaryProvider: true },
+      select: { teamMembers: true, businessHours: true, diaryProvider: true },
     }),
+    loadCatalogue(prisma, ctx.organizationId),
   ]);
   if (!org) return NextResponse.json({ error: "Organisation not found" }, { status: 404 });
   const staff = staffWordsOf(org.settings?.staffWord);
   const readiness = bookingReadiness({
-    services: settings?.services,
+    services: catalogue.services,
     teamMembers: settings?.teamMembers,
     businessHours: settings?.businessHours,
     diaryProvider: settings?.diaryProvider,
@@ -156,7 +158,7 @@ export async function POST(req: NextRequest) {
   if (org.needsOnboarding && !ctx.isSuperAdmin) {
     const origin = linkOrigin(req.nextUrl.origin);
     const counts = {
-      services: Array.isArray(settings?.services) ? settings.services.length : 0,
+      services: catalogue.services.length,
       team: Array.isArray(settings?.teamMembers) ? settings.teamMembers.length : 0,
     };
     after(() =>

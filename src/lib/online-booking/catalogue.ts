@@ -38,10 +38,10 @@ export interface PublicService {
   requiresPatchTest: boolean;
   /** Who can do it, when clients may choose; empty otherwise. */
   stylists: string[];
-  /** The menu treatment it is under ("Acrylic"), to head the list with. */
-  treatment?: string;
+  /** The category it is under ("Hair"), to head the list with. */
+  category?: string;
   /** What it includes, in the salon's words: opened under "Details". */
-  details?: string;
+  description?: string;
   /**
    * Who can do it, as numbers that stand for people and say nothing about
    * them: enough for the page to tell which treatments one person can do
@@ -127,38 +127,16 @@ export function parseSiteText(raw: unknown, max: number): string | null {
   return v ? v : null;
 }
 
-/** Service names, trimmed, without blanks or repeats. */
-export function parseHiddenServices(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  const out: string[] = [];
-  for (const v of raw) {
-    if (typeof v !== "string") continue;
-    const name = v.trim().slice(0, 200);
-    if (name && !out.some((o) => o.toLowerCase() === name.toLowerCase())) out.push(name);
-  }
-  return out;
-}
-
-/** Whether `service` is hidden from online booking. Names compare ignoring case. */
-export function isHiddenOnline(service: string, hidden: string[]): boolean {
-  const s = service.trim().toLowerCase();
-  return hidden.some((h) => h.trim().toLowerCase() === s);
-}
-
 /**
- * The services clients can book online: not hidden, and somebody bookable
+ * The services clients can book online: bookable online, and somebody bookable
  * does them. A service nobody can be booked for would only ever show "no
  * times", so it is left off rather than offered.
  */
 export function onlineServices(
   services: SalonService[],
-  stylists: Stylist[],
-  hidden: string[]
+  stylists: Stylist[]
 ): SalonService[] {
-  return services.filter(
-    // An extra (nail art, a removal) goes on top of a treatment, never alone.
-    (s) => !s.extra && !isHiddenOnline(s.name, hidden) && stylistsForService(s, stylists).length > 0
-  );
+  return services.filter((s) => s.bookableOnline !== false && stylistsForService(s, stylists).length > 0);
 }
 
 /** The salon as the public pages see it. */
@@ -174,7 +152,6 @@ export function buildPublicSalon(input: {
   hours: BusinessHours;
   services: SalonService[];
   stylists: Stylist[];
-  hiddenServices: string[];
   stylistChoice: boolean;
   maxDaysAhead: number;
   /** The salon's own word for its team, if set. */
@@ -183,12 +160,12 @@ export function buildPublicSalon(input: {
   photos?: SalonPhotosInput | null;
 }): PublicSalon {
   const bookable = input.stylists.filter(isBookable);
-  const services = onlineServices(input.services, bookable, input.hiddenServices);
+  const services = onlineServices(input.services, bookable);
   const choice = input.stylistChoice && bookable.length > 1;
   // Only people who do something that can be booked online.
   const onPage = bookable.filter((p) => services.some((s) => stylistsForService(s, [p]).length > 0));
   const photo = (p: PublicPhoto): PublicPhoto => ({ src: p.src, srcSet: p.srcSet, width: p.width, height: p.height, alt: p.alt ?? null });
-  const groups = new Set(services.map((s) => s.treatment?.trim().toLowerCase()).filter(Boolean));
+  const groups = new Set(services.map((s) => s.category?.trim().toLowerCase()).filter(Boolean));
 
   return {
     staff: staffWordsOf(input.staffWord),
@@ -209,8 +186,8 @@ export function buildPublicSalon(input: {
       priceMinor: s.priceMinor,
       requiresPatchTest: s.requiresPatchTest,
       stylists: choice ? stylistsForService(s, bookable).map((p) => p.name) : [],
-      ...(s.treatment ? { treatment: s.treatment } : {}),
-      ...(s.details ? { details: s.details } : {}),
+      ...(s.category ? { category: s.category } : {}),
+      ...(s.description ? { description: s.description } : {}),
       doers: bookable.flatMap((p, i) => (stylistsForService(s, [p]).length > 0 ? [i] : [])),
     })),
     stylists: choice ? onPage.map((p) => ({ name: p.name, role: p.role?.trim() || null })) : [],
@@ -227,7 +204,7 @@ export function buildPublicSalon(input: {
     work: (input.photos?.work ?? []).map((w) => {
       // A tag naming a group no longer on the page (renamed, hidden) links nowhere.
       const tag = w.serviceGroup?.trim();
-      const group = tag && groups.has(tag.toLowerCase()) ? services.find((s) => s.treatment?.trim().toLowerCase() === tag.toLowerCase())!.treatment!.trim() : null;
+      const group = tag && groups.has(tag.toLowerCase()) ? services.find((s) => s.category?.trim().toLowerCase() === tag.toLowerCase())!.category!.trim() : null;
       return { ...photo(w), group };
     }),
   };
