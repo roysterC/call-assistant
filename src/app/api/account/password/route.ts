@@ -17,11 +17,8 @@ export async function PUT(req: NextRequest) {
   try {
     const { currentPassword, newPassword } = await req.json();
 
-    if (!currentPassword || !newPassword) {
-      return NextResponse.json(
-        { error: "currentPassword and newPassword required" },
-        { status: 400 }
-      );
+    if (!newPassword) {
+      return NextResponse.json({ error: "newPassword required" }, { status: 400 });
     }
 
     const validation = validatePassword(newPassword);
@@ -37,14 +34,9 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!user.passwordHash) {
-      return NextResponse.json(
-        { error: "Account not configured for password login" },
-        { status: 400 }
-      );
-    }
-
-    const ok = await verifyPassword(currentPassword, user.passwordHash);
+    // A login made with Google has no password: it sets its first one
+    // without a current one. Every other login proves it knows the old one.
+    const ok = !user.passwordHash || (Boolean(currentPassword) && (await verifyPassword(String(currentPassword), user.passwordHash)));
     if (!ok) {
       return NextResponse.json(
         { error: "Current password is incorrect" },

@@ -1,3 +1,5 @@
+import { CONFIRM_EMAIL_HEADER } from "@/lib/tenant-roles";
+
 /**
  * Wrapper around fetch() that auto-propagates the ?asOrg query param
  * so that super-admins viewing a different org (via the sidebar switcher)
@@ -9,6 +11,9 @@
  * A 401 means the session is gone — expired, signed out elsewhere, the
  * password changed, the login removed — so the page goes to /login and comes
  * back here afterwards, instead of sitting there with every panel failing.
+ * A login that signed up and has not typed in its code is refused by every
+ * route (requireTenant), saying so in a header: the page goes to the code
+ * screen.
  */
 export function apiFetch(
   input: string,
@@ -19,6 +24,7 @@ export function apiFetch(
   }
   return fetch(withAsOrg(input), init).then((res) => {
     if (res.status === 401) toLogin();
+    else if (res.status === 403 && res.headers.get(CONFIRM_EMAIL_HEADER)) toConfirmEmail();
     return res;
   });
 }
@@ -44,4 +50,11 @@ export function toLogin() {
   leaving = true;
   const back = encodeURIComponent(pathname + search);
   window.location.href = `/login?callbackUrl=${back}&error=SessionRequired`;
+}
+
+/** To the code screen: signed up, code not typed in yet. */
+function toConfirmEmail() {
+  if (leaving || window.location.pathname.startsWith("/confirm-email")) return;
+  leaving = true;
+  window.location.href = "/confirm-email";
 }

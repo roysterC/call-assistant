@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * A salon signing itself up (src/lib/signup.ts): the salon's name, and the
- * owner's name, email and password. The 14-day free trial starts at once,
- * with no card; the owner is signed straight in and taken through setting
- * the salon up (onboarding).
+ * A salon signing itself up (src/lib/signup.ts), step 1: an email and a
+ * password, typed twice. A code is emailed, and the person is signed in to
+ * the code screen (/confirm-email); the salon, and its 14-day free trial,
+ * are made once the code is typed in, and onboarding asks the salon's name
+ * and theirs first.
  *
  * The button is never greyed out: pressing it says what is missing, under
  * the field it is about, and goes there. A grey button that will not say why
@@ -18,13 +19,14 @@ import { signIn } from "next-auth/react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { GoogleButton, googleError } from "@/components/auth/google-button";
 import { AuthCard } from "@/components/auth/auth-card";
 import { PasswordInput } from "@/components/auth/password-input";
 import { useLanguage, useT } from "@/components/providers/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 
-type Field = "salon" | "name" | "email" | "password";
-const FIELDS: Field[] = ["salon", "name", "email", "password"];
+type Field = "email" | "password" | "password2";
+const FIELDS: Field[] = ["email", "password", "password2"];
 
 /** Something, an @, a dot after it: the server checks properly. */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -41,7 +43,7 @@ export default function SignupPage() {
   const { t } = useT();
   const { lang } = useLanguage();
   const router = useRouter();
-  const [values, setValues] = useState<Record<Field, string>>({ salon: "", name: "", email: "", password: "" });
+  const [values, setValues] = useState<Record<Field, string>>({ email: "", password: "", password2: "" });
   const [trap, setTrap] = useState("");
   const [busy, setBusy] = useState(false);
   // Under a field: what is wrong with it. Below the form: what is wrong with
@@ -51,10 +53,16 @@ export default function SignupPage() {
   const [taken, setTaken] = useState(false);
   const [formError, setFormError] = useState<MessageKey | null>(null);
   const formErrorRef = useRef<HTMLParagraphElement>(null);
-  // An attempt whose answer never came (the connection dropped): the salon
-  // may have been made. If trying again says the email is taken, that is
-  // most likely why, and it is said so.
-  const unanswered = useRef<string | null>(null);
+  // Back from Google, refused (?google=): why.
+  const [googleFail, setGoogleFail] = useState<MessageKey | null>(null);
+  // Back from the code screen's "Change email": the address, to put right.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const back = q.get("email");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of the address bar after mount
+    if (back) setValues((v) => ({ ...v, email: back }));
+    setGoogleFail(googleError(q.get("google")));
+  }, []);
 
   // Once it is on screen: focus the message, so the next Tab goes on from it.
   useEffect(() => {
@@ -75,10 +83,9 @@ export default function SignupPage() {
 
   function check(): Partial<Record<Field, MessageKey>> {
     const found: Partial<Record<Field, MessageKey>> = {};
-    if (!values.salon.trim()) found.salon = "signup.err.salon";
-    if (!values.name.trim()) found.name = "signup.err.name";
     if (!EMAIL.test(values.email.trim())) found.email = "signup.err.email";
     if (values.password.length < 8) found.password = "pw.short";
+    else if (values.password2 !== values.password) found.password2 = "signup.err.match";
     return found;
   }
 
@@ -105,12 +112,11 @@ export default function SignupPage() {
       res = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, email, kk_hp: trap, language: lang }),
+        body: JSON.stringify({ email, password: values.password, kk_hp: trap, language: lang }),
       });
       d = await res.json().catch(() => ({}));
     } catch {
       setBusy(false);
-      unanswered.current = email.toLowerCase();
       setFormError("common.offline");
       return;
     }
@@ -118,24 +124,20 @@ export default function SignupPage() {
     if (!res.ok) {
       setBusy(false);
       const field: Field | null =
-        d.code === "salon" || d.code === "name" ? d.code
-        : d.code === "email" || d.code === "taken" ? "email"
+        d.code === "email" || d.code === "taken" ? "email"
         : d.code === "weak" ? "password"
         : null;
       if (field) {
-        const maybeMade = d.code === "taken" && unanswered.current === email.toLowerCase();
         setTaken(d.code === "taken");
-        return show({
-          [field]: maybeMade ? "signup.err.maybeMade" : d.code === "weak" ? "pw.short" : (`signup.err.${d.code}` as MessageKey),
-        });
+        return show({ [field]: d.code === "weak" ? "pw.short" : (`signup.err.${d.code}` as MessageKey) });
       }
       setFormError(d.code === "tooMany" ? "signup.err.tooMany" : "signup.failed");
       return;
     }
 
-    // The salon exists now, whatever happens next: never say it failed. If
-    // signing in does not work, the login page says it is set up, with the
-    // email filled in.
+    // The code is on its way: signed in, the code screen asks for it. If
+    // signing in does not work, the login page says to sign in for it, with
+    // the email filled in (signing in goes on to the code screen).
     let signedIn = false;
     try {
       const r = await signIn("credentials", { email: d.email ?? email, password: values.password, redirect: false });
@@ -147,7 +149,7 @@ export default function SignupPage() {
       router.replace(`/login?new=1&email=${encodeURIComponent(d.email ?? email)}`);
       return;
     }
-    router.push("/start");
+    router.push("/confirm-email");
     router.refresh();
   }
 
@@ -192,21 +194,17 @@ export default function SignupPage() {
         </Link>
       }
     >
+      {googleFail && (
+        <p role="alert" className="mb-4 text-[13px] font-medium text-destructive">
+          {t(googleFail)}
+        </p>
+      )}
+      <GoogleButton from="signup" redirectTo="/onboarding" />
       {/* noValidate: the browser's own bubbles come in the browser's language, not the salon's. */}
       <form onSubmit={submit} noValidate aria-busy={busy} className="space-y-3.5">
         <div className="space-y-1.5">
-          <label htmlFor="salon" className="text-sm font-medium">{t("signup.salon")}</label>
-          <Input id="salon" value={values.salon} onChange={(e) => set("salon", e.target.value)} autoComplete="organization" maxLength={80} autoFocus required readOnly={busy} className={INPUT} {...aria("salon")} />
-          {message("salon")}
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor="name" className="text-sm font-medium">{t("signup.name")}</label>
-          <Input id="name" value={values.name} onChange={(e) => set("name", e.target.value)} autoComplete="name" required readOnly={busy} className={INPUT} {...aria("name")} />
-          {message("name")}
-        </div>
-        <div className="space-y-1.5">
           <label htmlFor="email" className="text-sm font-medium">{t("signup.email")}</label>
-          <Input id="email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={values.email} onChange={(e) => set("email", e.target.value)} autoComplete="username" required readOnly={busy} className={INPUT} {...aria("email")} />
+          <Input id="email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={values.email} onChange={(e) => set("email", e.target.value)} autoComplete="username" autoFocus required readOnly={busy} className={INPUT} {...aria("email")} />
           {message("email")}
         </div>
         <div className="space-y-1.5">
@@ -223,6 +221,21 @@ export default function SignupPage() {
           />
           {errors.password ? message("password") : <p id="password-hint" className="text-xs text-muted-foreground">{t("pw.hint")}</p>}
         </div>
+        <div className="space-y-1.5">
+          <label htmlFor="password2" className="text-sm font-medium">{t("signup.password2")}</label>
+          <PasswordInput
+            id="password2"
+            value={values.password2}
+            onChange={(v) => set("password2", v)}
+            autoComplete="new-password"
+            readOnly={busy}
+            invalid={!!errors.password2}
+            describedBy={errors.password2 ? "password2-error" : undefined}
+            className={INPUT}
+          />
+          {message("password2")}
+        </div>
+        <p className="text-xs text-muted-foreground">{t("signup.next")}</p>
         {/* Only bots fill this in. */}
         <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
           {/* A name no browser or password manager fills in by itself. */}

@@ -52,8 +52,8 @@
     "signIn": "Đăng nhập",
     "signingIn": "Đang đăng nhập…",
     "noAccount": "Bạn làm ở tiệm dùng Kikai? Chủ tiệm sẽ mời bạn.",
-    "newSalon": "Hãy đăng nhập bằng mật khẩu bạn vừa chọn.",
-    "readyTitle": "Tiệm của bạn đã sẵn sàng",
+    "newSalon": "Chúng tôi đã gửi mã cho bạn. Đăng nhập bằng mật khẩu vừa chọn để nhập mã.",
+    "readyTitle": "Kiểm tra email",
     "errorMissing": "Hãy nhập email và mật khẩu.",
     "legal": "Pháp lý",
     "privacy": "Quyền riêng tư",
@@ -91,7 +91,9 @@
     "passwordChanged": "Đã đổi mật khẩu",
     "signOut": "Đăng xuất",
     "passwordOffline": "Không kết nối được máy chủ. Mật khẩu chưa thay đổi.",
-    "signOutHint": "Chỉ đăng xuất trên thiết bị này."
+    "signOutHint": "Chỉ đăng xuất trên thiết bị này.",
+    "setPassword": "Đặt mật khẩu",
+    "setPasswordHint": "Bạn đăng nhập bằng Google. Có mật khẩu, bạn cũng đăng nhập được bằng email."
   },
   "push": {
     "title": "Thông báo trên thiết bị này",
@@ -1074,12 +1076,6 @@
     "takesBookings": "Nhận lịch hẹn",
     "takesBookingsOn": "Kikai và đặt lịch online có thể đặt cho người này, và người này có cột trong lịch.",
     "takesBookingsOff": "Trong nhóm nhưng không nhận lịch: không có cột trong lịch, Kikai sẽ không đề xuất người này.",
-    "signsIn": "Đăng nhập bằng",
-    "noLogin": "Không đăng nhập",
-    "loginTaken": "{login} (đã gắn cho người khác)",
-    "invite": "Mời người này đăng nhập…",
-    "loginHelp": "Kikai biết ai đang đăng nhập, sẵn sàng cho việc mỗi người được xem gì.",
-    "noLoginHelp": "Chưa có tài khoản riêng. Mời ở mục Tài khoản nhân viên.",
     "anyOpenDay": "Mọi ngày mở cửa",
     "notBooked": "Trong nhóm, không nhận lịch",
     "noCalendar": "Chưa đặt lịch được: chưa có lịch",
@@ -1088,7 +1084,39 @@
     "newPerson": "{staff} mới",
     "edit": "Sửa {name}",
     "view": "Xem {name}",
-    "removed": "Đã xoá {name}"
+    "removed": "Đã xoá {name}",
+    "emailLabel": "Email",
+    "emailPlaceholder": "ten@example.com",
+    "access": {
+      "onSave": "Mời khi lưu",
+      "invitedShort": "Đã mời",
+      "expiredShort": "Lời mời hết hạn",
+      "noLoginShort": "Chưa có tài khoản",
+      "owner": "Đăng nhập bằng {email} · chủ tiệm",
+      "signedIn": "Đăng nhập bằng {email}",
+      "addEmail": "Chưa có tài khoản. Thêm email và lưu để gửi lời mời.",
+      "newHelp": "Khi bạn lưu, chúng tôi sẽ gửi email kèm liên kết để họ tạo tài khoản.",
+      "newAddress": "Lưu để gửi lời mời đến địa chỉ này.",
+      "invited": "Đã gửi lời mời {date}. Đang chờ họ tham gia.",
+      "expired": "Lời mời đã hết hạn trước khi họ tham gia.",
+      "notSent": "Chưa gửi lời mời.",
+      "send": "Gửi lời mời",
+      "sendAgain": "Gửi lại",
+      "copyLink": "Sao chép liên kết",
+      "linkHelp": "Gửi liên kết này cho {name} qua tin nhắn hoặc WhatsApp. Dùng được một lần, trong 7 ngày.",
+      "needEmail": "Thêm email của {name}: tài khoản sẽ được gửi đến đó.",
+      "taken": "Email này đã có tài khoản ở tiệm khác. Hãy dùng địa chỉ khác.",
+      "sentAgain": "Đã gửi lại lời mời.",
+      "takenSave": "Đã lưu, nhưng {email} đã có tài khoản ở tiệm khác nên {name} chưa được mời. Hãy dùng địa chỉ khác.",
+      "failedSave": "Đã lưu, nhưng không gửi được email mời {name}. Mở hồ sơ để gửi lại hoặc sao chép liên kết.",
+      "sentSave": "Đã lưu. Đã gửi liên kết cho {name} đến {email}.",
+      "sentSaveN": "Đã lưu. Đã gửi liên kết cho {n} người."
+    },
+    "err": {
+      "teamEmail": "Thêm email của {name} để gửi tài khoản cho họ.",
+      "teamEmailBad": "Địa chỉ email của {name} có vẻ không đúng.",
+      "teamEmailTwice": "Hai người trong nhóm có cùng email. Hãy cho {name} email riêng."
+    }
   },
   "pw": {
     "show": "Hiện mật khẩu",
@@ -1119,7 +1147,8 @@
       "taken": "Email này đã có tài khoản. Hãy đăng nhập.",
       "name": "Hãy nhập tên của bạn.",
       "paused": "Gói của tiệm đang tạm dừng nên chưa thể thêm người mới. Hãy nhờ chủ tiệm cập nhật thẻ, rồi dùng lại đường dẫn này."
-    }
+    },
+    "welcomeName": "Chào mừng, {name}"
   },
   "auth": {
     "forgotTitle": "Quên mật khẩu?",
@@ -1190,13 +1219,6 @@
     "moreList": "Từ danh sách"
   },
   "onbt": {
-    "dropTitle1": "Bỏ {name} khỏi danh sách?",
-    "dropTitle": "Bỏ {n} người khỏi danh sách?",
-    "dropConfirm": "Chỉ mình tôi",
-    "me": "Chỉ mình tôi",
-    "meHint": "Bạn nhận mọi lịch hẹn.",
-    "team": "Tôi và nhân viên",
-    "teamHint": "Thêm những người khác có thể được đặt lịch.",
     "menu": "Menu"
   },
   "onb": {
@@ -1209,7 +1231,6 @@
     "more": "+{n} nữa",
     "phoneOptional": "Số điện thoại của tiệm (không bắt buộc)",
     "pageTitle": "Thiết lập tiệm",
-    "keptOnNext": "Được giữ khi bạn nhấn Tiếp.",
     "saveBack": "Lưu và quay lại",
     "backToSummary": "Quay lại phần tóm tắt",
     "contactNone": "Chưa có số điện thoại tiệm",
@@ -1222,16 +1243,15 @@
     "skip": "Bỏ qua",
     "finish": "Hoàn tất",
     "salon": {
-      "title": "Tiệm của bạn"
+      "title": "Chào mừng đến với Kikai",
+      "intro": "14 ngày dùng thử miễn phí đã bắt đầu. Trước tiên, bạn và tiệm của bạn tên là gì?",
+      "joining": "Bạn muốn tham gia tiệm của người khác? Hãy dùng liên kết trong email mời."
     },
     "hours": {
       "title": "Giờ mở cửa"
     },
     "services": {
       "title": "Dịch vụ của bạn"
-    },
-    "team": {
-      "title": "Ai nhận lịch hẹn?"
     },
     "about": {
       "title": "Về tiệm"
@@ -1247,8 +1267,6 @@
     "photoIntro": "Chụp ảnh hoặc thêm tệp PDF, chúng tôi sẽ điền dịch vụ để bạn kiểm tra.",
     "orOwn": "Hoặc tự thêm nhóm và dịch vụ:",
     "checkTimes": "Hãy kiểm tra thời lượng từng dịch vụ: nó quyết định một lịch hẹn chiếm bao nhiêu thời gian trong sổ hẹn. Thời gian đánh dấu \"thông thường\" là ước tính của chúng tôi.",
-    "addMeQ": "Bạn có tự nhận khách không?",
-    "addMe": "Thêm tôi ({name})",
     "aboutLabel": "Về tiệm",
     "aboutPlaceholder": "Tiệm ở đâu? 47 Bridge Street, cạnh tiệm hoa.\nĐỗ xe? Có 6 chỗ phía sau tiệm.\nHuỷ lịch: vui lòng báo trước 24 giờ.\nPhiếu quà tặng: có, mọi mệnh giá, mua tại quầy.",
     "aboutHint": "Mỗi dòng một câu hỏi và câu trả lời là đủ. Có thể bỏ qua lúc này.",
@@ -1258,8 +1276,6 @@
     "closedAll": "Đóng cửa cả tuần",
     "servicesCount": "{n} dịch vụ",
     "servicesCount1": "1 dịch vụ",
-    "teamCount": "{n} {staffs}",
-    "teamCount1": "1 {staff}",
     "lines": "{n} dòng",
     "nothingYet": "Chưa có",
     "err": {
@@ -1272,11 +1288,14 @@
       "save": "Không lưu được. Hãy thử lại.",
       "reload": "Danh sách nhân viên đã được đổi ở nơi khác. Tải lại trang rồi thử lại.",
       "hoursOrder": "{day} đóng cửa trước giờ mở cửa. Hãy kiểm tra lại giờ.",
-      "phone": "Số điện thoại có vẻ không đúng. Kiểm tra lại, hoặc để trống."
+      "phone": "Số điện thoại có vẻ không đúng. Kiểm tra lại, hoặc để trống.",
+      "ownerName": "Hãy nhập tên của bạn."
     },
     "loadFailed": "Không tải được thông tin tiệm. Kiểm tra mạng rồi tải lại trang.",
     "staffTitle": "Tiệm đang được thiết lập",
-    "staffBody": "Chủ tiệm đang nhập giờ mở cửa, dịch vụ và nhân viên. Bạn sẽ dùng được Kikai ngay khi họ hoàn tất."
+    "staffBody": "Chủ tiệm đang nhập giờ mở cửa, dịch vụ và nhân viên. Bạn sẽ dùng được Kikai ngay khi họ hoàn tất.",
+    "salonNameHint": "Tên mà khách biết. Tên này có trên trang đặt lịch và tin nhắn.",
+    "ownerName": "Tên của bạn"
   },
   "done": {
     "booking": "Trang đặt lịch của bạn",
@@ -1293,22 +1312,13 @@
     "phone": "Thêm Kikai vào điện thoại",
     "phoneIos": "iPhone: mở Kikai bằng Safari, bấm Chia sẻ, rồi Thêm vào Màn hình chính.",
     "phoneAndroid": "Android: mở Kikai bằng Chrome, bấm menu ⋮, rồi Thêm vào màn hình chính.",
-    "team": "Mời nhân viên",
-    "teamHint": "Tạo tài khoản riêng cho từng nhân viên trong Cài đặt.",
     "line": "Đường dây điện thoại",
     "lineHint": "Lễ tân tự động có thể nghe máy và đặt lịch cho tiệm. Yêu cầu trong mục Gói và thanh toán."
   },
   "logins": {
-    "title": "Tài khoản nhân viên",
-    "intro": "Những người đăng nhập vào {salon}. Các {staffs} dùng được sổ hẹn, khách hàng và tin nhắn, nhưng không vào được Cài đặt.",
     "owner": "Chủ tiệm",
     "staff": "Nhân viên",
     "you": "Bạn",
-    "invite": "Mời {staffs}",
-    "inviteTitle": "Mời một {staff}",
-    "inviteIntro": "Chúng tôi sẽ gửi email kèm liên kết để họ tự tạo tài khoản. Họ dùng được sổ hẹn, khách hàng và tin nhắn.",
-    "email": "Email của họ",
-    "send": "Gửi lời mời",
     "sent": "Đã gửi lời mời đến {email}",
     "pending": "Đã mời: đang chờ tham gia",
     "resend": "Gửi lại",
@@ -1316,10 +1326,6 @@
     "remove": "Xoá",
     "removeQ": "Xoá tài khoản của {name}?",
     "removeBody": "Họ sẽ không đăng nhập được nữa. Lịch hẹn và ghi chú vẫn được giữ.",
-    "noEmail": "Chưa thiết lập email nên lời mời là một liên kết để bạn gửi cho họ qua tin nhắn hoặc WhatsApp.",
-    "inviteIntroLink": "Bạn sẽ nhận một liên kết để gửi cho họ qua tin nhắn hoặc WhatsApp. Họ mở liên kết để tự tạo tài khoản, rồi dùng được sổ hẹn, khách hàng và tin nhắn.",
-    "makeLink": "Tạo liên kết",
-    "linkInstead": "Lấy liên kết thay vì email",
     "newLink": "Liên kết mới",
     "linkTitle": "Gửi liên kết này cho {email}",
     "linkBody": "Họ mở liên kết để tự tạo tài khoản. Liên kết chỉ dùng được một lần, trong {days} ngày. Hãy sao chép ngay: liên kết sẽ không hiện lại, nhưng bạn có thể tạo liên kết mới.",
@@ -1327,7 +1333,9 @@
     "copy": "Sao chép",
     "copied": "Đã sao chép",
     "sendFailed": "Không gửi được email. Hãy chọn \"Lấy liên kết thay vì email\" để tự gửi cho họ.",
-    "failed": "Không thực hiện được. Hãy thử lại."
+    "failed": "Không thực hiện được. Hãy thử lại.",
+    "strayTitle": "Tài khoản không thuộc nhóm",
+    "strayIntro": "Từ trước khi tài khoản đi cùng nhóm. Xóa những tài khoản {salon} không còn cần."
   },
   "mail": {
     "copy": "Hoặc sao chép liên kết này vào trình duyệt:",
@@ -1371,6 +1379,12 @@
       "lineKeep": "Để giữ lại, hãy đăng nhập hoặc thêm thẻ trước ngày đó.",
       "button": "Giữ tiệm của tôi",
       "footer": "Bạn nhận được email này vì bạn là chủ của {salon} trên Kikai. Sau khi xoá, không thể khôi phục."
+    },
+    "code": {
+      "subject": "{code} là mã Kikai của bạn",
+      "heading": "Mã của bạn cho Kikai",
+      "line": "Nhập mã này để xác nhận email và bắt đầu dùng thử miễn phí. Mã dùng được trong {minutes} phút.",
+      "footer": "Nếu bạn không đăng ký Kikai, hãy bỏ qua email này: không có gì được tạo nếu không có mã."
     }
   },
   "insights": {
@@ -2030,12 +2044,10 @@
   "signup": {
     "title": "Bắt đầu dùng thử miễn phí",
     "intro": "Miễn phí 14 ngày, không cần thẻ. Sổ hẹn, đặt lịch trực tuyến và trang web riêng của bạn, sẵn sàng trong vài phút.",
-    "salon": "Tên tiệm của bạn",
-    "name": "Tên của bạn",
     "email": "Email của bạn",
     "password": "Chọn mật khẩu",
     "submit": "Bắt đầu dùng thử",
-    "submitting": "Đang tạo tiệm của bạn…",
+    "submitting": "Đang gửi mã…",
     "failed": "Không đăng ký được. Hãy thử lại.",
     "terms": "Khi đăng ký, bạn đồng ý với",
     "termsLink": "điều khoản",
@@ -2049,13 +2061,13 @@
     "newHere": "Mới dùng Kikai?",
     "start": "Dùng thử miễn phí",
     "err": {
-      "salon": "Hãy nhập tên tiệm.",
-      "name": "Hãy nhập tên của bạn.",
       "email": "Địa chỉ email có vẻ không đúng.",
       "taken": "Email này đã có tài khoản.",
       "tooMany": "Thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.",
-      "maybeMade": "Có thể tiệm của bạn đã được tạo từ lần thử trước. Hãy đăng nhập bằng email này."
-    }
+      "match": "Hai mật khẩu không khớp."
+    },
+    "password2": "Nhập lại mật khẩu",
+    "next": "Chỉ cần email và mật khẩu. Sau khi chúng tôi kiểm tra địa chỉ, bạn sẽ thiết lập tiệm."
   },
   "website": {
     "view": "Xem website của tiệm",
@@ -2149,10 +2161,12 @@
       "doneHint": "Mở từ màn hình chính."
     },
     "team": {
-      "title": "Tạo tài khoản cho nhân viên",
-      "action": "Mời nhân viên",
-      "done": "Nhân viên đã có thể đăng nhập",
-      "doneHint": "Thêm người trong Cài đặt → Tài khoản nhân viên."
+      "title": "Thêm nhóm của bạn",
+      "action": "Thêm {staff}",
+      "done": "Nhóm của bạn đã sẵn sàng",
+      "doneHint": "Thêm người trong Cài đặt → Nhóm.",
+      "hint": "Mỗi {staff} có tài khoản riêng, được gửi qua email khi bạn thêm họ.",
+      "justMe": "Chỉ có mình tôi"
     },
     "line": {
       "done": "Đã yêu cầu đường dây điện thoại",
@@ -2167,5 +2181,41 @@
     "saveFailed": "Không lưu được. Hãy thử lại.",
     "stop": "Không hiện Các bước đầu tiên nữa",
     "stopped": "Sẽ không hiện Các bước đầu tiên nữa."
+  },
+  "confirm": {
+    "title": "Kiểm tra email",
+    "intro": "Chúng tôi đã gửi mã 6 chữ số đến {email}. Nhập mã để bắt đầu dùng thử miễn phí.",
+    "code": "Mã",
+    "hint": "Có thể dán mã. Mã dùng được trong {minutes} phút.",
+    "submit": "Xác nhận và tiếp tục",
+    "submitting": "Đang kiểm tra…",
+    "noEmail": "Không nhận được email?",
+    "resend": "Gửi lại",
+    "resendIn": "Gửi lại sau {time}",
+    "sent": "Mã mới đang được gửi. Hãy dùng mã mới nhất.",
+    "wrongAddress": "Sai địa chỉ?",
+    "change": "Đổi email",
+    "note": "Cho đến khi xác nhận, các phần khác chưa mở và 14 ngày dùng thử chưa bắt đầu. Nếu rời trang này, hãy đăng nhập lại để quay về.",
+    "err": {
+      "short": "Hãy nhập 6 chữ số trong email.",
+      "wrong": "Mã không đúng. {left, plural, =1 {Còn một lần thử, sau đó hãy gửi mã mới.} other {Còn # lần thử.}}",
+      "gone": "Mã đã hết hạn hoặc đã dùng hết lượt. Hãy gửi mã mới.",
+      "send": "Không gửi được email. Hãy thử lại.",
+      "tooMany": "Đã gửi quá nhiều mã. Hãy đợi một lúc rồi thử lại.",
+      "failed": "Không kiểm tra được mã. Hãy thử lại."
+    }
+  },
+  "google": {
+    "continue": "Tiếp tục với Google",
+    "join": "Tham gia bằng Google",
+    "or": "hoặc",
+    "inviteHint": "Dùng tài khoản Google của {email}.",
+    "err": {
+      "unverified": "Google chưa xác nhận địa chỉ email này nên không thể dùng để đăng nhập. Hãy dùng email và mật khẩu.",
+      "noAccount": "Tài khoản Google này chưa có tài khoản Kikai. Hãy dùng thử miễn phí, hoặc nhờ tiệm thêm bạn vào nhóm.",
+      "inviteEmail": "Tài khoản Google này không phải địa chỉ đã nhận lời mời. Hãy dùng đúng địa chỉ đó, hoặc chọn mật khẩu bên dưới.",
+      "invite": "Lời mời này không còn dùng được. Hãy nhờ tiệm gửi lời mời mới.",
+      "cantSignIn": "Tài khoản này không thể đăng nhập. Hãy hỏi tiệm hoặc Kikai."
+    }
   }
 }

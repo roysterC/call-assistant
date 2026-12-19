@@ -1,15 +1,20 @@
 /**
  * Set a user's password by email. Used to bootstrap the super-admin password
- * after migrating away from magic-link auth.
+ * after migrating away from magic-link auth, and to rotate it since.
  *
  * Usage:
- *   DATABASE_URL=... npx tsx scripts/set-user-password.ts \
- *     --email roy.cheung@doaisystems.co.uk --password "<chosen>"
+ *   DATABASE_URL=... NEW_PASSWORD='<chosen>' npx tsx scripts/set-user-password.ts \
+ *     --email roy.cheung@doaisystems.co.uk
+ *
+ * --password <chosen> still works, but prefer NEW_PASSWORD: an argument is
+ * visible in shell history and in the process list to anyone else on the box,
+ * and this script's usual subject is the one account that can read every
+ * organisation.
  */
 
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import bcrypt from "bcryptjs";
+import { hashPassword, validatePassword } from "../src/lib/password";
 
 function parseArgs(): { email?: string; password?: string } {
   const args: { email?: string; password?: string } = {};
@@ -22,14 +27,20 @@ function parseArgs(): { email?: string; password?: string } {
 }
 
 async function main() {
-  const { email, password } = parseArgs();
+  const { email, password: argPassword } = parseArgs();
+  const password = process.env.NEW_PASSWORD?.trim() || argPassword;
 
   if (!email || !password) {
-    console.error("Usage: --email <email> --password <password>");
+    console.error(
+      "Usage: --email <email> [--password <password>]  (or set NEW_PASSWORD)"
+    );
     process.exit(1);
   }
-  if (password.length < 8) {
-    console.error("Password must be at least 8 characters");
+  // The same rule the account-settings form applies, read from the same place
+  // so the two cannot drift apart.
+  const problem = validatePassword(password);
+  if (problem) {
+    console.error(problem);
     process.exit(1);
   }
 
@@ -47,7 +58,7 @@ async function main() {
       process.exit(1);
     }
 
-    const hash = await bcrypt.hash(password, 10);
+    const hash = await hashPassword(password);
     await prisma.user.update({
       where: { email: normalized },
       data: { passwordHash: hash },

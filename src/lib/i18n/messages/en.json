@@ -52,8 +52,8 @@
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "noAccount": "Work at a salon on Kikai? Your salon's owner invites you.",
-    "newSalon": "Sign in with the password you just chose.",
-    "readyTitle": "Your salon is ready",
+    "newSalon": "We've sent you a code. Sign in with the password you just chose to type it in.",
+    "readyTitle": "Check your email",
     "errorMissing": "Enter your email and password.",
     "legal": "Legal",
     "privacy": "Privacy",
@@ -91,7 +91,9 @@
     "passwordChanged": "Password changed.",
     "signOut": "Sign out",
     "passwordOffline": "Couldn't reach the server. Your password hasn't changed.",
-    "signOutHint": "Signs you out on this device only."
+    "signOutHint": "Signs you out on this device only.",
+    "setPassword": "Set a password",
+    "setPasswordHint": "You sign in with Google. A password lets you sign in with your email too."
   },
   "push": {
     "title": "Alerts on this device",
@@ -1074,12 +1076,6 @@
     "takesBookings": "Takes bookings",
     "takesBookingsOn": "Kikai and online booking can book them, and they have a column in the diary.",
     "takesBookingsOff": "On the team, but never booked: no column in the diary, and Kikai will not offer them.",
-    "signsIn": "Signs in as",
-    "noLogin": "Doesn't sign in",
-    "loginTaken": "{login} (linked to someone else)",
-    "invite": "Invite them to sign in…",
-    "loginHelp": "Kikai knows who is signed in, ready for what each person may see.",
-    "noLoginHelp": "No login of their own. Invite them under Team logins.",
     "anyOpenDay": "Any open day",
     "notBooked": "On the team, not booked",
     "noCalendar": "Not bookable yet: no calendar",
@@ -1088,7 +1084,39 @@
     "newPerson": "New {staff}",
     "edit": "Edit {name}",
     "view": "View {name}",
-    "removed": "{name} removed"
+    "removed": "{name} removed",
+    "emailLabel": "Email",
+    "emailPlaceholder": "name@example.com",
+    "access": {
+      "onSave": "Invite on save",
+      "invitedShort": "Invited",
+      "expiredShort": "Invite expired",
+      "noLoginShort": "No login",
+      "owner": "Signs in as {email} · owner",
+      "signedIn": "Signs in as {email}",
+      "addEmail": "No login yet. Add their email and save to send them one.",
+      "newHelp": "When you save, we'll email them a link to make their login.",
+      "newAddress": "Save to send their invite to this address instead.",
+      "invited": "Invite sent {date}. Waiting for them to join.",
+      "expired": "Their invite ran out before they joined.",
+      "notSent": "Not invited yet.",
+      "send": "Send invite",
+      "sendAgain": "Send again",
+      "copyLink": "Copy a link",
+      "linkHelp": "Send this to {name} by text or WhatsApp. It works once, for 7 days.",
+      "needEmail": "Add {name}'s email: their login goes to it.",
+      "taken": "That email already has a login at another salon. Use a different address.",
+      "sentAgain": "Invite sent again.",
+      "takenSave": "Saved, but {email} already has a login at another salon, so {name} wasn't invited. Use a different address.",
+      "failedSave": "Saved, but {name}'s invite couldn't be emailed. Open them to send it again or copy a link.",
+      "sentSave": "Saved. {name} has been emailed a link to {email}.",
+      "sentSaveN": "Saved. {n} people have been emailed their links."
+    },
+    "err": {
+      "teamEmail": "Add {name}'s email, so they can be sent their login.",
+      "teamEmailBad": "{name}'s email address doesn't look right.",
+      "teamEmailTwice": "Two people on the team have the same email. Give {name} their own."
+    }
   },
   "pw": {
     "show": "Show password",
@@ -1119,7 +1147,8 @@
       "taken": "That email already has a login. Sign in instead.",
       "name": "Enter your name.",
       "paused": "This salon's plan is paused, so it can't take new people right now. Ask the owner to update their card, then use this link again."
-    }
+    },
+    "welcomeName": "Welcome, {name}"
   },
   "auth": {
     "forgotTitle": "Forgot your password?",
@@ -1190,13 +1219,6 @@
     "moreList": "From a list"
   },
   "onbt": {
-    "dropTitle1": "Take {name} off the team?",
-    "dropTitle": "Take {n} people off the team?",
-    "dropConfirm": "Just me",
-    "me": "Just me",
-    "meHint": "You take every booking.",
-    "team": "Me and my team",
-    "teamHint": "Add who else can be booked.",
     "menu": "Menu"
   },
   "onb": {
@@ -1209,7 +1231,6 @@
     "more": "+{n} more",
     "phoneOptional": "Salon phone number (optional)",
     "pageTitle": "Set up your salon",
-    "keptOnNext": "Kept when you press Next.",
     "saveBack": "Save and go back",
     "backToSummary": "Back to the summary",
     "contactNone": "No salon number yet",
@@ -1222,16 +1243,15 @@
     "skip": "Skip",
     "finish": "Finish",
     "salon": {
-      "title": "Your salon"
+      "title": "Welcome to Kikai",
+      "intro": "Your 14-day free trial has started. First, what are you and your salon called?",
+      "joining": "Meant to join someone else's salon? Use the link in your invite email instead."
     },
     "hours": {
       "title": "Opening hours"
     },
     "services": {
       "title": "Your services"
-    },
-    "team": {
-      "title": "Who takes bookings?"
     },
     "about": {
       "title": "About the salon"
@@ -1247,8 +1267,6 @@
     "photoIntro": "Take a photo of it, or add a PDF, and we'll fill in your services for you to check.",
     "orOwn": "Or add your own groups and treatments:",
     "checkTimes": "Check how long each takes: it decides how much of the diary a booking fills. Times marked \"typical\" are our guess.",
-    "addMeQ": "Do you take bookings yourself?",
-    "addMe": "Add me ({name})",
     "aboutLabel": "About the salon",
     "aboutPlaceholder": "Where are you? 47 Bridge Street, next to the florist.\nParking? Six spaces behind the salon.\nCancellations: please give 24 hours' notice.\nGift vouchers: yes, any amount, from the desk.",
     "aboutHint": "A question and its answer per line is plenty. Skip it for now if you like.",
@@ -1258,8 +1276,6 @@
     "closedAll": "Closed every day",
     "servicesCount": "{n} services",
     "servicesCount1": "1 service",
-    "teamCount": "{n} {staffs}",
-    "teamCount1": "1 {staff}",
     "lines": "{n} lines",
     "nothingYet": "Nothing yet",
     "err": {
@@ -1272,11 +1288,14 @@
       "save": "Couldn't save. Try again.",
       "reload": "Your team was changed somewhere else. Reload the page, then try again.",
       "hoursOrder": "{day} closes before it opens. Check its hours.",
-      "phone": "That phone number doesn't look right. Check it, or leave it empty for now."
+      "phone": "That phone number doesn't look right. Check it, or leave it empty for now.",
+      "ownerName": "Enter your name."
     },
     "loadFailed": "Couldn't load your salon. Check your connection and reload the page.",
     "staffTitle": "Your salon is being set up",
-    "staffBody": "The owner is putting in the salon's hours, services and team. You'll be able to use Kikai as soon as they finish."
+    "staffBody": "The owner is putting in the salon's hours, services and team. You'll be able to use Kikai as soon as they finish.",
+    "salonNameHint": "As clients know it. It's on your booking page and texts.",
+    "ownerName": "Your name"
   },
   "done": {
     "booking": "Your booking page",
@@ -1293,22 +1312,13 @@
     "phone": "Add Kikai to your phone",
     "phoneIos": "iPhone: open Kikai in Safari, tap Share, then Add to Home Screen.",
     "phoneAndroid": "Android: open Kikai in Chrome, tap the ⋮ menu, then Add to Home screen.",
-    "team": "Invite your team",
-    "teamHint": "Give each of your team their own login, from Settings.",
     "line": "Your phone line",
     "lineHint": "The receptionist can answer your salon's calls and book them in. Ask for it from Plan & billing."
   },
   "logins": {
-    "title": "Team logins",
-    "intro": "Everyone who signs in to {salon}. Your {staffs} can use the diary, clients and conversations, but not Settings.",
     "owner": "Owner",
     "staff": "Staff",
     "you": "You",
-    "invite": "Invite {staffs}",
-    "inviteTitle": "Invite a {staff}",
-    "inviteIntro": "We'll email them a link to make their own login. They can use the diary, clients and conversations.",
-    "email": "Their email",
-    "send": "Send invitation",
     "sent": "Invitation sent to {email}",
     "pending": "Invited: waiting for them to join",
     "resend": "Send again",
@@ -1316,10 +1326,6 @@
     "remove": "Remove",
     "removeQ": "Remove {name}'s login?",
     "removeBody": "They won't be able to sign in any more. Their bookings and notes stay.",
-    "noEmail": "Email isn't set up yet, so an invitation comes as a link for you to send them by text or WhatsApp.",
-    "inviteIntroLink": "You'll get a link to send them by text or WhatsApp. They open it to make their own login, and can then use the diary, clients and conversations.",
-    "makeLink": "Make a link",
-    "linkInstead": "Get a link instead",
     "newLink": "New link",
     "linkTitle": "Send this link to {email}",
     "linkBody": "They open it to make their own login. It works once, for {days} days. Copy it now: it can't be shown again, but you can make a new one.",
@@ -1327,7 +1333,9 @@
     "copy": "Copy",
     "copied": "Copied",
     "sendFailed": "The email didn't go. Use \"Get a link instead\" to send it yourself.",
-    "failed": "Couldn't do that. Try again."
+    "failed": "Couldn't do that. Try again.",
+    "strayTitle": "Logins not on the team",
+    "strayIntro": "From before logins went with the team. Remove any that {salon} no longer needs."
   },
   "mail": {
     "copy": "Or copy this into your browser:",
@@ -1371,6 +1379,12 @@
       "lineKeep": "To keep it, sign in or add a card before then.",
       "button": "Keep my salon",
       "footer": "You're getting this because you own {salon} on Kikai. Once deleted, it cannot be brought back."
+    },
+    "code": {
+      "subject": "{code} is your Kikai code",
+      "heading": "Your code for Kikai",
+      "line": "Type this code in to confirm your email and start your free trial. It lasts {minutes} minutes.",
+      "footer": "If you didn't sign up for Kikai, ignore this email: nothing is set up without this code."
     }
   },
   "insights": {
@@ -2030,12 +2044,10 @@
   "signup": {
     "title": "Start your free trial",
     "intro": "14 days free, no card needed. Your diary, online booking and your own website, ready in a few minutes.",
-    "salon": "Your salon's name",
-    "name": "Your name",
     "email": "Your email",
     "password": "Choose a password",
     "submit": "Start my free trial",
-    "submitting": "Setting up your salon…",
+    "submitting": "Sending your code…",
     "failed": "Could not sign you up. Try again.",
     "terms": "By signing up you agree to our",
     "termsLink": "terms",
@@ -2049,13 +2061,13 @@
     "newHere": "New to Kikai?",
     "start": "Start a free trial",
     "err": {
-      "salon": "Enter your salon's name.",
-      "name": "Enter your name.",
       "email": "That email address doesn't look right.",
       "taken": "That email already has a login.",
       "tooMany": "Too many tries. Wait a while and try again.",
-      "maybeMade": "Your salon may already be set up from your last try. Sign in with this email."
-    }
+      "match": "The passwords don't match."
+    },
+    "password2": "Type it again",
+    "next": "Just your email and a password. Your salon comes next, once we've checked the address."
   },
   "website": {
     "view": "View your website",
@@ -2149,10 +2161,12 @@
       "doneHint": "Open it from your home screen."
     },
     "team": {
-      "title": "Give your team their logins",
-      "action": "Invite your team",
-      "done": "Your team can sign in",
-      "doneHint": "Add more people in Settings → Team logins."
+      "title": "Add your team",
+      "action": "Add a {staff}",
+      "done": "Your team is set up",
+      "doneHint": "Add more people in Settings → Team.",
+      "hint": "Each {staff} gets their own login, emailed to them when you add them.",
+      "justMe": "It's just me"
     },
     "line": {
       "done": "Phone line asked for",
@@ -2167,5 +2181,41 @@
     "saveFailed": "Couldn't save that. Try again.",
     "stop": "Don't show Getting started again",
     "stopped": "Getting started won't show again."
+  },
+  "confirm": {
+    "title": "Check your email",
+    "intro": "We sent a 6-digit code to {email}. Enter it to start your free trial.",
+    "code": "Code",
+    "hint": "Pasting the code works too. It lasts {minutes} minutes.",
+    "submit": "Confirm and continue",
+    "submitting": "Checking…",
+    "noEmail": "No email?",
+    "resend": "Send again",
+    "resendIn": "Send again in {time}",
+    "sent": "A new code is on its way. Use the newest one.",
+    "wrongAddress": "Wrong address?",
+    "change": "Change email",
+    "note": "Until it's confirmed nothing else opens, and your 14-day trial hasn't started. Leave this and sign in again to come back to it.",
+    "err": {
+      "short": "Enter the 6 digits from the email.",
+      "wrong": "That code isn't right. {left, plural, =1 {One more try, then send a new one.} other {# tries left.}}",
+      "gone": "That code has expired or been used up. Send a new one.",
+      "send": "The email couldn't be sent. Try again.",
+      "tooMany": "Too many codes sent. Wait a while and try again.",
+      "failed": "Couldn't check the code. Try again."
+    }
+  },
+  "google": {
+    "continue": "Continue with Google",
+    "join": "Join with Google",
+    "or": "or",
+    "inviteHint": "Use the Google account for {email}.",
+    "err": {
+      "unverified": "Google hasn't confirmed that email address, so it can't be used to sign in. Use your email and a password instead.",
+      "noAccount": "There's no Kikai login for that Google account. Start a free trial, or ask your salon to add you to the team.",
+      "inviteEmail": "That Google account isn't the address this invitation was sent to. Use that one, or choose a password below.",
+      "invite": "This invitation can't be used any more. Ask the salon for a new one.",
+      "cantSignIn": "That login can't sign in. Ask your salon, or Kikai, for help."
+    }
   }
 }

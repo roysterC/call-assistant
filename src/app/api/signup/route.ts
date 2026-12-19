@@ -1,15 +1,14 @@
-import { NextRequest, NextResponse, after } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { clientIpFromHeaders, rateLimit } from "@/lib/rate-limit";
-import { signUpProblem, signUpSalon } from "@/lib/signup";
-import { sendVerification } from "@/lib/auth-tokens";
+import { createPendingSignup, signUpProblem } from "@/lib/signup";
 import { emailAvailable } from "@/lib/email";
-import { notifyKikai } from "@/lib/notify";
-import { linkOrigin } from "@/lib/app-origin";
 
 /**
- * A salon signing itself up (src/lib/signup.ts); no login, by design
- * (src/proxy.ts). Errors carry a `code` for the page to say in the reader's
- * language. The page then signs the owner in, and onboarding takes over.
+ * A salon signing itself up, step 1 (src/lib/signup.ts): an email and a
+ * password make a login waiting for its code, and the code is emailed. No
+ * login needed, by design (src/proxy.ts). Errors carry a `code` for the page
+ * to say in the reader's language. The page then signs in, and the code
+ * screen (/confirm-email, /api/signup/code) takes over.
  */
 const TOO_MANY = { error: "Too many tries. Wait a while and try again.", code: "tooMany" };
 
@@ -26,28 +25,21 @@ export async function POST(req: NextRequest) {
   if (typeof body.kk_hp === "string" && body.kk_hp.trim()) {
     return NextResponse.json({ error: "Invalid request", code: "invalid" }, { status: 400 });
   }
-  const input = { salon: body.salon, name: body.name, email: body.email, password: body.password, language: body.language };
+  const input = { email: body.email, password: body.password, language: body.language };
   const problem = signUpProblem(input);
   if (problem) return NextResponse.json({ error: problem.error, code: problem.code }, { status: problem.status });
-  // Salons made: a few an hour from one address, a wall for a script.
+  // Without email there is no code to send, so no way in.
+  if (!emailAvailable()) {
+    return NextResponse.json({ error: "Sign-up is not open on this server.", code: "failed" }, { status: 503 });
+  }
+  // Codes sent: a few an hour from one address, a wall for a script.
   if (!rateLimit("signup", ip, { tokens: 3, refillPerSecond: 1 / 1200 }).allowed) {
     return NextResponse.json(TOO_MANY, { status: 429 });
   }
 
   try {
-    const r = await signUpSalon(input);
+    const r = await createPendingSignup(input);
     if (!r.ok) return NextResponse.json({ error: r.error, code: r.code }, { status: r.status });
-    const origin = linkOrigin(req.nextUrl.origin);
-    after(async () => {
-      // So they can reset their password with it if they ever forget it.
-      if (emailAvailable()) await sendVerification(r.userId, origin).catch(() => {});
-      await notifyKikai({
-        subject: `${r.salon} signed up`,
-        lines: [`${r.salon} signed up on its own (${r.email}) and is on the 14-day free trial, setting up now.`],
-        button: "Open the salon in Admin",
-        url: `${origin}/admin/organizations/${r.organizationId}`,
-      });
-    });
     return NextResponse.json({ email: r.email }, { status: 201 });
   } catch (error) {
     console.error("[SIGNUP] error:", error);

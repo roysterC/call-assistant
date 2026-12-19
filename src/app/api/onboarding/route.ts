@@ -9,6 +9,8 @@ import { bookingReadiness, missingText } from "@/lib/booking/readiness";
 import { ONBOARDING_STEPS, type OnboardingStep } from "@/lib/onboarding";
 import { freeSlug, slugMadeFrom } from "@/lib/signup";
 import { refreshSalonPages } from "@/lib/online-booking/page-cache";
+import { putOwnerOnTeam } from "@/lib/team-access";
+import { afterTeamChange } from "@/lib/stripe-billing";
 
 /**
  * A salon's owner setting it up (src/app/(crm)/onboarding). Hours, services and
@@ -55,7 +57,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** { name?, reached? }, only while onboarding. */
+/** { name?, ownerName?, reached? }, only while onboarding. */
 export async function PUT(req: NextRequest) {
   const ctx = await requireTenant(req);
   if (isErrorResponse(ctx)) return ctx;
@@ -79,7 +81,7 @@ export async function PUT(req: NextRequest) {
 
   if (body.name !== undefined) {
     const name = String(body.name).trim().slice(0, 100);
-    if (!name) return NextResponse.json({ error: "Enter your salon's name." }, { status: 400 });
+    if (!name) return NextResponse.json({ error: "Enter your salon's name.", code: "name" }, { status: 400 });
     orgData.name = name;
     settingsData.businessName = name;
     // Renamed before the booking page is live: its address follows the new
@@ -91,8 +93,16 @@ export async function PUT(req: NextRequest) {
     }
   }
 
+  // The owner's own name, asked with the salon's when they signed up themselves.
+  let ownerName: string | null = null;
+  if (body.ownerName !== undefined) {
+    ownerName = String(body.ownerName).trim().replace(/\s+/g, " ").slice(0, 100);
+    if (!ownerName) return NextResponse.json({ error: "Enter your name.", code: "ownerName" }, { status: 400 });
+  }
+
   await prisma.$transaction([
     prisma.organization.update({ where: { id: ctx.organizationId }, data: orgData }),
+    ...(ownerName && !ctx.isSuperAdmin ? [prisma.user.update({ where: { id: ctx.userId }, data: { name: ownerName } })] : []),
     ...(Object.keys(settingsData).length
       ? [prisma.organizationSettings.update({ where: { organizationId: ctx.organizationId }, data: settingsData })]
       : []),
@@ -102,10 +112,17 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
-/** Finish: refused while the diary could not take a booking. */
+/** Finish: the owner goes on the team; refused while the diary could not take a booking. */
 export async function POST(req: NextRequest) {
   const ctx = await requireTenant(req);
   if (isErrorResponse(ctx)) return ctx;
+  // Onboarding no longer asks for the team: the owner is on it from here,
+  // and Getting started asks for the rest (src/lib/team-access.ts).
+  let ownerAdded = false;
+  if (!ctx.isSuperAdmin) {
+    const current = await readOrg(ctx.organizationId);
+    if (current?.needsOnboarding) ownerAdded = await putOwnerOnTeam(ctx.organizationId, ctx.userId);
+  }
   const [org, settings] = await Promise.all([
     readOrg(ctx.organizationId),
     prisma.organizationSettings.findUnique({
@@ -132,6 +149,10 @@ export async function POST(req: NextRequest) {
     where: { id: ctx.organizationId },
     data: { needsOnboarding: false, onboardingStep: "done" },
   });
+  // On the team now: one person to bill (src/lib/plan.ts).
+  if (ownerAdded) after(() => afterTeamChange(ctx.organizationId));
+  // The team is on its website too.
+  if (ownerAdded) await refreshSalonPages(ctx.organizationId);
   if (org.needsOnboarding && !ctx.isSuperAdmin) {
     const origin = linkOrigin(req.nextUrl.origin);
     const counts = {
@@ -142,7 +163,7 @@ export async function POST(req: NextRequest) {
       notifyKikai({
         subject: `${org.name} finished setting up`,
         lines: [
-          `The owner of ${org.name} finished onboarding: ${counts.services} services and ${counts.team} on the team, and the diary can take bookings.`,
+          `The owner of ${org.name} finished onboarding: ${counts.services} services and ${counts.team} on the team so far, and the diary can take bookings.`,
           "Next from you: their phone line and receptionist, if they're having them.",
         ],
         button: "Open the salon in Admin",

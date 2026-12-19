@@ -10,8 +10,12 @@ const blank: OnboardingDraft = { businessName: "", businessHours: [], services: 
 
 describe("stepsFor", () => {
   it("asks about the salon only when something answers customers", () => {
-    expect(stepsFor(true)).toEqual(["hours", "services", "team", "details", "about", "ready"]);
-    expect(stepsFor(false)).toEqual(["hours", "services", "team", "details", "ready"]);
+    expect(stepsFor(true)).toEqual(["hours", "services", "details", "about", "ready"]);
+    expect(stepsFor(false)).toEqual(["hours", "services", "details", "ready"]);
+  });
+
+  it("asks the names first when one is missing", () => {
+    expect(stepsFor(false, true)).toEqual(["salon", "hours", "services", "details", "ready"]);
   });
 });
 
@@ -22,6 +26,8 @@ describe("stepProblem", () => {
 
   it("says what each step still needs", () => {
     expect(stepProblem("salon", { ...done, businessName: "  " })).toBe("name");
+    expect(stepProblem("salon", { ...done, ownerName: " " })).toBe("ownerName");
+    expect(stepProblem("salon", { ...done, ownerName: "Mai" })).toBeNull();
     expect(stepProblem("hours", { ...done, businessHours: [{ ...open, closed: true }] })).toBe("openDay");
     // Closing before opening: stopped here, not dropped by the server.
     expect(stepProblem("hours", { ...done, businessHours: [open, { day: 1, closed: false, open: "09:00", close: "08:00" }] })).toBe("hoursOrder");
@@ -32,7 +38,9 @@ describe("stepProblem", () => {
 
   it("lets the about step be skipped, and holds Finish until the diary could book", () => {
     expect(stepProblem("about", blank)).toBeNull();
-    expect(stepProblem("ready", { ...done, teamMembers: [] })).toBe("notReady");
+    // Finish puts the owner on the team: an empty one is not what stops it.
+    expect(stepProblem("ready", { ...done, teamMembers: [] })).toBeNull();
+    expect(stepProblem("ready", { ...done, services: [] })).toBe("notReady");
     // The name is changed on the last look now, so Finish needs one.
     expect(stepProblem("ready", { ...done, businessName: " " })).toBe("name");
   });

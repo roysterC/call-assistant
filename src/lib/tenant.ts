@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { devBypassEnabled } from "@/lib/dev-bypass";
 import { isCurrentSession } from "@/lib/session-version";
-import { isTenantRole, type TenantRole } from "@/lib/tenant-roles";
+import { CONFIRM_EMAIL_HEADER, isPendingSignup, isTenantRole, type TenantRole } from "@/lib/tenant-roles";
 
 export { TENANT_ROLES, isTenantRole, type TenantRole } from "@/lib/tenant-roles";
 
@@ -82,6 +82,7 @@ export async function requireTenant(
       role: true,
       organizationId: true,
       sessionVersion: true,
+      emailVerified: true,
     },
   });
   if (!user || !isCurrentSession(session.user.sessionVersion, user.sessionVersion)) {
@@ -107,6 +108,14 @@ export async function requireTenant(
   }
 
   const orgId = user.organizationId;
+  // Signed up but the code not typed in yet: no salon to work in until it is.
+  if (isPendingSignup(user)) {
+    // The header tells apiFetch to go to the code screen, without reading the body.
+    return NextResponse.json(
+      { error: "Confirm your email first.", code: "VERIFY_EMAIL" },
+      { status: 403, headers: { [CONFIRM_EMAIL_HEADER]: "1" } }
+    );
+  }
   if (!orgId) {
     return NextResponse.json(
       { error: "User has no organization" },

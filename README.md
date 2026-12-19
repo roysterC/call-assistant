@@ -365,13 +365,23 @@ curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" \
 
 **Signing up** needs no one at Kikai: a salon owner opens `/signup`
 (link it from getkikai.com as `https://app.getkikai.com/signup`; the login
-page links it too), gives the salon's name, their name, email and a
-password, and is signed straight in and taken through onboarding. The trial
-starts at once, with no card. A few mistyped tries never lock anyone out;
-only salons actually made are limited, to three an hour per address. The salon's web address is made from its
-name (`mai-nails`, else `mai-nails-2`, …). Kikai is emailed at
-`NOTIFY_EMAIL`, and the owner is sent the "confirm your email" link.
-A field only bots fill in turns scripts away (`src/lib/signup.ts`). Inviting an owner from Admin still works as before.
+page links it too) and gives an email and a password (typed twice). That
+makes only a login waiting for its code, and a 6-digit code is emailed; it
+lasts 15 minutes and allows five guesses, and a new one can be sent each
+minute, five an hour. Signed in, the owner sees only the code screen
+(`/confirm-email`); every API route refuses them until the code is typed
+in. The code makes the salon, starts the trial (no card) and takes them to
+onboarding, whose first step asks the salon's name and theirs. The salon's
+web address is made from its name (`mai-nails`, else `mai-nails-2`, …).
+Onboarding no longer asks about the team: finishing it puts the owner on the
+team, and Getting started on the diary asks them to add their team (or say
+it's just them).
+Kikai is emailed at `NOTIFY_EMAIL` once the code is typed in. Sign-ups
+never confirmed are cleared after 7 days by the daily invite-reminders job.
+A few mistyped tries never lock anyone out; codes sent are limited to
+three sign-ups an hour per address. Without email (no `RESEND_API_KEY` in
+production) sign-up is closed, since no code could be sent. A field only
+bots fill in turns scripts away (`src/lib/signup.ts`). Inviting an owner from Admin still works as before.
 
 **Deleting a salon** in Admin cancels its Stripe subscription first (with
 no part-month charged), so a card is never charged for a salon that no
@@ -631,9 +641,10 @@ nothing.
 
 ### Email (logins)
 
-The app emails three things, and nothing else: an **invitation** to make a
-login, a **reset link** from "Forgot password?" on the sign-in page, and a
-link to **confirm an address** from Account. All go through
+The app emails four things, and nothing else: a **6-digit code** to confirm
+the address a new salon signs up with, an **invitation** to make a login, a
+**reset link** from "Forgot password?" on the sign-in page, and a link to
+**confirm an address** from Account. All go through
 [Resend](https://resend.com) (`src/lib/email.ts`); the links are one-time,
 stored only as hashes, and short-lived (`src/lib/invitations.ts`,
 `src/lib/auth-tokens.ts`).
@@ -665,13 +676,51 @@ Vietnamese), with an optional note from Kikai at the top. One left unused
 for 3 days gets a single reminder with a fresh link, sent by the daily timer
 (`/api/cron/invite-reminders`, from `scripts/send-reminders.sh`); an expired
 one can ask for a new link from its own page, sent to the same address.
-Owners invite and remove their own staff from Settings → Team logins (by
-email only); making another owner stays in Admin.
+Every team member added in Settings → Team has an email, and saving sends
+them their invitation (`src/lib/team-access.ts`), so a person on the team and
+their login are one thing: the invitation carries the member's id, the join
+page takes the name from the team, and the new login is linked to that
+member. The member's row shows whether they have signed in, and offers to
+send the invitation again or copy a link; removing them from the team ends
+their login. Team members from before this have no email and are left as
+they are. Logins and invitations not tied to a team member are listed under
+"Logins not on the team". Making another owner stays in Admin.
 
 A login's email counts as **confirmed** (Admin shows it beside each user)
 only when the address is proven: by an invite the app emailed, a reset link,
-or the confirm link. A login made from a copied link is not, until its owner
-confirms it from Account.
+the confirm link, or signing in with Google. A login made from a copied link
+is not, until its owner confirms it from Account.
+
+### Sign in with Google
+
+"Continue with Google" shows on the sign-up and sign-in pages, and "Join
+with Google" on an invitation, only once both keys are set. Without them the
+pages are as before.
+
+1. In Google Cloud console → APIs & Services, set up the OAuth consent screen
+   (External; app name Kikai; scopes `openid`, `email`, `profile`), and
+   publish it.
+2. Credentials → Create credentials → OAuth client ID → Web application.
+   Authorised redirect URI: `https://app.getkikai.com/api/auth/callback/google`.
+3. On netcup, in `/home/deploy/call-assistant/.env`, then restart the service:
+
+```
+AUTH_GOOGLE_ID=….apps.googleusercontent.com
+AUTH_GOOGLE_SECRET=…
+```
+
+A Google account is a Kikai login by its email address, and only one Google
+has checked (`src/lib/google-sign-in.ts`); there is no separate link, so an
+owner who signed up with a password can use Google too, and the other way
+round. From the sign-up page a new address gets its salon straight away, with
+no code to type, and goes to onboarding with their name filled in. From the
+sign-in page an address with no login is told so; nothing is made. On an
+invitation, only the Google account for the invited address can join. A
+login made with Google has no password until its owner sets one in Account
+(or with "Forgot password?").
+
+Google sends people back to `AUTH_URL`, so Google sign-in works from
+app.getkikai.com only, not from the old nip.io address.
 
 ### Backups
 

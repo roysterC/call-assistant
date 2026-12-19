@@ -5,7 +5,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
-import { ChevronRight, Plus, Trash2, CircleAlert } from "lucide-react";
+import { Check, ChevronRight, Copy, Link2, Plus, Send, Trash2, CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Stylist, SalonService } from "@/lib/salon-config";
 import { avatarColorFor, initialsFor } from "@/lib/channels";
@@ -13,6 +13,7 @@ import { openWeekdays, type DayHours } from "@/lib/business-hours";
 import { ServicePicker } from "@/components/settings/service-picker";
 import { apiFetch } from "@/lib/api-fetch";
 import { useDialogs } from "@/components/providers/dialogs-provider";
+import type { MemberAccess } from "@/lib/member-access";
 
 /**
  * The team, and what makes each of them bookable.
@@ -23,15 +24,17 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
  * about them. `readOnly` (a team member): the drawers open to be read, with
  * nothing in them that changes anything.
  *
+ * Everyone added has an email, and saving the team emails them a link to make
+ * their own login (src/lib/team-access.ts); the drawer shows where that has
+ * got to (`access`), and can send it again or give a link to pass on. There
+ * is no login that is not someone on the team.
+ *
  * On a Google Calendar diary, someone without a calendar id is listed but
  * cannot be booked: the agent knows the name but has no diary to check. That
  * is normal during setup, so the row says so plainly rather than as an error.
  */
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
-
-/** The "Signs in as" choice that goes to inviting someone, not a login. */
-const INVITE = "__invite__";
 
 /** A drawer down the right on a wide screen, a sheet from the bottom on a phone (as the price list's). */
 const DRAWER = "md:m-0 md:ml-auto md:h-dvh md:max-h-dvh md:w-[460px] md:max-w-none md:rounded-none";
@@ -70,8 +73,8 @@ export function StylistsEditor({
   usesGoogle = false,
   readOnly = false,
   updateTeam,
-  logins,
-  onInvite,
+  access,
+  onInviteAgain,
   onChange,
   keptNote,
 }: {
@@ -93,18 +96,23 @@ export function StylistsEditor({
    */
   updateTeam?: (change: (now: Stylist[]) => Stylist[]) => void;
   /**
-   * The salon's logins, for "Signs in as" (the owner, in Settings). Not
-   * given, the choice is not shown.
+   * Each saved person's sign-in, by id (the owner, in Settings). Not given,
+   * nothing about signing in is shown, and no email is asked for.
    */
-  logins?: Array<{ id: string; label: string }> | null;
-  /** Where "Invite them to sign in" goes: the logins card. */
-  onInvite?: () => void;
+  access?: Record<string, MemberAccess> | null;
+  /** Send their invitation again ("email"), or make a link to pass on ("link"): the link, or null when it went by email, or false when it failed. */
+  onInviteAgain?: (id: string, delivery: "email" | "link") => Promise<string | null | false>;
   onChange: (next: Stylist[]) => void;
   /** Under a drawer's Done: when what is typed is kept (default: the page's Save). */
   keptNote?: string;
 }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const { notify } = useDialogs();
+  // A link made for someone, shown in their drawer to copy.
+  const [link, setLink] = useState<{ id: string; url: string; copied: boolean } | null>(null);
+  const [sending, setSending] = useState(false);
+  // Done pressed on someone new without an email: said under the field.
+  const [emailError, setEmailError] = useState(false);
 
   // Nobody works a day the salon is shut. With hours unconfigured every day
   // stays selectable: the alternative is an editor that silently refuses
@@ -187,7 +195,40 @@ export function StylistsEditor({
       onChange(value.filter((_, j) => j !== open));
     }
     setConfirmRemove(null);
+    setLink(null);
+    setEmailError(false);
     setOpen(null);
+  }
+
+  /** Done: someone new needs an email first, for their login. */
+  function done() {
+    const p = open !== null ? value[open] : null;
+    if (access && p && !p.id && !p.userId && p.name.trim() && !(p.email ?? "").trim()) {
+      setEmailError(true);
+      document.getElementById("member-email")?.focus();
+      return;
+    }
+    close();
+  }
+
+  /** Their invitation again, by email or as a link to copy. */
+  async function again(id: string, delivery: "email" | "link") {
+    if (!onInviteAgain || sending) return;
+    setSending(true);
+    const got = await onInviteAgain(id, delivery);
+    setSending(false);
+    if (typeof got === "string") setLink({ id, url: got, copied: false });
+  }
+
+  /** The row's word on their sign-in, when there is one to say. */
+  function badge(s: Stylist): string | null {
+    if (!access) return null;
+    if (!s.id) return s.email?.trim() ? t("sty.access.onSave") : null;
+    const a = access[s.id];
+    if (!a || a.state === "signedIn") return null;
+    if (a.state === "invited") return t("sty.access.invitedShort");
+    if (a.state === "expired") return t("sty.access.expiredShort");
+    return t("sty.access.noLoginShort");
   }
 
   /** "Mon–Fri" style: the days they work (any open day when none are ticked). */
@@ -205,6 +246,23 @@ export function StylistsEditor({
     const n = (s.services ?? []).filter((x) => known.has(x)).length;
     const what = n === 0 ? t("sty.everything") : t("sty.treatmentsN", { n });
     return { text: `${daysText(s)} · ${what}`, warn: false };
+  }
+
+  /** Under their email: where their login has got to. */
+  function memberHelp(p: Stylist): string {
+    const typed = (p.email ?? "").trim();
+    const a = p.id ? access?.[p.id] : undefined;
+    if (a?.state === "signedIn") return t(a.owner ? "sty.access.owner" : "sty.access.signedIn", { email: a.email });
+    if (!typed) return p.id ? t("sty.access.addEmail") : t("sty.access.newHelp");
+    if (!a) return t("sty.access.newHelp");
+    // Changed here, not saved yet: the invitation follows the new address on Save.
+    if ((a.state === "invited" || a.state === "expired") && a.email !== typed.toLowerCase()) return t("sty.access.newAddress");
+    if (a.state === "invited") {
+      const when = new Date(a.sentAt).toLocaleDateString(locale, { day: "numeric", month: "short" });
+      return t("sty.access.invited", { date: when });
+    }
+    if (a.state === "expired") return t("sty.access.expired");
+    return t("sty.access.notSent");
   }
 
   const person = open !== null ? value[open] ?? null : null;
@@ -242,6 +300,9 @@ export function StylistsEditor({
                       {sum.text}
                     </span>
                   </span>
+                  {badge(s) && (
+                    <span className="shrink-0 rounded-full bg-tea-green-900 px-2 py-0.5 text-[11px] font-semibold text-tea-green-200">{badge(s)}</span>
+                  )}
                   <span className="flex shrink-0 items-center text-[13px] font-semibold text-tea-green-200">
                     {readOnly ? t("menu.view") : t("menu.edit")}
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -311,39 +372,67 @@ export function StylistsEditor({
                 />
               </div>
 
-              {logins && (
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="signs-in" className={label}>
-                    {t("sty.signsIn")}
-                  </label>
-                  <select
-                    id="signs-in"
-                    value={person.userId ?? ""}
+              {access && (
+                <label className="flex flex-col gap-1.5">
+                  <span className={label}>{t("sty.emailLabel")}</span>
+                  <input
+                    id="member-email"
+                    type="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={person.email ?? ""}
                     onChange={(e) => {
-                      if (e.target.value === INVITE) {
-                        close();
-                        onInvite?.();
-                        return;
-                      }
-                      update(open, { userId: e.target.value || null });
+                      setEmailError(false);
+                      update(open, { email: e.target.value });
                     }}
-                    aria-describedby="signs-in-help"
-                    className={box}
-                  >
-                    <option value="">{t("sty.noLogin")}</option>
-                    {logins.map((l) => {
-                      const elsewhere = value.some((o, j) => j !== open && o.userId === l.id);
-                      return (
-                        <option key={l.id} value={l.id} disabled={elsewhere}>
-                          {elsewhere ? t("sty.loginTaken", { login: l.label }) : l.label}
-                        </option>
-                      );
-                    })}
-                    {onInvite && <option value={INVITE}>{t("sty.invite")}</option>}
-                  </select>
-                  <p id="signs-in-help" className="text-xs text-muted-foreground">
-                    {person.userId ? t("sty.loginHelp") : t("sty.noLoginHelp")}
-                  </p>
+                    placeholder={t("sty.emailPlaceholder")}
+                    autoComplete="off"
+                    aria-invalid={emailError || undefined}
+                    aria-describedby="email-help"
+                    className={cn(box, emailError && "border-destructive")}
+                  />
+                  <span id="email-help" role={emailError ? "alert" : undefined} className={cn("text-xs", emailError ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                    {emailError ? t("sty.access.needEmail", { name: person.name }) : memberHelp(person)}
+                  </span>
+                </label>
+              )}
+
+              {access && person.id && access[person.id] && access[person.id].state !== "signedIn" && (person.email ?? "").trim() && (
+                <div className="flex flex-col gap-2 rounded-[14px] bg-tea-green-900 px-3.5 py-3">
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" className="phone:h-11" disabled={sending} onClick={() => void again(person.id!, "email")}>
+                      <Send aria-hidden />
+                      {access[person.id].state === "none" ? t("sty.access.send") : t("sty.access.sendAgain")}
+                    </Button>
+                    <Button type="button" variant="ghost" className="phone:h-11" disabled={sending} onClick={() => void again(person.id!, "link")}>
+                      <Link2 aria-hidden />
+                      {t("sty.access.copyLink")}
+                    </Button>
+                  </div>
+                  {link?.id === person.id && (
+                    <div className="flex gap-2">
+                      <input
+                        readOnly
+                        value={link.url}
+                        onFocus={(e) => e.currentTarget.select()}
+                        aria-label={t("logins.linkLabel")}
+                        className={cn(box, "font-mono text-xs md:text-xs")}
+                      />
+                      <Button
+                        type="button"
+                        className="h-11 shrink-0 md:h-10"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(link.url).catch(() => {});
+                          setLink({ ...link, copied: true });
+                        }}
+                      >
+                        {link.copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+                        {t(link.copied ? "logins.copied" : "logins.copy")}
+                      </Button>
+                    </div>
+                  )}
+                  {link?.id === person.id && <p className="text-xs text-muted-foreground">{t("sty.access.linkHelp", { name: person.name })}</p>}
                 </div>
               )}
 
@@ -448,7 +537,7 @@ export function StylistsEditor({
                   <>
                     <button
                       type="button"
-                      onClick={close}
+                      onClick={done}
                       className="h-[52px] rounded-[14px] bg-primary text-base font-semibold text-primary-foreground md:h-11 md:text-[0.95rem]"
                     >
                       {t("svc.done")}

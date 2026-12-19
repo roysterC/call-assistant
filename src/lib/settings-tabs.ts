@@ -29,7 +29,7 @@ export function settingsTabs(s: { hasDiary: boolean; canEdit: boolean }): Settin
 
 /**
  * Anchors from before the tabs, and to sections inside one, that still need
- * to land on the right tab: onboarding links to #team-logins.
+ * to land on the right tab (old links to #team-logins).
  */
 const ANCHORS: Record<string, SettingsTab> = {
   hours: "salon",

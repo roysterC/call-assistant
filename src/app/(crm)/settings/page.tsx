@@ -2,7 +2,7 @@
 
 import { PlanBilling } from "@/components/settings/plan-billing";
 import { bookingReadiness } from "@/lib/booking/readiness";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import type { TextsStatus } from "@/lib/sms-sender";
 import { apiFetch } from "@/lib/api-fetch";
@@ -16,6 +16,7 @@ import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { ServicesImport } from "@/components/settings/services-import";
 import type { DayHours } from "@/lib/business-hours";
 import type { SalonService, Stylist } from "@/lib/salon-config";
+import type { MemberAccess } from "@/lib/member-access";
 import { useMe, ME_CHANGED } from "@/components/providers/me-provider";
 import { STAFF_KINDS, STAFF_WORDS, staffKindOf, staffWordsOf } from "@/lib/staff-word";
 import { useLanguage, useT } from "@/components/providers/language-provider";
@@ -115,22 +116,50 @@ export default function SettingsPage() {
   const { lang } = useLanguage();
   const canEdit = me !== null && me.role !== "member";
 
-  // The salon's logins, for each technician's "Signs in as" (owners only:
-  // the list is theirs to see).
-  const [logins, setLogins] = useState<Array<{ id: string; label: string }> | null>(null);
+  // Each team member's sign-in, by id (owners only: theirs to see). Read
+  // again after a save, which may have sent invitations.
+  const [access, setAccess] = useState<Record<string, MemberAccess> | null>(null);
+  const loadAccess = useCallback(async () => {
+    try {
+      const r = await apiFetch("/api/team-logins");
+      const d = r.ok ? ((await r.json()) as { access?: Record<string, MemberAccess> }) : null;
+      if (d?.access) setAccess(d.access);
+    } catch {
+      // Shown without sign-ins; nothing else depends on it.
+    }
+  }, []);
   useEffect(() => {
     if (!canEdit) return;
-    let live = true;
-    apiFetch("/api/team-logins")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { users?: Array<{ id: string; name: string | null; email: string }> } | null) => {
-        if (live && d?.users) setLogins(d.users.map((u) => ({ id: u.id, label: u.name ? `${u.name} (${u.email})` : u.email })));
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [canEdit]);
+    void loadAccess();
+  }, [canEdit, loadAccess]);
+
+  /** A team member's invitation again: by email, or a link to pass on (returned). */
+  async function inviteAgain(id: string, delivery: "email" | "link"): Promise<string | null | false> {
+    try {
+      const res = await apiFetch(`/api/team-logins/members/${encodeURIComponent(id)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delivery, language: lang }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify(
+          d.code === "taken" ? t("sty.access.taken")
+          : d.code === "send" ? t("logins.sendFailed")
+          : res.status === 429 ? t("common.tooMany")
+          : d.error || t("logins.failed")
+        );
+        return false;
+      }
+      void loadAccess();
+      if (d.link) return d.link as string;
+      notify(t("sty.access.sentAgain"), "success");
+      return null;
+    } catch {
+      notify(t("common.offline"));
+      return false;
+    }
+  }
   const [whatsappNumbers, setWhatsappNumbers] = useState<PhoneNumber[]>([]);
   const [voiceNumbers, setVoiceNumbers] = useState<PhoneNumber[]>([]);
   const [loading, setLoading] = useState(true);
@@ -265,6 +294,8 @@ export default function SettingsPage() {
           // The menu: the server makes the services from it.
           menu: settings.menu,
           teamMembers: settings.teamMembers,
+          // The language anyone newly on the team is invited in: this screen's.
+          inviteLanguage: lang,
           salonFaq: settings.salonFaq,
           rebookTextsEnabled: settings.rebookTextsEnabled,
           ...settings.online,
@@ -272,6 +303,11 @@ export default function SettingsPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        // Someone on the team without an email: said with their name, in this language.
+        if (data.code === "teamEmail" || data.code === "teamEmailBad" || data.code === "teamEmailTwice") {
+          notify(t(`sty.err.${data.code}` as MessageKey, { name: data.name || t("sty.newPerson") }));
+          return false;
+        }
         notify(data.error || t("settings.saveFailed"));
         return false;
       }
@@ -286,6 +322,8 @@ export default function SettingsPage() {
         services: data.settings?.services ?? settings.services,
         // As stored: blank text cleared, the colour checked.
         online: onlineSettingsFrom(data.settings),
+        // As stored, with ids for anyone new: their sign-in is shown by id.
+        teamMembers: (data.settings?.teamMembers as Stylist[] | undefined) ?? settings.teamMembers,
       };
       // Shown as stored, unless something changed while it saved (an Undo):
       // that stays on screen, as a change still to save.
@@ -294,7 +332,17 @@ export default function SettingsPage() {
       const changedSince = onScreen.current !== settings;
       // The word for the team shows on every screen: have them read it again.
       if (stored.staffWord !== staffKindOf(me?.staffWord)) window.dispatchEvent(new Event(ME_CHANGED));
-      notify(t("settings.saved"), "success");
+      // Invitations the save sent, and any that could not go.
+      const invites = (data.invites ?? []) as Array<{ name: string; email: string; outcome: string }>;
+      const sent = invites.filter((i) => i.outcome === "sent");
+      const taken = invites.find((i) => i.outcome === "taken");
+      const failed = invites.find((i) => i.outcome === "send");
+      if (taken) notify(t("sty.access.takenSave", { name: taken.name, email: taken.email }));
+      else if (failed) notify(t("sty.access.failedSave", { name: failed.name }));
+      else if (sent.length === 1) notify(t("sty.access.sentSave", { name: sent[0].name, email: sent[0].email }), "success");
+      else if (sent.length > 1) notify(t("sty.access.sentSaveN", { n: sent.length }), "success");
+      else notify(t("settings.saved"), "success");
+      if (canEdit) void loadAccess();
       // Not everything on screen is saved: the leave guard asks again.
       return !changedSince;
     } catch (error) {
@@ -314,7 +362,7 @@ export default function SettingsPage() {
   const { dialog: leaveGuard } = useLeaveGuard({ dirty, save: handleSave, discard });
 
   // Which tab is open: kept in the address (#services), so a reload or a
-  // link (onboarding's #team-logins) opens the right one.
+  // link (Getting started's #team) opens the right one.
   const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
   useEffect(() => {
     const follow = () => setHash(window.location.hash);
@@ -622,15 +670,16 @@ export default function SettingsPage() {
                     businessHours={settings.businessHours}
                     usesGoogle={usesGoogle}
                     readOnly={!canEdit}
-                    logins={canEdit ? logins : null}
-                    onInvite={() => document.getElementById("team-logins")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                    access={canEdit ? (access ?? {}) : null}
+                    onInviteAgain={inviteAgain}
                     onChange={(teamMembers) => setSettings((cur) => (cur ? { ...cur, teamMembers } : cur))}
                     updateTeam={(change) => setSettings((cur) => (cur ? { ...cur, teamMembers: change(cur.teamMembers) } : cur))}
                   />
                 </SettingsSection>
               )}
 
-              {/* Who can sign in: the owner invites and removes staff here. */}
+              {/* Logins that belong to nobody on the team (from before logins
+                  went with the team): shown only while there are any. */}
               {canEdit && <TeamLogins salon={settings.businessName || t("settings.yourSalon")} />}
             </>
           )}

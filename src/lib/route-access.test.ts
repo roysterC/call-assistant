@@ -58,6 +58,7 @@ const ACCESS: Record<string, Partial<Record<string, Access>>> = {
   // The salon's logins: the owner invites and removes staff (Settings).
   "team-logins": { GET: "owner", POST: "owner" },
   "team-logins/[id]": { DELETE: "owner" },
+  "team-logins/members/[id]": { POST: "owner" },
   "team-logins/invitations/[id]": { POST: "owner", DELETE: "owner" },
   "phone-numbers": { GET: "members" },
   // Booking alerts on this person's own phone or computer.

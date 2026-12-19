@@ -23,9 +23,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays, Camera, Check, Copy, ExternalLink, Globe, Keyboard, ListChecks, Loader2, LogOut, MoreHorizontal, Pencil, PhoneCall, Smartphone, UserPlus, UserRound, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Camera, Check, Copy, ExternalLink, Globe, Keyboard, ListChecks, Loader2, LogOut, MoreHorizontal, Pencil, PhoneCall, Smartphone } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -39,7 +39,6 @@ import { startersAsServices } from "@/lib/starter-services";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { addServicesToMenu, flattenMenu, plainClashes, type SalonMenu } from "@/lib/price-menu";
 import { ServicesImport } from "@/components/settings/services-import";
-import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { LanguageFlags } from "@/components/i18n/language-flags";
 import { useLanguage, useT } from "@/components/providers/language-provider";
 import { toMinutes, type DayHours } from "@/lib/business-hours";
@@ -55,7 +54,6 @@ import {
   type OnboardingStep,
 } from "@/lib/onboarding";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
-import { useDialogs } from "@/components/providers/dialogs-provider";
 
 interface Draft {
   businessName: string;
@@ -66,12 +64,14 @@ interface Draft {
   menu: SalonMenu;
   teamMembers: Stylist[];
   salonFaq: string;
+  /** The owner's name, asked with the salon's when either is missing. */
+  ownerName: string;
 }
 
 /** What stops a step, and where it is said: under the field it is about, or at the top of the step. */
 interface Problem {
   text: string;
-  at: "step" | "contact" | "name";
+  at: "step" | "contact" | "name" | "ownerName";
   /** The step's own check (not the server's): it goes once the step passes. */
   check?: boolean;
 }
@@ -112,11 +112,13 @@ export default function OnboardingPage() {
   const router = useRouter();
   const { t } = useT();
   const { clock, lang } = useLanguage();
-  const { confirm } = useDialogs();
+  const { update: refreshSession } = useSession();
   const [loaded, setLoaded] = useState<"loading" | "owner" | "staff" | "failed">("loading");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [answersCustomers, setAnswersCustomers] = useState(false);
-  const [ownerName, setOwnerName] = useState<string | null>(null);
+  // A name to ask for (the salon's, the owner's): the first step asks both.
+  // Decided once, so naming the salon does not renumber the steps.
+  const [askNames, setAskNames] = useState(false);
   const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [step, setStep] = useState<OnboardingStep>("hours");
@@ -129,14 +131,9 @@ export default function OnboardingPage() {
   const [typing, setTyping] = useState(false);
   const [starters, setStarters] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
-  // Team: "Me and my team" chosen, so the list shows (before anyone is in it).
-  const [teamOpen, setTeamOpen] = useState(false);
   const [savedName, setSavedName] = useState("");
   const [site, setSite] = useState<Site>({ slug: null, bookingOrigin: null, salonSite: null, live: false });
   const heading = useRef<HTMLHeadingElement>(null);
-  // The team as saved: "Add me" after taking yourself out puts back that
-  // same record (with its id), not a new one the server cannot match.
-  const savedTeam = useRef<Stylist[]>([]);
   // What has been changed on this visit and not saved yet: only that is kept
   // in the browser, so a step merely looked at never overrides what is saved.
   const edited = useRef(new Set<keyof Draft>());
@@ -149,7 +146,7 @@ export default function OnboardingPage() {
   // Not on the first load: the page's own first focus is fine there.
   const moved = useRef(false);
 
-  const steps = useMemo(() => stepsFor(answersCustomers), [answersCustomers]);
+  const steps = useMemo(() => stepsFor(answersCustomers, askNames), [answersCustomers, askNames]);
   const at = steps.indexOf(step);
 
   useEffect(() => {
@@ -177,9 +174,9 @@ export default function OnboardingPage() {
           menu,
           teamMembers: kept.teamMembers ?? st.teamMembers ?? [],
           salonFaq: st.salonFaq ?? "",
+          ownerName: o.ownerName ?? "",
         };
         setSavedName(d.businessName);
-        savedTeam.current = st.teamMembers ?? [];
         setSite({
           slug: s.organizationSlug ?? null,
           bookingOrigin: s.bookingOrigin ?? null,
@@ -191,13 +188,14 @@ export default function OnboardingPage() {
         );
         setDraft(d);
         setAnswersCustomers(answers);
-        setOwnerName(o.ownerName);
+        const names = !d.businessName.trim() || !d.ownerName.trim();
+        setAskNames(names);
         setOwnerUserId(o.ownerUserId ?? null);
         setVoiceEnabled(Boolean(o.voiceEnabled));
         // Back where they left off: the furthest step they reached, but never
-        // past one still to do. A first visit starts at the hours (the name
-        // was asked at sign-up, and is changed on the last look).
-        const own = stepsFor(answers);
+        // past one still to do. A first visit starts at the names when one is
+        // missing (a salon that signed itself up), else at the hours.
+        const own = stepsFor(answers, names);
         // Work kept in the browser is not saved: back at the first step that has
         // some, where Next saves it, never at a last look showing it as if it were.
         const unsaved = own.find((x) =>
@@ -239,7 +237,11 @@ export default function OnboardingPage() {
   const show = useCallback((p: Problem) => {
     setProblem(p);
     requestAnimationFrame(() => {
-      const target = p.at === "contact" ? document.getElementById("contact") : p.at === "name" ? document.getElementById("salon-name") : stepError.current;
+      const target =
+        p.at === "contact" ? document.getElementById("contact")
+        : p.at === "name" ? document.getElementById("salon-name")
+        : p.at === "ownerName" ? document.getElementById("owner-name")
+        : stepError.current;
       target?.focus();
       target?.scrollIntoView({ block: "center" });
     });
@@ -268,8 +270,15 @@ export default function OnboardingPage() {
   /** Save this step; whether it worked. */
   async function save(d: Draft): Promise<boolean> {
     switch (step) {
-      case "salon":
-        return Boolean(await put("/api/onboarding", { name: d.businessName }));
+      case "salon": {
+        const ownerNow = d.ownerName.trim();
+        if (!(await put("/api/onboarding", { name: d.businessName, ownerName: ownerNow }))) return false;
+        setSavedName(d.businessName);
+        // The menu and the account page read the salon's name from the session.
+        // (Given something, or update() only reads the cookie again.)
+        await refreshSession({ refresh: true }).catch(() => {});
+        return true;
+      }
       case "hours": {
         const ok = Boolean(await put("/api/settings", { businessHours: d.businessHours }));
         if (ok) forget("businessHours");
@@ -291,23 +300,10 @@ export default function OnboardingPage() {
         if (ok) forget("menu");
         return ok;
       }
-      case "team": {
-        const sent = d.teamMembers.filter((m) => m.name.trim());
-        // The ids this page has seen: leaving all of them out ("Just me" after a team) is meant, not stale.
-        const teamSeen = savedTeam.current.flatMap((m) => (m.id ? [m.id] : []));
-        const res = await put("/api/settings", { teamMembers: sent, teamSeen });
-        if (!res) {
-          // Refused as out of date: the reload it asks for starts from what is saved, not this copy.
-          forget("teamMembers");
-          return false;
-        }
-        forget("teamMembers");
-        // As saved, with the ids given to anyone new, so a later change keeps them the same people.
-        const saved = (res.settings as { teamMembers?: Stylist[] } | undefined)?.teamMembers ?? sent;
-        savedTeam.current = saved;
-        setDraft((cur) => (cur ? { ...cur, teamMembers: saved } : cur));
+      case "team":
+        // No longer a step: the owner is put on the team at Finish, and adds
+        // the rest from Getting started (src/lib/team-access.ts).
         return true;
-      }
       case "about":
         return Boolean(await put("/api/settings", { salonFaq: d.salonFaq }));
       case "ready":
@@ -376,7 +372,7 @@ export default function OnboardingPage() {
             : day !== null
               ? t("onb.err.hoursOrder", { day: t(`day.${day}` as MessageKey) })
               : t(`onb.err.${wrong}` as MessageKey),
-        at: wrong === "name" ? "name" : "step",
+        at: wrong === "name" ? "name" : wrong === "ownerName" ? "ownerName" : "step",
         check: true,
       });
       return;
@@ -472,7 +468,7 @@ export default function OnboardingPage() {
     setDraft((cur) => (cur ? { ...cur, ...patch } : cur));
   };
 
-  if (done) return <Finished salon={d.businessName} voiceEnabled={voiceEnabled} site={site} teamSize={d.teamMembers.length} />;
+  if (done) return <Finished salon={d.businessName} voiceEnabled={voiceEnabled} site={site} />;
 
   const openDays = d.businessHours.filter((h) => !h.closed).sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7));
   const named = d.services.filter((s) => s.name.trim());
@@ -489,34 +485,6 @@ export default function OnboardingPage() {
       .map(({ from, to }) => `${short(from)}${from === to ? "" : `–${short(to)}`} ${time(from.open)}–${time(from.close)}`)
       .join(", ");
   };
-  const isOwner = (m: Stylist) =>
-    Boolean((ownerUserId && m.userId === ownerUserId) || (ownerName && m.name.trim().toLowerCase() === ownerName.trim().toLowerCase()));
-  const meInTeam = ownerName ? d.teamMembers.some(isOwner) : true;
-  /** The owner as a team member: their saved record (with its id) if there is one. */
-  const ownerMember = (): Stylist =>
-    d.teamMembers.find(isOwner) ??
-    savedTeam.current.find(isOwner) ?? { name: ownerName ?? "", role: "", workingDays: [], services: [], ...(ownerUserId ? { userId: ownerUserId } : {}) };
-  /** "Just me": the owner alone. Anyone else already added goes only once that is confirmed. */
-  async function chooseJustMe() {
-    const others = d.teamMembers.filter((m) => !isOwner(m) && m.name.trim());
-    if (
-      others.length &&
-      !(await confirm({
-        title: others.length === 1 ? t("onbt.dropTitle1", { name: others[0].name }) : t("onbt.dropTitle", { n: others.length }),
-        body: others.map((m) => m.name).join(", "),
-        confirmLabel: t("onbt.dropConfirm"),
-        destructive: true,
-      }))
-    )
-      return;
-    setTeamOpen(false);
-    set({ teamMembers: [ownerMember()] });
-    // Chosen: on to Next.
-    requestAnimationFrame(() => document.getElementById("onboarding-next")?.focus());
-  }
-  // "Just me" is the owner alone; anything else is a team.
-  const justMe = d.teamMembers.length === 1 && isOwner(d.teamMembers[0]);
-  const showTeam = !ownerName || teamOpen || (d.teamMembers.length > 0 && !justMe);
   // Services: the three ways in until there is something to list.
   const hasRows = d.menu.treatments.some((tr) => tr.kinds.length > 0);
   const choosing = !hasRows && !typing;
@@ -559,10 +527,44 @@ export default function OnboardingPage() {
 
         <div className="mt-5 space-y-5">
           {step === "salon" && (
-            <div>
-              <label htmlFor="salon-name" className="text-sm font-medium">{t("onb.salonName")}</label>
-              <Input id="salon-name" value={d.businessName} onChange={(e) => set({ businessName: e.target.value })} autoComplete="organization" className="mt-1 h-11" />
-            </div>
+            <>
+              <p className="text-sm text-muted-foreground">{t("onb.salon.intro")}</p>
+              <div>
+                <label htmlFor="salon-name" className="text-sm font-medium">{t("onb.salonName")}</label>
+                <Input
+                  id="salon-name"
+                  value={d.businessName}
+                  onChange={(e) => set({ businessName: e.target.value })}
+                  autoComplete="organization"
+                  maxLength={80}
+                  aria-invalid={problem?.at === "name" || undefined}
+                  aria-describedby={problem?.at === "name" ? "names-error" : "salon-name-hint"}
+                  className="mt-1 h-11"
+                />
+                {problem?.at === "name" ? (
+                  <p id="names-error" role="alert" className="mt-1 text-[13px] font-medium text-destructive">{problem.text}</p>
+                ) : (
+                  <p id="salon-name-hint" className="mt-1 text-xs text-muted-foreground">{t("onb.salonNameHint")}</p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="owner-name" className="text-sm font-medium">{t("onb.ownerName")}</label>
+                <Input
+                  id="owner-name"
+                  value={d.ownerName}
+                  onChange={(e) => set({ ownerName: e.target.value })}
+                  autoComplete="name"
+                  maxLength={100}
+                  aria-invalid={problem?.at === "ownerName" || undefined}
+                  aria-describedby={problem?.at === "ownerName" ? "owner-error" : undefined}
+                  className="mt-1 h-11"
+                />
+                {problem?.at === "ownerName" && (
+                  <p id="owner-error" role="alert" className="mt-1 text-[13px] font-medium text-destructive">{problem.text}</p>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">{t("onb.salon.joining")}</p>
+            </>
           )}
 
           {step === "hours" && <WeekHours value={d.businessHours} onChange={(businessHours) => set({ businessHours })} />}
@@ -662,69 +664,6 @@ export default function OnboardingPage() {
             </>
           )}
 
-          {step === "team" && (
-            <>
-              {ownerName && (
-                <div role="group" aria-label={t("onb.team.title")} className="grid gap-2.5">
-                  <button
-                    type="button"
-                    aria-pressed={justMe && !teamOpen}
-                    onClick={() => void chooseJustMe()}
-                    className={cn(choice, justMe && !teamOpen ? "border-primary bg-tea-green-900" : "border-input")}
-                  >
-                    <UserRound className="h-5 w-5 shrink-0 text-tea-green-200" aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{t("onbt.me")}</span>
-                      <span className="block text-[13px] text-muted-foreground">{t("onbt.meHint")}</span>
-                    </span>
-                    {justMe && !teamOpen && <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden />}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={showTeam}
-                    onClick={() => setTeamOpen(true)}
-                    className={cn(choice, showTeam ? "border-primary bg-tea-green-900" : "border-input")}
-                  >
-                    <Users className="h-5 w-5 shrink-0 text-tea-green-200" aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{t("onbt.team")}</span>
-                      <span className="block text-[13px] text-muted-foreground">{t("onbt.teamHint")}</span>
-                    </span>
-                    {showTeam && <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden />}
-                  </button>
-                </div>
-              )}
-              {showTeam && (
-                <>
-                  {!meInTeam && ownerName && (
-                    <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3" data-testid="add-me">
-                      <p className="min-w-0 flex-1 text-sm font-medium">{t("onb.addMeQ")}</p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-11"
-                        onClick={() => {
-                          set({ teamMembers: [ownerMember(), ...d.teamMembers] });
-                          requestAnimationFrame(() => document.getElementById("onboarding-next")?.focus());
-                        }}
-                      >
-                        <UserPlus className="mr-1.5 h-4 w-4" aria-hidden />
-                        {t("onb.addMe", { name: ownerName })}
-                      </Button>
-                    </div>
-                  )}
-                  <StylistsEditor
-                    value={d.teamMembers}
-                    services={d.services}
-                    businessHours={d.businessHours}
-                    keptNote={t("onb.keptOnNext")}
-                    onChange={(teamMembers) => set({ teamMembers })}
-                  />
-                </>
-              )}
-            </>
-          )}
-
           {step === "details" && (
             <div>
               <label htmlFor="contact" className="text-sm font-medium">{t("onb.phoneOptional")}</label>
@@ -765,7 +704,7 @@ export default function OnboardingPage() {
 
           {step === "ready" && (
             <>
-              {/* The name, asked at sign-up, is changed here rather than in a step of its own. */}
+              {/* The name, asked in the first step (or set by Kikai), can be changed here. */}
               <div>
                 <label htmlFor="salon-name" className="text-sm font-medium">{t("onb.salonName")}</label>
                 <Input
@@ -802,11 +741,6 @@ export default function OnboardingPage() {
                       [named.map((s) => s.name).slice(0, 4).join(", "), named.length > 4 ? t("onb.more", { n: named.length - 4 }) : ""].filter(Boolean).join(" "),
                       // Prices are optional, but worth a look before clients see the list: a line of its own.
                       named.some((s) => s.priceMinor === null) ? t("onb.noPrice", { n: named.filter((s) => s.priceMinor === null).length }) : "",
-                    ],
-                    [
-                      "team",
-                      d.teamMembers.length === 1 ? t("onb.teamCount1") : t("onb.teamCount", { n: d.teamMembers.length }),
-                      d.teamMembers.map((m) => m.name).join(", "),
                     ],
                     ["details", t("onb.details.title"), d.contactPhone.trim() || t("onb.contactNone")],
                     ...(answersCustomers
@@ -873,7 +807,7 @@ function siteUrl(site: Site): string | null {
 }
 
 /** After Finish: what to do next, so the end of setting up is a beginning. */
-function Finished({ salon, voiceEnabled, site, teamSize }: { salon: string; voiceEnabled: boolean; site: Site; teamSize: number }) {
+function Finished({ salon, voiceEnabled, site }: { salon: string; voiceEnabled: boolean; site: Site }) {
   const { t } = useT();
   const [live, setLive] = useState(site.live);
   const [turning, setTurning] = useState(false);
@@ -983,21 +917,6 @@ function Finished({ salon, voiceEnabled, site, teamSize }: { salon: string; voic
         </>
       ),
     },
-    // Logins for the team: only when there is a team besides the owner.
-    ...(teamSize > 1
-      ? [
-          {
-            icon: Users,
-            title: t("done.team"),
-            body: t("done.teamHint"),
-            action: (
-              <Link href="/settings#team-logins" className={buttonVariants({ variant: "outline", className: tall })}>
-                {t("done.team")}
-              </Link>
-            ),
-          },
-        ]
-      : []),
     ...(voiceEnabled
       ? []
       : [

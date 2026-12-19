@@ -18,10 +18,10 @@ export async function GET(req: NextRequest) {
   if (tooMany) return tooMany;
   const result = await readInvitation(req.nextUrl.searchParams.get("token"));
   if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status });
-  return NextResponse.json({ email: result.email, salon: result.salon, role: result.role, language: result.language });
+  return NextResponse.json({ email: result.email, salon: result.salon, role: result.role, language: result.language, name: result.name });
 }
 
-/** { token, name, password, language? } → the login is made; the page then signs in. */
+/** { token, name?, password, language? } → the login is made; the page then signs in. (No name for a team member's: the owner gave it.) */
 export async function POST(req: NextRequest) {
   const tooMany = limited(req);
   if (tooMany) return tooMany;

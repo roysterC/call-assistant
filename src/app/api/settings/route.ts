@@ -30,6 +30,8 @@ import type { DayHours } from "@/lib/business-hours";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 import { afterTeamChange } from "@/lib/stripe-billing";
+import { endAccess, inviteTeam, teamEmailProblem, type InviteOutcome } from "@/lib/team-access";
+import { linkOrigin } from "@/lib/app-origin";
 import { DEFAULT_STAFF_KIND, staffKindOf } from "@/lib/staff-word";
 import {
   parseBrandColor,
@@ -344,6 +346,19 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    // Everyone new on the team has an email: their invitation goes to it
+    // (src/lib/team-access.ts). Said with who, for the page to point at.
+    if ("teamMembers" in data) {
+      const problem = teamEmailProblem(data.teamMembers as Stylist[]);
+      if (problem) {
+        const error =
+          problem.code === "teamEmail" ? `Add ${problem.name || "their"} email, so they can be sent their login.`
+          : problem.code === "teamEmailBad" ? `${problem.name || "Their"} email address doesn't look right.`
+          : `Two people on the team have the same email. ${problem.name} needs their own.`;
+        return NextResponse.json({ error, code: problem.code, name: problem.name }, { status: 400 });
+      }
+    }
+
     // Refused rather than stored as typed: a number nobody can ring is worse
     // in a text than no number, and the screen can say what is wrong.
     if ("contactPhone" in data) {
@@ -416,8 +431,10 @@ export async function PUT(req: NextRequest) {
     // can take longer than the default five seconds.
     const settings = await prisma.$transaction(async (tx) => {
       if ("teamMembers" in data) {
-        const { team } = await syncTeam(tx, ctx.organizationId, data.teamMembers as Stylist[]);
+        const { team, archived } = await syncTeam(tx, ctx.organizationId, data.teamMembers as Stylist[]);
         data.teamMembers = team;
+        // Taken off the team: their invitation and their login go too.
+        await endAccess(tx, ctx.organizationId, archived);
       }
       return tx.organizationSettings.upsert({
         where: { organizationId: ctx.organizationId },
@@ -435,11 +452,25 @@ export async function PUT(req: NextRequest) {
     // Someone added to or taken off the team changes the bill (src/lib/plan.ts).
     if ("teamMembers" in data) after(() => afterTeamChange(ctx.organizationId));
 
+    // Anyone new (or at a new address) is emailed their invitation now. Not
+    // while the plan is paused: nothing new then (src/lib/plan.ts).
+    let invites: InviteOutcome[] = [];
+    if ("teamMembers" in data && !(await refuseIfRestricted(ctx.organizationId, ctx))) {
+      const lang = (raw as Record<string, unknown>).inviteLanguage;
+      invites = await inviteTeam({
+        organizationId: ctx.organizationId,
+        team: data.teamMembers as Stylist[],
+        origin: linkOrigin(new URL(req.url).origin),
+        createdById: ctx.isSuperAdmin ? null : ctx.userId,
+        language: lang,
+      });
+    }
+
     // The same masking as GET: an owner saving their hours must not get the
     // salon's keys back in the response.
     // Its website shows most of this: name, hours, services, team, options.
     await refreshSalonPages(ctx.organizationId);
-    return NextResponse.json({ settings: forClient(settings, ctx.isSuperAdmin) });
+    return NextResponse.json({ settings: forClient(settings, ctx.isSuperAdmin), ...(invites.length ? { invites } : {}) });
   } catch (error) {
     console.error("[SETTINGS API] PUT error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

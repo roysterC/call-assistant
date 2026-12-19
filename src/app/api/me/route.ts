@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
       ? null
       : await prisma.user.findUnique({
           where: { id: ctx.userId },
-          select: { name: true, email: true, language: true, clock: true },
+          select: { name: true, email: true, language: true, clock: true, passwordHash: true },
         });
 
   // What the salon calls its team, for every screen's phrases.
@@ -36,6 +36,8 @@ export async function GET(req: NextRequest) {
     email: user?.email ?? null,
     language: user?.language ?? null,
     clock: user?.clock ?? null,
+    // False for a login made with Google: Account offers to set one.
+    hasPassword: user ? Boolean(user.passwordHash) : true,
   });
 }
 

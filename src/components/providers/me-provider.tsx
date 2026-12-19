@@ -25,6 +25,8 @@ interface Me {
   clock: string | null;
   /** What the salon calls its team: a key of STAFF_WORDS (staff-word.ts). */
   staffWord?: string | null;
+  /** False for a login made with Google, which has no password yet. */
+  hasPassword?: boolean;
 }
 
 const MeContext = createContext<Me | null>(null);
