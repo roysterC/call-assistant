@@ -240,7 +240,7 @@ export function ChatsTab({
             )}
             <p className="text-xs text-muted-foreground">
               {t("settings.rebook.dueIn")}{" "}
-              <button type="button" className="inline-flex items-center font-semibold text-primary underline underline-offset-2 phone:min-h-11" onClick={() => choose("services", "price-list")}>
+              <button type="button" className="inline-flex items-center font-semibold text-primary underline underline-offset-2 phone:min-h-11" onClick={() => choose("services", "services")}>
                 {t("settings.tab.services")}
               </button>
               {t("settings.rebook.dueExample")}

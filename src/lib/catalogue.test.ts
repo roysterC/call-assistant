@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addImported, clashingNames, isNewId, newId, parseCatalogue, servicesOf, type Catalogue } from "./catalogue";
+import { addImported, clashingNames, isNewId, newId, parseCatalogue, placeCategory, placeService, servicesOf, type Catalogue } from "./catalogue";
 
 /** The price list as Settings sends it and the screens read it. */
 
@@ -115,4 +115,41 @@ describe("services read from a photo", () => {
 it("marks names used twice, and makes ids that never repeat", () => {
   expect(clashingNames({ categories: [], services: [svc("a", "Gel"), svc("b", " gel")] as Catalogue["services"] })).toEqual(["Gel"]);
   expect(new Set(Array.from({ length: 50 }, newId)).size).toBe(50);
+});
+
+describe("dragging services and categories into a new order", () => {
+  const base = (): Catalogue => ({
+    categories: [
+      { id: "c1", name: "Nails", colour: null },
+      { id: "c2", name: "Lashes", colour: null },
+    ],
+    services: [
+      { ...svc("a", "A", { categoryId: "c1" }), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, rebookWeeks: null, rebookServiceId: null },
+      { ...svc("b", "B", { categoryId: "c1" }), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, rebookWeeks: null, rebookServiceId: null },
+      { ...svc("c", "C", { categoryId: "c2" }), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, rebookWeeks: null, rebookServiceId: null },
+      { ...svc("d", "D"), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, rebookWeeks: null, rebookServiceId: null },
+    ],
+  });
+  const order = (c: Catalogue) => c.services.map((s) => `${s.id}:${s.categoryId ?? "-"}`);
+
+  it("moves a service before another in its category", () => {
+    expect(order(placeService(base(), "b", "c1", "a"))).toEqual(["b:c1", "a:c1", "c:c2", "d:-"]);
+  });
+
+  it("moves a service into another category, at its end or before one there", () => {
+    expect(order(placeService(base(), "a", "c2", null))).toEqual(["b:c1", "c:c2", "a:c2", "d:-"]);
+    expect(order(placeService(base(), "d", "c2", "c"))).toEqual(["a:c1", "b:c1", "d:c2", "c:c2"]);
+  });
+
+  it("moves a service into an empty category, or out of every category", () => {
+    const empty = { ...base(), categories: [...base().categories, { id: "c3", name: "Brows", colour: null }] };
+    expect(order(placeService(empty, "a", "c3", null))).toEqual(["b:c1", "c:c2", "d:-", "a:c3"]);
+    expect(order(placeService(base(), "a", null, null))).toEqual(["b:c1", "c:c2", "d:-", "a:-"]);
+  });
+
+  it("moves a category before another, or to the end", () => {
+    expect(placeCategory(base(), "c2", "c1").categories.map((c) => c.id)).toEqual(["c2", "c1"]);
+    expect(placeCategory(base(), "c1", null).categories.map((c) => c.id)).toEqual(["c2", "c1"]);
+    expect(placeCategory(base(), "c1", "c1")).toEqual(base());
+  });
 });

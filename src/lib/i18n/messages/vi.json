@@ -896,7 +896,7 @@
     "flagFrom": "Giá khởi điểm",
     "flagSkinTest": "Cần thử dị ứng? Bật trong danh sách",
     "skipped": "Không thêm ({n})",
-    "add": "Thêm {n} vào bảng giá",
+    "add": "Thêm {n} vào dịch vụ của bạn",
     "again": "Làm lại",
     "cancel": "Huỷ"
   },
@@ -994,7 +994,7 @@
     "done": "Xong",
     "two": "{a} và {b}",
     "more": "{a} và {n} dịch vụ khác",
-    "allHint": "Mọi dịch vụ trong bảng giá, kể cả dịch vụ thêm sau.",
+    "allHint": "Mọi dịch vụ của tiệm, kể cả dịch vụ thêm sau.",
     "nothing": "Chưa chọn gì: không đặt được lịch với người này."
   },
   "sty": {
@@ -1184,7 +1184,7 @@
     "contactNone": "Chưa có số điện thoại tiệm",
     "photoAction": "Điền từ ảnh",
     "orOwnSimple": "Hoặc thêm từng dịch vụ:",
-    "priceList": "Bảng giá của bạn",
+    "priceList": "Dịch vụ của bạn",
     "step": "Bước {n}/{total}",
     "signOut": "Đăng xuất",
     "next": "Tiếp",
@@ -1688,7 +1688,7 @@
     "title": "Cài đặt",
     "tab": {
       "salon": "Tiệm",
-      "services": "Bảng giá",
+      "services": "Dịch vụ",
       "team": "Nhân viên",
       "online": "Đặt lịch online",
       "website": "Trang web",
@@ -1702,7 +1702,7 @@
     "saved": "Đã lưu cài đặt",
     "offline": "Không kết nối được máy chủ. Thay đổi chưa được lưu.",
     "step": {
-      "services": "Điền bảng giá",
+      "services": "Thêm dịch vụ",
       "team": "Thêm {staffs}",
       "hours": "Đặt giờ mở cửa"
     },
@@ -1728,8 +1728,7 @@
       "description": "Khi nào có thể đặt lịch, và lễ tân nói gì với người gọi."
     },
     "prices": {
-      "title": "Bảng giá",
-      "description": "Các dịch vụ của bạn, mỗi dịch vụ có thời gian và giá từ, xếp theo danh mục nếu muốn. Khách thấy phần mô tả khi đặt lịch trực tuyến."
+      "title": "Dịch vụ của bạn"
     },
     "team": {
       "title": "Danh sách {staffs}",
@@ -2174,8 +2173,8 @@
     "descriptionHint": "Hiện cho khách trên trang đặt lịch.",
     "patchTest": "Cần thử dị ứng",
     "patchTestHint": "Khách mới cần thử dị ứng da 48 giờ trước.",
-    "moveUp": "Lên trên",
-    "moveDown": "Xuống dưới",
+    "drag": "Di chuyển {name}. Kéo, hoặc dùng phím mũi tên lên và xuống.",
+    "dragHint": "Kéo dịch vụ hoặc danh mục bằng tay nắm để đổi thứ tự khách nhìn thấy.",
     "deleteService": "Xoá dịch vụ này",
     "deleteCategory": "Xoá danh mục này",
     "deleteCategoryHint": "{n} dịch vụ của danh mục vẫn ở trong danh sách, không thuộc danh mục nào.",

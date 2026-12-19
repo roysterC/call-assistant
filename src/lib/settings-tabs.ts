@@ -65,7 +65,7 @@ export function setupSteps(s: {
   staffPlural: string;
 }): SetupStep[] {
   return [
-    { key: "services", label: "Add your services", done: s.serviceCount > 0, tab: "services", anchor: "price-list" },
+    { key: "services", label: "Add your services", done: s.serviceCount > 0, tab: "services", anchor: "services" },
     { key: "team", label: `Add your ${s.staffPlural}`, done: s.teamReady, tab: "team", anchor: "people" },
     { key: "hours", label: "Set your opening hours", done: s.hoursOpen, tab: "salon", anchor: "hours" },
   ];
