@@ -47,7 +47,9 @@ export default function ConfirmEmailPage() {
   // Once: update() changes the session, which renders this page again.
   const going = useRef(false);
   const updateRef = useRef(update);
-  updateRef.current = update;
+  useEffect(() => {
+    updateRef.current = update;
+  }, [update]);
   const onward = useCallback(async () => {
     if (going.current) return;
     going.current = true;
