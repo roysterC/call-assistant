@@ -1,10 +1,15 @@
 /**
  * The Getting started card on the diary: what is left of a new salon's first
  * steps, after onboarding's finished screen has gone. Each step is worked out
- * from the salon as it is (the page live, logins given, a line asked for), so
- * it ticks itself when done however it was done. Two steps only the person can
- * tell (Kikai on their phone, the booking link copied) are kept on their login,
- * with whether they hid the card: `User.gettingStarted`.
+ * from the salon as it is (the page live, someone else on the team, a line
+ * asked for), so it ticks itself when done however it was done. What only the
+ * person can tell (Kikai on their phone, the booking link copied, "It's just
+ * me") is kept on their login, with whether they hid the card:
+ * `User.gettingStarted`.
+ *
+ * The team step is where an owner adds their team: onboarding puts the owner
+ * on it and asks for nobody else (src/lib/onboarding.ts). Adding someone
+ * invites them (src/lib/team-access.ts), so someone added is the step done.
  *
  * The owner gets every step; staff (members), who cannot change Settings, get
  * what is theirs to do. The card goes for good once every step is ticked.
@@ -34,6 +39,8 @@ export interface CardPrefs {
   hiddenAt?: string;
   phoneAt?: string;
   linkCopiedAt?: string;
+  /** "It's just me": the owner works alone, so the team step is done. */
+  justMeAt?: string;
   /** Steps seen done: they stay ticked (a page switched off later is a choice, not a step left). */
   doneSteps?: StepKey[];
   /** Everything was done once, or "don't show again" from the bell: no card or bell line from then on. */
@@ -44,7 +51,7 @@ export function readPrefs(raw: unknown): CardPrefs {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const r = raw as Record<string, unknown>;
   const out: CardPrefs = {};
-  for (const k of ["hiddenAt", "phoneAt", "linkCopiedAt", "goneAt"] as const) if (typeof r[k] === "string") out[k] = r[k] as string;
+  for (const k of ["hiddenAt", "phoneAt", "linkCopiedAt", "justMeAt", "goneAt"] as const) if (typeof r[k] === "string") out[k] = r[k] as string;
   if (Array.isArray(r.doneSteps)) out.doneSteps = r.doneSteps.filter((k): k is StepKey => STEP_KEYS.includes(k as StepKey));
   return out;
 }
@@ -65,17 +72,17 @@ export function stepsFor(input: {
   hasPage: boolean;
   prefs: CardPrefs;
   teamSize: number;
-  otherLogins: number;
   lineAsked: boolean;
 }): GettingStartedStep[] {
-  const { owner, live, hasPage, prefs, teamSize, otherLogins, lineAsked } = input;
+  const { owner, live, hasPage, prefs, teamSize, lineAsked } = input;
   const seen = new Set(prefs.doneSteps ?? []);
   const steps: GettingStartedStep[] = [];
   const add = (key: StepKey, done: boolean) => steps.push({ key, done: done || seen.has(key) });
   if (owner && hasPage) add("booking", live);
   add("phone", Boolean(prefs.phoneAt));
-  // Logins for the team: only when there is a team besides the owner.
-  if (owner && teamSize > 1) add("team", otherLogins > 0);
+  // The team: someone besides the owner on it (they are invited as they are
+  // added), or "It's just me".
+  if (owner) add("team", teamSize > 1 || Boolean(prefs.justMeAt));
   if (owner) add("line", lineAsked);
   // Staff share the page once it is live (they cannot put it live).
   if (!owner && hasPage && live) add("share", Boolean(prefs.linkCopiedAt));
@@ -101,17 +108,7 @@ export async function gettingStartedFor(ctx: TenantContext): Promise<GettingStar
   const prefs = readPrefs(user?.gettingStarted);
   if (prefs.goneAt) return null;
   const owner = ctx.role === "admin";
-  const [teamSize, logins, invites] = owner
-    ? await Promise.all([
-        prisma.technician.count({ where: { organizationId: ctx.organizationId, archivedAt: null } }),
-        // A staff login, or one asked for: what Settings → Team logins gives
-        // (a second owner, or Kikai's own invitation to the owner, is not the team).
-        prisma.user.count({ where: { organizationId: ctx.organizationId, role: "member" } }),
-        prisma.invitation.count({
-          where: { organizationId: ctx.organizationId, role: "member", acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
-        }),
-      ])
-    : [0, 0, 0];
+  const teamSize = owner ? await prisma.technician.count({ where: { organizationId: ctx.organizationId, archivedAt: null } }) : 0;
   const live = Boolean(org.settings?.onlineBookingEnabled);
   const url = pageUrl(org.slug);
   const steps = stepsFor({
@@ -120,10 +117,9 @@ export async function gettingStartedFor(ctx: TenantContext): Promise<GettingStar
     hasPage: Boolean(url),
     prefs,
     teamSize,
-    otherLogins: logins + invites,
     lineAsked: Boolean(org.settings?.voiceEnabled) || org.addons.includes("receptionist") || org.addonRequests.includes("receptionist"),
   });
-  const { keep, gone } = latch(steps, prefs, { owner, live, hasPage: Boolean(url), teamSize, logins });
+  const { keep, gone } = latch(steps, prefs, { owner, live, hasPage: Boolean(url) });
   if (keep.length || gone) await patchPrefs(ctx.userId, { addDone: keep, keepFirst: gone ? { goneAt: new Date().toISOString() } : {} });
   return { steps, hidden: Boolean(prefs.hiddenAt), url, live };
 }
@@ -131,19 +127,17 @@ export async function gettingStartedFor(ctx: TenantContext): Promise<GettingStar
 /**
  * What to keep of what is done now: steps newly done stay ticked (`keep`),
  * and the card goes for good (`gone`) once every step is done and none can
- * still appear. Not kept: a team step done only by an invitation not yet
- * taken up (it can lapse).
+ * still appear.
  */
 export function latch(
   steps: GettingStartedStep[],
   prefs: CardPrefs,
-  at: { owner: boolean; live: boolean; hasPage: boolean; teamSize: number; logins: number }
+  at: { owner: boolean; live: boolean; hasPage: boolean }
 ): { keep: StepKey[]; gone: boolean } {
-  const lasting = (s: GettingStartedStep) => s.done && (s.key !== "team" || at.logins > 0 || prefs.doneSteps?.includes("team"));
-  const keep = steps.filter((s) => lasting(s) && !prefs.doneSteps?.includes(s.key)).map((s) => s.key);
-  // Every step there can be is here: an owner's page and team, a member's share step.
-  const complete = at.owner ? at.hasPage && at.teamSize > 1 : at.hasPage && at.live;
-  return { keep, gone: complete && steps.every(lasting) };
+  const keep = steps.filter((s) => s.done && !prefs.doneSteps?.includes(s.key)).map((s) => s.key);
+  // Every step there can be is here: an owner's page, a member's share step.
+  const complete = at.owner ? at.hasPage : at.hasPage && at.live;
+  return { keep, gone: complete && steps.every((s) => s.done) };
 }
 
 /**

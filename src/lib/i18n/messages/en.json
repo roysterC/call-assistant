@@ -1074,12 +1074,6 @@
     "takesBookings": "Takes bookings",
     "takesBookingsOn": "Kikai and online booking can book them, and they have a column in the diary.",
     "takesBookingsOff": "On the team, but never booked: no column in the diary, and Kikai will not offer them.",
-    "signsIn": "Signs in as",
-    "noLogin": "Doesn't sign in",
-    "loginTaken": "{login} (linked to someone else)",
-    "invite": "Invite them to sign in…",
-    "loginHelp": "Kikai knows who is signed in, ready for what each person may see.",
-    "noLoginHelp": "No login of their own. Invite them under Team logins.",
     "anyOpenDay": "Any open day",
     "notBooked": "On the team, not booked",
     "noCalendar": "Not bookable yet: no calendar",
@@ -1088,7 +1082,39 @@
     "newPerson": "New {staff}",
     "edit": "Edit {name}",
     "view": "View {name}",
-    "removed": "{name} removed"
+    "removed": "{name} removed",
+    "emailLabel": "Email",
+    "emailPlaceholder": "name@example.com",
+    "access": {
+      "onSave": "Invite on save",
+      "invitedShort": "Invited",
+      "expiredShort": "Invite expired",
+      "noLoginShort": "No login",
+      "owner": "Signs in as {email} · owner",
+      "signedIn": "Signs in as {email}",
+      "addEmail": "No login yet. Add their email and save to send them one.",
+      "newHelp": "When you save, we'll email them a link to make their login.",
+      "newAddress": "Save to send their invite to this address instead.",
+      "invited": "Invite sent {date}. Waiting for them to join.",
+      "expired": "Their invite ran out before they joined.",
+      "notSent": "Not invited yet.",
+      "send": "Send invite",
+      "sendAgain": "Send again",
+      "copyLink": "Copy a link",
+      "linkHelp": "Send this to {name} by text or WhatsApp. It works once, for 7 days.",
+      "needEmail": "Add {name}'s email: their login goes to it.",
+      "taken": "That email already has a login at another salon. Use a different address.",
+      "sentAgain": "Invite sent again.",
+      "takenSave": "Saved, but {email} already has a login at another salon, so {name} wasn't invited. Use a different address.",
+      "failedSave": "Saved, but {name}'s invite couldn't be emailed. Open them to send it again or copy a link.",
+      "sentSave": "Saved. {name} has been emailed a link to {email}.",
+      "sentSaveN": "Saved. {n} people have been emailed their links."
+    },
+    "err": {
+      "teamEmail": "Add {name}'s email, so they can be sent their login.",
+      "teamEmailBad": "{name}'s email address doesn't look right.",
+      "teamEmailTwice": "Two people on the team have the same email. Give {name} their own."
+    }
   },
   "pw": {
     "show": "Show password",
@@ -1119,7 +1145,8 @@
       "taken": "That email already has a login. Sign in instead.",
       "name": "Enter your name.",
       "paused": "This salon's plan is paused, so it can't take new people right now. Ask the owner to update their card, then use this link again."
-    }
+    },
+    "welcomeName": "Welcome, {name}"
   },
   "auth": {
     "forgotTitle": "Forgot your password?",
@@ -1190,13 +1217,6 @@
     "moreList": "From a list"
   },
   "onbt": {
-    "dropTitle1": "Take {name} off the team?",
-    "dropTitle": "Take {n} people off the team?",
-    "dropConfirm": "Just me",
-    "me": "Just me",
-    "meHint": "You take every booking.",
-    "team": "Me and my team",
-    "teamHint": "Add who else can be booked.",
     "menu": "Menu"
   },
   "onb": {
@@ -1209,7 +1229,6 @@
     "more": "+{n} more",
     "phoneOptional": "Salon phone number (optional)",
     "pageTitle": "Set up your salon",
-    "keptOnNext": "Kept when you press Next.",
     "saveBack": "Save and go back",
     "backToSummary": "Back to the summary",
     "contactNone": "No salon number yet",
@@ -1232,9 +1251,6 @@
     "services": {
       "title": "Your services"
     },
-    "team": {
-      "title": "Who takes bookings?"
-    },
     "about": {
       "title": "About the salon"
     },
@@ -1249,8 +1265,6 @@
     "photoIntro": "Take a photo of it, or add a PDF, and we'll fill in your services for you to check.",
     "orOwn": "Or add your own groups and treatments:",
     "checkTimes": "Check how long each takes: it decides how much of the diary a booking fills. Times marked \"typical\" are our guess.",
-    "addMeQ": "Do you take bookings yourself?",
-    "addMe": "Add me ({name})",
     "aboutLabel": "About the salon",
     "aboutPlaceholder": "Where are you? 47 Bridge Street, next to the florist.\nParking? Six spaces behind the salon.\nCancellations: please give 24 hours' notice.\nGift vouchers: yes, any amount, from the desk.",
     "aboutHint": "A question and its answer per line is plenty. Skip it for now if you like.",
@@ -1260,8 +1274,6 @@
     "closedAll": "Closed every day",
     "servicesCount": "{n} services",
     "servicesCount1": "1 service",
-    "teamCount": "{n} {staffs}",
-    "teamCount1": "1 {staff}",
     "lines": "{n} lines",
     "nothingYet": "Nothing yet",
     "err": {
@@ -1298,22 +1310,13 @@
     "phone": "Add Kikai to your phone",
     "phoneIos": "iPhone: open Kikai in Safari, tap Share, then Add to Home Screen.",
     "phoneAndroid": "Android: open Kikai in Chrome, tap the ⋮ menu, then Add to Home screen.",
-    "team": "Invite your team",
-    "teamHint": "Give each of your team their own login, from Settings.",
     "line": "Your phone line",
     "lineHint": "The receptionist can answer your salon's calls and book them in. Ask for it from Plan & billing."
   },
   "logins": {
-    "title": "Team logins",
-    "intro": "Everyone who signs in to {salon}. Your {staffs} can use the diary, clients and conversations, but not Settings.",
     "owner": "Owner",
     "staff": "Staff",
     "you": "You",
-    "invite": "Invite {staffs}",
-    "inviteTitle": "Invite a {staff}",
-    "inviteIntro": "We'll email them a link to make their own login. They can use the diary, clients and conversations.",
-    "email": "Their email",
-    "send": "Send invitation",
     "sent": "Invitation sent to {email}",
     "pending": "Invited: waiting for them to join",
     "resend": "Send again",
@@ -1321,10 +1324,6 @@
     "remove": "Remove",
     "removeQ": "Remove {name}'s login?",
     "removeBody": "They won't be able to sign in any more. Their bookings and notes stay.",
-    "noEmail": "Email isn't set up yet, so an invitation comes as a link for you to send them by text or WhatsApp.",
-    "inviteIntroLink": "You'll get a link to send them by text or WhatsApp. They open it to make their own login, and can then use the diary, clients and conversations.",
-    "makeLink": "Make a link",
-    "linkInstead": "Get a link instead",
     "newLink": "New link",
     "linkTitle": "Send this link to {email}",
     "linkBody": "They open it to make their own login. It works once, for {days} days. Copy it now: it can't be shown again, but you can make a new one.",
@@ -1332,7 +1331,9 @@
     "copy": "Copy",
     "copied": "Copied",
     "sendFailed": "The email didn't go. Use \"Get a link instead\" to send it yourself.",
-    "failed": "Couldn't do that. Try again."
+    "failed": "Couldn't do that. Try again.",
+    "strayTitle": "Logins not on the team",
+    "strayIntro": "From before logins went with the team. Remove any that {salon} no longer needs."
   },
   "mail": {
     "copy": "Or copy this into your browser:",
@@ -2158,10 +2159,12 @@
       "doneHint": "Open it from your home screen."
     },
     "team": {
-      "title": "Give your team their logins",
-      "action": "Invite your team",
-      "done": "Your team can sign in",
-      "doneHint": "Add more people in Settings → Team logins."
+      "title": "Add your team",
+      "action": "Add a {staff}",
+      "done": "Your team is set up",
+      "doneHint": "Add more people in Settings → Team.",
+      "hint": "Each {staff} gets their own login, emailed to them when you add them.",
+      "justMe": "It's just me"
     },
     "line": {
       "done": "Phone line asked for",

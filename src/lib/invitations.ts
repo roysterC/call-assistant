@@ -6,7 +6,9 @@
  * where email is not set up, Kikai copies a link and passes it on. They open
  * it, choose their name and a password, and are signed in to their salon,
  * where onboarding takes the owner through setting it up. Owners invite their
- * own staff the same way, from Settings.
+ * own staff by adding them to the team with their email (Settings → Team,
+ * src/lib/team-access.ts): the invitation names the team member, so the
+ * link asks only for a password and the login is theirs.
  *
  * The link carries a long random token. Only its SHA-256 is stored, so a copy
  * of the database cannot be used to sign up, and the link itself is never
@@ -111,6 +113,8 @@ export async function createInvitation(input: {
   note?: unknown;
   /** This one is itself the reminder, so it is not reminded again. */
   reminder?: boolean;
+  /** The team member it is for: accepting links the login to them. */
+  technicianId?: string | null;
   now?: Date;
 }): Promise<{ ok: true; token: string; invitation: Made } | Fail> {
   const email = normaliseEmail(input.email);
@@ -137,8 +141,14 @@ export async function createInvitation(input: {
   const now = input.now ?? new Date();
   const { token, tokenHash } = newInviteToken();
   const invitation = await prisma.$transaction(async (tx) => {
+    // The same person's open link, by address, or by team member (her address changed).
     await tx.invitation.updateMany({
-      where: { organizationId: input.organizationId, email, acceptedAt: null, revokedAt: null },
+      where: {
+        organizationId: input.organizationId,
+        acceptedAt: null,
+        revokedAt: null,
+        OR: [{ email }, ...(input.technicianId ? [{ technicianId: input.technicianId }] : [])],
+      },
       data: { revokedAt: now },
     });
     return tx.invitation.create({
@@ -153,6 +163,7 @@ export async function createInvitation(input: {
         language: isLang(input.language) ? input.language : DEFAULT_LANG,
         note: cleanNote(input.note),
         remindedAt: input.reminder ? now : null,
+        technicianId: input.technicianId ?? null,
       },
       select: { id: true, email: true, role: true, expiresAt: true },
     });
@@ -164,7 +175,7 @@ export async function createInvitation(input: {
 export async function readInvitation(
   token: unknown,
   now: Date = new Date()
-): Promise<{ ok: true; email: string; salon: string; role: string; language: Lang } | Fail> {
+): Promise<{ ok: true; email: string; salon: string; role: string; language: Lang; name: string | null } | Fail> {
   if (!looksLikeInviteToken(token)) return { ok: false, status: 404, error: "This link is not valid.", code: "invalid" };
   const inv = await prisma.invitation.findUnique({
     where: { tokenHash: hashInviteToken(token) },
@@ -176,6 +187,7 @@ export async function readInvitation(
       revokedAt: true,
       expiresAt: true,
       organization: { select: { name: true, enabled: true } },
+      technician: { select: { name: true } },
     },
   });
   return (
@@ -185,6 +197,8 @@ export async function readInvitation(
       salon: inv!.organization.name,
       role: inv!.role,
       language: isLang(inv!.language) ? inv!.language : DEFAULT_LANG,
+      // The owner gave it adding them to the team: not asked again.
+      name: inv!.technician?.name ?? null,
     }
   );
 }
@@ -213,7 +227,8 @@ function checkUsable(
  */
 export async function acceptInvitation(input: {
   token: unknown;
-  name: unknown;
+  /** Only for an invitation that names nobody on the team (an owner's). */
+  name?: unknown;
   password: unknown;
   /** The language they had the page in: the new login starts in it. */
   language?: unknown;
@@ -221,8 +236,8 @@ export async function acceptInvitation(input: {
 }): Promise<{ ok: true; email: string; name: string; role: string; organizationId: string; salon: string } | Fail> {
   const now = input.now ?? new Date();
   if (!looksLikeInviteToken(input.token)) return { ok: false, status: 404, error: "This link is not valid.", code: "invalid" };
-  const name = String(input.name ?? "").trim().slice(0, 100);
-  if (!name) return { ok: false, status: 400, error: "Enter your name.", code: "name" };
+  // Asked only when the invitation names nobody on the team (an owner's).
+  const typedName = String(input.name ?? "").trim().slice(0, 100);
   const password = typeof input.password === "string" ? input.password : "";
   const weak = validatePassword(password);
   if (weak) return { ok: false, status: 400, error: weak, code: "weak" };
@@ -245,10 +260,18 @@ export async function acceptInvitation(input: {
         organization: {
           select: { enabled: true, name: true, billingStatus: true, trialEndsAt: true, stripeSubscriptionId: true, addons: true },
         },
+        technician: { select: { id: true, name: true, userId: true, archivedAt: true } },
       },
     });
     const unusable = checkUsable(inv, now);
     if (unusable) return unusable;
+    // Taken off the team since: the link goes with her (team-access.ts), but
+    // one opened at that moment is refused here too.
+    if (inv!.technician?.archivedAt) {
+      return { ok: false as const, status: 410, error: "This link has been replaced or withdrawn.", code: "replaced" as const };
+    }
+    const name = inv!.technician?.name ?? typedName;
+    if (!name) return { ok: false as const, status: 400, error: "Enter your name.", code: "name" as const };
     // A paused salon takes no new people (src/lib/plan.ts): an invite sent
     // before it was paused waits for the plan to carry on. The owner may
     // still join, to put the plan right.
@@ -279,7 +302,7 @@ export async function acceptInvitation(input: {
     // devices, by the one this invite makes.
     if (taken) await tx.user.delete({ where: { id: taken.id } });
     const role = isAssignableRole(inv!.role) ? inv!.role : "member";
-    await tx.user.create({
+    const user = await tx.user.create({
       data: {
         email: inv!.email,
         name,
@@ -292,7 +315,12 @@ export async function acceptInvitation(input: {
         // address it names; they confirm it from Account later.
         emailVerified: inv!.delivery === "email" ? now : null,
       },
+      select: { id: true },
     });
+    // Hers now: the team member signs in as herself.
+    if (inv!.technician && !inv!.technician.userId) {
+      await tx.technician.update({ where: { id: inv!.technician.id }, data: { userId: user.id } });
+    }
     // The owner's first sign-in starts the free trial (src/lib/plan.ts), not
     // the day Kikai made the salon: an invite left unread does not eat it.
     if (role === "admin") {
@@ -355,6 +383,7 @@ export async function emailInvitation(input: {
   language?: unknown;
   note?: unknown;
   reminder?: boolean;
+  technicianId?: string | null;
   origin: string;
 }): Promise<{ ok: true; invitation: Made } | Fail> {
   const made = await createInvitation({ ...input, delivery: "email" });
@@ -396,19 +425,24 @@ export async function renewExpiredInvitation(token: unknown, origin: string, now
       role: true,
       language: true,
       note: true,
+      technicianId: true,
       acceptedAt: true,
       revokedAt: true,
       expiresAt: true,
       organization: { select: { enabled: true } },
+      technician: { select: { archivedAt: true, userId: true } },
     },
   });
   if (!inv || inviteStatus(inv, now) !== "expired" || !inv.organization.enabled) return false;
+  // Off the team, or signed in another way since: nothing to renew.
+  if (inv.technician && (inv.technician.archivedAt || inv.technician.userId)) return false;
   const sent = await emailInvitation({
     organizationId: inv.organizationId,
     email: inv.email,
     role: inv.role,
     language: inv.language,
     note: inv.note,
+    technicianId: inv.technicianId,
     origin,
   });
   return sent.ok;
@@ -430,8 +464,10 @@ export async function remindStalledInvitations(origin: string, now: Date = new D
       expiresAt: { gt: now },
       createdAt: { lte: new Date(now.getTime() - REMIND_AFTER_DAYS * DAY_MS) },
       organization: { enabled: true },
+      // Not for someone taken off the team.
+      OR: [{ technicianId: null }, { technician: { archivedAt: null } }],
     },
-    select: { organizationId: true, email: true, role: true, language: true, note: true, createdById: true },
+    select: { organizationId: true, email: true, role: true, language: true, note: true, createdById: true, technicianId: true },
     take: 100,
   });
   let sent = 0;

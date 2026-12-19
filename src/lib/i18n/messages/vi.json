@@ -1074,12 +1074,6 @@
     "takesBookings": "Nhận lịch hẹn",
     "takesBookingsOn": "Kikai và đặt lịch online có thể đặt cho người này, và người này có cột trong lịch.",
     "takesBookingsOff": "Trong nhóm nhưng không nhận lịch: không có cột trong lịch, Kikai sẽ không đề xuất người này.",
-    "signsIn": "Đăng nhập bằng",
-    "noLogin": "Không đăng nhập",
-    "loginTaken": "{login} (đã gắn cho người khác)",
-    "invite": "Mời người này đăng nhập…",
-    "loginHelp": "Kikai biết ai đang đăng nhập, sẵn sàng cho việc mỗi người được xem gì.",
-    "noLoginHelp": "Chưa có tài khoản riêng. Mời ở mục Tài khoản nhân viên.",
     "anyOpenDay": "Mọi ngày mở cửa",
     "notBooked": "Trong nhóm, không nhận lịch",
     "noCalendar": "Chưa đặt lịch được: chưa có lịch",
@@ -1088,7 +1082,39 @@
     "newPerson": "{staff} mới",
     "edit": "Sửa {name}",
     "view": "Xem {name}",
-    "removed": "Đã xoá {name}"
+    "removed": "Đã xoá {name}",
+    "emailLabel": "Email",
+    "emailPlaceholder": "ten@example.com",
+    "access": {
+      "onSave": "Mời khi lưu",
+      "invitedShort": "Đã mời",
+      "expiredShort": "Lời mời hết hạn",
+      "noLoginShort": "Chưa có tài khoản",
+      "owner": "Đăng nhập bằng {email} · chủ tiệm",
+      "signedIn": "Đăng nhập bằng {email}",
+      "addEmail": "Chưa có tài khoản. Thêm email và lưu để gửi lời mời.",
+      "newHelp": "Khi bạn lưu, chúng tôi sẽ gửi email kèm liên kết để họ tạo tài khoản.",
+      "newAddress": "Lưu để gửi lời mời đến địa chỉ này.",
+      "invited": "Đã gửi lời mời {date}. Đang chờ họ tham gia.",
+      "expired": "Lời mời đã hết hạn trước khi họ tham gia.",
+      "notSent": "Chưa gửi lời mời.",
+      "send": "Gửi lời mời",
+      "sendAgain": "Gửi lại",
+      "copyLink": "Sao chép liên kết",
+      "linkHelp": "Gửi liên kết này cho {name} qua tin nhắn hoặc WhatsApp. Dùng được một lần, trong 7 ngày.",
+      "needEmail": "Thêm email của {name}: tài khoản sẽ được gửi đến đó.",
+      "taken": "Email này đã có tài khoản ở tiệm khác. Hãy dùng địa chỉ khác.",
+      "sentAgain": "Đã gửi lại lời mời.",
+      "takenSave": "Đã lưu, nhưng {email} đã có tài khoản ở tiệm khác nên {name} chưa được mời. Hãy dùng địa chỉ khác.",
+      "failedSave": "Đã lưu, nhưng không gửi được email mời {name}. Mở hồ sơ để gửi lại hoặc sao chép liên kết.",
+      "sentSave": "Đã lưu. Đã gửi liên kết cho {name} đến {email}.",
+      "sentSaveN": "Đã lưu. Đã gửi liên kết cho {n} người."
+    },
+    "err": {
+      "teamEmail": "Thêm email của {name} để gửi tài khoản cho họ.",
+      "teamEmailBad": "Địa chỉ email của {name} có vẻ không đúng.",
+      "teamEmailTwice": "Hai người trong nhóm có cùng email. Hãy cho {name} email riêng."
+    }
   },
   "pw": {
     "show": "Hiện mật khẩu",
@@ -1119,7 +1145,8 @@
       "taken": "Email này đã có tài khoản. Hãy đăng nhập.",
       "name": "Hãy nhập tên của bạn.",
       "paused": "Gói của tiệm đang tạm dừng nên chưa thể thêm người mới. Hãy nhờ chủ tiệm cập nhật thẻ, rồi dùng lại đường dẫn này."
-    }
+    },
+    "welcomeName": "Chào mừng, {name}"
   },
   "auth": {
     "forgotTitle": "Quên mật khẩu?",
@@ -1190,13 +1217,6 @@
     "moreList": "Từ danh sách"
   },
   "onbt": {
-    "dropTitle1": "Bỏ {name} khỏi danh sách?",
-    "dropTitle": "Bỏ {n} người khỏi danh sách?",
-    "dropConfirm": "Chỉ mình tôi",
-    "me": "Chỉ mình tôi",
-    "meHint": "Bạn nhận mọi lịch hẹn.",
-    "team": "Tôi và nhân viên",
-    "teamHint": "Thêm những người khác có thể được đặt lịch.",
     "menu": "Menu"
   },
   "onb": {
@@ -1209,7 +1229,6 @@
     "more": "+{n} nữa",
     "phoneOptional": "Số điện thoại của tiệm (không bắt buộc)",
     "pageTitle": "Thiết lập tiệm",
-    "keptOnNext": "Được giữ khi bạn nhấn Tiếp.",
     "saveBack": "Lưu và quay lại",
     "backToSummary": "Quay lại phần tóm tắt",
     "contactNone": "Chưa có số điện thoại tiệm",
@@ -1232,9 +1251,6 @@
     "services": {
       "title": "Dịch vụ của bạn"
     },
-    "team": {
-      "title": "Ai nhận lịch hẹn?"
-    },
     "about": {
       "title": "Về tiệm"
     },
@@ -1249,8 +1265,6 @@
     "photoIntro": "Chụp ảnh hoặc thêm tệp PDF, chúng tôi sẽ điền dịch vụ để bạn kiểm tra.",
     "orOwn": "Hoặc tự thêm nhóm và dịch vụ:",
     "checkTimes": "Hãy kiểm tra thời lượng từng dịch vụ: nó quyết định một lịch hẹn chiếm bao nhiêu thời gian trong sổ hẹn. Thời gian đánh dấu \"thông thường\" là ước tính của chúng tôi.",
-    "addMeQ": "Bạn có tự nhận khách không?",
-    "addMe": "Thêm tôi ({name})",
     "aboutLabel": "Về tiệm",
     "aboutPlaceholder": "Tiệm ở đâu? 47 Bridge Street, cạnh tiệm hoa.\nĐỗ xe? Có 6 chỗ phía sau tiệm.\nHuỷ lịch: vui lòng báo trước 24 giờ.\nPhiếu quà tặng: có, mọi mệnh giá, mua tại quầy.",
     "aboutHint": "Mỗi dòng một câu hỏi và câu trả lời là đủ. Có thể bỏ qua lúc này.",
@@ -1260,8 +1274,6 @@
     "closedAll": "Đóng cửa cả tuần",
     "servicesCount": "{n} dịch vụ",
     "servicesCount1": "1 dịch vụ",
-    "teamCount": "{n} {staffs}",
-    "teamCount1": "1 {staff}",
     "lines": "{n} dòng",
     "nothingYet": "Chưa có",
     "err": {
@@ -1298,22 +1310,13 @@
     "phone": "Thêm Kikai vào điện thoại",
     "phoneIos": "iPhone: mở Kikai bằng Safari, bấm Chia sẻ, rồi Thêm vào Màn hình chính.",
     "phoneAndroid": "Android: mở Kikai bằng Chrome, bấm menu ⋮, rồi Thêm vào màn hình chính.",
-    "team": "Mời nhân viên",
-    "teamHint": "Tạo tài khoản riêng cho từng nhân viên trong Cài đặt.",
     "line": "Đường dây điện thoại",
     "lineHint": "Lễ tân tự động có thể nghe máy và đặt lịch cho tiệm. Yêu cầu trong mục Gói và thanh toán."
   },
   "logins": {
-    "title": "Tài khoản nhân viên",
-    "intro": "Những người đăng nhập vào {salon}. Các {staffs} dùng được sổ hẹn, khách hàng và tin nhắn, nhưng không vào được Cài đặt.",
     "owner": "Chủ tiệm",
     "staff": "Nhân viên",
     "you": "Bạn",
-    "invite": "Mời {staffs}",
-    "inviteTitle": "Mời một {staff}",
-    "inviteIntro": "Chúng tôi sẽ gửi email kèm liên kết để họ tự tạo tài khoản. Họ dùng được sổ hẹn, khách hàng và tin nhắn.",
-    "email": "Email của họ",
-    "send": "Gửi lời mời",
     "sent": "Đã gửi lời mời đến {email}",
     "pending": "Đã mời: đang chờ tham gia",
     "resend": "Gửi lại",
@@ -1321,10 +1324,6 @@
     "remove": "Xoá",
     "removeQ": "Xoá tài khoản của {name}?",
     "removeBody": "Họ sẽ không đăng nhập được nữa. Lịch hẹn và ghi chú vẫn được giữ.",
-    "noEmail": "Chưa thiết lập email nên lời mời là một liên kết để bạn gửi cho họ qua tin nhắn hoặc WhatsApp.",
-    "inviteIntroLink": "Bạn sẽ nhận một liên kết để gửi cho họ qua tin nhắn hoặc WhatsApp. Họ mở liên kết để tự tạo tài khoản, rồi dùng được sổ hẹn, khách hàng và tin nhắn.",
-    "makeLink": "Tạo liên kết",
-    "linkInstead": "Lấy liên kết thay vì email",
     "newLink": "Liên kết mới",
     "linkTitle": "Gửi liên kết này cho {email}",
     "linkBody": "Họ mở liên kết để tự tạo tài khoản. Liên kết chỉ dùng được một lần, trong {days} ngày. Hãy sao chép ngay: liên kết sẽ không hiện lại, nhưng bạn có thể tạo liên kết mới.",
@@ -1332,7 +1331,9 @@
     "copy": "Sao chép",
     "copied": "Đã sao chép",
     "sendFailed": "Không gửi được email. Hãy chọn \"Lấy liên kết thay vì email\" để tự gửi cho họ.",
-    "failed": "Không thực hiện được. Hãy thử lại."
+    "failed": "Không thực hiện được. Hãy thử lại.",
+    "strayTitle": "Tài khoản không thuộc nhóm",
+    "strayIntro": "Từ trước khi tài khoản đi cùng nhóm. Xóa những tài khoản {salon} không còn cần."
   },
   "mail": {
     "copy": "Hoặc sao chép liên kết này vào trình duyệt:",
@@ -2158,10 +2159,12 @@
       "doneHint": "Mở từ màn hình chính."
     },
     "team": {
-      "title": "Tạo tài khoản cho nhân viên",
-      "action": "Mời nhân viên",
-      "done": "Nhân viên đã có thể đăng nhập",
-      "doneHint": "Thêm người trong Cài đặt → Tài khoản nhân viên."
+      "title": "Thêm nhóm của bạn",
+      "action": "Thêm {staff}",
+      "done": "Nhóm của bạn đã sẵn sàng",
+      "doneHint": "Thêm người trong Cài đặt → Nhóm.",
+      "hint": "Mỗi {staff} có tài khoản riêng, được gửi qua email khi bạn thêm họ.",
+      "justMe": "Chỉ có mình tôi"
     },
     "line": {
       "done": "Đã yêu cầu đường dây điện thoại",

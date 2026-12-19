@@ -9,12 +9,18 @@
  *            salon was named by Kikai, and they gave their name accepting)
  *   hours    opening hours, and the number texts tell clients to ring
  *   services what it offers, how long each takes, and prices
- *   team     who works there, which days, doing what ("Just me" in a tap)
  *   details  how clients reach the salon: the number booking texts give.
  *            Optional; its own step so each step fits one phone screen.
  *   about    address, parking, policies: for the receptionist and chats.
  *            Optional, and only when the salon has either.
- *   ready    a last look (the salon's name is changed here), then Finish
+ *   ready    a last look (the salon's name is changed here), then Finish,
+ *            which puts the owner on the team (signing in as themselves)
+ *
+ * The team was a step; it is not now. Everyone added to a team has an
+ * email and gets a login (src/lib/team-access.ts), which is more than a
+ * first visit should ask: the diary's Getting started card asks for the
+ * rest of the team instead ("Add your team", or "It's just me"). "team"
+ * stays a known step so a salon that stopped there picks up where it can.
  *
  * Plain code, no database, so the page and the API share the rules.
  */
@@ -32,7 +38,7 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
  * steps), "about" only when something answers customers.
  */
 export function stepsFor(answersCustomers: boolean, askNames = false): OnboardingStep[] {
-  return ONBOARDING_STEPS.filter((s) => (s !== "salon" || askNames) && (s !== "about" || answersCustomers));
+  return ONBOARDING_STEPS.filter((s) => s !== "team" && (s !== "salon" || askNames) && (s !== "about" || answersCustomers));
 }
 
 /**
@@ -86,11 +92,14 @@ export function stepProblem(step: OnboardingStep, d: OnboardingDraft): StepProbl
     case "details":
     case "about":
       return null;
-    case "ready":
+    case "ready": {
       if (!d.businessName.trim()) return "name";
-      return bookingReadiness({ services: d.services, teamMembers: d.teamMembers, businessHours: d.businessHours }).ready
+      // Nobody on the team yet: Finish puts the owner on it, doing everything.
+      const team = d.teamMembers.length ? d.teamMembers : [{ name: "owner", workingDays: [], services: [] }];
+      return bookingReadiness({ services: d.services, teamMembers: team, businessHours: d.businessHours }).ready
         ? null
         : "notReady";
+    }
   }
 }
 

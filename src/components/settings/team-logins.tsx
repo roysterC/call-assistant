@@ -1,14 +1,16 @@
 "use client";
 
 /**
- * Team logins, in Settings, for the salon's owner: who can sign in, staff
- * invited and not joined yet, and a way to invite or remove staff. Before
- * this every login went through Kikai. Making someone else an owner still
- * does (Admin), so an owner cannot lose the salon by a slip.
+ * Logins not on the team, in Settings, for the salon's owner. Everyone on the
+ * team signs in as themselves, and their sign-in is shown on the team itself
+ * (stylists-editor.tsx, src/lib/team-access.ts). This card is for what is left
+ * from before that: a member of staff's login, or an invitation, that belongs
+ * to nobody on the team. Shown only while there are any, to remove or to
+ * send again; nobody new is invited from here.
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Link2, Loader2, Mail, Send, Trash2, UserPlus } from "lucide-react";
+import { Check, Copy, Link2, Mail, Send, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,12 +24,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { LanguageFlags } from "@/components/i18n/language-flags";
 import { useDialogs } from "@/components/providers/dialogs-provider";
-import { useLanguage, useT } from "@/components/providers/language-provider";
-import type { Lang } from "@/lib/i18n";
+import { useT } from "@/components/providers/language-provider";
 import { INVITE_DAYS } from "@/lib/invite-status";
-import { Loading, SkeletonRows } from "@/components/ui/skeleton";
 
 interface Login {
   id: string;
@@ -35,22 +34,21 @@ interface Login {
   email: string;
   role: string;
   isYou: boolean;
+  /** Someone on the team: shown there, not here. */
+  onTeam: boolean;
 }
 
 interface Pending {
   id: string;
   email: string;
   language: string;
+  technicianId: string | null;
 }
 
 export function TeamLogins({ salon }: { salon: string }) {
   const { t } = useT();
-  const { lang } = useLanguage();
   const { confirm, notify } = useDialogs();
   const [data, setData] = useState<{ users: Login[]; invitations: Pending[]; canEmail: boolean } | null>(null);
-  const [inviting, setInviting] = useState(false);
-  const [email, setEmail] = useState("");
-  const [language, setLanguage] = useState<Lang>(lang);
   const [busy, setBusy] = useState(false);
   // A link made for someone, shown once (email isn't set up, or didn't go).
   const [link, setLink] = useState<{ email: string; url: string } | null>(null);
@@ -130,13 +128,6 @@ export function TeamLogins({ salon }: { salon: string }) {
     );
   }
 
-  async function submit(asLink: boolean) {
-    if (await invite(email.trim(), language, asLink)) {
-      setInviting(false);
-      setEmail("");
-    }
-  }
-
   async function remove(u: Login) {
     const name = u.name || u.email;
     const yes = await confirm({
@@ -149,27 +140,23 @@ export function TeamLogins({ salon }: { salon: string }) {
     if (yes) await call(`/api/team-logins/${u.id}`, { method: "DELETE" });
   }
 
+  // Only staff logins and invitations that are nobody's on the team.
+  const users = data?.users.filter((u) => u.role === "member" && !u.onTeam) ?? [];
+  const invitations = data?.invitations.filter((i) => !i.technicianId) ?? [];
+  if (!data || (users.length === 0 && invitations.length === 0 && !link)) return null;
+
   return (
     <Card id="team-logins" className="scroll-mt-6 gap-0" data-testid="team-logins">
       <CardHeader className="border-b pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">{t("logins.title")}</CardTitle>
-          <Button size="sm" variant="outline" className="phone:h-11" onClick={() => setInviting(true)} disabled={!data}>
-            <UserPlus className="mr-1.5 h-4 w-4" />
-            {t("logins.invite")}
-          </Button>
+          <CardTitle className="text-base">{t("logins.strayTitle")}</CardTitle>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">{t("logins.intro", { salon })}</p>
-        {data && !data.canEmail && <p className="mt-1 text-xs text-muted-foreground">{t("logins.noEmail")}</p>}
+        <p className="mt-1 text-xs text-muted-foreground">{t("logins.strayIntro", { salon })}</p>
       </CardHeader>
       <CardContent className="p-0">
-        {!data ? (
-          <Loading label={t("common.loading")}>
-            <SkeletonRows count={2} className="px-3" />
-          </Loading>
-        ) : (
+        {
           <ul className="divide-y divide-border">
-            {data.users.map((u) => (
+            {users.map((u) => (
               <li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="team-login">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tea-green-900 text-xs font-semibold text-tea-green-200">
                   {(u.name || u.email)[0].toUpperCase()}
@@ -197,7 +184,7 @@ export function TeamLogins({ salon }: { salon: string }) {
                 )}
               </li>
             ))}
-            {data.invitations.map((inv) => (
+            {invitations.map((inv) => (
               <li key={inv.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="team-invitation">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground">
                   <Mail className="h-4 w-4" aria-hidden />
@@ -235,49 +222,8 @@ export function TeamLogins({ salon }: { salon: string }) {
               </li>
             ))}
           </ul>
-        )}
+        }
       </CardContent>
-
-      <Dialog open={inviting} onOpenChange={setInviting}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("logins.inviteTitle")}</DialogTitle>
-            <DialogDescription>{t(data?.canEmail ? "logins.inviteIntro" : "logins.inviteIntroLink")}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <label htmlFor="staff-email" className="text-sm font-medium">{t("logins.email")}</label>
-              <Input
-                id="staff-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1"
-                autoFocus
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium">{t("language.label")}</span>
-              <LanguageFlags value={language} onChange={setLanguage} />
-            </div>
-          </div>
-          <DialogFooter className="flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setInviting(false)}>
-              {t("common.cancel")}
-            </Button>
-            {data?.canEmail && (
-              <Button variant="outline" onClick={() => submit(true)} disabled={busy || !email.trim()}>
-                <Link2 className="mr-1.5 h-4 w-4" />
-                {t("logins.linkInstead")}
-              </Button>
-            )}
-            <Button onClick={() => submit(false)} disabled={busy || !email.trim()}>
-              {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-              {t(data?.canEmail ? "logins.send" : "logins.makeLink")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={link !== null} onOpenChange={(open) => !open && setLink(null)}>
         <DialogContent>

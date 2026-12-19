@@ -9,6 +9,8 @@ import { bookingReadiness, missingText } from "@/lib/booking/readiness";
 import { ONBOARDING_STEPS, type OnboardingStep } from "@/lib/onboarding";
 import { freeSlug, slugMadeFrom } from "@/lib/signup";
 import { refreshSalonPages } from "@/lib/online-booking/page-cache";
+import { putOwnerOnTeam } from "@/lib/team-access";
+import { afterTeamChange } from "@/lib/stripe-billing";
 
 /**
  * A salon's owner setting it up (src/app/(crm)/onboarding). Hours, services and
@@ -110,10 +112,17 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
-/** Finish: refused while the diary could not take a booking. */
+/** Finish: the owner goes on the team; refused while the diary could not take a booking. */
 export async function POST(req: NextRequest) {
   const ctx = await requireTenant(req);
   if (isErrorResponse(ctx)) return ctx;
+  // Onboarding no longer asks for the team: the owner is on it from here,
+  // and Getting started asks for the rest (src/lib/team-access.ts).
+  let ownerAdded = false;
+  if (!ctx.isSuperAdmin) {
+    const current = await readOrg(ctx.organizationId);
+    if (current?.needsOnboarding) ownerAdded = await putOwnerOnTeam(ctx.organizationId, ctx.userId);
+  }
   const [org, settings] = await Promise.all([
     readOrg(ctx.organizationId),
     prisma.organizationSettings.findUnique({
@@ -140,6 +149,10 @@ export async function POST(req: NextRequest) {
     where: { id: ctx.organizationId },
     data: { needsOnboarding: false, onboardingStep: "done" },
   });
+  // On the team now: one person to bill (src/lib/plan.ts).
+  if (ownerAdded) after(() => afterTeamChange(ctx.organizationId));
+  // The team is on its website too.
+  if (ownerAdded) await refreshSalonPages(ctx.organizationId);
   if (org.needsOnboarding && !ctx.isSuperAdmin) {
     const origin = linkOrigin(req.nextUrl.origin);
     const counts = {
@@ -150,7 +163,7 @@ export async function POST(req: NextRequest) {
       notifyKikai({
         subject: `${org.name} finished setting up`,
         lines: [
-          `The owner of ${org.name} finished onboarding: ${counts.services} services and ${counts.team} on the team, and the diary can take bookings.`,
+          `The owner of ${org.name} finished onboarding: ${counts.services} services and ${counts.team} on the team so far, and the diary can take bookings.`,
           "Next from you: their phone line and receptionist, if they're having them.",
         ],
         button: "Open the salon in Admin",

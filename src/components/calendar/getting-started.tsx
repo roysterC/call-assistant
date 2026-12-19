@@ -303,6 +303,16 @@ export function GettingStartedCard({ className }: { className?: string }) {
     refocus(Boolean(saved && !saved.hidden && saved.steps.some((s) => !s.done)));
   }
 
+  /** "It's just me": nobody else to add, so the team step is done. */
+  async function justMe() {
+    if (ticking) return;
+    setTicking(true);
+    const saved = await setGettingStarted({ justMe: true });
+    setTicking(false);
+    if (saved === undefined) return notify(t("gs.saveFailed"), "error");
+    refocus(Boolean(saved && !saved.hidden && saved.steps.some((s) => !s.done)));
+  }
+
   async function hide() {
     const was = data;
     // Hidden at once, here and in the bell (as a change, so no read in flight undoes it).
@@ -406,11 +416,16 @@ export function GettingStartedCard({ className }: { className?: string }) {
           ? { title: t("gs.team.done"), hint: t("gs.team.doneHint") }
           : {
               title: t("gs.team.title"),
-              hint: t("done.teamHint"),
+              hint: t("gs.team.hint"),
               action: (
-                <Link href="/settings#team-logins" className={outlineLink}>
-                  {t("gs.team.action")}
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/settings#team" className={outlineLink}>
+                    {t("gs.team.action")}
+                  </Link>
+                  <Button type="button" variant="ghost" className={btn} onClick={() => void justMe()} aria-disabled={ticking || undefined}>
+                    {t("gs.team.justMe")}
+                  </Button>
+                </div>
               ),
             };
       case "line":

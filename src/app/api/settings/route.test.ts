@@ -13,6 +13,19 @@ const db = vi.hoisted(() => ({ technician: [] as Row[], settings: [] as Row[], s
 // Billing the team's size runs after the response, outside these tests.
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 vi.mock("@/lib/plan-access", () => ({ loadPlan: async () => null, refuseIfRestricted: async () => null }));
+// Invitations and ending access (src/lib/team-access.ts) are tested on their own; here, what they were asked.
+const access = vi.hoisted(() => ({ invited: [] as unknown[], ended: [] as unknown[] }));
+vi.mock("@/lib/team-access", async (orig) => ({
+  ...(await orig<typeof import("@/lib/team-access")>()),
+  inviteTeam: async (input: { team: unknown[] }) => {
+    access.invited.push(input.team);
+    return [];
+  },
+  endAccess: async (_db: unknown, _org: string, ids: string[]) => {
+    access.ended.push(ids);
+    return 0;
+  },
+}));
 
 vi.mock("@/lib/tenant", () => ({
   requireTenant: async () => ({ organizationId: "org", role: "admin", isSuperAdmin: false }),
@@ -59,12 +72,54 @@ import { PUT } from "./route";
 
 const put = (body: unknown) =>
   PUT(new Request("http://x/api/settings", { method: "PUT", body: JSON.stringify(body) }) as never);
-const member = (name: string, extra: Record<string, unknown> = {}) => ({ name, workingDays: [], services: [], ...extra });
+const member = (name: string, extra: Record<string, unknown> = {}) => ({
+  name,
+  email: `${name.toLowerCase()}@salon.test`,
+  workingDays: [],
+  services: [],
+  ...extra,
+});
 
 beforeEach(() => {
   db.technician = [];
   db.settings = [{ id: "s", organizationId: "org", businessHours: null, teamMembers: [] }];
   db.transactions = [];
+  access.invited = [];
+  access.ended = [];
+});
+
+describe("PUT /api/settings, the team's emails", () => {
+  it("asks for an email for anyone new, and invites them once saved", async () => {
+    const res = await put({ teamMembers: [member("Mai"), { name: "Kim", workingDays: [], services: [] }] });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: "teamEmail", name: "Kim" });
+    expect(db.technician).toHaveLength(0);
+
+    expect((await put({ teamMembers: [member("Mai"), member("Kim")] })).status).toBe(200);
+    expect(access.invited).toHaveLength(1);
+  });
+
+  it("refuses an address that is not one, or two people with one", async () => {
+    expect(await (await put({ teamMembers: [member("Mai", { email: "mai@" })] })).json()).toMatchObject({ code: "teamEmailBad" });
+    expect(await (await put({ teamMembers: [member("Mai"), member("Kim", { email: "MAI@salon.test" })] })).json()).toMatchObject({
+      code: "teamEmailTwice",
+      name: "Kim",
+    });
+  });
+
+  it("leaves someone from before, without an email, as they are", async () => {
+    db.technician.push({ id: "t1", organizationId: "org", name: "Old", archivedAt: null });
+    expect((await put({ teamMembers: [{ id: "t1", name: "Old", workingDays: [], services: [] }] })).status).toBe(200);
+  });
+
+  it("ends the access of anyone taken off", async () => {
+    db.technician.push(
+      { id: "t1", organizationId: "org", name: "Mai", archivedAt: null },
+      { id: "t2", organizationId: "org", name: "Kim", archivedAt: null }
+    );
+    await put({ teamMembers: [member("Mai", { id: "t1" })] });
+    expect(access.ended).toEqual([["t2"]]);
+  });
 });
 
 describe("PUT /api/settings, the team", () => {

@@ -199,9 +199,14 @@ model Invitation {
   remindedAt     DateTime?
   /// The super-admin who sent it.
   createdById    String?
+  /// The team member it is for (Settings → Team): accepting links the new
+  /// login to them, and takes their name. Null for an owner's invite.
+  technicianId   String?
+  technician     Technician?  @relation(fields: [technicianId], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
+  @@index([technicianId])
   @@map("ca_invitations")
 }
 
@@ -1210,6 +1215,8 @@ model Technician {
   user             User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   /// Set when she is taken off the team. Null while she is on it.
   archivedAt       DateTime?
+  /// Her invitations to make a login (src/lib/team-access.ts).
+  invitations      Invitation[]
   appointments     Appointment[]
   timeBlocks       TimeBlock[]
   callbacks        Callback[]

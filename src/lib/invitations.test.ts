@@ -9,6 +9,7 @@ const db = vi.hoisted(() => {
   const tx = {
     invitation: { findUnique: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
     user: { findUnique: vi.fn(), create: vi.fn(), delete: vi.fn() },
+    technician: { update: vi.fn() },
     organization: { updateMany: vi.fn() },
   };
   return {
@@ -112,7 +113,7 @@ describe("createInvitation", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(db.tx.invitation.updateMany).toHaveBeenCalledWith({
-      where: { organizationId: "org1", email: "owner@salon.test", acceptedAt: null, revokedAt: null },
+      where: { organizationId: "org1", acceptedAt: null, revokedAt: null, OR: [{ email: "owner@salon.test" }] },
       data: { revokedAt: NOW },
     });
     const data = db.tx.invitation.create.mock.calls[0][0].data;
@@ -155,6 +156,7 @@ describe("readInvitation", () => {
       salon: "Salon",
       role: "admin",
       language: "en",
+      name: null,
     });
     expect(db.invitation.findUnique.mock.calls[0][0].where).toEqual({ tokenHash: hashInviteToken(TOKEN) });
   });
@@ -230,8 +232,26 @@ describe("acceptInvitation", () => {
   });
 
   it("asks for a name and a long enough password", async () => {
-    expect(await acceptInvitation({ token: TOKEN, name: "", password: "longenough" })).toMatchObject({ status: 400 });
-    expect(await acceptInvitation({ token: TOKEN, name: "Sam", password: "short" })).toMatchObject({ status: 400 });
+    expect(await acceptInvitation({ token: TOKEN, name: "", password: "longenough", now: NOW })).toMatchObject({ status: 400, code: "name" });
+    expect(await acceptInvitation({ token: TOKEN, name: "Sam", password: "short", now: NOW })).toMatchObject({ status: 400 });
+    expect(db.tx.user.create).not.toHaveBeenCalled();
+  });
+
+  it("takes a team member's name from the team, and makes the login theirs", async () => {
+    db.tx.invitation.findUnique.mockResolvedValue(
+      stored({ role: "member", technician: { id: "tech1", name: "Lan Tran", userId: null, archivedAt: null } })
+    );
+    db.tx.user.create.mockResolvedValue({ id: "u9" });
+    expect(await acceptInvitation({ token: TOKEN, password: "longenough", now: NOW })).toMatchObject({ ok: true, name: "Lan Tran", role: "member" });
+    expect(db.tx.user.create.mock.calls[0][0].data).toMatchObject({ name: "Lan Tran", role: "member" });
+    expect(db.tx.technician.update).toHaveBeenCalledWith({ where: { id: "tech1" }, data: { userId: "u9" } });
+  });
+
+  it("refuses the link of someone taken off the team", async () => {
+    db.tx.invitation.findUnique.mockResolvedValue(
+      stored({ role: "member", technician: { id: "tech1", name: "Lan", userId: null, archivedAt: NOW } })
+    );
+    expect(await acceptInvitation({ token: TOKEN, password: "longenough", now: NOW })).toMatchObject({ ok: false, code: "replaced" });
     expect(db.tx.user.create).not.toHaveBeenCalled();
   });
 

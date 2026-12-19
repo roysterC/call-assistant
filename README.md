@@ -373,6 +373,9 @@ minute, five an hour. Signed in, the owner sees only the code screen
 in. The code makes the salon, starts the trial (no card) and takes them to
 onboarding, whose first step asks the salon's name and theirs. The salon's
 web address is made from its name (`mai-nails`, else `mai-nails-2`, …).
+Onboarding no longer asks about the team: finishing it puts the owner on the
+team, and Getting started on the diary asks them to add their team (or say
+it's just them).
 Kikai is emailed at `NOTIFY_EMAIL` once the code is typed in. Sign-ups
 never confirmed are cleared after 7 days by the daily invite-reminders job.
 A few mistyped tries never lock anyone out; codes sent are limited to
@@ -638,9 +641,10 @@ nothing.
 
 ### Email (logins)
 
-The app emails three things, and nothing else: an **invitation** to make a
-login, a **reset link** from "Forgot password?" on the sign-in page, and a
-link to **confirm an address** from Account. All go through
+The app emails four things, and nothing else: a **6-digit code** to confirm
+the address a new salon signs up with, an **invitation** to make a login, a
+**reset link** from "Forgot password?" on the sign-in page, and a link to
+**confirm an address** from Account. All go through
 [Resend](https://resend.com) (`src/lib/email.ts`); the links are one-time,
 stored only as hashes, and short-lived (`src/lib/invitations.ts`,
 `src/lib/auth-tokens.ts`).
@@ -672,8 +676,15 @@ Vietnamese), with an optional note from Kikai at the top. One left unused
 for 3 days gets a single reminder with a fresh link, sent by the daily timer
 (`/api/cron/invite-reminders`, from `scripts/send-reminders.sh`); an expired
 one can ask for a new link from its own page, sent to the same address.
-Owners invite and remove their own staff from Settings → Team logins (by
-email only); making another owner stays in Admin.
+Every team member added in Settings → Team has an email, and saving sends
+them their invitation (`src/lib/team-access.ts`), so a person on the team and
+their login are one thing: the invitation carries the member's id, the join
+page takes the name from the team, and the new login is linked to that
+member. The member's row shows whether they have signed in, and offers to
+send the invitation again or copy a link; removing them from the team ends
+their login. Team members from before this have no email and are left as
+they are. Logins and invitations not tied to a team member are listed under
+"Logins not on the team". Making another owner stays in Admin.
 
 A login's email counts as **confirmed** (Admin shows it beside each user)
 only when the address is proven: by an invite the app emailed, a reset link,
