@@ -161,10 +161,56 @@ export type HostRoute =
   | { kind: "not_found" };
 
 /**
- * What a request to the booking address gets: a salon's page (rewritten onto
- * /s/<slug>), something the pages need, a redirect, or nothing at all.
+ * Which address a cached salon page is being served on: the salon's own
+ * (<slug>.getkikai.com), the booking address (book.getkikai.com/<slug>), or
+ * the app's (/s/<slug>). A page's links and canonical address differ between
+ * them, and a cached page cannot read the request's Host, so the proxy puts
+ * it in the path it rewrites to.
  */
-export function routeOnBookingHost(pathname: string, search: string, origin: string): HostRoute {
+export type SalonPageVia = "own" | "book" | "app";
+
+/**
+ * Where the cached salon pages live (src/app/(salon)/salon-page): only ever
+ * reached by the proxy's rewrites, never asked for by that name.
+ */
+export const CACHED_SALON_PAGES = "/salon-page";
+
+/**
+ * The page a salon's address is served from. The cached one,
+ * /salon-page/<via>/<slug>, everywhere but one case: a salon that has an
+ * address of its own (salonOrigin), opened somewhere else. Then /s/<slug>,
+ * rendered for each request, which sends the visitor on to its address
+ * with their whole query if the salon exists (sendToOwnAddress), and says
+ * "not found" if not.
+ */
+export function salonPageRewrite(
+  slug: string,
+  book: boolean,
+  via: SalonPageVia,
+  domain: string | null
+): string {
+  const page = book ? "/book" : "";
+  if (via !== "own" && salonOrigin(slug, domain)) return `/s/${slug}${page}`;
+  return `${CACHED_SALON_PAGES}/${via}/${slug}${page}`;
+}
+
+/** The salon a cached-page path is for, and whether it is the booking flow; null for any other path. */
+export function cachedSalonPageSlug(path: string): { slug: string; book: boolean } | null {
+  const m = new RegExp(`^${CACHED_SALON_PAGES}/(?:own|book|app)/(${SLUG})(/book)?$`).exec(path);
+  return m ? { slug: m[1], book: Boolean(m[2]) } : null;
+}
+
+/**
+ * What a request to the booking address gets: a salon's page (rewritten onto
+ * the page that serves it: salonPageRewrite), something the pages need, a
+ * redirect, or nothing at all.
+ */
+export function routeOnBookingHost(
+  pathname: string,
+  search: string,
+  origin: string,
+  domain: string | null = null
+): HostRoute {
   // The bare address: the company's own site, one level up
   // (book.getkikai.com -> getkikai.com).
   if (pathname === "/" || pathname === "") {
@@ -182,7 +228,7 @@ export function routeOnBookingHost(pathname: string, search: string, origin: str
   // whether the salon exists: a typo here gets "not found", never a
   // redirect to a name with no certificate.
   const m = SALON_PATH.exec(pathname);
-  if (m) return { kind: "rewrite", path: `/s/${m[1]}${m[2] ?? ""}` };
+  if (m) return { kind: "rewrite", path: salonPageRewrite(m[1], Boolean(m[2]), "book", domain) };
 
   return { kind: "not_found" };
 }
@@ -198,12 +244,28 @@ export function redirectToBookingHost(pathname: string, search: string, origin: 
 }
 
 /**
+ * What a request on the app's own address gets, once the booking address
+ * has had its say (redirectToBookingHost): a salon's page at /s/<slug> from
+ * the page that serves it (salonPageRewrite), and the cached pages' own
+ * path refused, so no one can ask for a salon's page "as served on" an
+ * address it was not asked for on. Everything else passes.
+ */
+export function routeOnAppHost(pathname: string, domain: string | null): HostRoute {
+  if (pathname === CACHED_SALON_PAGES || pathname.startsWith(`${CACHED_SALON_PAGES}/`)) return { kind: "not_found" };
+  const m = OLD_SALON_PATH.exec(pathname);
+  if (!m) return { kind: "pass" };
+  const path = salonPageRewrite(m[1], Boolean(m[2]), "app", domain);
+  // /s/<slug> itself: served where it was asked for.
+  return path.startsWith(CACHED_SALON_PAGES) ? { kind: "rewrite", path } : { kind: "pass" };
+}
+
+/**
  * What a request to a salon's own address (<slug>.getkikai.com) gets: its
  * page at /, its booking flow at /book, what the pages need, or nothing.
  */
 export function routeOnSalonHost(pathname: string, search: string, slug: string, domain: string): HostRoute {
-  if (pathname === "/" || pathname === "") return { kind: "rewrite", path: `/s/${slug}` };
-  if (pathname === "/book" || pathname === "/book/") return { kind: "rewrite", path: `/s/${slug}/book` };
+  if (pathname === "/" || pathname === "") return { kind: "rewrite", path: salonPageRewrite(slug, false, "own", domain) };
+  if (pathname === "/book" || pathname === "/book/") return { kind: "rewrite", path: salonPageRewrite(slug, true, "own", domain) };
   // Its own booking API and embed only, never another salon's under its name.
   const other = /^\/(?:api|embed)\/book\/([^/]+)/.exec(pathname);
   if (other && other[1] !== slug) return { kind: "not_found" };

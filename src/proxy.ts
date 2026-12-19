@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { devBypassEnabled } from "@/lib/dev-bypass";
+import { hasSalonPage } from "@/lib/online-booking/live-slugs";
 import {
   bookingOrigin,
+  cachedSalonPageSlug,
   isBookingHost,
   redirectToBookingHost,
   requestHostname,
+  routeOnAppHost,
   routeOnBookingHost,
   routeOnSalonHost,
   salonDomain,
@@ -13,9 +16,16 @@ import {
   type HostRoute,
 } from "@/lib/booking-host";
 
-function applyHostRoute(route: HostRoute, req: NextRequest): NextResponse {
+async function applyHostRoute(route: HostRoute, req: NextRequest): Promise<NextResponse> {
   const { search } = req.nextUrl;
-  if (route.kind === "rewrite") return NextResponse.rewrite(new URL(route.path + search, req.url));
+  if (route.kind === "rewrite") {
+    // Only a salon that has a page is served from the page cache; any other
+    // name from the page rendered per request, which says "not found" and
+    // keeps nothing (src/lib/online-booking/live-slugs.ts).
+    const cached = cachedSalonPageSlug(route.path);
+    const path = cached && !(await hasSalonPage(cached.slug)) ? `/s/${cached.slug}${cached.book ? "/book" : ""}` : route.path;
+    return NextResponse.rewrite(new URL(path + search, req.url));
+  }
   if (route.kind === "redirect") return NextResponse.redirect(route.location, 308);
   if (route.kind === "not_found") return new NextResponse("Not found", { status: 404 });
   return NextResponse.next();
@@ -45,7 +55,7 @@ export async function proxy(req: NextRequest) {
     const { pathname, search } = req.nextUrl;
     const hostname = requestHostname(req.headers, req.nextUrl.host);
     if (booking && isBookingHost(hostname, booking)) {
-      return applyHostRoute(routeOnBookingHost(pathname, search, booking), req);
+      return applyHostRoute(routeOnBookingHost(pathname, search, booking, domain), req);
     }
     const salon = salonFromHost(hostname, domain);
     if (salon && domain) return applyHostRoute(routeOnSalonHost(pathname, search, salon, domain), req);
@@ -57,6 +67,12 @@ export async function proxy(req: NextRequest) {
       const to = redirectToBookingHost(pathname, search, booking);
       if (to) return NextResponse.redirect(to, 308);
     }
+  }
+  // The app's own address: /s/<slug> from its cached page, and the cached
+  // pages' own path never asked for directly. Set up or not.
+  {
+    const route = routeOnAppHost(req.nextUrl.pathname, domain);
+    if (route.kind !== "pass") return applyHostRoute(route, req);
   }
 
   // Dev-only bypass for local preview with no real session. Never in a

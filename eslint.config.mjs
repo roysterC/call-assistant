@@ -14,21 +14,22 @@ const eslintConfig = defineConfig([
   {
     files: ["src/app/**/*.tsx", "src/components/**/*.tsx"],
     ignores: [
-      "src/app/admin/**",
+      "src/app/(crm)/admin/**",
       "src/components/admin/**",
       "src/components/usage/admin-usage-table.tsx",
-      "src/app/s/**",
+      // A salon's own website and booking, all of them (src/app/(salon)).
+      "src/app/(salon)/**",
       "src/components/online-booking/**",
       "src/components/funnel/**",
-      "src/app/privacy-policy/**",
-      "src/app/terms-of-service/**",
-      "src/app/data-deletion/**",
+      "src/app/(crm)/privacy-policy/**",
+      "src/app/(crm)/terms-of-service/**",
+      "src/app/(crm)/data-deletion/**",
       // Kikai's own receptionist lab.
-      "src/app/receptionist/**",
+      "src/app/(crm)/receptionist/**",
       "src/components/receptionist/**",
       // What clients see: the website chat, rebooking links.
-      "src/app/embed/**",
-      "src/app/r/**",
+      "src/app/(crm)/embed/**",
+      "src/app/(crm)/r/**",
       "src/components/rebook/**",
       // Drawn when the app itself has failed, with nothing to translate with.
       "src/app/global-error.tsx",

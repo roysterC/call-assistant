@@ -9,7 +9,7 @@
  *    (German runs a third longer than English) will do.
  *
  * Switched on by the kikai-lang cookie set to "pseudo", and only while
- * developing (src/app/layout.tsx); never offered in the language switch.
+ * developing (src/app/(crm)/layout.tsx); never offered in the language switch.
  * Blanks, plurals and the like are kept as they are, so every phrase still
  * fills in.
  */

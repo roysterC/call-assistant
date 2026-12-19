@@ -9,7 +9,7 @@ export interface Org {
   anthropicApiKeyOverride: string | null;
   usageMarkupPercent: number | null;
   enabled: boolean;
-  /** The owner has not finished onboarding yet (src/app/onboarding). */
+  /** The owner has not finished onboarding yet (src/app/(crm)/onboarding). */
   needsOnboarding?: boolean;
   /** The onboarding step they have reached, or null before they start. */
   onboardingStep?: string | null;

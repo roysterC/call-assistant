@@ -6,6 +6,7 @@ import {
   isErrorResponse,
 } from "@/lib/tenant";
 import { isSafeCTAUrl } from "@/lib/website-chat";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 // Fields any org user (member/admin) can edit
 const TENANT_FIELDS = [
@@ -139,6 +140,8 @@ export async function PUT(
       where: { id },
       data: updateData,
     });
+    // The chat on the salon's page is one of these (src/lib/salon-chat.ts).
+    await refreshSalonPages(existing.organizationId);
     return NextResponse.json(site);
   } catch (error) {
     console.error("[WEBSITE API] PUT error:", error);
@@ -161,13 +164,14 @@ export async function DELETE(
     const { id } = await params;
     const existing = await prisma.websiteConfig.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, organizationId: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     await prisma.websiteConfig.delete({ where: { id } });
+    await refreshSalonPages(existing.organizationId);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[WEBSITE API] DELETE error:", error);

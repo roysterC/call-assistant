@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, isErrorResponse } from "@/lib/tenant";
+import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 export async function DELETE(
   _req: NextRequest,
@@ -19,6 +20,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     await prisma.phoneNumber.delete({ where: { id: phoneId } });
+    await refreshSalonPages(organizationId);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[ADMIN PHONE] DELETE error:", error);

@@ -10,6 +10,11 @@ loadEnvConfig(process.cwd());
 const nextConfig: NextConfig = {
   // No "X-Powered-By: Next.js" advertising what to attack.
   poweredByHeader: false,
+  // Salons' cached pages (src/app/(salon)/salon-page) are the only pages
+  // kept: Cache-Control lets a shared cache serve one stale for at most
+  // this long, not Next's default of a year, should a CDN ever be put in
+  // front. Caddy keeps nothing.
+  expireTime: 300,
   // The build's own TypeScript pass is skipped: on the production box (3.8GB,
   // shared with Postgres and the live app) it was killed for memory four
   // minutes in, failing the deploy. Types are still checked before anything
