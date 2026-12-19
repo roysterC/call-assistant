@@ -235,3 +235,31 @@ export function addImported(catalogue: Catalogue, imported: SalonService[], next
   }
   return next;
 }
+
+/**
+ * A service dragged to a new place: into the category given (null for
+ * none), just before the service `beforeId`, or after the category's last
+ * service when that is null.
+ */
+export function placeService(catalogue: Catalogue, id: string, categoryId: string | null, beforeId: string | null): Catalogue {
+  const moving = catalogue.services.find((s) => s.id === id);
+  if (!moving || beforeId === id) return catalogue;
+  const rest = catalogue.services.filter((s) => s.id !== id);
+  const placed = { ...moving, categoryId };
+  let at = beforeId ? rest.findIndex((s) => s.id === beforeId) : -1;
+  if (at < 0) {
+    const last = rest.findLastIndex((s) => s.categoryId === categoryId);
+    at = last < 0 ? rest.length : last + 1;
+  }
+  return { ...catalogue, services: [...rest.slice(0, at), placed, ...rest.slice(at)] };
+}
+
+/** A category dragged to just before `beforeId`, or to the end when that is null. */
+export function placeCategory(catalogue: Catalogue, id: string, beforeId: string | null): Catalogue {
+  const moving = catalogue.categories.find((c) => c.id === id);
+  if (!moving || beforeId === id) return catalogue;
+  const rest = catalogue.categories.filter((c) => c.id !== id);
+  const found = beforeId ? rest.findIndex((c) => c.id === beforeId) : -1;
+  const at = found < 0 ? rest.length : found;
+  return { ...catalogue, categories: [...rest.slice(0, at), moving, ...rest.slice(at)] };
+}

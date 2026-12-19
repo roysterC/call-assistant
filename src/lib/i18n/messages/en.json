@@ -896,7 +896,7 @@
     "flagFrom": "From price",
     "flagSkinTest": "Skin test? Set it on the list",
     "skipped": "Not added ({n})",
-    "add": "Add {n} to the price list",
+    "add": "Add {n} to your services",
     "again": "Start again",
     "cancel": "Cancel"
   },
@@ -994,7 +994,7 @@
     "done": "Done",
     "two": "{a} and {b}",
     "more": "{a} and {n} more",
-    "allHint": "Every service on the price list, including ones added later.",
+    "allHint": "Every service you offer, including ones added later.",
     "nothing": "None ticked: they can't be booked for anything."
   },
   "sty": {
@@ -1184,7 +1184,7 @@
     "contactNone": "No salon number yet",
     "photoAction": "Fill from a photo",
     "orOwnSimple": "Or add them one at a time:",
-    "priceList": "Your price list",
+    "priceList": "Your services",
     "step": "Step {n} of {total}",
     "signOut": "Sign out",
     "next": "Next",
@@ -1688,7 +1688,7 @@
     "title": "Settings",
     "tab": {
       "salon": "Salon",
-      "services": "Price list",
+      "services": "Services",
       "team": "Team",
       "online": "Online booking",
       "website": "Website",
@@ -1702,7 +1702,7 @@
     "saved": "Settings saved",
     "offline": "Could not reach the server. Your changes are not saved.",
     "step": {
-      "services": "Fill in your price list",
+      "services": "Add your services",
       "team": "Add your {staffs}",
       "hours": "Set your opening hours"
     },
@@ -1728,8 +1728,7 @@
       "description": "When appointments can be booked, and what the receptionist tells callers."
     },
     "prices": {
-      "title": "Your price list",
-      "description": "Your services, each with its length and from-price, in categories if you like. Clients see the descriptions when they book online."
+      "title": "Your services"
     },
     "team": {
       "title": "Your {staffs}",
@@ -2174,8 +2173,8 @@
     "descriptionHint": "Shown to clients on your booking page.",
     "patchTest": "Needs a patch test",
     "patchTestHint": "New clients need a skin patch test 48 hours before.",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
+    "drag": "Move {name}. Drag it, or use the up and down arrow keys.",
+    "dragHint": "Drag a service or a category by its handle to change the order clients see.",
     "deleteService": "Delete this service",
     "deleteCategory": "Delete this category",
     "deleteCategoryHint": "{n, plural, one {Its service stays on the list, in no category.} other {Its # services stay on the list, in no category.}}",

@@ -626,9 +626,8 @@ export default function SettingsPage() {
 
           {tab === "services" && (
             <SettingsSection
-              id="price-list"
+              id="services"
               title={t("settings.prices.title")}
-              description={t("settings.prices.description")}
               attention={needs("services")}
             >
               <ServicesEditor
