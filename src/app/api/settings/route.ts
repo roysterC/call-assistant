@@ -171,6 +171,10 @@ function sanitiseSettingsPayload(
   if ("siteBrandColor" in out) out.siteBrandColor = parseBrandColor(out.siteBrandColor);
   if ("onlineMaxDaysAhead" in out) out.onlineMaxDaysAhead = parseDaysAhead(out.onlineMaxDaysAhead);
   if ("onlineHiddenServices" in out) out.onlineHiddenServices = parseHiddenServices(out.onlineHiddenServices);
+  // The price list, who does what or what is hidden online changed in the
+  // settings only: the Service tables are synced from them again on the
+  // next deploy (src/lib/services-backfill.ts).
+  if (["services", "menu", "onlineHiddenServices", "teamMembers"].some((f) => f in out)) out.servicesMigratedAt = null;
   // As in ig.me/m/<username>: letters, digits, dots and underscores, no @.
   if ("instagramUsername" in out) {
     const u = typeof out.instagramUsername === "string" ? out.instagramUsername.trim().replace(/^@/, "") : "";

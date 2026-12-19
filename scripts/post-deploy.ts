@@ -20,6 +20,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { splitName } from "../src/lib/client-name";
 import { cleanUpSocialPlaceholders } from "../src/lib/social-placeholders";
 import { backfillTechnicians } from "../src/lib/technicians";
+import { backfillServices } from "../src/lib/services-backfill";
 import { ADDONS } from "../src/lib/plan";
 
 const BATCH = 500;
@@ -166,6 +167,18 @@ async function main() {
       console.log(`  ✓ Nail technicians by id: ${techs.salons} salons, ${techs.linked} rows linked${techs.failed.length ? `, NOT done for ${techs.failed.join(", ")}` : ""}`);
     } catch (err) {
       console.error("  ! Nail technicians NOT linked by id:", err instanceof Error ? err.message : err);
+    }
+    // Services into their own tables: each salon's price list moved once,
+    // and every booking given its services by id. Every deploy, for bookings
+    // the old build wrote while this one was on its way. Reported, not fatal:
+    // until a salon is moved its services are read from its settings.
+    try {
+      const svc = await backfillServices(prisma);
+      console.log(
+        `  ✓ Services into tables: ${svc.moved} of ${svc.salons} salons moved, ${svc.linked} bookings linked${svc.failed.length ? `, NOT done for ${svc.failed.join(", ")}` : ""}`
+      );
+    } catch (err) {
+      console.error("  ! Services NOT moved into tables:", err instanceof Error ? err.message : err);
     }
     // The made-up clients Instagram and Messenger messages used to make:
     // folded into the real client, or removed. Every deploy, for any the old
