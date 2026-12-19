@@ -36,7 +36,6 @@ type Row = {
   id: string;
   kind: string;
   technicianId: string | null;
-  serviceGroup: string | null;
   /** The category it is tagged with, by id: its name now, so a rename keeps the tag. */
   category?: { name: string; archivedAt: Date | null } | null;
   alt: string | null;
@@ -55,7 +54,7 @@ export function shown(row: Row): ShownPhoto | null {
     id: row.id,
     kind: row.kind as PhotoKind,
     technicianId: row.technicianId,
-    serviceGroup: row.category ? (row.category.archivedAt ? null : row.category.name) : row.serviceGroup,
+    serviceGroup: row.category && !row.category.archivedAt ? row.category.name : null,
     alt: row.alt,
     width: row.width,
     height: row.height,
@@ -68,7 +67,6 @@ const SELECT = {
   id: true,
   kind: true,
   technicianId: true,
-  serviceGroup: true,
   category: { select: { name: true, archivedAt: true } },
   alt: true,
   folder: true,
@@ -160,7 +158,6 @@ export async function addPhoto(
         organizationId,
         kind: input.kind,
         technicianId: input.kind === "team" ? input.technicianId! : null,
-        serviceGroup: input.kind === "work" ? input.serviceGroup?.trim() || null : null,
         categoryId,
         folder,
         widths: photo.files.map((f) => f.width),
@@ -191,11 +188,8 @@ export async function updatePhoto(
   id: string,
   change: { serviceGroup?: string | null; alt?: string | null }
 ): Promise<boolean> {
-  const data: { serviceGroup?: string | null; categoryId?: string | null; alt?: string | null } = {};
-  if (change.serviceGroup !== undefined) {
-    data.serviceGroup = change.serviceGroup?.trim().slice(0, 80) || null;
-    data.categoryId = await categoryIdFor(organizationId, data.serviceGroup);
-  }
+  const data: { categoryId?: string | null; alt?: string | null } = {};
+  if (change.serviceGroup !== undefined) data.categoryId = await categoryIdFor(organizationId, change.serviceGroup);
   if (change.alt !== undefined) data.alt = change.alt?.trim().slice(0, 200) || null;
   const res = await prisma.sitePhoto.updateMany({ where: { id, organizationId, kind: "work" }, data });
   return res.count === 1;

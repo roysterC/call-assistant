@@ -4,9 +4,8 @@
  *
  * Everything that books works in `SalonService` (salon-config.ts), so each
  * row is read as one, carrying its id and its category's id, name and
- * colour. Until a salon's price list is in the tables (servicesMigratedAt,
- * set by the post-deploy backfill and by every save), loadCatalogue answers
- * null and the caller reads the settings' `services` as before.
+ * colour. The tables are the price list: the settings' old `services` list
+ * is retired (moved by the post-deploy backfill, services-backfill.ts).
  *
  * A booking's services are kept as lines with ids (AppointmentService),
  * written here whenever its services are set (writeServiceLines).
@@ -16,7 +15,6 @@ import { planLines } from "./services-backfill";
 import type { SalonService, Stylist } from "./salon-config";
 import type { Tx } from "./booking-number";
 import type { Catalogue as EditorCatalogue } from "./catalogue";
-import type { Prisma } from "@/generated/prisma/client";
 
 type Db = Tx | typeof import("./prisma")["prisma"];
 
@@ -43,12 +41,8 @@ export async function servicesInTables(db: Db, organizationId: string): Promise<
   return Boolean(s?.servicesMigratedAt);
 }
 
-/**
- * The salon's live categories and services, in their order, or null when
- * its services are not in the tables yet.
- */
-export async function loadCatalogue(db: Db, organizationId: string): Promise<Catalogue | null> {
-  if (!(await servicesInTables(db, organizationId))) return null;
+/** The salon's live categories and services, in their order. */
+export async function loadCatalogue(db: Db, organizationId: string): Promise<Catalogue> {
   const [categories, services] = await Promise.all([
     db.serviceCategory.findMany({
       where: { organizationId, archivedAt: null },
@@ -119,14 +113,11 @@ export async function withServiceLinks(db: Db, organizationId: string, team: Sty
  * transaction as every write that sets a booking's services. Names were
  * just resolved against this list, so each matches the service booked; one
  * that does not (a name typed at the desk) is kept as a line with no id.
- * Does nothing for a salon whose services are not in the tables yet: the
- * post-deploy backfill links its bookings once they are.
  */
 export async function writeServiceLines(
   db: Db,
   appointment: { id: string; organizationId: string; serviceText: string; durationMinutes: number; quotedPriceMinor?: number | null }
 ): Promise<void> {
-  if (!(await servicesInTables(db, appointment.organizationId))) return;
   const rows = await db.service.findMany({
     where: { organizationId: appointment.organizationId },
     select: { id: true, name: true, durationMinutes: true, priceMinor: true, archivedAt: true },
@@ -156,10 +147,9 @@ export async function serviceIdFor(db: Db, organizationId: string, name: string 
 /**
  * The price list as Settings edits it (src/lib/catalogue.ts), straight from
  * the rows: every live category and service, with ids for everything a
- * service points at. Null when the salon's services are not in the tables.
+ * service points at.
  */
-export async function catalogueForEditor(db: Db, organizationId: string): Promise<EditorCatalogue | null> {
-  if (!(await servicesInTables(db, organizationId))) return null;
+export async function catalogueForEditor(db: Db, organizationId: string): Promise<EditorCatalogue> {
   const [categories, services] = await Promise.all([
     db.serviceCategory.findMany({
       where: { organizationId, archivedAt: null },
@@ -230,18 +220,15 @@ function matchRows<E extends { id: string; name: string }>(entries: E[], rows: R
  * Save a price list from Settings (already checked by parseCatalogue) onto
  * the tables, in the caller's transaction: rows are matched by id, an id the
  * salon does not have (one made in the editor) becomes a new row, and a live
- * row left out is archived, its bookings and photos keeping it. The settings'
- * `services` and `onlineHiddenServices` are written as a copy, in the shape
- * the code before the tables read, so a rollback finds the list as it is.
- * Returns the new rows' ids by their temporary ones, and the copy for the
- * caller to save with the rest of the settings.
+ * row left out is archived, its bookings and photos keeping it. Returns the
+ * new rows' ids by their temporary ones.
  */
 export async function saveCatalogue(
   db: Tx,
   organizationId: string,
   catalogue: EditorCatalogue,
   now = new Date()
-): Promise<{ ids: IdMap; copy: { services: Prisma.InputJsonValue; onlineHiddenServices: string[] } }> {
+): Promise<{ ids: IdMap }> {
   // One save at a time per salon: two at once would each make the same new rows.
   await db.$executeRaw`SELECT 1 FROM ca_organization_settings WHERE "organizationId" = ${organizationId} FOR UPDATE`;
   const ids: IdMap = new Map();
@@ -308,38 +295,7 @@ export async function saveCatalogue(
     await db.service.update({ where: { id: ids.get(s.id)! }, data: { rebookServiceId: target } });
   }
 
-  // The copy, as the settings' services were kept before the tables.
-  const category = new Map(catalogue.categories.map((c) => [c.id, c]));
-  const nameOf = new Map(catalogue.services.map((s) => [s.id, s.name]));
-  const services = catalogue.services.map((s) => {
-    const c = s.categoryId ? category.get(s.categoryId) : undefined;
-    const rebookAs = s.rebookWeeks && s.rebookServiceId ? nameOf.get(s.rebookServiceId) : undefined;
-    return {
-      name: s.name,
-      durationMinutes: s.durationMinutes,
-      requiresPatchTest: s.requiresPatchTest,
-      priceMinor: s.priceMinor,
-      ...(s.rebookWeeks ? { rebookWeeks: s.rebookWeeks } : {}),
-      ...(rebookAs ? { rebookAs } : {}),
-      ...(c?.colour ? { colour: c.colour } : {}),
-      ...(c ? { treatment: c.name } : {}),
-      ...(s.description ? { details: s.description } : {}),
-    };
-  });
-  const onlineHiddenServices = catalogue.services.filter((s) => !s.bookableOnline).map((s) => s.name);
-  return { ids, copy: { services, onlineHiddenServices } };
-}
-
-/**
- * Hide the services named, and only those, from online booking: a save from
- * a page that still sends the hidden list by name.
- */
-export async function hideOnlineByName(db: Tx, organizationId: string, hidden: string[]): Promise<void> {
-  const rows = await db.service.findMany({ where: { organizationId, archivedAt: null }, select: { id: true, name: true } });
-  const off = new Set(hidden.map(key));
-  for (const r of rows) {
-    await db.service.update({ where: { id: r.id }, data: { bookableOnline: !off.has(key(r.name)) } });
-  }
+  return { ids };
 }
 
 /**
@@ -368,7 +324,7 @@ export async function saveTeamServices(db: Tx, organizationId: string, team: Sty
         : t.services.map((n) => byName.get(key(n))).filter((id): id is string => Boolean(id));
     const serviceIds = [...new Set(wanted.filter((id) => nameOf.has(id)))];
     const services = serviceIds.map((id) => nameOf.get(id)!);
-    await db.technician.update({ where: { id: t.id }, data: { doesAllServices: all, services } });
+    await db.technician.update({ where: { id: t.id }, data: { doesAllServices: all } });
     await db.technicianService.deleteMany({ where: { technicianId: t.id } });
     if (serviceIds.length) {
       await db.technicianService.createMany({ data: serviceIds.map((serviceId) => ({ technicianId: t.id!, serviceId })) });
@@ -376,20 +332,4 @@ export async function saveTeamServices(db: Tx, organizationId: string, team: Sty
     out.push({ ...t, doesAllServices: all, serviceIds, services });
   }
   return out;
-}
-
-/**
- * The names of the services each technician does, on their record, after a
- * price list save renamed or removed some: the copy that the code before
- * the tables reads.
- */
-export async function refreshTechnicianServiceNames(db: Tx, organizationId: string): Promise<void> {
-  const rows = await db.technician.findMany({
-    where: { organizationId, archivedAt: null, doesAllServices: false },
-    select: { id: true, services: true, serviceLinks: { select: { service: { select: { name: true, archivedAt: true } } } } },
-  });
-  for (const r of rows) {
-    const names = r.serviceLinks.filter((l) => !l.service.archivedAt).map((l) => l.service.name);
-    if (names.join("\n") !== r.services.join("\n")) await db.technician.update({ where: { id: r.id }, data: { services: names } });
-  }
 }

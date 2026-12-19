@@ -40,36 +40,32 @@ vi.mock("@/lib/services-backfill", () => ({
   },
 }));
 // The tables' own writes are tested against a database (services.ts); here, what the route asked.
-const services = vi.hoisted(() => ({ catalogues: [] as unknown[], teams: [] as unknown[], hidden: [] as unknown[] }));
+const services = vi.hoisted(() => ({ catalogues: [] as unknown[], teams: [] as unknown[] }));
 vi.mock("@/lib/services", () => ({
-  catalogueForEditor: async () => null,
+  catalogueForEditor: async () => ({ categories: [], services: [] }),
   servicesInTables: async () => false,
   withServiceLinks: async (_db: unknown, _org: string, team: unknown) => team,
   saveCatalogue: async (_tx: unknown, _org: string, catalogue: { services: Array<{ id: string; name: string }> }) => {
     services.catalogues.push(catalogue);
-    return {
-      ids: new Map(catalogue.services.map((s) => [s.id, `real-${s.id}`])),
-      copy: { services: catalogue.services.map((s) => ({ name: s.name })), onlineHiddenServices: [] },
-    };
+    return { ids: new Map(catalogue.services.map((s) => [s.id, `real-${s.id}`])) };
   },
   saveTeamServices: async (_tx: unknown, _org: string, team: unknown[], ids: Map<string, string>) => {
     services.teams.push({ team, ids: [...ids.entries()] });
     return team;
   },
-  hideOnlineByName: async (_tx: unknown, _org: string, hidden: string[]) => {
-    services.hidden.push(hidden);
-  },
-  refreshTechnicianServiceNames: async () => {},
 }));
 vi.mock("@/lib/prisma", () => {
   const where = (r: Row, w: Record<string, unknown>) =>
     Object.entries(w).every(([k, v]) => (v === null ? r[k] == null : typeof v === "object" ? true : r[k] === v));
   const technician = {
     findMany: async ({ where: w = {} }: { where?: Record<string, unknown> } = {}) =>
-      db.technician.filter((r) => where(r, w)).sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0)),
+      db.technician
+        .filter((r) => where(r, w))
+        .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0))
+        .map((r) => ({ doesAllServices: true, serviceLinks: [], ...r })),
     count: async ({ where: w }: { where: Record<string, unknown> }) => db.technician.filter((r) => where(r, w)).length,
     create: async ({ data }: { data: Record<string, unknown> }) => {
-      const r = { id: `t${++db.seq}`, archivedAt: null, ...data } as Row;
+      const r = { id: `t${++db.seq}`, archivedAt: null, doesAllServices: true, serviceLinks: [], ...data } as Row;
       db.technician.push(r);
       return r;
     },
@@ -118,7 +114,6 @@ beforeEach(() => {
   synced.length = 0;
   services.catalogues = [];
   services.teams = [];
-  services.hidden = [];
 });
 
 describe("PUT /api/settings, the service tables", () => {
@@ -130,7 +125,7 @@ describe("PUT /api/settings, the service tables", () => {
     expect(synced).toEqual([]);
   });
 
-  it("saves a price list onto them, its copy with the settings, and the team's new service ids with it", async () => {
+  it("saves a price list onto them, and the team's new service ids with it", async () => {
     const catalogue = {
       categories: [],
       services: [{ id: "new:a", name: "Gel manicure", durationMinutes: 45, categoryId: null }],
@@ -139,7 +134,6 @@ describe("PUT /api/settings, the service tables", () => {
     expect(res.status).toBe(200);
     expect(services.catalogues).toHaveLength(1);
     expect(services.teams).toEqual([{ team: [expect.objectContaining({ name: "Mai", serviceIds: ["new:a"] })], ids: [["new:a", "real-new:a"]] }]);
-    expect(db.settings[0].services).toEqual([{ name: "Gel manicure" }]);
     expect(db.settings[0].servicesMigratedAt).toBeInstanceOf(Date);
   });
 
@@ -154,11 +148,7 @@ describe("PUT /api/settings, the service tables", () => {
   it("refuses the price list as kept before its tables, from a page opened before them", async () => {
     expect((await put({ menu: { treatments: [], extras: [] } })).status).toBe(409);
     expect((await put({ services: [] })).status).toBe(409);
-  });
-
-  it("hides services by name for a page that sends the hidden list", async () => {
-    expect((await put({ onlineHiddenServices: ["Gel"] })).status).toBe(200);
-    expect(services.hidden).toEqual([["Gel"]]);
+    expect((await put({ onlineHiddenServices: ["Gel"] })).status).toBe(409);
   });
 });
 
@@ -204,7 +194,7 @@ describe("PUT /api/settings, the team", () => {
     expect(saved.map((t: Row) => t.id)).toEqual(db.technician.map((t) => t.id));
     expect(db.technician[0]).toMatchObject({ name: "Mai", role: "Owner", takesBookings: true });
     expect(db.technician[1]).toMatchObject({ name: "Kim", takesBookings: false });
-    expect(db.settings[0].teamMembers).toEqual(saved);
+    expect((db.settings[0].teamMembers as Row[]).map((t) => [t.id, t.name])).toEqual(saved.map((t: Row) => [t.id, t.name]));
     // Longer than the five seconds a rename of a busy technician can need.
     expect(db.transactions[0]).toMatchObject({ timeout: expect.any(Number) });
   });

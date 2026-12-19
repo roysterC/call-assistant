@@ -4,9 +4,7 @@ import { isStaleTeamList, loadTeam, syncTeam } from "@/lib/technicians";
 import { syncSalonServices } from "@/lib/services-backfill";
 import {
   catalogueForEditor,
-  hideOnlineByName,
   servicesInTables,
-  refreshTechnicianServiceNames,
   saveCatalogue,
   saveTeamServices,
   withServiceLinks,
@@ -25,7 +23,6 @@ import {
   parseStylists,
   type Stylist,
 } from "@/lib/salon-config";
-import { Prisma } from "@/generated/prisma/client";
 import { getSalonConfig, selectProvider } from "@/lib/booking";
 import { featureFlags, resolveStartPage } from "@/lib/navigation";
 import { loadPlan, refuseIfRestricted } from "@/lib/plan-access";
@@ -46,7 +43,6 @@ import { DEFAULT_STAFF_KIND, staffKindOf } from "@/lib/staff-word";
 import {
   parseBrandColor,
   parseDaysAhead,
-  parseHiddenServices,
   parseSiteText,
   SITE_ABOUT_MAX,
   SITE_ADDRESS_MAX,
@@ -124,7 +120,6 @@ const WRITABLE_FIELDS = [
   "siteBrandColor",
   "onlineMaxDaysAhead",
   "onlineStylistChoice",
-  "onlineHiddenServices",
   // The salon's chat on its page (src/lib/salon-chat.ts): checked in PUT.
   "siteChatSiteId",
   // And the ones only a super-admin may set, above.
@@ -165,7 +160,6 @@ function sanitiseSettingsPayload(
   if ("siteAddress" in out) out.siteAddress = parseSiteText(out.siteAddress, SITE_ADDRESS_MAX);
   if ("siteBrandColor" in out) out.siteBrandColor = parseBrandColor(out.siteBrandColor);
   if ("onlineMaxDaysAhead" in out) out.onlineMaxDaysAhead = parseDaysAhead(out.onlineMaxDaysAhead);
-  if ("onlineHiddenServices" in out) out.onlineHiddenServices = parseHiddenServices(out.onlineHiddenServices);
   // As in ig.me/m/<username>: letters, digits, dots and underscores, no @.
   if ("instagramUsername" in out) {
     const u = typeof out.instagramUsername === "string" ? out.instagramUsername.trim().replace(/^@/, "") : "";
@@ -200,17 +194,14 @@ type Db = typeof prisma;
 /**
  * The settings as the screens read them: keys masked for anyone but Kikai,
  * the price list from its tables (`catalogue`, and `services` made from it),
- * and the team from its records, with who does which service by id. The
- * saved `menu` and `services` copies are not what anything edits.
+ * and the team from its records, with who does which service by id.
  */
 async function forClient<T extends Record<string, unknown>>(db: Db, organizationId: string, settings: T, superAdmin: boolean) {
-  const catalogue: Catalogue = (await catalogueForEditor(db, organizationId)) ?? { categories: [], services: [] };
+  const catalogue: Catalogue = await catalogueForEditor(db, organizationId);
   const services = servicesOf(catalogue);
   const saved = await loadTeam(db, organizationId);
   const team = saved ? await withServiceLinks(db, organizationId, saved, services) : settings.teamMembers;
-  const { menu: _menu, ...rest } = superAdmin ? settings : withoutSecrets(settings);
-  void _menu;
-  return { ...rest, teamMembers: team, catalogue, services };
+  return { ...(superAdmin ? settings : withoutSecrets(settings)), teamMembers: team, catalogue, services };
 }
 
 /**
@@ -243,6 +234,8 @@ export async function GET(req: NextRequest) {
           organizationId: ctx.organizationId,
           businessName: org?.name || DEFAULT_SETTINGS.businessName,
           teamMembers: DEFAULT_SETTINGS.teamMembers,
+          // An empty price list, on its tables from the start.
+          servicesMigratedAt: new Date(),
         },
       });
     }
@@ -350,7 +343,7 @@ export async function PUT(req: NextRequest) {
 
     // The price list as it was kept before its tables, from a page opened
     // before they were: saving it would undo whatever was changed since.
-    if ("menu" in raw || "services" in raw) {
+    if ("menu" in raw || "services" in raw || "onlineHiddenServices" in raw) {
       return NextResponse.json(
         { error: "The price list has changed since this page was opened. Reload the page and make the change again.", code: "stale" },
         { status: 409 }
@@ -462,7 +455,7 @@ export async function PUT(req: NextRequest) {
           const saved = await loadTeam(prisma, ctx.organizationId);
           // Who does which service with it, so saving the hours leaves that as it is.
           stylists = saved
-            ? await withServiceLinks(prisma, ctx.organizationId, saved, servicesOf((await catalogueForEditor(prisma, ctx.organizationId)) ?? { categories: [], services: [] }))
+            ? await withServiceLinks(prisma, ctx.organizationId, saved, servicesOf(await catalogueForEditor(prisma, ctx.organizationId)))
             : parseStylists(current?.teamMembers);
         }
       }
@@ -476,7 +469,7 @@ export async function PUT(req: NextRequest) {
     // (src/lib/technicians.ts).
     // A rename rewrites every row of hers, so a long-serving technician's
     // can take longer than the default five seconds.
-    const touchesServices = Boolean(catalogue) || "teamMembers" in data || "onlineHiddenServices" in data;
+    const touchesServices = Boolean(catalogue) || "teamMembers" in data;
     const settings = await prisma.$transaction(async (tx) => {
       // The price list on its tables first: this save is made onto them.
       if (touchesServices) await syncSalonServices(tx, ctx.organizationId);
@@ -484,13 +477,7 @@ export async function PUT(req: NextRequest) {
       if (catalogue) {
         const saved = await saveCatalogue(tx, ctx.organizationId, catalogue);
         ids = saved.ids;
-        // The copy, in the shape kept before the tables (rolling back reads it).
-        data.services = saved.copy.services;
-        data.onlineHiddenServices = saved.copy.onlineHiddenServices;
-        data.menu = Prisma.DbNull;
         data.servicesMigratedAt = new Date();
-      } else if ("onlineHiddenServices" in data) {
-        await hideOnlineByName(tx, ctx.organizationId, data.onlineHiddenServices as string[]);
       }
       if ("teamMembers" in data) {
         const { team, archived } = await syncTeam(tx, ctx.organizationId, data.teamMembers as Stylist[]);
@@ -498,9 +485,6 @@ export async function PUT(req: NextRequest) {
         data.teamMembers = await saveTeamServices(tx, ctx.organizationId, team, ids);
         // Taken off the team: their invitation and their login go too.
         await endAccess(tx, ctx.organizationId, archived);
-      } else if (catalogue) {
-        // A service renamed or taken off: the names on each record follow.
-        await refreshTechnicianServiceNames(tx, ctx.organizationId);
       }
       const saved = await tx.organizationSettings.upsert({
         where: { organizationId: ctx.organizationId },

@@ -127,37 +127,16 @@ export function parseSiteText(raw: unknown, max: number): string | null {
   return v ? v : null;
 }
 
-/** Service names, trimmed, without blanks or repeats. */
-export function parseHiddenServices(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  const out: string[] = [];
-  for (const v of raw) {
-    if (typeof v !== "string") continue;
-    const name = v.trim().slice(0, 200);
-    if (name && !out.some((o) => o.toLowerCase() === name.toLowerCase())) out.push(name);
-  }
-  return out;
-}
-
-/** Whether `service` is hidden from online booking. Names compare ignoring case. */
-export function isHiddenOnline(service: string, hidden: string[]): boolean {
-  const s = service.trim().toLowerCase();
-  return hidden.some((h) => h.trim().toLowerCase() === s);
-}
-
 /**
- * The services clients can book online: not hidden, and somebody bookable
+ * The services clients can book online: bookable online, and somebody bookable
  * does them. A service nobody can be booked for would only ever show "no
  * times", so it is left off rather than offered.
  */
 export function onlineServices(
   services: SalonService[],
-  stylists: Stylist[],
-  hidden: string[]
+  stylists: Stylist[]
 ): SalonService[] {
-  return services.filter(
-    (s) => s.bookableOnline !== false && !isHiddenOnline(s.name, hidden) && stylistsForService(s, stylists).length > 0
-  );
+  return services.filter((s) => s.bookableOnline !== false && stylistsForService(s, stylists).length > 0);
 }
 
 /** The salon as the public pages see it. */
@@ -173,7 +152,6 @@ export function buildPublicSalon(input: {
   hours: BusinessHours;
   services: SalonService[];
   stylists: Stylist[];
-  hiddenServices: string[];
   stylistChoice: boolean;
   maxDaysAhead: number;
   /** The salon's own word for its team, if set. */
@@ -182,7 +160,7 @@ export function buildPublicSalon(input: {
   photos?: SalonPhotosInput | null;
 }): PublicSalon {
   const bookable = input.stylists.filter(isBookable);
-  const services = onlineServices(input.services, bookable, input.hiddenServices);
+  const services = onlineServices(input.services, bookable);
   const choice = input.stylistChoice && bookable.length > 1;
   // Only people who do something that can be booked online.
   const onPage = bookable.filter((p) => services.some((s) => stylistsForService(s, [p]).length > 0));

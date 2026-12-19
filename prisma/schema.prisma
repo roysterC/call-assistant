@@ -330,14 +330,14 @@ model OrganizationSettings {
   // Printed in outbound texts. The SMS sender is alphanumeric and one-way, so
   // every message has to say where to ring if the time does not suit.
   contactPhone            String?
-  services                Json         @default("[]")
-  // The price list as treatments, finishes and extras (src/lib/nail-menu.ts).
-  // When set, `services` is made from it on every save; null when the list
-  // was last written flat, and a menu is then made from `services` to show.
-  menu                    Json?
-  // When this salon's price list was last brought into the Service and
-  // ServiceCategory tables (src/lib/services-backfill.ts). Null: the tables
-  // may be behind `services` above, and the post-deploy backfill syncs them.
+  // Retired: the price list before its tables (Service, ServiceCategory).
+  // Read only by the post-deploy backfill, by raw SQL, until dropped by hand
+  // (README, "Retiring the JSON price list").
+  services                Json         @default("[]") @ignore
+  menu                    Json?        @ignore
+  // When this salon's price list was brought into the Service and
+  // ServiceCategory tables (src/lib/services-backfill.ts). Null: not yet, and
+  // the post-deploy backfill (or the next Settings visit) moves it.
   servicesMigratedAt      DateTime?
   // Voice prompt body, matching the per-channel convention used by
   // whatsappSystemPrompt / instagramSystemPrompt / facebookSystemPrompt. The
@@ -394,10 +394,9 @@ model OrganizationSettings {
   onlineMaxDaysAhead      Int          @default(56)
   // Whether clients may pick who they see, or are only offered "anyone".
   onlineStylistChoice     Boolean      @default(true)
-  // Services clients cannot book online (a consultation, colour correction),
-  // by name. Hidden rather than listed-as-bookable, so a new service is
-  // bookable online by default, the way it is by phone.
-  onlineHiddenServices    String[]     @default([])
+  // Retired: services hidden from online booking, by name. Now
+  // Service.bookableOnline. Dropped by hand, as `services` above.
+  onlineHiddenServices    String[]     @default([]) @ignore
   // A chat from Websites (WebsiteConfig.siteId) shown on the salon's own
   // page and booking page, with its button opening online booking. Only
   // while website chat is on for the salon (chatbotEnabled); null for none.
@@ -1215,10 +1214,9 @@ model Technician {
   googleCalendarId String?
   /// 0 = Sunday ... 6 = Saturday. Empty: any day the salon is open.
   workingDays      Int[]         @default([])
-  /// Service names she does. Empty: all of them. Superseded by
-  /// doesAllServices and serviceLinks once her salon's services are in the
-  /// Service table; kept as a copy until the JSON price list is retired.
-  services         String[]      @default([])
+  /// Retired: the service names she did. Now doesAllServices and
+  /// serviceLinks. Dropped by hand, as OrganizationSettings.services.
+  services         String[]      @default([]) @ignore
   /// She does every service the salon offers, including ones added later.
   /// When false, she does only those in serviceLinks.
   doesAllServices  Boolean       @default(true)
@@ -1336,9 +1334,9 @@ model SitePhoto {
   /// For "team": whose photo it is.
   technicianId   String?
   technician     Technician?  @relation(fields: [technicianId], references: [id], onDelete: Cascade)
-  /// For "work": the menu group it shows, by name ("Hair"); null for none.
-  /// Superseded by categoryId.
-  serviceGroup   String?
+  /// Retired: the menu group it showed, by name. Now categoryId. Dropped by
+  /// hand, as OrganizationSettings.services.
+  serviceGroup   String?          @ignore
   /// For "work": the service category it shows; null for none.
   categoryId     String?
   category       ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)

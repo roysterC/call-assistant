@@ -105,10 +105,9 @@ export async function POST(req: NextRequest) {
             businessName: name,
             // No longer read: the diary is the base plan every salon has.
             diaryEnabled: true,
-            // An empty price list: the salon adds its own groups and
-            // treatments in Settings, or fills it from a photo of its menu.
-            menu: { treatments: [], extras: [] },
-            services: [],
+            // An empty price list, on its tables from the start: the salon
+            // adds its own services in Settings, or fills it from a photo.
+            servicesMigratedAt: new Date(),
           },
         },
       },

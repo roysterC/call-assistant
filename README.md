@@ -255,8 +255,10 @@ ids and links every existing row ("Nail technicians by id: … rows linked"),
 and until a row is linked, matching falls back to its name.
 
 The `Technician` row is her whole record: role, contact details, calendar,
-working days, services, order on the team, whether she takes bookings, and
-(once linked) her login. Settings writes the rows, and the booking engine and
+working days, order on the team, whether she takes bookings, and (once
+linked) her login. Which services she does is by service id
+(`doesAllServices` and `ca_technician_services`: see "The price list:
+services and categories"). Settings writes the rows, and the booking engine and
 Settings read them (`loadTeam`); `teamMembers` in the settings is kept as a
 copy, written in the same transaction, for the screens that still read it. A
 salon the backfill could not do is named in the deploy log ("NOT done for
@@ -274,6 +276,32 @@ ALTER TABLE ca_appointments ALTER COLUMN "technicianId" SET NOT NULL;
 
 and in a later commit change `technicianId String?` on `Appointment` to
 `String` in `prisma/schema.prisma`.
+
+#### Retiring the JSON price list
+
+The price list is its tables (`ca_services`, `ca_service_categories`; see
+"The price list: services and categories"). Five columns that held it before
+are `@ignore` in the schema, so the app neither reads nor writes them:
+`ca_organization_settings.services`, `.menu` and `.onlineHiddenServices`,
+`ca_technicians.services` and `ca_site_photos."serviceGroup"`. The
+post-deploy backfill ("Services into tables: …") still reads them by SQL to
+move any salon not yet moved (`servicesMigratedAt` null), and links bookings,
+photos and rebooking texts by id; a salon it could not do is named in the log.
+
+Once a deploy has reported the backfill, check nothing is left to move, then
+drop the columns by hand on the box:
+
+```sql
+SELECT count(*) FROM ca_organization_settings WHERE "servicesMigratedAt" IS NULL;  -- expect 0
+SELECT count(*) FROM ca_site_photos WHERE "serviceGroup" IS NOT NULL AND "categoryId" IS NULL;  -- photos whose group matched no category: their tag is lost
+ALTER TABLE ca_organization_settings DROP COLUMN services, DROP COLUMN menu, DROP COLUMN "onlineHiddenServices";
+ALTER TABLE ca_technicians DROP COLUMN services;
+ALTER TABLE ca_site_photos DROP COLUMN "serviceGroup";
+```
+
+The backfill checks the columns are there before reading them, so it keeps
+working once they are gone. In a later commit, delete the five `@ignore`
+fields from `prisma/schema.prisma`.
 
 One sharp edge worth knowing: adding a unique constraint over rows that already
 violate it fails when Postgres builds the index. That is a safe failure — the
@@ -1258,10 +1286,10 @@ added on the page carry a temporary id until then, so a service can be put in
 a new category, or given to a technician, in the same save.
 
 Everything that books still reads services as `SalonService`
-(`getSalonConfig`), made from the tables. The settings' old `services` and
-`onlineHiddenServices` are still written on every save, as a copy for rolling
-back; `menu` is cleared. A page opened before the tables, sending `menu` or
-`services`, is told to reload.
+(`getSalonConfig`), made from the tables. The settings' old `services`,
+`menu` and `onlineHiddenServices` are retired ("Retiring the JSON price
+list"); a page opened before the tables, sending any of them, is told to
+reload.
 
 ### WhatsApp, Instagram and Messenger keys
 

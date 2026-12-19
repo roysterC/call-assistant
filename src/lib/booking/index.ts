@@ -15,7 +15,6 @@ import {
   type BusinessHours,
 } from "@/lib/business-hours";
 import {
-  parseServices,
   parseStylists,
   type SalonService,
   type Stylist,
@@ -62,7 +61,6 @@ export async function getSalonConfig(
     select: {
       businessHours: true,
       timezone: true,
-      services: true,
       teamMembers: true,
       calComApiKey: true,
       calComEventTypeId: true,
@@ -74,10 +72,8 @@ export async function getSalonConfig(
   const diary: DiaryMode =
     settings?.diaryProvider === "google" ? "google" : "native";
 
-  // The services from their tables (src/lib/services.ts), with ids; from the
-  // settings for a salon whose list is not in the tables yet.
-  const catalogue = await loadCatalogue(prisma, organizationId);
-  const services = catalogue?.services ?? parseServices(settings?.services);
+  // The services from their tables (src/lib/services.ts), with ids.
+  const { services } = await loadCatalogue(prisma, organizationId);
   const team = (await loadTeam(prisma, organizationId)) ?? parseStylists(settings?.teamMembers);
 
   return {
@@ -90,7 +86,7 @@ export async function getSalonConfig(
     // books, offers times or names the team sees her. On our own diary
     // everyone else can be booked; on Google, only those whose calendar is
     // shared with us. Who does which service is by id once the services are.
-    stylists: (catalogue ? await withServiceLinks(prisma, organizationId, team, services) : team)
+    stylists: (await withServiceLinks(prisma, organizationId, team, services))
       .filter((s) => s.takesBookings !== false)
       .map((s) => ({
         ...s,

@@ -17,11 +17,15 @@
  * is text to keep (a booking's line, a rebooking text) and dropped where they
  * were only a link (a technician's list).
  *
- * Safe to run any number of times. A salon is synced while it is not marked
- * as moved (OrganizationSettings.servicesMigratedAt), and a save of its price
- * list in Settings clears the mark, so a list edited before the tables are
- * read is synced again on the next deploy. Bookings, photos and rebooking
- * texts are linked on every run, for any the old build wrote meanwhile.
+ * Safe to run any number of times. A salon is moved while it is not marked
+ * as moved (OrganizationSettings.servicesMigratedAt); bookings, photos and
+ * rebooking texts are linked on every run.
+ *
+ * The columns it reads from (settings' `services`, `menu` and
+ * `onlineHiddenServices`, Technician.services, SitePhoto.serviceGroup) are
+ * retired: the app no longer knows them (@ignore), so they are read here by
+ * SQL, and only while they are still there. They are dropped by hand once
+ * every salon is moved (README, "Retiring the JSON price list").
  */
 
 import { parseColour } from "./colour";
@@ -184,13 +188,18 @@ export async function syncSalonServices(db: Db, organizationId: string, now = ne
   // One sync per salon at a time: two saves at once would each find no row
   // for a new name and both make one. The lock lasts to the transaction's end.
   await db.$executeRaw`SELECT 1 FROM ca_organization_settings WHERE "organizationId" = ${organizationId} FOR UPDATE`;
-  const settings = await db.organizationSettings.findUnique({
-    where: { organizationId },
-    select: { services: true, menu: true, onlineHiddenServices: true, servicesMigratedAt: true },
-  });
-  if (!settings || settings.servicesMigratedAt) return false;
+  const mark = await db.organizationSettings.findUnique({ where: { organizationId }, select: { servicesMigratedAt: true } });
+  if (!mark || mark.servicesMigratedAt) return false;
 
-  const plan = planCatalogue(settings);
+  const columns = await retiredColumns(db);
+  // The old list gone already: nothing to move, and the tables are the list.
+  if (!columns.settings) {
+    await db.organizationSettings.update({ where: { organizationId }, data: { servicesMigratedAt: now } });
+    return true;
+  }
+  const [settings] = await db.$queryRaw<Array<{ services: unknown; menu: unknown; hidden: string[] | null }>>`
+    SELECT services, menu, "onlineHiddenServices" AS hidden FROM ca_organization_settings WHERE "organizationId" = ${organizationId}`;
+  const plan = planCatalogue({ services: settings?.services, menu: settings?.menu, onlineHiddenServices: settings?.hidden ?? [] });
 
   // Live rows first, then archived ones, so a name matches the live one.
   const byKey = <T extends { name: string; archivedAt: Date | null }>(rows: T[]) => {
@@ -264,11 +273,11 @@ export async function syncSalonServices(db: Db, organizationId: string, now = ne
   // Technicians, from the names on their records (kept in step with the team
   // list by syncSavedTeam): an empty list was "everything"; a list is just
   // those, and a name no longer on the price list is dropped.
-  const technicians = await db.technician.findMany({
-    where: { organizationId },
-    select: { id: true, services: true },
-  });
-  for (const t of technicians) {
+  const technicians = columns.technician
+    ? await db.$queryRaw<Array<{ id: string; services: string[] | null }>>`
+        SELECT id, services FROM ca_technicians WHERE "organizationId" = ${organizationId}`
+    : [];
+  for (const t of technicians.map((x) => ({ id: x.id, services: x.services ?? [] }))) {
     const ids = [...new Set(t.services.map((n) => serviceId.get(key(n))).filter((id): id is string => Boolean(id)))];
     await db.technician.update({ where: { id: t.id }, data: { doesAllServices: t.services.length === 0 } });
     await db.technicianService.deleteMany({ where: { technicianId: t.id, serviceId: { notIn: ids } } });
@@ -284,6 +293,22 @@ export async function syncSalonServices(db: Db, organizationId: string, now = ne
   return true;
 }
 
+/** Which of the retired columns are still there: they are dropped by hand. */
+async function retiredColumns(db: Db): Promise<{ settings: boolean; technician: boolean; photo: boolean }> {
+  const rows = await db.$queryRaw<Array<{ table_name: string; column_name: string }>>`
+    SELECT table_name, column_name FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND ((table_name = 'ca_organization_settings' AND column_name IN ('services', 'menu', 'onlineHiddenServices'))
+        OR (table_name = 'ca_technicians' AND column_name = 'services')
+        OR (table_name = 'ca_site_photos' AND column_name = 'serviceGroup'))`;
+  const has = (t: string, c: string) => rows.some((r) => r.table_name === t && r.column_name === c);
+  return {
+    settings: has("ca_organization_settings", "services") && has("ca_organization_settings", "menu") && has("ca_organization_settings", "onlineHiddenServices"),
+    technician: has("ca_technicians", "services"),
+    photo: has("ca_site_photos", "serviceGroup"),
+  };
+}
+
 /**
  * Give website photos and rebooking texts of a moved salon that carry only a
  * name the id of the category or service of that name. Safe to run any
@@ -297,10 +322,11 @@ export async function linkNamedRows(db: Db, organizationId: string): Promise<num
   if (!settings?.servicesMigratedAt) return 0;
   let linked = 0;
 
-  const photos = await db.sitePhoto.findMany({
-    where: { organizationId, serviceGroup: { not: null }, categoryId: null },
-    select: { id: true, serviceGroup: true },
-  });
+  const photos = (await retiredColumns(db)).photo
+    ? await db.$queryRaw<Array<{ id: string; serviceGroup: string }>>`
+        SELECT id, "serviceGroup" FROM ca_site_photos
+        WHERE "organizationId" = ${organizationId} AND "serviceGroup" IS NOT NULL AND "categoryId" IS NULL`
+    : [];
   if (photos.length) {
     const categories = await db.serviceCategory.findMany({
       where: { organizationId, archivedAt: null },
@@ -308,7 +334,7 @@ export async function linkNamedRows(db: Db, organizationId: string): Promise<num
     });
     const byName = new Map(categories.map((c) => [key(c.name), c.id]));
     for (const p of photos) {
-      const id = byName.get(key(p.serviceGroup!));
+      const id = byName.get(key(p.serviceGroup));
       if (id) linked += (await db.sitePhoto.updateMany({ where: { id: p.id, categoryId: null }, data: { categoryId: id } })).count;
     }
   }

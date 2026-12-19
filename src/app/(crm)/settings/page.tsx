@@ -11,7 +11,7 @@ import { SaveBar, useLeaveGuard } from "@/components/ui/unsaved-changes";
 import { LoadError } from "@/components/ui/load-error";
 import { OpeningHoursEditor, hoursProblem, hoursSet } from "@/components/settings/opening-hours-editor";
 import { ServicesEditor } from "@/components/settings/services-editor";
-import { addImported, EMPTY_CATALOGUE, servicesOf, type Catalogue } from "@/lib/catalogue";
+import { addImported, EMPTY_CATALOGUE, isNewId, servicesOf, type Catalogue } from "@/lib/catalogue";
 import { nextGroupColour } from "@/lib/colour";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { ServicesImport } from "@/components/settings/services-import";
@@ -711,8 +711,9 @@ export default function SettingsPage() {
             <WebsiteTab
               teamMembers={settings.teamMembers}
               onTeamChange={(teamMembers) => setSettings({ ...settings, teamMembers })}
+              // Saved ones only: a photo is tagged with its category's id.
               categories={settings.catalogue.categories
-                .filter((c) => settings.catalogue.services.some((s) => s.categoryId === c.id))
+                .filter((c) => !isNewId(c.id) && settings.catalogue.services.some((s) => s.categoryId === c.id))
                 .map((c) => c.name)}
               siteUrl={siteUrl}
             />

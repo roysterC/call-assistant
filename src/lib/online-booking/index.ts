@@ -29,7 +29,7 @@ import { resolveBookedService, serviceIsStaffedOn, stylistWorksOn } from "@/lib/
 import { addCalendarDays, zonedDateString } from "@/lib/business-hours";
 import { normaliseCallerName } from "@/lib/caller-name";
 import { handleBookAppointment } from "@/lib/receptionist/booking";
-import { buildPublicSalon, parseHiddenServices, pickPublicServices, type PublicSalon } from "./catalogue";
+import { buildPublicSalon, pickPublicServices, type PublicSalon } from "./catalogue";
 import { groupSlotsByDay, nearestSlots, slotWindow, type DaySlots, type PublicSlot } from "./slots";
 
 export * from "./catalogue";
@@ -88,7 +88,6 @@ export async function loadOnlineSalon(
           siteBrandColor: true,
           onlineMaxDaysAhead: true,
           onlineStylistChoice: true,
-          onlineHiddenServices: true,
         },
       },
     },
@@ -120,7 +119,6 @@ export async function loadOnlineSalon(
     hours: cfg.hours,
     services: cfg.services,
     stylists: cfg.stylists,
-    hiddenServices: parseHiddenServices(s.onlineHiddenServices),
     stylistChoice: s.onlineStylistChoice,
     maxDaysAhead: s.onlineMaxDaysAhead,
     staffWord: cfg.staffWord,

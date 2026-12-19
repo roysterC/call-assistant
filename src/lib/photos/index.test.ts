@@ -6,7 +6,7 @@ type Row = {
   organizationId: string;
   kind: string;
   technicianId: string | null;
-  serviceGroup: string | null;
+  categoryId?: string | null;
   alt: string | null;
   folder: string;
   widths: number[];
@@ -70,7 +70,7 @@ vi.mock("@/lib/prisma", () => {
   };
   const client = {
     sitePhoto,
-    serviceCategory: { findFirst: async () => null },
+    serviceCategory: { findFirst: async ({ where }: { where: { name: { equals: string } } }) => (where.name.equals === "Hair" ? { id: "cat-hair" } : null) },
     technician: { findFirst: async ({ where }: { where: { id: string } }) => (db.team.includes(where.id) ? { id: where.id } : null) },
   };
   return {
@@ -106,7 +106,7 @@ describe("website photos", () => {
     await addPhoto("org1", { kind: "work", serviceGroup: " Hair " }, upload());
     const p = await addPhoto("org1", { kind: "work" }, upload());
     expect(db.rows.map((r) => r.sortOrder)).toEqual([0, 1]);
-    expect(db.rows[0].serviceGroup).toBe("Hair");
+    expect(db.rows[0].categoryId).toBe("cat-hair");
     expect(store.files.size).toBe(4);
     expect(p.src).toMatch(/^https:\/\/photos\.getkikai\.com\/salons\/org1\/[0-9a-f-]{36}\/1400\.webp$/);
     expect(p.srcSet).toMatch(/1400\.webp 1400w, .*600\.webp 600w$/);

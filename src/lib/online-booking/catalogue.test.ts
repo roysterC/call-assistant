@@ -3,11 +3,9 @@ import {
   buildPublicSalon,
   DEFAULT_BRAND_COLOR,
   findPublicService,
-  isHiddenOnline,
   onlineServices,
   parseBrandColor,
   parseDaysAhead,
-  parseHiddenServices,
   parseSiteText,
 } from "./catalogue";
 import { parseBusinessHours } from "@/lib/business-hours";
@@ -15,7 +13,7 @@ import type { SalonService, Stylist } from "@/lib/salon-config";
 
 const CUT: SalonService = { name: "Cut & blow dry", durationMinutes: 60, requiresPatchTest: false, priceMinor: 4500 };
 const COLOUR: SalonService = { name: "Root colour", durationMinutes: 90, requiresPatchTest: true, priceMinor: 6000 };
-const CONSULT: SalonService = { name: "Consultation", durationMinutes: 15, requiresPatchTest: false, priceMinor: null };
+const CONSULT: SalonService = { name: "Consultation", durationMinutes: 15, requiresPatchTest: false, priceMinor: null, bookableOnline: false };
 const NAILS: SalonService = { name: "Gel nails", durationMinutes: 45, requiresPatchTest: false, priceMinor: 3000 };
 
 const JO: Stylist = {
@@ -40,7 +38,6 @@ function salon(over: Partial<Parameters<typeof buildPublicSalon>[0]> = {}) {
     hours: HOURS,
     services: [CUT, COLOUR, CONSULT, NAILS],
     stylists: [JO, SAM, OFF],
-    hiddenServices: ["consultation"],
     stylistChoice: true,
     maxDaysAhead: 56,
     ...over,
@@ -48,14 +45,13 @@ function salon(over: Partial<Parameters<typeof buildPublicSalon>[0]> = {}) {
 }
 
 describe("online services", () => {
-  it("leaves out hidden services, ignoring case", () => {
-    expect(isHiddenOnline("Consultation", ["consultation "])).toBe(true);
-    expect(onlineServices([CUT, CONSULT], [SAM], ["CONSULTATION"]).map((s) => s.name)).toEqual(["Cut & blow dry"]);
+  it("leaves out services not bookable online", () => {
+    expect(onlineServices([CUT, CONSULT], [SAM]).map((s) => s.name)).toEqual(["Cut & blow dry"]);
   });
 
   it("leaves out services nobody bookable does", () => {
-    expect(onlineServices([CUT, NAILS], [JO, OFF], []).map((s) => s.name)).toEqual([]);
-    expect(onlineServices([CUT, NAILS], [SAM, OFF], []).map((s) => s.name)).toEqual(["Cut & blow dry", "Gel nails"]);
+    expect(onlineServices([CUT, NAILS], [JO, OFF]).map((s) => s.name)).toEqual([]);
+    expect(onlineServices([CUT, NAILS], [SAM, OFF]).map((s) => s.name)).toEqual(["Cut & blow dry", "Gel nails"]);
   });
 });
 
@@ -170,10 +166,5 @@ describe("settings parsers", () => {
     expect(parseSiteText("   ", 10)).toBeNull();
     expect(parseSiteText("abcdefghijkl", 5)).toBe("abcde");
     expect(parseSiteText(5, 10)).toBeNull();
-  });
-
-  it("parseHiddenServices drops blanks, repeats and non-text", () => {
-    expect(parseHiddenServices([" Consultation", "consultation", "", 3, "Bridal"])).toEqual(["Consultation", "Bridal"]);
-    expect(parseHiddenServices("Consultation")).toEqual([]);
   });
 });
