@@ -365,13 +365,20 @@ curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" \
 
 **Signing up** needs no one at Kikai: a salon owner opens `/signup`
 (link it from getkikai.com as `https://app.getkikai.com/signup`; the login
-page links it too), gives the salon's name, their name, email and a
-password, and is signed straight in and taken through onboarding. The trial
-starts at once, with no card. A few mistyped tries never lock anyone out;
-only salons actually made are limited, to three an hour per address. The salon's web address is made from its
-name (`mai-nails`, else `mai-nails-2`, …). Kikai is emailed at
-`NOTIFY_EMAIL`, and the owner is sent the "confirm your email" link.
-A field only bots fill in turns scripts away (`src/lib/signup.ts`). Inviting an owner from Admin still works as before.
+page links it too) and gives an email and a password (typed twice). That
+makes only a login waiting for its code, and a 6-digit code is emailed; it
+lasts 15 minutes and allows five guesses, and a new one can be sent each
+minute, five an hour. Signed in, the owner sees only the code screen
+(`/confirm-email`); every API route refuses them until the code is typed
+in. The code makes the salon, starts the trial (no card) and takes them to
+onboarding, whose first step asks the salon's name and theirs. The salon's
+web address is made from its name (`mai-nails`, else `mai-nails-2`, …).
+Kikai is emailed at `NOTIFY_EMAIL` once the code is typed in. Sign-ups
+never confirmed are cleared after 7 days by the daily invite-reminders job.
+A few mistyped tries never lock anyone out; codes sent are limited to
+three sign-ups an hour per address. Without email (no `RESEND_API_KEY` in
+production) sign-up is closed, since no code could be sent. A field only
+bots fill in turns scripts away (`src/lib/signup.ts`). Inviting an owner from Admin still works as before.
 
 **Deleting a salon** in Admin cancels its Stripe subscription first (with
 no part-month charged), so a card is never charged for a salon that no

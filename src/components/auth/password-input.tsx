@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * A new password, typed once with an eye to show it: on a phone, typing it
- * twice blind is where people give up or get it wrong.
+ * A password field with an eye to show it: on a phone, typing a password
+ * blind is where people get it wrong. Sign-up asks for it twice, each with
+ * its own eye.
  */
 
 import { useState } from "react";

@@ -208,6 +208,10 @@ model Invitation {
 /// A one-time link emailed to a login's own address: to set a new password
 /// ("reset") or to confirm the address is theirs ("verify"). Only a SHA-256
 /// of the token is kept. See src/lib/auth-tokens.ts.
+///
+/// Also the 6-digit code a salon signing itself up types in ("signup",
+/// src/lib/signup-code.ts): tokenHash is then "<salt>.<sha256>", and
+/// `attempts` counts wrong guesses, so a short code cannot be guessed at.
 model AuthToken {
   id        String    @id @default(cuid())
   userId    String
@@ -216,6 +220,7 @@ model AuthToken {
   tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
+  attempts  Int       @default(0)
   createdAt DateTime  @default(now())
 
   @@index([userId, purpose])

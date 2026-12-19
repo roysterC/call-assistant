@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** { name?, reached? }, only while onboarding. */
+/** { name?, ownerName?, reached? }, only while onboarding. */
 export async function PUT(req: NextRequest) {
   const ctx = await requireTenant(req);
   if (isErrorResponse(ctx)) return ctx;
@@ -79,7 +79,7 @@ export async function PUT(req: NextRequest) {
 
   if (body.name !== undefined) {
     const name = String(body.name).trim().slice(0, 100);
-    if (!name) return NextResponse.json({ error: "Enter your salon's name." }, { status: 400 });
+    if (!name) return NextResponse.json({ error: "Enter your salon's name.", code: "name" }, { status: 400 });
     orgData.name = name;
     settingsData.businessName = name;
     // Renamed before the booking page is live: its address follows the new
@@ -91,8 +91,16 @@ export async function PUT(req: NextRequest) {
     }
   }
 
+  // The owner's own name, asked with the salon's when they signed up themselves.
+  let ownerName: string | null = null;
+  if (body.ownerName !== undefined) {
+    ownerName = String(body.ownerName).trim().replace(/\s+/g, " ").slice(0, 100);
+    if (!ownerName) return NextResponse.json({ error: "Enter your name.", code: "ownerName" }, { status: 400 });
+  }
+
   await prisma.$transaction([
     prisma.organization.update({ where: { id: ctx.organizationId }, data: orgData }),
+    ...(ownerName && !ctx.isSuperAdmin ? [prisma.user.update({ where: { id: ctx.userId }, data: { name: ownerName } })] : []),
     ...(Object.keys(settingsData).length
       ? [prisma.organizationSettings.update({ where: { organizationId: ctx.organizationId }, data: settingsData })]
       : []),

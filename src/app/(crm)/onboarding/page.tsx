@@ -23,7 +23,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CalendarDays, Camera, Check, Copy, ExternalLink, Globe, Keyboard, ListChecks, Loader2, LogOut, MoreHorizontal, Pencil, PhoneCall, Smartphone, UserPlus, UserRound, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
@@ -66,12 +66,14 @@ interface Draft {
   menu: SalonMenu;
   teamMembers: Stylist[];
   salonFaq: string;
+  /** The owner's name, asked with the salon's when either is missing. */
+  ownerName: string;
 }
 
 /** What stops a step, and where it is said: under the field it is about, or at the top of the step. */
 interface Problem {
   text: string;
-  at: "step" | "contact" | "name";
+  at: "step" | "contact" | "name" | "ownerName";
   /** The step's own check (not the server's): it goes once the step passes. */
   check?: boolean;
 }
@@ -113,9 +115,13 @@ export default function OnboardingPage() {
   const { t } = useT();
   const { clock, lang } = useLanguage();
   const { confirm } = useDialogs();
+  const { update: refreshSession } = useSession();
   const [loaded, setLoaded] = useState<"loading" | "owner" | "staff" | "failed">("loading");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [answersCustomers, setAnswersCustomers] = useState(false);
+  // A name to ask for (the salon's, the owner's): the first step asks both.
+  // Decided once, so naming the salon does not renumber the steps.
+  const [askNames, setAskNames] = useState(false);
   const [ownerName, setOwnerName] = useState<string | null>(null);
   const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
@@ -149,7 +155,7 @@ export default function OnboardingPage() {
   // Not on the first load: the page's own first focus is fine there.
   const moved = useRef(false);
 
-  const steps = useMemo(() => stepsFor(answersCustomers), [answersCustomers]);
+  const steps = useMemo(() => stepsFor(answersCustomers, askNames), [answersCustomers, askNames]);
   const at = steps.indexOf(step);
 
   useEffect(() => {
@@ -177,6 +183,7 @@ export default function OnboardingPage() {
           menu,
           teamMembers: kept.teamMembers ?? st.teamMembers ?? [],
           salonFaq: st.salonFaq ?? "",
+          ownerName: o.ownerName ?? "",
         };
         setSavedName(d.businessName);
         savedTeam.current = st.teamMembers ?? [];
@@ -191,13 +198,15 @@ export default function OnboardingPage() {
         );
         setDraft(d);
         setAnswersCustomers(answers);
+        const names = !d.businessName.trim() || !d.ownerName.trim();
+        setAskNames(names);
         setOwnerName(o.ownerName);
         setOwnerUserId(o.ownerUserId ?? null);
         setVoiceEnabled(Boolean(o.voiceEnabled));
         // Back where they left off: the furthest step they reached, but never
-        // past one still to do. A first visit starts at the hours (the name
-        // was asked at sign-up, and is changed on the last look).
-        const own = stepsFor(answers);
+        // past one still to do. A first visit starts at the names when one is
+        // missing (a salon that signed itself up), else at the hours.
+        const own = stepsFor(answers, names);
         // Work kept in the browser is not saved: back at the first step that has
         // some, where Next saves it, never at a last look showing it as if it were.
         const unsaved = own.find((x) =>
@@ -239,7 +248,11 @@ export default function OnboardingPage() {
   const show = useCallback((p: Problem) => {
     setProblem(p);
     requestAnimationFrame(() => {
-      const target = p.at === "contact" ? document.getElementById("contact") : p.at === "name" ? document.getElementById("salon-name") : stepError.current;
+      const target =
+        p.at === "contact" ? document.getElementById("contact")
+        : p.at === "name" ? document.getElementById("salon-name")
+        : p.at === "ownerName" ? document.getElementById("owner-name")
+        : stepError.current;
       target?.focus();
       target?.scrollIntoView({ block: "center" });
     });
@@ -268,8 +281,16 @@ export default function OnboardingPage() {
   /** Save this step; whether it worked. */
   async function save(d: Draft): Promise<boolean> {
     switch (step) {
-      case "salon":
-        return Boolean(await put("/api/onboarding", { name: d.businessName }));
+      case "salon": {
+        const ownerNow = d.ownerName.trim();
+        if (!(await put("/api/onboarding", { name: d.businessName, ownerName: ownerNow }))) return false;
+        setSavedName(d.businessName);
+        setOwnerName(ownerNow);
+        // The menu and the account page read the salon's name from the session.
+        // (Given something, or update() only reads the cookie again.)
+        await refreshSession({ refresh: true }).catch(() => {});
+        return true;
+      }
       case "hours": {
         const ok = Boolean(await put("/api/settings", { businessHours: d.businessHours }));
         if (ok) forget("businessHours");
@@ -376,7 +397,7 @@ export default function OnboardingPage() {
             : day !== null
               ? t("onb.err.hoursOrder", { day: t(`day.${day}` as MessageKey) })
               : t(`onb.err.${wrong}` as MessageKey),
-        at: wrong === "name" ? "name" : "step",
+        at: wrong === "name" ? "name" : wrong === "ownerName" ? "ownerName" : "step",
         check: true,
       });
       return;
@@ -559,10 +580,44 @@ export default function OnboardingPage() {
 
         <div className="mt-5 space-y-5">
           {step === "salon" && (
-            <div>
-              <label htmlFor="salon-name" className="text-sm font-medium">{t("onb.salonName")}</label>
-              <Input id="salon-name" value={d.businessName} onChange={(e) => set({ businessName: e.target.value })} autoComplete="organization" className="mt-1 h-11" />
-            </div>
+            <>
+              <p className="text-sm text-muted-foreground">{t("onb.salon.intro")}</p>
+              <div>
+                <label htmlFor="salon-name" className="text-sm font-medium">{t("onb.salonName")}</label>
+                <Input
+                  id="salon-name"
+                  value={d.businessName}
+                  onChange={(e) => set({ businessName: e.target.value })}
+                  autoComplete="organization"
+                  maxLength={80}
+                  aria-invalid={problem?.at === "name" || undefined}
+                  aria-describedby={problem?.at === "name" ? "names-error" : "salon-name-hint"}
+                  className="mt-1 h-11"
+                />
+                {problem?.at === "name" ? (
+                  <p id="names-error" role="alert" className="mt-1 text-[13px] font-medium text-destructive">{problem.text}</p>
+                ) : (
+                  <p id="salon-name-hint" className="mt-1 text-xs text-muted-foreground">{t("onb.salonNameHint")}</p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="owner-name" className="text-sm font-medium">{t("onb.ownerName")}</label>
+                <Input
+                  id="owner-name"
+                  value={d.ownerName}
+                  onChange={(e) => set({ ownerName: e.target.value })}
+                  autoComplete="name"
+                  maxLength={100}
+                  aria-invalid={problem?.at === "ownerName" || undefined}
+                  aria-describedby={problem?.at === "ownerName" ? "owner-error" : undefined}
+                  className="mt-1 h-11"
+                />
+                {problem?.at === "ownerName" && (
+                  <p id="owner-error" role="alert" className="mt-1 text-[13px] font-medium text-destructive">{problem.text}</p>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">{t("onb.salon.joining")}</p>
+            </>
           )}
 
           {step === "hours" && <WeekHours value={d.businessHours} onChange={(businessHours) => set({ businessHours })} />}
@@ -765,7 +820,7 @@ export default function OnboardingPage() {
 
           {step === "ready" && (
             <>
-              {/* The name, asked at sign-up, is changed here rather than in a step of its own. */}
+              {/* The name, asked in the first step (or set by Kikai), can be changed here. */}
               <div>
                 <label htmlFor="salon-name" className="text-sm font-medium">{t("onb.salonName")}</label>
                 <Input

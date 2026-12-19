@@ -52,8 +52,8 @@
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "noAccount": "Work at a salon on Kikai? Your salon's owner invites you.",
-    "newSalon": "Sign in with the password you just chose.",
-    "readyTitle": "Your salon is ready",
+    "newSalon": "We've sent you a code. Sign in with the password you just chose to type it in.",
+    "readyTitle": "Check your email",
     "errorMissing": "Enter your email and password.",
     "legal": "Legal",
     "privacy": "Privacy",
@@ -1222,7 +1222,9 @@
     "skip": "Skip",
     "finish": "Finish",
     "salon": {
-      "title": "Your salon"
+      "title": "Welcome to Kikai",
+      "intro": "Your 14-day free trial has started. First, what are you and your salon called?",
+      "joining": "Meant to join someone else's salon? Use the link in your invite email instead."
     },
     "hours": {
       "title": "Opening hours"
@@ -1272,11 +1274,14 @@
       "save": "Couldn't save. Try again.",
       "reload": "Your team was changed somewhere else. Reload the page, then try again.",
       "hoursOrder": "{day} closes before it opens. Check its hours.",
-      "phone": "That phone number doesn't look right. Check it, or leave it empty for now."
+      "phone": "That phone number doesn't look right. Check it, or leave it empty for now.",
+      "ownerName": "Enter your name."
     },
     "loadFailed": "Couldn't load your salon. Check your connection and reload the page.",
     "staffTitle": "Your salon is being set up",
-    "staffBody": "The owner is putting in the salon's hours, services and team. You'll be able to use Kikai as soon as they finish."
+    "staffBody": "The owner is putting in the salon's hours, services and team. You'll be able to use Kikai as soon as they finish.",
+    "salonNameHint": "As clients know it. It's on your booking page and texts.",
+    "ownerName": "Your name"
   },
   "done": {
     "booking": "Your booking page",
@@ -1371,6 +1376,12 @@
       "lineKeep": "To keep it, sign in or add a card before then.",
       "button": "Keep my salon",
       "footer": "You're getting this because you own {salon} on Kikai. Once deleted, it cannot be brought back."
+    },
+    "code": {
+      "subject": "{code} is your Kikai code",
+      "heading": "Your code for Kikai",
+      "line": "Type this code in to confirm your email and start your free trial. It lasts {minutes} minutes.",
+      "footer": "If you didn't sign up for Kikai, ignore this email: nothing is set up without this code."
     }
   },
   "insights": {
@@ -2030,12 +2041,10 @@
   "signup": {
     "title": "Start your free trial",
     "intro": "14 days free, no card needed. Your diary, online booking and your own website, ready in a few minutes.",
-    "salon": "Your salon's name",
-    "name": "Your name",
     "email": "Your email",
     "password": "Choose a password",
     "submit": "Start my free trial",
-    "submitting": "Setting up your salon…",
+    "submitting": "Sending your code…",
     "failed": "Could not sign you up. Try again.",
     "terms": "By signing up you agree to our",
     "termsLink": "terms",
@@ -2049,13 +2058,13 @@
     "newHere": "New to Kikai?",
     "start": "Start a free trial",
     "err": {
-      "salon": "Enter your salon's name.",
-      "name": "Enter your name.",
       "email": "That email address doesn't look right.",
       "taken": "That email already has a login.",
       "tooMany": "Too many tries. Wait a while and try again.",
-      "maybeMade": "Your salon may already be set up from your last try. Sign in with this email."
-    }
+      "match": "The passwords don't match."
+    },
+    "password2": "Type it again",
+    "next": "Just your email and a password. Your salon comes next, once we've checked the address."
   },
   "website": {
     "view": "View your website",
@@ -2167,5 +2176,28 @@
     "saveFailed": "Couldn't save that. Try again.",
     "stop": "Don't show Getting started again",
     "stopped": "Getting started won't show again."
+  },
+  "confirm": {
+    "title": "Check your email",
+    "intro": "We sent a 6-digit code to {email}. Enter it to start your free trial.",
+    "code": "Code",
+    "hint": "Pasting the code works too. It lasts {minutes} minutes.",
+    "submit": "Confirm and continue",
+    "submitting": "Checking…",
+    "noEmail": "No email?",
+    "resend": "Send again",
+    "resendIn": "Send again in {time}",
+    "sent": "A new code is on its way. Use the newest one.",
+    "wrongAddress": "Wrong address?",
+    "change": "Change email",
+    "note": "Until it's confirmed nothing else opens, and your 14-day trial hasn't started. Leave this and sign in again to come back to it.",
+    "err": {
+      "short": "Enter the 6 digits from the email.",
+      "wrong": "That code isn't right. {left, plural, =1 {One more try, then send a new one.} other {# tries left.}}",
+      "gone": "That code has expired or been used up. Send a new one.",
+      "send": "The email couldn't be sent. Try again.",
+      "tooMany": "Too many codes sent. Wait a while and try again.",
+      "failed": "Couldn't check the code. Try again."
+    }
   }
 }

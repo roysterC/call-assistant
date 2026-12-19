@@ -3,7 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
 import { clientIp, loginThrottle } from "@/lib/login-throttle";
-import { isTenantRole } from "@/lib/tenant-roles";
+import { isPendingSignup, isTenantRole } from "@/lib/tenant-roles";
 import { authLogger } from "@/lib/auth-logger";
 
 /** Too many wrong passwords; the login page says so instead of "invalid". */
@@ -39,6 +39,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             organizationId: true,
             role: true,
             sessionVersion: true,
+            emailVerified: true,
             organization: { select: { name: true } },
           },
         });
@@ -52,8 +53,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // A withdrawn role (stylist logins) cannot sign in at all.
         if (!isTenantRole(user.role || "member")) return null;
         // Nor a login whose salon was deleted (isLeftoverLogin in
-        // lib/invitations): it has nothing to sign in to.
-        if (!user.organizationId && user.role !== "superAdmin") return null;
+        // lib/invitations): it has nothing to sign in to. Except a salon
+        // signing itself up that has not typed in its code yet: it signs in
+        // to the code screen (/confirm-email) and nowhere else (tenant.ts).
+        if (!user.organizationId && user.role !== "superAdmin" && !isPendingSignup(user)) return null;
 
         return {
           id: user.id,
@@ -69,7 +72,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
+      // The page asked for the session to be read again (useSession's
+      // update()): the salon was just made, or renamed, so the cookie learns
+      // its salon without signing in again. Read from the database, never
+      // from what the page sent.
+      if (trigger === "update" && token.userId) {
+        const fresh = await prisma.user.findUnique({
+          where: { id: token.userId as string },
+          select: { name: true, organizationId: true, role: true, sessionVersion: true, organization: { select: { name: true } } },
+        });
+        if (fresh && fresh.sessionVersion === (token.sessionVersion ?? 0)) {
+          token.name = fresh.name;
+          token.organizationId = fresh.organizationId;
+          token.organizationName = fresh.organization?.name || null;
+          token.role = (fresh.role || "member") as NonNullable<typeof token.role>;
+        }
+        return token;
+      }
       if (user) {
         const u = user as typeof user & {
           organizationId?: string | null;

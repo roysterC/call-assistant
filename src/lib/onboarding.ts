@@ -1,8 +1,12 @@
 /**
- * Onboarding: a salon's owner setting it up themselves, after accepting their
- * invite (src/lib/invitations.ts). Steps, in order, each saved as it is left
- * so closing the tab loses nothing:
+ * Onboarding: a salon's owner setting it up themselves, after confirming
+ * their email at sign-up (src/lib/signup.ts) or accepting their invite
+ * (src/lib/invitations.ts). Steps, in order, each saved as it is left so
+ * closing the tab loses nothing:
  *
+ *   salon    the salon's name and the owner's: only when either is missing,
+ *            as it is for a salon that signed itself up (an invited owner's
+ *            salon was named by Kikai, and they gave their name accepting)
  *   hours    opening hours, and the number texts tell clients to ring
  *   services what it offers, how long each takes, and prices
  *   team     who works there, which days, doing what ("Just me" in a tap)
@@ -11,10 +15,6 @@
  *   about    address, parking, policies: for the receptionist and chats.
  *            Optional, and only when the salon has either.
  *   ready    a last look (the salon's name is changed here), then Finish
- *
- * The salon's name was a step of its own; it is asked at sign-up (and set
- * by Kikai for an invited owner), so it is not asked again. "salon" stays
- * a known step so a salon that stopped there before picks up where it can.
  *
  * Plain code, no database, so the page and the API share the rules.
  */
@@ -26,9 +26,13 @@ import type { SalonService, Stylist } from "@/lib/salon-config";
 export const ONBOARDING_STEPS = ["salon", "hours", "services", "team", "details", "about", "ready"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
-/** The steps this salon goes through: "about" only when something answers customers. */
-export function stepsFor(answersCustomers: boolean): OnboardingStep[] {
-  return ONBOARDING_STEPS.filter((s) => s !== "salon" && (s !== "about" || answersCustomers));
+/**
+ * The steps this salon goes through: "salon" only when a name is missing
+ * (decided once, when the page opens, so naming it does not renumber the
+ * steps), "about" only when something answers customers.
+ */
+export function stepsFor(answersCustomers: boolean, askNames = false): OnboardingStep[] {
+  return ONBOARDING_STEPS.filter((s) => (s !== "salon" || askNames) && (s !== "about" || answersCustomers));
 }
 
 /**
@@ -55,16 +59,19 @@ export interface OnboardingDraft {
   businessHours: DayHours[];
   services: SalonService[];
   teamMembers: Stylist[];
+  /** The owner's own name, where the salon step asks for it. */
+  ownerName?: string;
 }
 
 /** Why a step cannot be left yet: the page says it in the reader's language (onb.err.*). */
-type StepProblem = "name" | "openDay" | "hoursOrder" | "service" | "duration" | "team" | "notReady";
+type StepProblem = "name" | "ownerName" | "openDay" | "hoursOrder" | "service" | "duration" | "team" | "notReady";
 
 /** What stops the step being left, or null. */
 export function stepProblem(step: OnboardingStep, d: OnboardingDraft): StepProblem | null {
   switch (step) {
     case "salon":
-      return d.businessName.trim() ? null : "name";
+      if (!d.businessName.trim()) return "name";
+      return d.ownerName === undefined || d.ownerName.trim() ? null : "ownerName";
     case "hours":
       if (!d.businessHours.some((h) => !h.closed)) return "openDay";
       return wrongWayDay(d.businessHours) === null ? null : "hoursOrder";

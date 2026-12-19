@@ -32,6 +32,8 @@ export function MainWrapper({ children }: { children: React.ReactNode }) {
     "/invite/",
     // A salon signing itself up.
     "/signup",
+    // Its code, before the salon exists (src/lib/signup.ts).
+    "/confirm-email",
     "/onboarding",
     "/forgot-password",
     "/reset-password/",
