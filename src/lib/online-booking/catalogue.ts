@@ -157,7 +157,7 @@ export function onlineServices(
 ): SalonService[] {
   return services.filter(
     // An extra (nail art, a removal) goes on top of a treatment, never alone.
-    (s) => !s.extra && !isHiddenOnline(s.name, hidden) && stylistsForService(s, stylists).length > 0
+    (s) => !s.extra && s.bookableOnline !== false && !isHiddenOnline(s.name, hidden) && stylistsForService(s, stylists).length > 0
   );
 }
 

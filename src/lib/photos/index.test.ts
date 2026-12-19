@@ -70,6 +70,7 @@ vi.mock("@/lib/prisma", () => {
   };
   const client = {
     sitePhoto,
+    serviceCategory: { findFirst: async () => null },
     technician: { findFirst: async ({ where }: { where: { id: string } }) => (db.team.includes(where.id) ? { id: where.id } : null) },
   };
   return {

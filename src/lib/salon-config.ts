@@ -16,6 +16,14 @@ import { parseColour } from "@/lib/colour";
 import { formatMoneyShort } from "@/lib/money";
 
 export interface SalonService {
+  /**
+   * Its permanent id (the Service row, src/lib/services.ts). Missing only on
+   * a list read from the settings of a salon whose services are not in the
+   * tables yet, or one being typed in an editor.
+   */
+  id?: string;
+  /** Its category's id (ServiceCategory); null or missing for none. */
+  categoryId?: string | null;
   name: string;
   durationMinutes: number;
   /** Colour work needs a skin test 48h ahead for clients we have not seen. */
@@ -49,6 +57,8 @@ export interface SalonService {
   details?: string;
   /** The menu treatment it was made from ("Acrylic"), for grouping lists. */
   treatment?: string;
+  /** False when clients cannot book it online. Missing: they can. */
+  bookableOnline?: boolean;
 }
 
 /** The weeks a rebooking text can be set to: a fortnight to six months. */
@@ -92,8 +102,31 @@ export interface Stylist {
   bio?: string;
   /** 0 = Sunday ... 6 = Saturday. Empty means "any day the salon is open". */
   workingDays: number[];
-  /** Service names this stylist performs. Empty means "all services". */
+  /**
+   * Service names this stylist performs. Empty means "all services", unless
+   * doesAllServices says otherwise (use doesEverything to ask).
+   */
   services: string[];
+  /**
+   * Whether she does every service, new ones included. Missing on a team
+   * whose salon's services are not in the tables yet: then an empty
+   * `services` means everything, as it always did.
+   */
+  doesAllServices?: boolean;
+  /** The services she does, by id, when she does not do them all. */
+  serviceIds?: string[];
+}
+
+/** Whether a stylist does every service on the list. */
+export function doesEverything(stylist: Pick<Stylist, "services" | "doesAllServices">): boolean {
+  return stylist.doesAllServices ?? stylist.services.length === 0;
+}
+
+/** Whether a stylist does this one service: by id where both have one, else by name. */
+function doesOne(stylist: Stylist, service: Pick<SalonService, "id" | "name">): boolean {
+  if (doesEverything(stylist)) return true;
+  if (stylist.serviceIds && service.id) return stylist.serviceIds.includes(service.id);
+  return stylist.services.some((name) => normalise(name) === normalise(service.name));
 }
 
 
@@ -562,13 +595,7 @@ export function stylistsForService(
   // the lot, so only someone who does every part. Matched on the combined
   // name, only those set to "all services" ever qualified.
   const parts = "parts" in service && service.parts.length > 1 ? service.parts : [service];
-  return stylists.filter((s) => {
-    if (!isBookable(s)) return false;
-    if (s.services.length === 0) return true; // empty means "all services"
-    return parts.every((part) =>
-      s.services.some((name) => normalise(name) === normalise(part.name))
-    );
-  });
+  return stylists.filter((s) => isBookable(s) && parts.every((part) => doesOne(s, part)));
 }
 
 /**
@@ -687,13 +714,16 @@ export function describeTeamForPrompt(
       : s.workingDays.map((d) => DAY_NAMES_SHORT[d]).join(", ");
 
   const describeServices = (s: Stylist) => {
-    if (s.services.length === 0) return "everything";
+    if (doesEverything(s)) return "everything";
     // Only name services that still exist — a stylist listed against a
     // service that was deleted would have the agent offering it.
     const live = s.services.filter((name) =>
       services.some((sv) => sv.name.toLowerCase() === name.toLowerCase())
     );
-    return live.length > 0 ? live.join(", ") : "everything";
+    // A list of names all since deleted: on a team from before the tables
+    // that read as everything; one whose services are by id does nothing.
+    if (live.length > 0) return live.join(", ");
+    return s.doesAllServices === false ? "nothing that can be booked" : "everything";
   };
 
   const bookable = stylists.filter(isBookable);
@@ -727,15 +757,12 @@ export function describeTeamForPrompt(
   return lines.join("\n");
 }
 
-/** Whether a stylist performs a given service. Empty list means all of them. */
+/** Whether a stylist performs a given service (doesEverything, else by id or name). */
 export function stylistDoesService(
   stylist: Stylist,
   service: SalonService
 ): boolean {
-  if (stylist.services.length === 0) return true;
-  return stylist.services.some(
-    (name) => normalise(name) === normalise(service.name)
-  );
+  return doesOne(stylist, service);
 }
 
 /** Shortest and longest a quoted length can be, in minutes. */

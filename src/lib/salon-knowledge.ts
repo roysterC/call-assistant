@@ -15,7 +15,7 @@
 
 import type { SalonConfig } from "@/lib/booking";
 import { describeHoursForPrompt } from "@/lib/business-hours";
-import { describeServicesForPrompt, type Stylist } from "@/lib/salon-config";
+import { describeServicesForPrompt, doesEverything, type Stylist } from "@/lib/salon-config";
 import { orList, tradeFor, type Trade } from "@/lib/trade";
 
 /**
@@ -79,7 +79,7 @@ function describeTeamForChat(stylists: Stylist[]): string {
   return stylists
     .map((s) => {
       const role = s.role ? `, ${s.role}` : "";
-      const does = s.services.length > 0 ? ` Does ${s.services.join(", ")}.` : "";
+      const does = doesEverything(s) ? "" : s.services.length > 0 ? ` Does ${s.services.join(", ")}.` : " Does nothing that can be booked.";
       return `- ${s.name}${role}.${does}`;
     })
     .join("\n");

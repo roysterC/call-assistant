@@ -37,6 +37,8 @@ type Row = {
   kind: string;
   technicianId: string | null;
   serviceGroup: string | null;
+  /** The category it is tagged with, by id: its name now, so a rename keeps the tag. */
+  category?: { name: string; archivedAt: Date | null } | null;
   alt: string | null;
   folder: string;
   widths: number[];
@@ -53,7 +55,7 @@ export function shown(row: Row): ShownPhoto | null {
     id: row.id,
     kind: row.kind as PhotoKind,
     technicianId: row.technicianId,
-    serviceGroup: row.serviceGroup,
+    serviceGroup: row.category ? (row.category.archivedAt ? null : row.category.name) : row.serviceGroup,
     alt: row.alt,
     width: row.width,
     height: row.height,
@@ -67,12 +69,24 @@ const SELECT = {
   kind: true,
   technicianId: true,
   serviceGroup: true,
+  category: { select: { name: true, archivedAt: true } },
   alt: true,
   folder: true,
   widths: true,
   width: true,
   height: true,
 } as const;
+
+/** The live category of this name on the salon's price list, by id, or null. */
+async function categoryIdFor(organizationId: string, name: string | null | undefined): Promise<string | null> {
+  const n = name?.trim();
+  if (!n) return null;
+  const row = await prisma.serviceCategory.findFirst({
+    where: { organizationId, archivedAt: null, name: { equals: n, mode: "insensitive" } },
+    select: { id: true },
+  });
+  return row?.id ?? null;
+}
 
 /** All of a salon's photos, in gallery order. */
 export async function salonPhotos(organizationId: string) {
@@ -138,6 +152,7 @@ export async function addPhoto(
           where: { organizationId, kind: input.kind, ...(input.kind === "team" ? { technicianId: input.technicianId } : {}) },
           select: { id: true, folder: true, widths: true },
         });
+  const categoryId = input.kind === "work" ? await categoryIdFor(organizationId, input.serviceGroup) : null;
   const row = await prisma.$transaction(async (tx) => {
     if (replaced.length) await tx.sitePhoto.deleteMany({ where: { id: { in: replaced.map((r) => r.id) } } });
     return tx.sitePhoto.create({
@@ -146,6 +161,7 @@ export async function addPhoto(
         kind: input.kind,
         technicianId: input.kind === "team" ? input.technicianId! : null,
         serviceGroup: input.kind === "work" ? input.serviceGroup?.trim() || null : null,
+        categoryId,
         folder,
         widths: photo.files.map((f) => f.width),
         width: photo.width,
@@ -175,8 +191,11 @@ export async function updatePhoto(
   id: string,
   change: { serviceGroup?: string | null; alt?: string | null }
 ): Promise<boolean> {
-  const data: { serviceGroup?: string | null; alt?: string | null } = {};
-  if (change.serviceGroup !== undefined) data.serviceGroup = change.serviceGroup?.trim().slice(0, 80) || null;
+  const data: { serviceGroup?: string | null; categoryId?: string | null; alt?: string | null } = {};
+  if (change.serviceGroup !== undefined) {
+    data.serviceGroup = change.serviceGroup?.trim().slice(0, 80) || null;
+    data.categoryId = await categoryIdFor(organizationId, data.serviceGroup);
+  }
   if (change.alt !== undefined) data.alt = change.alt?.trim().slice(0, 200) || null;
   const res = await prisma.sitePhoto.updateMany({ where: { id, organizationId, kind: "work" }, data });
   return res.count === 1;

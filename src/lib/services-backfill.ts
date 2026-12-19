@@ -174,6 +174,9 @@ export function planLines(
  * it was archived; one not on the list is archived. Returns whether it ran.
  */
 export async function syncSalonServices(db: Db, organizationId: string, now = new Date()): Promise<boolean> {
+  // One sync per salon at a time: two saves at once would each find no row
+  // for a new name and both make one. The lock lasts to the transaction's end.
+  await db.$executeRaw`SELECT 1 FROM ca_organization_settings WHERE "organizationId" = ${organizationId} FOR UPDATE`;
   const settings = await db.organizationSettings.findUnique({
     where: { organizationId },
     select: { services: true, menu: true, onlineHiddenServices: true, servicesMigratedAt: true },

@@ -32,6 +32,13 @@ vi.mock("@/lib/tenant", () => ({
   isErrorResponse: () => false,
 }));
 
+const synced: string[] = [];
+vi.mock("@/lib/services-backfill", () => ({
+  syncSalonServices: async (_tx: unknown, organizationId: string) => {
+    synced.push(organizationId);
+    return true;
+  },
+}));
 vi.mock("@/lib/prisma", () => {
   const where = (r: Row, w: Record<string, unknown>) =>
     Object.entries(w).every(([k, v]) => (v === null ? r[k] == null : typeof v === "object" ? true : r[k] === v));
@@ -86,6 +93,18 @@ beforeEach(() => {
   db.transactions = [];
   access.invited = [];
   access.ended = [];
+  synced.length = 0;
+});
+
+describe("PUT /api/settings, the service tables", () => {
+  it("syncs them in the same save when the team or price list changes, and not otherwise", async () => {
+    expect((await put({ teamMembers: [member("Mai")] })).status).toBe(200);
+    expect(synced).toEqual(["org"]);
+    expect(db.settings[0].servicesMigratedAt).toBeNull();
+    synced.length = 0;
+    expect((await put({ businessName: "New name" })).status).toBe(200);
+    expect(synced).toEqual([]);
+  });
 });
 
 describe("PUT /api/settings, the team's emails", () => {

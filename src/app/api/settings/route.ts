@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isStaleTeamList, loadTeam, syncTeam } from "@/lib/technicians";
+import { syncSalonServices } from "@/lib/services-backfill";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import {
   openWeekdays,
@@ -171,9 +172,8 @@ function sanitiseSettingsPayload(
   if ("siteBrandColor" in out) out.siteBrandColor = parseBrandColor(out.siteBrandColor);
   if ("onlineMaxDaysAhead" in out) out.onlineMaxDaysAhead = parseDaysAhead(out.onlineMaxDaysAhead);
   if ("onlineHiddenServices" in out) out.onlineHiddenServices = parseHiddenServices(out.onlineHiddenServices);
-  // The price list, who does what or what is hidden online changed in the
-  // settings only: the Service tables are synced from them again on the
-  // next deploy (src/lib/services-backfill.ts).
+  // The price list, who does what or what is hidden online changed: the
+  // Service tables are synced from them in the same save (PUT, below).
   if (["services", "menu", "onlineHiddenServices", "teamMembers"].some((f) => f in out)) out.servicesMigratedAt = null;
   // As in ig.me/m/<username>: letters, digits, dots and underscores, no @.
   if ("instagramUsername" in out) {
@@ -440,7 +440,7 @@ export async function PUT(req: NextRequest) {
         // Taken off the team: their invitation and their login go too.
         await endAccess(tx, ctx.organizationId, archived);
       }
-      return tx.organizationSettings.upsert({
+      const saved = await tx.organizationSettings.upsert({
         where: { organizationId: ctx.organizationId },
         update: data,
         create: {
@@ -451,6 +451,10 @@ export async function PUT(req: NextRequest) {
           ...data,
         },
       });
+      // The Service tables in step with the price list just saved, in the
+      // same write: everything that books reads them (src/lib/services.ts).
+      if ("servicesMigratedAt" in data) await syncSalonServices(tx, ctx.organizationId);
+      return saved;
     }, { timeout: 30_000, maxWait: 10_000 });
 
     // Someone added to or taken off the team changes the bill (src/lib/plan.ts).
