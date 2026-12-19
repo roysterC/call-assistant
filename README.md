@@ -134,7 +134,7 @@ On netcup:
   a new salon's slug; a salon that already has one keeps its page on
   `book.getkikai.com/<slug>`.
 - **Salons' photos** — the cover, work and team photos on salons' own
-  pages (Settings › Website, `src/lib/photos/`) live in a Cloudflare R2
+  pages (Settings › Website & booking and Settings › Team, `src/lib/photos/`) live in a Cloudflare R2
   bucket, never on the box: they would fill its disk, and a move to a new
   box would lose them. Uploads come through the app, which checks each
   photo, turns it the right way up, strips its metadata (a phone writes

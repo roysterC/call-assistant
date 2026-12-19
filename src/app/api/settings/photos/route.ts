@@ -1,5 +1,5 @@
 /**
- * The salon's website photos (src/lib/photos), for Settings › Website.
+ * The salon's website photos (src/lib/photos), for Settings › Website & booking and Settings › Team.
  *
  *   GET                       → { ready, cover, work, team, maxWork }
  *   POST multipart: file, kind ("cover" | "work" | "team"),

@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The price list on a salon's page (salon-site.tsx). Every group starts
- * closed, as one row: its name, how many treatments and the lowest price,
+ * The price list on a salon's page (salon-site.tsx). The first group starts
+ * open, so prices show before anything is tapped; every other starts closed, as one row: its name, how many treatments and the lowest price,
  * with a round arrow to open it. Inside, each treatment says how long and how
  * much, books itself, and opens its details on tap.
  *
@@ -54,7 +54,11 @@ export function SalonMenu({
   workByGroup: Record<string, number>;
 }) {
   const uid = useId();
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // The first group starts open, so the page shows prices before anything is tapped.
+  const [open, setOpen] = useState<Record<string, boolean>>(() => {
+    const first = menuGroups(services)[0]?.heading;
+    return first ? { [first]: true } : {};
+  });
   const [details, setDetails] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState("");
 

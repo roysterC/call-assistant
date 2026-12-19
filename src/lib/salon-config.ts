@@ -89,7 +89,7 @@ export interface Stylist {
    */
   userId?: string | null;
   /**
-   * A line or two about her on the salon's website (Settings › Website), up to
+   * A line or two about her on the salon's website (Settings › Team), up to
    * BIO_MAX. Missing on a list that does not carry bios: hers is kept.
    */
   bio?: string;

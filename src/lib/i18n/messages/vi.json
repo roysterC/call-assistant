@@ -1690,8 +1690,7 @@
       "salon": "Tiệm",
       "services": "Dịch vụ",
       "team": "Nhân viên",
-      "online": "Đặt lịch online",
-      "website": "Trang web",
+      "online": "Website & đặt lịch",
       "chats": "Tin nhắn & SMS",
       "plan": "Gói và thanh toán"
     },
@@ -2016,19 +2015,18 @@
     "next": "Chỉ cần email và mật khẩu. Sau khi chúng tôi kiểm tra địa chỉ, bạn sẽ thiết lập tiệm."
   },
   "website": {
-    "view": "Xem website của tiệm",
-    "notReady": "Chưa thể thêm ảnh. Giới thiệu và chi tiết dịch vụ đã dùng được; ảnh sẽ có sau.",
+    "notReady": "Chưa thể thêm ảnh. Mọi thứ khác ở đây đã dùng được; ảnh sẽ có sau.",
     "loadFailed": "Không tải được ảnh. Tải lại trang để thử lại.",
     "cover": {
-      "title": "Ảnh bìa",
-      "description": "Ảnh lớn ở đầu website: tiệm của bạn, nhân viên đang làm, hoặc tác phẩm đẹp nhất. Ảnh hiển thị theo khung này, nên kiểm tra để không bị cắt mất phần quan trọng.",
-      "alt": "Ảnh bìa của tiệm",
-      "add": "Thêm ảnh bìa",
-      "replace": "Đổi ảnh",
+      "title": "Ảnh banner",
+      "description": "Nằm ngang trên cùng website, phía trên tiêu đề: logo, tiệm của bạn, hoặc tác phẩm đẹp nhất. Ảnh hiển thị nguyên vẹn, đúng khuôn hình của ảnh, nên ảnh ngang và thấp là đẹp nhất: rộng ít nhất 1200 pixel. Ảnh quá cao sẽ bị cắt bớt trên và dưới.",
+      "alt": "Banner của tiệm",
+      "add": "Thêm banner",
+      "replace": "Đổi banner",
       "remove": "Xóa",
-      "none": "Nếu không có ảnh, đầu trang sẽ dùng màu của tiệm.",
-      "removeTitle": "Xóa ảnh bìa?",
-      "removeBody": "Đầu website sẽ trở lại màu của tiệm. Bạn có thể thêm ảnh khác bất cứ lúc nào."
+      "none": "Nếu không có banner, trang bắt đầu bằng tiêu đề trên nền màu của tiệm.",
+      "removeTitle": "Xóa banner?",
+      "removeBody": "Trang sẽ lại bắt đầu bằng tiêu đề trên nền màu của tiệm. Bạn có thể thêm banner khác bất cứ lúc nào."
     },
     "work": {
       "title": "Ảnh tác phẩm",
@@ -2057,14 +2055,14 @@
     },
     "team": {
       "title": "Nhân viên trên website",
-      "description": "Một ảnh và một hai câu giới thiệu mỗi người. Tên và vai trò lấy từ mục Nhân viên.",
+      "description": "Một ảnh và một hai câu giới thiệu mỗi người, hiển thị trên website. Tên và vai trò đặt ở phần trên.",
       "about": "Giới thiệu {name}",
       "placeholder": "Họ nổi tiếng về gì, trong một hai câu",
       "addPhoto": "Thêm ảnh",
       "changePhoto": "Đổi ảnh",
       "removePhoto": "Xóa ảnh",
       "unsaved": "Lưu trước rồi mới thêm ảnh",
-      "empty": "Thêm nhân viên ở mục Nhân viên, rồi quay lại để thêm ảnh.",
+      "empty": "Thêm nhân viên ở phần trên, rồi thêm ảnh và vài dòng giới thiệu mỗi người.",
       "photoOf": "Ảnh của {name}",
       "removeTitle": "Xóa ảnh này?",
       "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay."

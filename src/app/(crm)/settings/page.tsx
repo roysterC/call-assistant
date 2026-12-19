@@ -25,7 +25,7 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { ChatsTab, type PhoneNumber } from "@/components/settings/chats-tab";
 import { TeamLogins } from "@/components/settings/team-logins";
-import { WebsiteTab } from "@/components/settings/website-tab";
+import { BannerSection, PhotosNotice, TeamOnWebsite, WithSitePhotos, WorkPhotosSection, type SitePhotosStore } from "@/components/settings/site-photos";
 import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/i18n";
 import { settingsTabs, setupSteps, tabFromHash, type SettingsTab, type SetupStep } from "@/lib/settings-tabs";
@@ -409,9 +409,46 @@ export default function SettingsPage() {
     staff: staffWordsOf(me?.staffWord),
   });
   const usesGoogle = settings.diaryProvider === "google";
-  // The salon's public page, as the Online booking tab works it out.
-  const here = typeof window === "undefined" ? "" : window.location.origin;
-  const siteUrl = slug ? (salonSite ?? (bookingOrigin ? `${bookingOrigin}/${slug}` : `${here}/s/${slug}`)) : null;
+
+  // Settings › Website & booking, with the owner's photos when there are any to show.
+  const onlineTab = (photos: SitePhotosStore | null) => (
+    <OnlineBookingSettings
+      value={settings.online}
+      onChange={(online) => setSettings({ ...settings, online })}
+      slug={slug}
+      bookingOrigin={bookingOrigin}
+      salonSite={salonSite}
+      live={Boolean(saved?.online.onlineBookingEnabled)}
+      services={settings.services}
+      onBookableOnline={(id, on) =>
+        setSettings((cur) =>
+          cur ? withCatalogue(cur, { ...cur.catalogue, services: cur.catalogue.services.map((s) => (s.id === id ? { ...s, bookableOnline: on } : s)) }) : cur
+        )
+      }
+      notReady={!readiness.ready}
+      chatbotEnabled={settings.chatbotEnabled}
+      businessName={settings.businessName}
+      banner={
+        photos && (
+          <>
+            <PhotosNotice store={photos} />
+            <BannerSection store={photos} />
+          </>
+        )
+      }
+      work={
+        photos && (
+          <WorkPhotosSection
+            store={photos}
+            // Saved ones only: a photo is tagged with its category's id.
+            categories={settings.catalogue.categories
+              .filter((c) => !isNewId(c.id) && settings.catalogue.services.some((s) => s.categoryId === c.id))
+              .map((c) => c.name)}
+          />
+        )
+      }
+    />
+  );
 
   // The tabs, and the one open.
   const tabs = settingsTabs({ hasDiary: settings.hasDiary, canEdit });
@@ -675,6 +712,15 @@ export default function SettingsPage() {
                 </SettingsSection>
               )}
 
+              {/* Each person's photo and bio for the website: the owner's alone.
+                  Bios ride on the team list, so they save on the save bar. */}
+              {canEdit && settings.hasDiary && (
+                <TeamOnWebsite
+                  teamMembers={settings.teamMembers}
+                  onTeamChange={(teamMembers) => setSettings((cur) => (cur ? { ...cur, teamMembers } : cur))}
+                />
+              )}
+
               {/* Logins that belong to nobody on the team (from before logins
                   went with the team): shown only while there are any. */}
               {canEdit && <TeamLogins salon={settings.businessName || t("settings.yourSalon")} />}
@@ -682,41 +728,10 @@ export default function SettingsPage() {
           )}
 
           {/* The salon's website and online booking (src/lib/online-booking):
-              the salon's own choice, like rebooking texts. */}
-          {tab === "online" && (
-            <OnlineBookingSettings
-              value={settings.online}
-              onChange={(online) => setSettings({ ...settings, online })}
-              slug={slug}
-              bookingOrigin={bookingOrigin}
-              salonSite={salonSite}
-              live={Boolean(saved?.online.onlineBookingEnabled)}
-              services={settings.services}
-              onBookableOnline={(id, on) =>
-                setSettings((cur) =>
-                  cur ? withCatalogue(cur, { ...cur.catalogue, services: cur.catalogue.services.map((s) => (s.id === id ? { ...s, bookableOnline: on } : s)) }) : cur
-                )
-              }
-              notReady={!readiness.ready}
-              chatbotEnabled={settings.chatbotEnabled}
-              businessName={settings.businessName}
-            />
-          )}
-
-          {/* The website's photos and bios: the owner's alone
-              (settings-tabs.ts). Photos save as they upload; bios ride on the
-              team list, so the save bar. */}
-          {tab === "website" && (
-            <WebsiteTab
-              teamMembers={settings.teamMembers}
-              onTeamChange={(teamMembers) => setSettings({ ...settings, teamMembers })}
-              // Saved ones only: a photo is tagged with its category's id.
-              categories={settings.catalogue.categories
-                .filter((c) => !isNewId(c.id) && settings.catalogue.services.some((s) => s.categoryId === c.id))
-                .map((c) => c.name)}
-              siteUrl={siteUrl}
-            />
-          )}
+              the salon's own choice, like rebooking texts. Its photos are the
+              owner's alone, and save as they upload. */}
+          {tab === "online" &&
+            (canEdit ? <WithSitePhotos>{(store) => onlineTab(store)}</WithSitePhotos> : onlineTab(null))}
 
           {/* What the salon pays, and its AI tools (src/lib/plan.ts). */}
           {tab === "plan" && <PlanBilling />}

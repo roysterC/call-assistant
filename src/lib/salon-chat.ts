@@ -1,6 +1,6 @@
 /**
  * The chat on a salon's own page (/s/<slug>): one of its Websites chats,
- * chosen in Settings › Website & online booking (siteChatSiteId), shown with
+ * chosen in Settings › Website & booking (siteChatSiteId), shown with
  * public/widget.js, its button opening the salon's online booking.
  *
  * Only while website chat is on for the salon (chatbotEnabled, which Kikai

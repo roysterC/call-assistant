@@ -1,5 +1,5 @@
 /**
- * One website photo (src/lib/photos), for Settings › Website.
+ * One website photo (src/lib/photos), for Settings › Website & booking and Settings › Team.
  *
  *   PATCH { serviceGroup?, alt? }   a work photo's group tag and description
  *   DELETE                          remove it, and its files

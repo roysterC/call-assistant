@@ -4,10 +4,11 @@
  * each step is on.
  *
  * Grouped so each tab is one job: the salon's basics, its price list, its
- * people, its online booking, its website's photos and words, how it talks to clients, and what it pays.
+ * people (with their photos and bios for the website), its website and
+ * online booking, how it talks to clients, and what it pays.
  */
 
-export type SettingsTab = "salon" | "services" | "team" | "online" | "website" | "chats" | "plan";
+export type SettingsTab = "salon" | "services" | "team" | "online" | "chats" | "plan";
 
 /**
  * The tabs a salon has, in order. Services and online booking only with a
@@ -18,9 +19,8 @@ export function settingsTabs(s: { hasDiary: boolean; canEdit: boolean }): Settin
   const tabs: SettingsTab[] = ["salon"];
   if (s.hasDiary) tabs.push("services");
   if (s.hasDiary || s.canEdit) tabs.push("team");
+  // The website and online booking; its photos are the owner's alone, inside it.
   if (s.hasDiary) tabs.push("online");
-  // The website's photos, bios and treatment details: the owner's alone.
-  if (s.hasDiary && s.canEdit) tabs.push("website");
   tabs.push("chats");
   // What the salon pays (src/lib/plan.ts): the owner's alone.
   if (s.canEdit) tabs.push("plan");
@@ -36,6 +36,11 @@ const ANCHORS: Record<string, SettingsTab> = {
   "team-logins": "team",
   // The plan's AI tools, where the receptionist is asked for (onboarding's last screen).
   "ai-tools": "plan",
+  // The Website tab, since merged into Website & booking; its team's photos and bios went to Team.
+  website: "online",
+  banner: "online",
+  work: "online",
+  "team-site": "team",
 };
 
 /** The tab "#team", "#team-logins" or "#hours" opens on; the first tab for anything else. */

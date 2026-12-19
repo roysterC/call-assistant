@@ -1690,8 +1690,7 @@
       "salon": "Salon",
       "services": "Services",
       "team": "Team",
-      "online": "Online booking",
-      "website": "Website",
+      "online": "Website & booking",
       "chats": "Chats & texts",
       "plan": "Plan & billing"
     },
@@ -2016,19 +2015,18 @@
     "next": "Just your email and a password. Your salon comes next, once we've checked the address."
   },
   "website": {
-    "view": "View your website",
-    "notReady": "Adding photos isn't switched on yet. Bios and treatment details work now; photos will follow.",
+    "notReady": "Adding photos isn't switched on yet. Everything else here works now; photos will follow.",
     "loadFailed": "Couldn't load your photos. Reload the page to try again.",
     "cover": {
-      "title": "Cover photo",
-      "description": "The big photo at the top of your website: your salon, your team at work, or your best work. It's shown in this shape, so check nothing important is cut off.",
-      "alt": "Your cover photo",
-      "add": "Add a cover photo",
-      "replace": "Replace photo",
+      "title": "Banner",
+      "description": "Across the top of your website, above your headline: your logo, your salon, or your best work. It's shown whole, at its own shape, so a wide, low picture works best: at least 1200 pixels across. A very tall one is trimmed top and bottom.",
+      "alt": "Your banner",
+      "add": "Add a banner",
+      "replace": "Replace banner",
       "remove": "Remove",
-      "none": "Without one, the top of your page uses your colour instead.",
-      "removeTitle": "Remove your cover photo?",
-      "removeBody": "The top of your website goes back to your colour. You can add another any time."
+      "none": "Without one, your page starts with your headline on your colour.",
+      "removeTitle": "Remove your banner?",
+      "removeBody": "Your page starts with your headline on your colour again. You can add another any time."
     },
     "work": {
       "title": "Photos of your work",
@@ -2057,14 +2055,14 @@
     },
     "team": {
       "title": "Your team on the website",
-      "description": "A photo and a line or two about each person. Names and roles come from the Team tab.",
+      "description": "A photo and a line or two about each person, shown on your website. Names and roles are set above.",
       "about": "About {name}",
       "placeholder": "What they're known for, in a line or two",
       "addPhoto": "Add photo",
       "changePhoto": "Change photo",
       "removePhoto": "Remove photo",
       "unsaved": "Save first to add a photo",
-      "empty": "Add your team on the Team tab, then come back for their photos.",
+      "empty": "Add your team above, then a photo and a line about each person.",
       "photoOf": "{name}'s photo",
       "removeTitle": "Remove this photo?",
       "removeBody": "It comes off your website straight away."
