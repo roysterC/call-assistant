@@ -407,11 +407,13 @@ export function ServicesEditor({
       {!readOnly && (
         <div
           className={cn(
-            "grid gap-2.5 md:max-w-[29rem]",
-            importer ? "grid-cols-2" : "md:max-w-56",
+            "grid grid-cols-2 gap-2.5",
+            importer ? "md:max-w-[44rem] md:grid-cols-3" : "md:max-w-[29rem]",
           )}
         >
-          {importer}
+          {importer && (
+            <div className="col-span-2 grid md:col-span-1">{importer}</div>
+          )}
           <button
             type="button"
             onClick={() => addService(value.categories.at(-1)?.id ?? null)}
@@ -419,6 +421,14 @@ export function ServicesEditor({
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             {t("catalogue.addService")}
+          </button>
+          <button
+            type="button"
+            onClick={addCategory}
+            className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-sm font-semibold transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {t("catalogue.addCategory")}
           </button>
         </div>
       )}
@@ -586,17 +596,6 @@ export function ServicesEditor({
         </div>
       ))}
       {categoryDrop && categoryDrop.beforeId === null && !loose.length && bar}
-
-      {!readOnly && (
-        <button
-          type="button"
-          onClick={addCategory}
-          className="flex h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-sm font-semibold hover:bg-tea-green-900"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          {t("catalogue.addCategory")}
-        </button>
-      )}
 
       {clashes.length > 0 && (
         <p
