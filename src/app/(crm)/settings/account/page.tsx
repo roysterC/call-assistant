@@ -31,6 +31,8 @@ export default function AccountSettingsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [saving, setSaving] = useState(false);
+  // Set just now (a Google login's first): the form is "Change password" from here.
+  const [madePassword, setMadePassword] = useState(false);
   const [message, setMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -70,6 +72,7 @@ export default function AccountSettingsPage() {
         return;
       }
       setMessage({ type: "success", text: t("account.passwordChanged") });
+      setMadePassword(true);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -82,6 +85,8 @@ export default function AccountSettingsPage() {
   }
 
   const fact = "text-xs font-semibold text-muted-foreground";
+  // A login made with Google has no password to type first.
+  const setting = me?.hasPassword === false && !madePassword;
   return (
     <div className="mx-auto max-w-4xl space-y-5 pb-12">
       <PageHeader title={t("account.title")} />
@@ -115,24 +120,30 @@ export default function AccountSettingsPage() {
 
       <DeviceAlertsCard />
 
-      <SettingsSection id="password" title={t("account.changePassword")}>
+      <SettingsSection
+        id="password"
+        title={t(setting ? "account.setPassword" : "account.changePassword")}
+        description={setting ? t("account.setPasswordHint") : undefined}
+      >
         <form onSubmit={handleSubmit} className="max-w-sm space-y-4">
           {/* A hidden username, so a password manager knows whose this is. */}
           <input type="email" name="username" autoComplete="username" value={session?.user?.email ?? ""} readOnly hidden />
-          <div className="space-y-1.5">
-            <label htmlFor="current-password" className="text-sm font-medium">
-              {t("account.currentPassword")}
-            </label>
-            <Input
-              id="current-password"
-              type="password"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-              className="h-11 md:h-9"
-            />
-          </div>
+          {!setting && (
+            <div className="space-y-1.5">
+              <label htmlFor="current-password" className="text-sm font-medium">
+                {t("account.currentPassword")}
+              </label>
+              <Input
+                id="current-password"
+                type="password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                className="h-11 md:h-9"
+              />
+            </div>
+          )}
           <div className="space-y-1.5">
             <label htmlFor="new-password" className="text-sm font-medium">
               {t("account.newPassword")}
@@ -178,7 +189,7 @@ export default function AccountSettingsPage() {
           )}
 
           <Button type="submit" disabled={saving} className="phone:h-11">
-            {saving ? t("account.saving") : t("account.changePassword")}
+            {saving ? t("account.saving") : t(setting ? "account.setPassword" : "account.changePassword")}
           </Button>
         </form>
       </SettingsSection>

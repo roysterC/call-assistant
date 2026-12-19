@@ -116,6 +116,7 @@ import {
   pendingSignup,
   purgeStalePendingSignups,
   sendSignupCode,
+  signUpWithGoogle,
   slugFrom,
   slugMadeFrom,
 } from "@/lib/signup";
@@ -275,5 +276,38 @@ describe("slugMadeFrom", () => {
   it("does not take a longer address for a shorter name, or one chosen in Admin", () => {
     expect(slugMadeFrom("mai-nails-spa", "Mai Nails")).toBe(false);
     expect(slugMadeFrom("maisalon", "Mai's Salon")).toBe(false);
+  });
+});
+
+describe("signing up with Google", () => {
+  it("makes the salon at once, with the address confirmed and no password", async () => {
+    const r = await signUpWithGoogle({ email: "mai@example.com", name: "Mai Tran", language: "vi", now: NOW });
+    expect(r).toEqual({ userId: "u1", organizationId: "org1" });
+    expect(db.users[0]).toMatchObject({
+      email: "mai@example.com",
+      name: "Mai Tran",
+      role: "admin",
+      organizationId: "org1",
+      passwordHash: null,
+      emailVerified: NOW,
+      language: "vi",
+    });
+    expect(db.orgs[0]).toMatchObject({ name: "", needsOnboarding: true, onboardingStep: "salon", billingStatus: "trialing" });
+    expect(db.sent).toHaveLength(0);
+  });
+
+  it("confirms a sign-up waiting for its code, keeping its password", async () => {
+    db.users.push({ id: "p", email: "mai@example.com", organizationId: null, role: "admin", emailVerified: null, passwordHash: "hash", name: null });
+    expect(await signUpWithGoogle({ email: "mai@example.com", name: "Mai", now: NOW })).toEqual({ userId: "p", organizationId: "org1" });
+    expect(db.users[0]).toMatchObject({ id: "p", organizationId: "org1", emailVerified: NOW, passwordHash: "hash", name: "Mai" });
+  });
+
+  it("replaces a login left by a deleted salon, and never touches a real one", async () => {
+    db.users.push({ id: "left", email: "mai@example.com", organizationId: null, role: "member", emailVerified: NOW });
+    expect(await signUpWithGoogle({ email: "mai@example.com", now: NOW })).toMatchObject({ organizationId: "org1" });
+    expect(db.users.map((u) => u.id)).not.toContain("left");
+    db.users = [{ id: "real", email: "lan@example.com", organizationId: "other", role: "admin", emailVerified: NOW }];
+    expect(await signUpWithGoogle({ email: "lan@example.com", now: NOW })).toBeNull();
+    expect(db.orgs).toHaveLength(1);
   });
 });

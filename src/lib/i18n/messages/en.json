@@ -91,7 +91,9 @@
     "passwordChanged": "Password changed.",
     "signOut": "Sign out",
     "passwordOffline": "Couldn't reach the server. Your password hasn't changed.",
-    "signOutHint": "Signs you out on this device only."
+    "signOutHint": "Signs you out on this device only.",
+    "setPassword": "Set a password",
+    "setPasswordHint": "You sign in with Google. A password lets you sign in with your email too."
   },
   "push": {
     "title": "Alerts on this device",
@@ -2201,6 +2203,19 @@
       "send": "The email couldn't be sent. Try again.",
       "tooMany": "Too many codes sent. Wait a while and try again.",
       "failed": "Couldn't check the code. Try again."
+    }
+  },
+  "google": {
+    "continue": "Continue with Google",
+    "join": "Join with Google",
+    "or": "or",
+    "inviteHint": "Use the Google account for {email}.",
+    "err": {
+      "unverified": "Google hasn't confirmed that email address, so it can't be used to sign in. Use your email and a password instead.",
+      "noAccount": "There's no Kikai login for that Google account. Start a free trial, or ask your salon to add you to the team.",
+      "inviteEmail": "That Google account isn't the address this invitation was sent to. Use that one, or choose a password below.",
+      "invite": "This invitation can't be used any more. Ask the salon for a new one.",
+      "cantSignIn": "That login can't sign in. Ask your salon, or Kikai, for help."
     }
   }
 }

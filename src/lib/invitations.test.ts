@@ -255,6 +255,18 @@ describe("acceptInvitation", () => {
     expect(db.tx.user.create).not.toHaveBeenCalled();
   });
 
+  it("joins with Google only as the invited address: no password, and the address confirmed", async () => {
+    expect(await acceptInvitation({ token: TOKEN, googleEmail: "someone@else.test", name: "Sam", now: NOW })).toMatchObject({
+      ok: false,
+      status: 403,
+      code: "googleEmail",
+    });
+    expect(db.tx.invitation.updateMany).not.toHaveBeenCalled();
+    // A link Kikai passed on proves nothing; Google does.
+    expect(await acceptInvitation({ token: TOKEN, googleEmail: " Owner@Salon.test ", name: "Sam", now: NOW })).toMatchObject({ ok: true });
+    expect(db.tx.user.create.mock.calls[0][0].data).toMatchObject({ email: "owner@salon.test", passwordHash: null, emailVerified: NOW });
+  });
+
   it("makes one login however many times it is clicked", async () => {
     db.tx.invitation.updateMany.mockResolvedValue({ count: 0 });
     expect(await acceptInvitation({ token: TOKEN, name: "Sam", password: "longenough", now: NOW })).toMatchObject({ status: 410 });

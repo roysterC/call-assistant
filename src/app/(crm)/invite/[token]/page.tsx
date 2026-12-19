@@ -19,6 +19,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AuthCard } from "@/components/auth/auth-card";
 import { PasswordInput } from "@/components/auth/password-input";
+import { GoogleButton, googleError } from "@/components/auth/google-button";
 import { useLanguage, useT } from "@/components/providers/language-provider";
 import { isLang, type MessageKey } from "@/lib/i18n";
 
@@ -46,6 +47,12 @@ export default function InvitePage() {
   const { lang } = useLanguage();
   // The invite's language is applied once, on arrival; after that the flags decide.
   const applied = useRef(false);
+
+  // Back from Google, refused (src/lib/google-sign-in.ts): why, over its button.
+  const [googleFail, setGoogleFail] = useState<MessageKey | null>(null);
+  useEffect(() => {
+    setGoogleFail(googleError(new URLSearchParams(window.location.search).get("google")));
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -159,6 +166,18 @@ export default function InvitePage() {
       title={invite.name ? t("inv.welcomeName", { name: invite.name.split(" ")[0] }) : t("inv.welcome")}
       intro={invite.role === "admin" ? t("inv.intro", { salon: invite.salon }) : t("inv.introStaff", { salon: invite.salon })}
     >
+      {googleFail && (
+        <p role="alert" className="mb-4 text-[13px] font-medium text-destructive">
+          {t(googleFail)}
+        </p>
+      )}
+      <GoogleButton
+        from="invite"
+        invite={token}
+        redirectTo="/start"
+        label="google.join"
+        hint={t("google.inviteHint", { email: invite.email })}
+      />
       <form onSubmit={submit} className="space-y-5">
         <div className="space-y-1.5">
           <label htmlFor="email" className="text-sm font-medium">{t("inv.email")}</label>

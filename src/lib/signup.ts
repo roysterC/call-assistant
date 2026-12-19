@@ -169,8 +169,7 @@ export async function createPendingSignup(
       });
       break;
     } catch (e) {
-      const unique = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
-      if (!unique || attempt >= 2) throw e;
+      if (!retryable(e, attempt)) throw e;
     }
   }
   if ("ok" in made) return made;
@@ -293,26 +292,91 @@ export async function confirmSignup(
           select: { email: true, organizationId: true, role: true, emailVerified: true },
         });
         if (!user || !isPendingSignup(user)) return DONE;
-        const org = await tx.organization.create({
+        const organizationId = await makeSalon(tx, now);
+        await tx.user.update({ where: { id: userId }, data: { emailVerified: now, organizationId } });
+        return { ok: true as const, organizationId, email: user.email };
+      });
+    } catch (e) {
+      if (!retryable(e, attempt)) throw e;
+    }
+  }
+}
+
+/**
+ * Two salons given the same placeholder address at once, or two sign-ups for
+ * one address: tried again, a couple of times.
+ */
+function retryable(e: unknown, attempt: number): boolean {
+  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && attempt < 2;
+}
+
+/** The salon a confirmed sign-up gets: unnamed, on the free trial from now, onboarding next. */
+async function makeSalon(tx: Pick<typeof prisma, "organization">, now: Date): Promise<string> {
+  const org = await tx.organization.create({
+    data: {
+      name: "",
+      slug: await placeholderSlug(tx),
+      needsOnboarding: true,
+      onboardingStep: "salon",
+      billingStatus: "trialing",
+      trialEndsAt: trialEnd(now),
+      lastActiveAt: now,
+      settings: { create: starterSettings() },
+    },
+    select: { id: true },
+  });
+  return org.id;
+}
+
+/**
+ * Signing up with Google (src/lib/google-sign-in.ts): Google has checked the
+ * address, so there is no code. The salon is made at once, and the owner's
+ * name starts as the one on their Google account (onboarding asks again, with
+ * it filled in). A login waiting for its code is confirmed by this too; one
+ * left by a deleted salon is replaced. A real login is never touched: null.
+ */
+export async function signUpWithGoogle(input: {
+  email: string;
+  name?: string | null;
+  language?: unknown;
+  now?: Date;
+}): Promise<{ userId: string; organizationId: string } | null> {
+  const now = input.now ?? new Date();
+  const name = (input.name ?? "").trim().slice(0, 100) || null;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const taken = await tx.user.findUnique({
+          where: { email: input.email },
+          select: { id: true, name: true, organizationId: true, role: true, emailVerified: true },
+        });
+        if (taken && isPendingSignup(taken)) {
+          const organizationId = await makeSalon(tx, now);
+          await tx.user.update({
+            where: { id: taken.id },
+            data: { emailVerified: now, organizationId, name: taken.name || name },
+          });
+          return { userId: taken.id, organizationId };
+        }
+        if (taken && !isLeftoverLogin(taken)) return null;
+        if (taken) await tx.user.delete({ where: { id: taken.id } });
+        const organizationId = await makeSalon(tx, now);
+        const user = await tx.user.create({
           data: {
-            name: "",
-            slug: await placeholderSlug(tx),
-            needsOnboarding: true,
-            onboardingStep: "salon",
-            billingStatus: "trialing",
-            trialEndsAt: trialEnd(now),
-            lastActiveAt: now,
-            settings: { create: starterSettings() },
+            email: input.email,
+            name,
+            role: "admin",
+            organizationId,
+            passwordHash: null,
+            emailVerified: now,
+            language: isLang(input.language) ? input.language : null,
           },
           select: { id: true },
         });
-        await tx.user.update({ where: { id: userId }, data: { emailVerified: now, organizationId: org.id } });
-        return { ok: true as const, organizationId: org.id, email: user.email };
+        return { userId: user.id, organizationId };
       });
     } catch (e) {
-      // Two salons given the same placeholder address at once: try another.
-      const unique = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
-      if (!unique || attempt >= 2) throw e;
+      if (!retryable(e, attempt)) throw e;
     }
   }
 }

@@ -19,6 +19,7 @@ import { signIn } from "next-auth/react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { GoogleButton, googleError } from "@/components/auth/google-button";
 import { AuthCard } from "@/components/auth/auth-card";
 import { PasswordInput } from "@/components/auth/password-input";
 import { useLanguage, useT } from "@/components/providers/language-provider";
@@ -52,11 +53,15 @@ export default function SignupPage() {
   const [taken, setTaken] = useState(false);
   const [formError, setFormError] = useState<MessageKey | null>(null);
   const formErrorRef = useRef<HTMLParagraphElement>(null);
+  // Back from Google, refused (?google=): why.
+  const [googleFail, setGoogleFail] = useState<MessageKey | null>(null);
   // Back from the code screen's "Change email": the address, to put right.
   useEffect(() => {
-    const back = new URLSearchParams(window.location.search).get("email");
+    const q = new URLSearchParams(window.location.search);
+    const back = q.get("email");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of the address bar after mount
     if (back) setValues((v) => ({ ...v, email: back }));
+    setGoogleFail(googleError(q.get("google")));
   }, []);
 
   // Once it is on screen: focus the message, so the next Tab goes on from it.
@@ -189,6 +194,12 @@ export default function SignupPage() {
         </Link>
       }
     >
+      {googleFail && (
+        <p role="alert" className="mb-4 text-[13px] font-medium text-destructive">
+          {t(googleFail)}
+        </p>
+      )}
+      <GoogleButton from="signup" redirectTo="/onboarding" />
       {/* noValidate: the browser's own bubbles come in the browser's language, not the salon's. */}
       <form onSubmit={submit} noValidate aria-busy={busy} className="space-y-3.5">
         <div className="space-y-1.5">

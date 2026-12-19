@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { CircleCheck, LogIn } from "lucide-react";
 import { AuthCard } from "@/components/auth/auth-card";
+import { GoogleButton, googleError } from "@/components/auth/google-button";
 import { safeCallbackUrl } from "@/lib/safe-redirect";
 import { useT } from "@/components/providers/language-provider";
 import type { MessageKey } from "@/lib/i18n";
@@ -27,6 +28,8 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const callbackUrl = safeCallbackUrl(searchParams.get("callbackUrl"));
   const urlError = searchParams.get("error");
+  // Back from Google, refused (src/lib/google-sign-in.ts).
+  const googleFail = googleError(searchParams.get("google"));
   // The site's root is this page even when signed in, so someone already
   // signed in can carry on without typing their password again.
   const { data: session, status } = useSession();
@@ -81,7 +84,13 @@ function LoginForm() {
     router.refresh();
   }
 
-  const message = error ? t(error) : urlError ? t(ERROR_MESSAGES[urlError] ?? "login.errorGeneric") : null;
+  const message = error
+    ? t(error)
+    : googleFail
+      ? t(googleFail)
+      : urlError
+        ? t(ERROR_MESSAGES[urlError] ?? "login.errorGeneric")
+        : null;
 
   return (
     // Someone whose salon was made a moment ago is not "back".
@@ -107,6 +116,7 @@ function LoginForm() {
           </Button>
         </div>
       )}
+      <GoogleButton from="login" redirectTo={callbackUrl} />
       <form onSubmit={handleSubmit} noValidate aria-busy={loading} className="space-y-4">
         {/*
           htmlFor/id and autoComplete. The labels were unassociated, so

@@ -91,7 +91,9 @@
     "passwordChanged": "Đã đổi mật khẩu",
     "signOut": "Đăng xuất",
     "passwordOffline": "Không kết nối được máy chủ. Mật khẩu chưa thay đổi.",
-    "signOutHint": "Chỉ đăng xuất trên thiết bị này."
+    "signOutHint": "Chỉ đăng xuất trên thiết bị này.",
+    "setPassword": "Đặt mật khẩu",
+    "setPasswordHint": "Bạn đăng nhập bằng Google. Có mật khẩu, bạn cũng đăng nhập được bằng email."
   },
   "push": {
     "title": "Thông báo trên thiết bị này",
@@ -2201,6 +2203,19 @@
       "send": "Không gửi được email. Hãy thử lại.",
       "tooMany": "Đã gửi quá nhiều mã. Hãy đợi một lúc rồi thử lại.",
       "failed": "Không kiểm tra được mã. Hãy thử lại."
+    }
+  },
+  "google": {
+    "continue": "Tiếp tục với Google",
+    "join": "Tham gia bằng Google",
+    "or": "hoặc",
+    "inviteHint": "Dùng tài khoản Google của {email}.",
+    "err": {
+      "unverified": "Google chưa xác nhận địa chỉ email này nên không thể dùng để đăng nhập. Hãy dùng email và mật khẩu.",
+      "noAccount": "Tài khoản Google này chưa có tài khoản Kikai. Hãy dùng thử miễn phí, hoặc nhờ tiệm thêm bạn vào nhóm.",
+      "inviteEmail": "Tài khoản Google này không phải địa chỉ đã nhận lời mời. Hãy dùng đúng địa chỉ đó, hoặc chọn mật khẩu bên dưới.",
+      "invite": "Lời mời này không còn dùng được. Hãy nhờ tiệm gửi lời mời mới.",
+      "cantSignIn": "Tài khoản này không thể đăng nhập. Hãy hỏi tiệm hoặc Kikai."
     }
   }
 }

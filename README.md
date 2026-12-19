@@ -688,8 +688,39 @@ they are. Logins and invitations not tied to a team member are listed under
 
 A login's email counts as **confirmed** (Admin shows it beside each user)
 only when the address is proven: by an invite the app emailed, a reset link,
-or the confirm link. A login made from a copied link is not, until its owner
-confirms it from Account.
+the confirm link, or signing in with Google. A login made from a copied link
+is not, until its owner confirms it from Account.
+
+### Sign in with Google
+
+"Continue with Google" shows on the sign-up and sign-in pages, and "Join
+with Google" on an invitation, only once both keys are set. Without them the
+pages are as before.
+
+1. In Google Cloud console → APIs & Services, set up the OAuth consent screen
+   (External; app name Kikai; scopes `openid`, `email`, `profile`), and
+   publish it.
+2. Credentials → Create credentials → OAuth client ID → Web application.
+   Authorised redirect URI: `https://app.getkikai.com/api/auth/callback/google`.
+3. On netcup, in `/home/deploy/call-assistant/.env`, then restart the service:
+
+```
+AUTH_GOOGLE_ID=….apps.googleusercontent.com
+AUTH_GOOGLE_SECRET=…
+```
+
+A Google account is a Kikai login by its email address, and only one Google
+has checked (`src/lib/google-sign-in.ts`); there is no separate link, so an
+owner who signed up with a password can use Google too, and the other way
+round. From the sign-up page a new address gets its salon straight away, with
+no code to type, and goes to onboarding with their name filled in. From the
+sign-in page an address with no login is told so; nothing is made. On an
+invitation, only the Google account for the invited address can join. A
+login made with Google has no password until its owner sets one in Account
+(or with "Forgot password?").
+
+Google sends people back to `AUTH_URL`, so Google sign-in works from
+app.getkikai.com only, not from the old nip.io address.
 
 ### Backups
 

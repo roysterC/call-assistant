@@ -81,7 +81,7 @@ export const INVITATION_FIELDS = {
 type InviteDelivery = "email" | "link";
 
 /** Why a link cannot be used, for the page to say in the reader's language. */
-type InviteCode = "invalid" | "used" | "replaced" | "expired" | "inactive" | "taken" | "name" | "weak" | "email" | "role" | "notFound" | "send" | "paused";
+type InviteCode = "invalid" | "used" | "replaced" | "expired" | "inactive" | "taken" | "name" | "weak" | "email" | "role" | "notFound" | "send" | "paused" | "googleEmail";
 
 type Fail = { ok: false; status: number; error: string; code: InviteCode };
 
@@ -229,7 +229,14 @@ export async function acceptInvitation(input: {
   token: unknown;
   /** Only for an invitation that names nobody on the team (an owner's). */
   name?: unknown;
-  password: unknown;
+  /** Not needed with `googleEmail`: the login is signed in to with Google. */
+  password?: unknown;
+  /**
+   * Joining with Google: the address Google says is theirs, and has checked.
+   * It must be the one the invitation was sent to, so an invite link passed
+   * on cannot be used with some other account; and it proves the address.
+   */
+  googleEmail?: string;
   /** The language they had the page in: the new login starts in it. */
   language?: unknown;
   now?: Date;
@@ -238,10 +245,14 @@ export async function acceptInvitation(input: {
   if (!looksLikeInviteToken(input.token)) return { ok: false, status: 404, error: "This link is not valid.", code: "invalid" };
   // Asked only when the invitation names nobody on the team (an owner's).
   const typedName = String(input.name ?? "").trim().slice(0, 100);
-  const password = typeof input.password === "string" ? input.password : "";
-  const weak = validatePassword(password);
-  if (weak) return { ok: false, status: 400, error: weak, code: "weak" };
-  const passwordHash = await hashPassword(password);
+  const google = input.googleEmail ? normaliseEmail(input.googleEmail) : null;
+  let passwordHash: string | null = null;
+  if (!google) {
+    const password = typeof input.password === "string" ? input.password : "";
+    const weak = validatePassword(password);
+    if (weak) return { ok: false, status: 400, error: weak, code: "weak" };
+    passwordHash = await hashPassword(password);
+  }
   const tokenHash = hashInviteToken(input.token);
 
   return prisma.$transaction(async (tx) => {
@@ -265,6 +276,14 @@ export async function acceptInvitation(input: {
     });
     const unusable = checkUsable(inv, now);
     if (unusable) return unusable;
+    if (google && google !== inv!.email) {
+      return {
+        ok: false as const,
+        status: 403,
+        error: `This invitation is for ${inv!.email}. Join with that Google account, or choose a password.`,
+        code: "googleEmail" as const,
+      };
+    }
     // Taken off the team since: the link goes with her (team-access.ts), but
     // one opened at that moment is refused here too.
     if (inv!.technician?.archivedAt) {
@@ -310,10 +329,10 @@ export async function acceptInvitation(input: {
         organizationId: inv!.organizationId,
         passwordHash,
         language: isLang(input.language) ? input.language : isLang(inv!.language) ? inv!.language : null,
-        // Proven only by a link the app emailed to the address. A link Kikai
-        // copied and passed on could have been opened by anyone, whatever
-        // address it names; they confirm it from Account later.
-        emailVerified: inv!.delivery === "email" ? now : null,
+        // Proven by a link the app emailed to the address, or by Google. A
+        // link Kikai copied and passed on could have been opened by anyone,
+        // whatever address it names; they confirm it from Account later.
+        emailVerified: google || inv!.delivery === "email" ? now : null,
       },
       select: { id: true },
     });

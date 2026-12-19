@@ -1,10 +1,16 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google, { type GoogleProfile } from "next-auth/providers/google";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
 import { clientIp, loginThrottle } from "@/lib/login-throttle";
 import { isPendingSignup, isTenantRole } from "@/lib/tenant-roles";
 import { authLogger } from "@/lib/auth-logger";
+import { GOOGLE_INTENT_COOKIE, googleFailUrl, googleSignIn, readGoogleIntent } from "@/lib/google-sign-in";
+import { googleEnabled } from "@/lib/google-enabled";
+import { notifyKikai } from "@/lib/notify";
+import { linkOrigin } from "@/lib/app-origin";
 
 /** Too many wrong passwords; the login page says so instead of "invalid". */
 class TooManyAttempts extends CredentialsSignin {
@@ -70,9 +76,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         } as any;
       },
     }),
+    // "Continue with Google", only once AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET
+    // are set (README, "Sign in with Google"). Which login it is, and what
+    // it may make, is src/lib/google-sign-in.ts, in signIn below.
+    ...(googleEnabled() ? [Google] : []),
   ],
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async signIn({ account, profile }) {
+      if (account?.provider !== "google") return true;
+      const jar = await cookies();
+      const intent = readGoogleIntent(jar.get(GOOGLE_INTENT_COOKIE)?.value);
+      try {
+        jar.delete(GOOGLE_INTENT_COOKIE);
+      } catch {
+        // Short-lived anyway (ten minutes).
+      }
+      const p = (profile ?? {}) as Partial<GoogleProfile>;
+      const r = await googleSignIn({ email: p.email, verified: p.email_verified, name: p.name, intent });
+      if (!r.ok) return googleFailUrl(intent, r.code);
+      if (r.madeSalon) {
+        const origin = linkOrigin(process.env.AUTH_URL ?? "");
+        void notifyKikai({
+          subject: `A salon signed up (${r.email})`,
+          lines: [`${r.email} signed up with Google and is on the 14-day free trial, setting the salon up now.`],
+          button: "Open the salon in Admin",
+          url: `${origin}/admin/organizations/${r.madeSalon}`,
+        }).catch(() => {});
+      }
+      return true;
+    },
+    async jwt({ token, user, account, trigger }) {
       // The page asked for the session to be read again (useSession's
       // update()): the salon was just made, or renamed, so the cookie learns
       // its salon without signing in again. Read from the database, never
@@ -88,6 +121,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.organizationName = fresh.organization?.name || null;
           token.role = (fresh.role || "member") as NonNullable<typeof token.role>;
         }
+        return token;
+      }
+      // Signed in with Google: the token is the Kikai login signIn above found
+      // or made for the address, read from the database, not Google's ids.
+      if (user && account?.provider === "google") {
+        const email = String(user.email ?? "").toLowerCase().trim();
+        const found = email
+          ? await prisma.user.findUnique({
+              where: { email },
+              select: { id: true, name: true, organizationId: true, role: true, sessionVersion: true, organization: { select: { name: true } } },
+            })
+          : null;
+        if (!found) return null;
+        token.userId = found.id;
+        token.name = found.name;
+        token.organizationId = found.organizationId;
+        token.organizationName = found.organization?.name || null;
+        token.role = (found.role || "member") as NonNullable<typeof token.role>;
+        token.sessionVersion = found.sessionVersion;
         return token;
       }
       if (user) {
