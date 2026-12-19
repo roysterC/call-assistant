@@ -136,7 +136,7 @@ describe("the salon's own photos and words", () => {
 
   it("links work only to groups on the page, and carries each treatment's details", () => {
     const s = salon({
-      services: [{ ...CUT, treatment: "Hair", details: "Wash, cut and finish." }, { ...NAILS, treatment: "Nails" }],
+      services: [{ ...CUT, category: "Hair", description: "Wash, cut and finish." }, { ...NAILS, category: "Nails" }],
       photos: {
         cover: null,
         work: [{ ...shot("a"), serviceGroup: "hair" }, { ...shot("b"), serviceGroup: "Waxing" }, { ...shot("c"), serviceGroup: null }],
@@ -144,7 +144,7 @@ describe("the salon's own photos and words", () => {
       },
     });
     expect(s.work.map((w) => w.group)).toEqual(["Hair", null, null]);
-    expect(s.services.find((x) => x.name === CUT.name)?.details).toBe("Wash, cut and finish.");
+    expect(s.services.find((x) => x.name === CUT.name)?.description).toBe("Wash, cut and finish.");
     expect(salon().cover).toBeNull();
     expect(salon().work).toEqual([]);
   });

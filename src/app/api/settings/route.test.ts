@@ -39,6 +39,28 @@ vi.mock("@/lib/services-backfill", () => ({
     return true;
   },
 }));
+// The tables' own writes are tested against a database (services.ts); here, what the route asked.
+const services = vi.hoisted(() => ({ catalogues: [] as unknown[], teams: [] as unknown[], hidden: [] as unknown[] }));
+vi.mock("@/lib/services", () => ({
+  catalogueForEditor: async () => null,
+  servicesInTables: async () => false,
+  withServiceLinks: async (_db: unknown, _org: string, team: unknown) => team,
+  saveCatalogue: async (_tx: unknown, _org: string, catalogue: { services: Array<{ id: string; name: string }> }) => {
+    services.catalogues.push(catalogue);
+    return {
+      ids: new Map(catalogue.services.map((s) => [s.id, `real-${s.id}`])),
+      copy: { services: catalogue.services.map((s) => ({ name: s.name })), onlineHiddenServices: [] },
+    };
+  },
+  saveTeamServices: async (_tx: unknown, _org: string, team: unknown[], ids: Map<string, string>) => {
+    services.teams.push({ team, ids: [...ids.entries()] });
+    return team;
+  },
+  hideOnlineByName: async (_tx: unknown, _org: string, hidden: string[]) => {
+    services.hidden.push(hidden);
+  },
+  refreshTechnicianServiceNames: async () => {},
+}));
 vi.mock("@/lib/prisma", () => {
   const where = (r: Row, w: Record<string, unknown>) =>
     Object.entries(w).every(([k, v]) => (v === null ? r[k] == null : typeof v === "object" ? true : r[k] === v));
@@ -94,16 +116,49 @@ beforeEach(() => {
   access.invited = [];
   access.ended = [];
   synced.length = 0;
+  services.catalogues = [];
+  services.teams = [];
+  services.hidden = [];
 });
 
 describe("PUT /api/settings, the service tables", () => {
-  it("syncs them in the same save when the team or price list changes, and not otherwise", async () => {
+  it("moves the price list onto them first when the team or price list changes, and not otherwise", async () => {
     expect((await put({ teamMembers: [member("Mai")] })).status).toBe(200);
     expect(synced).toEqual(["org"]);
-    expect(db.settings[0].servicesMigratedAt).toBeNull();
     synced.length = 0;
     expect((await put({ businessName: "New name" })).status).toBe(200);
     expect(synced).toEqual([]);
+  });
+
+  it("saves a price list onto them, its copy with the settings, and the team's new service ids with it", async () => {
+    const catalogue = {
+      categories: [],
+      services: [{ id: "new:a", name: "Gel manicure", durationMinutes: 45, categoryId: null }],
+    };
+    const res = await put({ catalogue, teamMembers: [member("Mai", { doesAllServices: false, serviceIds: ["new:a"] })] });
+    expect(res.status).toBe(200);
+    expect(services.catalogues).toHaveLength(1);
+    expect(services.teams).toEqual([{ team: [expect.objectContaining({ name: "Mai", serviceIds: ["new:a"] })], ids: [["new:a", "real-new:a"]] }]);
+    expect(db.settings[0].services).toEqual([{ name: "Gel manicure" }]);
+    expect(db.settings[0].servicesMigratedAt).toBeInstanceOf(Date);
+  });
+
+  it("refuses two services with one name, saying which", async () => {
+    const dup = (id: string) => ({ id, name: "Gel", durationMinutes: 30 });
+    const res = await put({ catalogue: { categories: [], services: [dup("new:a"), dup("new:b")] } });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: "duplicateService", name: "Gel" });
+    expect(services.catalogues).toHaveLength(0);
+  });
+
+  it("refuses the price list as kept before its tables, from a page opened before them", async () => {
+    expect((await put({ menu: { treatments: [], extras: [] } })).status).toBe(409);
+    expect((await put({ services: [] })).status).toBe(409);
+  });
+
+  it("hides services by name for a page that sends the hidden list", async () => {
+    expect((await put({ onlineHiddenServices: ["Gel"] })).status).toBe(200);
+    expect(services.hidden).toEqual([["Gel"]]);
   });
 });
 

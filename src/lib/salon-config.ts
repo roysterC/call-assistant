@@ -44,19 +44,12 @@ export interface SalonService {
   rebookWeeks?: number;
   /** What they are due for instead, when not this again: a new set's infill. */
   rebookAs?: string;
-  /** Its group's diary colour, "#rrggbb" (service-colours.ts). Unset: grey. */
+  /** Its category's diary colour, "#rrggbb" (service-colours.ts). Unset: grey. */
   colour?: string;
-  /**
-   * An extra from the salon's menu (src/lib/price-menu.ts): nail art, a
-   * removal. Booked only on top of a treatment, never on its own.
-   */
-  extra?: boolean;
-  /** Priced from a photo of the design: its price is where it starts. */
-  photoQuote?: boolean;
-  /** What it includes, for clients (MenuKind.details in price-menu.ts). */
-  details?: string;
-  /** The menu treatment it was made from ("Acrylic"), for grouping lists. */
-  treatment?: string;
+  /** What it is and what it includes, for clients: "Details" on the website. */
+  description?: string;
+  /** Its category's name ("Hair"), for grouping lists. Unset: none. */
+  category?: string;
   /** False when clients cannot book it online. Missing: they can. */
   bookableOnline?: boolean;
 }
@@ -179,8 +172,11 @@ export function parseServices(raw: unknown): SalonService[] {
     const rebookAs = typeof e.rebookAs === "string" && e.rebookAs.trim() ? e.rebookAs.trim().slice(0, 120) : undefined;
     // Its group's diary colour (service-colours.ts); stored as `group`, a name, before colours were picked freely.
     const colour = parseColour(e.colour ?? e.group) ?? undefined;
-    const treatment = typeof e.treatment === "string" && e.treatment.trim() ? e.treatment.trim().slice(0, 80) : undefined;
-    const details = typeof e.details === "string" ? e.details.trim().replace(/\s+/g, " ").slice(0, 300) : "";
+    // Stored as `treatment` and `details` before services had categories.
+    const rawCategory = e.category ?? e.treatment;
+    const category = typeof rawCategory === "string" && rawCategory.trim() ? rawCategory.trim().slice(0, 80) : undefined;
+    const rawDescription = e.description ?? e.details;
+    const description = typeof rawDescription === "string" ? rawDescription.trim().replace(/\s+/g, " ").slice(0, 300) : "";
 
     seen.add(key);
     out.push({
@@ -191,10 +187,8 @@ export function parseServices(raw: unknown): SalonService[] {
       ...(rebookWeeks ? { rebookWeeks } : {}),
       ...(rebookWeeks && rebookAs ? { rebookAs } : {}),
       ...(colour ? { colour } : {}),
-      ...(e.extra === true ? { extra: true } : {}),
-      ...(e.photoQuote === true ? { photoQuote: true } : {}),
-      ...(treatment ? { treatment } : {}),
-      ...(details ? { details } : {}),
+      ...(category ? { category } : {}),
+      ...(description ? { description } : {}),
     });
   }
 
@@ -249,6 +243,10 @@ export function parseStylists(raw: unknown): Stylist[] {
       ...(typeof e.bio === "string" ? { bio: e.bio.trim().replace(/\s+/g, " ").slice(0, BIO_MAX) } : {}),
       workingDays,
       services,
+      ...(typeof e.doesAllServices === "boolean" ? { doesAllServices: e.doesAllServices } : {}),
+      ...(Array.isArray(e.serviceIds)
+        ? { serviceIds: [...new Set(e.serviceIds.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 64))] }
+        : {}),
     });
   }
 
@@ -671,19 +669,9 @@ export function describeServicesForPrompt(services: SalonService[]): string {
           : `${mins} minutes`;
       const patch = s.requiresPatchTest ? " (patch test for new clients)" : "";
       const price = s.priceMinor !== null ? `, from ${formatMoneyShort(s.priceMinor)}` : "";
-      const photo = s.photoQuote ? " (priced from a photo of the design)" : "";
-      return `- ${s.name} — about ${dur}${price}${patch}${photo}`;
+      return `- ${s.name} — about ${dur}${price}${patch}`;
   };
-  const main = services.filter((s) => !s.extra).map(line);
-  const extras = services.filter((s) => s.extra).map(line);
-  if (extras.length === 0) return main.join("\n");
-  // Extras (price-menu.ts) add their time and price to the treatment they go on.
-  return [
-    ...main,
-    "",
-    "Extras, added on top of a treatment and never booked on their own: book them in the same booking as the treatment, naming both:",
-    ...extras,
-  ].join("\n");
+  return services.map(line).join("\n");
 }
 
 const DAY_NAMES_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

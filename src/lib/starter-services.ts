@@ -99,6 +99,6 @@ export function startersAsServices(kind: StarterKind, picked: readonly number[],
       durationMinutes: list[i].minutes,
       requiresPatchTest: Boolean(list[i].patchTest),
       priceMinor: null,
-      treatment: STARTER_KIND_NAMES[kind][lang],
+      category: STARTER_KIND_NAMES[kind][lang],
     }));
 }

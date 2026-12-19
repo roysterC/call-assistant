@@ -88,6 +88,12 @@ export function planCatalogue(input: {
   onlineHiddenServices?: readonly string[] | null;
 }): PlannedCatalogue {
   const flat: SalonService[] = parseServices(input.services);
+  // Extras, as the settings marked them: an Add-ons category of their own.
+  const extras = new Set(
+    (Array.isArray(input.services) ? input.services : [])
+      .filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === "object" && (e as Record<string, unknown>).extra === true)
+      .map((e) => key(String(e.name ?? "")))
+  );
   const hidden = new Set((input.onlineHiddenServices ?? []).map(key));
 
   // The menu's groups first, in its order, then any heading only the flat
@@ -105,14 +111,15 @@ export function planCatalogue(input: {
   for (const g of menuGroups(input.menu)) add(g.name, g.colour);
 
   const services: PlannedService[] = flat.map((s, i) => {
-    const heading = s.extra ? ADD_ONS : s.treatment?.trim() || null;
-    const category = heading ? add(heading, s.extra ? null : (s.colour ?? null)) : null;
+    const extra = extras.has(key(s.name));
+    const heading = extra ? ADD_ONS : s.category?.trim() || null;
+    const category = heading ? add(heading, extra ? null : (s.colour ?? null)) : null;
     return {
       name: s.name,
       durationMinutes: s.durationMinutes,
       priceMinor: s.priceMinor,
       requiresPatchTest: s.requiresPatchTest,
-      description: s.details?.trim() || null,
+      description: s.description?.trim() || null,
       bookableOnline: !hidden.has(key(s.name)),
       rebookWeeks: s.rebookWeeks ?? null,
       rebookAs: s.rebookWeeks && s.rebookAs ? s.rebookAs : null,

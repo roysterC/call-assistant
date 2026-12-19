@@ -37,7 +37,8 @@ import { QuickServices } from "@/components/onboarding/quick-services";
 import { StarterPicker } from "@/components/onboarding/starter-picker";
 import { startersAsServices } from "@/lib/starter-services";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { addServicesToMenu, flattenMenu, plainClashes, type SalonMenu } from "@/lib/price-menu";
+import { addImported, clashingNames, EMPTY_CATALOGUE, servicesOf, type Catalogue } from "@/lib/catalogue";
+import { nextGroupColour } from "@/lib/colour";
 import { ServicesImport } from "@/components/settings/services-import";
 import { LanguageFlags } from "@/components/i18n/language-flags";
 import { useLanguage, useT } from "@/components/providers/language-provider";
@@ -59,9 +60,10 @@ interface Draft {
   businessName: string;
   contactPhone: string;
   businessHours: DayHours[];
+  /** Made from the catalogue, as everything that books reads it. */
   services: SalonService[];
-  /** The price list as treatments (price-menu.ts); `services` is made from it. */
-  menu: SalonMenu;
+  /** The price list (src/lib/catalogue.ts). */
+  catalogue: Catalogue;
   teamMembers: Stylist[];
   salonFaq: string;
   /** The owner's name, asked with the salon's when either is missing. */
@@ -86,7 +88,10 @@ interface Site {
 
 /** The long steps' work, kept in this browser until the step is saved. */
 const draftKey = (userId: string | null) => `kikai:onboarding:${userId ?? "owner"}`;
-type Kept = Partial<Pick<Draft, "menu" | "teamMembers" | "businessHours" | "contactPhone">>;
+type Kept = Partial<Pick<Draft, "catalogue" | "teamMembers" | "businessHours" | "contactPhone">>;
+
+/** Two services with one name, which only one could be booked as. */
+const clashesOf = (c: Catalogue) => clashingNames({ categories: [], services: c.services });
 function readKept(userId: string | null): Kept {
   try {
     return JSON.parse(localStorage.getItem(draftKey(userId)) ?? "{}") as Kept;
@@ -165,13 +170,13 @@ export default function OnboardingPage() {
         const st = s.settings ?? {};
         // Typed on the long steps before a reload, and not saved yet.
         const kept = readKept(o.ownerUserId ?? null);
-        const menu: SalonMenu = kept.menu ?? st.menu ?? { treatments: [], extras: [] };
+        const catalogue: Catalogue = kept.catalogue ?? st.catalogue ?? EMPTY_CATALOGUE;
         const d: Draft = {
           businessName: st.businessName || o.name || "",
           contactPhone: kept.contactPhone ?? st.contactPhone ?? "",
           businessHours: kept.businessHours ?? (st.businessHours?.length ? st.businessHours : STARTER_WEEK),
-          services: kept.menu ? flattenMenu(menu) : (st.services ?? []),
-          menu,
+          services: servicesOf(catalogue),
+          catalogue,
           teamMembers: kept.teamMembers ?? st.teamMembers ?? [],
           salonFaq: st.salonFaq ?? "",
           ownerName: o.ownerName ?? "",
@@ -199,9 +204,9 @@ export default function OnboardingPage() {
         // Work kept in the browser is not saved: back at the first step that has
         // some, where Next saves it, never at a last look showing it as if it were.
         const unsaved = own.find((x) =>
-          x === "hours" ? kept.businessHours : x === "services" ? kept.menu : x === "team" ? kept.teamMembers : x === "details" ? kept.contactPhone !== undefined : false
+          x === "hours" ? kept.businessHours : x === "services" ? kept.catalogue : x === "team" ? kept.teamMembers : x === "details" ? kept.contactPhone !== undefined : false
         );
-        if (kept.menu) edited.current.add("menu");
+        if (kept.catalogue) edited.current.add("catalogue");
         if (kept.teamMembers) edited.current.add("teamMembers");
         if (kept.businessHours) edited.current.add("businessHours");
         if (kept.contactPhone !== undefined) edited.current.add("contactPhone");
@@ -291,14 +296,13 @@ export default function OnboardingPage() {
         return ok;
       }
       case "services": {
-        // Groups emptied by removing their rows are not kept (one with finishes is: Settings made it).
-        const menu = {
-          ...d.menu,
-          treatments: d.menu.treatments.filter((tr) => tr.kinds.some((k) => k.name.trim()) || tr.finishes.length || tr.extras.length),
-        };
-        const ok = Boolean(await put("/api/settings", { menu }));
-        if (ok) forget("menu");
-        return ok;
+        const saved = await put("/api/settings", { catalogue: d.catalogue });
+        if (!saved) return false;
+        forget("catalogue");
+        // As stored, with the new rows' ids: saved again (Back, then Next), they are the same rows.
+        const stored = (saved.settings as { catalogue?: Catalogue } | undefined)?.catalogue;
+        if (stored) setDraft((cur) => (cur && cur.catalogue === d.catalogue ? { ...cur, catalogue: stored, services: servicesOf(stored) } : cur));
+        return true;
       }
       case "team":
         // No longer a step: the owner is put on the team at Finish, and adds
@@ -322,18 +326,18 @@ export default function OnboardingPage() {
   // A check's message goes once what it asked for is done (the hours put
   // right, someone added), rather than staying to contradict the page.
   useEffect(() => {
-    const clash = step === "services" && draft ? plainClashes(draft.menu).length > 0 : false;
+    const clash = step === "services" && draft ? clashesOf(draft.catalogue).length > 0 : false;
     if (problem?.check && draft && stepProblem(step, draft) === null && !clash) setProblem(null);
   }, [problem, draft, step]);
 
   // The price list and team as typed, kept until their step is saved.
   useEffect(() => {
     if (!draft) return;
-    const field = step === "services" ? "menu" : step === "team" ? "teamMembers" : step === "hours" ? "businessHours" : step === "details" ? "contactPhone" : null;
+    const field = step === "services" ? "catalogue" : step === "team" ? "teamMembers" : step === "hours" ? "businessHours" : step === "details" ? "contactPhone" : null;
     if (!field || !edited.current.has(field)) return;
     const part: Kept | null =
       step === "services"
-        ? { menu: draft.menu }
+        ? { catalogue: draft.catalogue }
         : step === "team"
           ? { teamMembers: draft.teamMembers }
           : step === "hours"
@@ -348,8 +352,8 @@ export default function OnboardingPage() {
     if (!draft || busy) return;
     // Two services with one name: only one could be booked; said, not saved.
     // (Said once, in the list beside the rows; only what the list can fix blocks.)
-    if (step === "services" && plainClashes(draft.menu).length) {
-      const clash = plainClashes(draft.menu);
+    if (step === "services" && clashesOf(draft.catalogue).length) {
+      const clash = clashesOf(draft.catalogue);
       setProblem(null);
       // To the second of the two, marked in the list, where it is renamed.
       const key = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
@@ -486,7 +490,7 @@ export default function OnboardingPage() {
       .join(", ");
   };
   // Services: the three ways in until there is something to list.
-  const hasRows = d.menu.treatments.some((tr) => tr.kinds.length > 0);
+  const hasRows = d.catalogue.services.length > 0;
   const choosing = !hasRows && !typing;
   const have = new Set(d.services.map((s) => s.name.trim().toLowerCase()));
 
@@ -605,17 +609,17 @@ export default function OnboardingPage() {
               ) : (
                 <>
                   <QuickServices
-                    menu={d.menu}
+                    catalogue={d.catalogue}
                     startTyping={typing}
-                    onChange={(menu) => set({ menu, services: flattenMenu(menu) })}
+                    onChange={(catalogue) => set({ catalogue, services: servicesOf(catalogue) })}
                     update={(change) =>
                       setDraft((cur) => {
                         // Pressed after the step was saved and left: it would change only this screen.
                         // Or while it is being saved: the save would leave it out and forget it.
                         if (!cur || stepNow.current !== "services" || busyNow.current) return cur;
-                        edited.current.add("menu");
-                        const menu = change(cur.menu);
-                        return { ...cur, menu, services: flattenMenu(menu) };
+                        edited.current.add("catalogue");
+                        const catalogue = change(cur.catalogue);
+                        return { ...cur, catalogue, services: servicesOf(catalogue) };
                       })
                     }
                   />
@@ -640,8 +644,8 @@ export default function OnboardingPage() {
                 trigger={() => null}
                 services={d.services}
                 onApply={(services) => {
-                  const menu = addServicesToMenu(d.menu, services);
-                  set({ menu, services: flattenMenu(menu) });
+                  const catalogue = addImported(d.catalogue, services, nextGroupColour);
+                  set({ catalogue, services: servicesOf(catalogue) });
                 }}
               />
               <StarterPicker
@@ -650,8 +654,8 @@ export default function OnboardingPage() {
                 have={have}
                 onAdd={(kind, picked) => {
                   const added = startersAsServices(kind, picked, lang);
-                  const menu = addServicesToMenu(d.menu, added);
-                  set({ menu, services: flattenMenu(menu) });
+                  const catalogue = addImported(d.catalogue, added, nextGroupColour);
+                  set({ catalogue, services: servicesOf(catalogue) });
                   // The prices come next: to the price of the first one just added,
                   // after the sheet has closed and handed focus back.
                   const names = new Set(added.map((x) => x.name.toLowerCase()));

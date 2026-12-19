@@ -26,14 +26,14 @@ const HOURS: BusinessHours = [
 // Tuesday 24 November 2026, in London (GMT).
 const at = (hhmm: string) => new Date(`2026-11-24T${hhmm}:00Z`);
 
-const svc = (name: string, treatment?: string, priceMinor: number | null = null): PublicService => ({
+const svc = (name: string, category?: string, priceMinor: number | null = null): PublicService => ({
   name,
   durationMinutes: 60,
   priceMinor,
   requiresPatchTest: false,
   stylists: [],
   doers: [],
-  ...(treatment ? { treatment } : {}),
+  ...(category ? { category } : {}),
 });
 
 describe("openStatus", () => {

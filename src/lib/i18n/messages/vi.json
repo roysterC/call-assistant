@@ -437,11 +437,6 @@
     "stylist": "{Staff}",
     "choose": "Chọn",
     "services": "Dịch vụ",
-    "treatment": "Nhóm dịch vụ",
-    "chosen": "đã chọn",
-    "finish": "Kiểu hoàn thiện",
-    "extras": "Dịch vụ phụ (tuỳ chọn)",
-    "photoQuote": "báo giá qua ảnh",
     "minShort": "{n} phút",
     "noPrice": "chưa có giá",
     "timeRange": "{from} đến {to}",
@@ -973,71 +968,21 @@
   },
   "menu": {
     "addService": "Thêm dịch vụ",
-    "addAnother": "Thêm dịch vụ khác",
-    "simpleTitle": "Dịch vụ của bạn",
-    "defaultGroup": "Dịch vụ",
-    "groupOptional": "Nhóm (không bắt buộc)",
-    "moreLater": "Có thể thêm kiểu hoàn thiện, dịch vụ phụ và màu bất cứ lúc nào, trong Cài đặt → Bảng giá.",
-    "moreOptions": "Thêm tuỳ chọn",
-    "moreOptionsHint": "Hoàn thiện, dịch vụ phụ, màu",
     "newService": "Dịch vụ mới",
     "edit": "Sửa",
-    "editTreatment": "Sửa {name}",
-    "services1": "1 dịch vụ",
-    "servicesN": "{n} dịch vụ",
-    "finishes1": "1 kiểu hoàn thiện",
-    "finishesN": "{n} kiểu hoàn thiện",
-    "extrasOn": "dịch vụ phụ: {list}",
-    "finishes": "Kiểu hoàn thiện",
-    "included": "đã gồm trong giá",
-    "extras": "Dịch vụ phụ",
-    "extrasHint": "Làm kèm một dịch vụ: giá và thời gian được cộng thêm.",
-    "addExtra": "Thêm dịch vụ phụ",
-    "newExtra": "Dịch vụ phụ mới",
-    "editExtra": "Sửa {name}",
-    "photoQuote": "Báo giá qua ảnh",
     "clash": "Dịch vụ trùng tên: {names}. Đổi tên để khách đặt được từng dịch vụ.",
-    "help": "Thời gian quyết định giữ bao lâu trong lịch; kiểu hoàn thiện và dịch vụ phụ cộng thêm thời gian. Giá được báo là “từ”.",
-    "colName": "Tên",
     "colLength": "Phút",
-    "colPrice": "Giá từ",
-    "colAdds": "Cộng thêm",
-    "remove": "Xoá {name}",
-    "finishesTitle": "Kiểu hoàn thiện: khách chọn một",
-    "finishesHelp": "Kiểu đầu tiên đã gồm trong giá; các kiểu khác cộng thêm giá và phút.",
-    "noFinishes": "Không có: mỗi dịch vụ được đặt như vậy.",
-    "addFinish": "Thêm kiểu hoàn thiện",
-    "newFinish": "Kiểu hoàn thiện mới",
-    "extrasTitle": "Dịch vụ phụ làm kèm",
-    "noExtrasYet": "Hãy thêm dịch vụ phụ trong bảng giá trước.",
-    "bookedAs": "Được đặt là",
     "rebookTitle": "Nhắn khi khách đến hạn quay lại",
     "sameKind": "Làm lại như cũ",
-    "note": "Gồm những gì",
-    "adds": "Cộng thêm",
-    "minutes": "phút",
-    "photoSwitch": "Báo giá qua ảnh",
-    "photoHelp": "Lễ tân xin ảnh mẫu và báo giá bắt đầu từ mức này.",
-    "deleteExtra": "Xoá dịch vụ phụ này",
-    "addGroup": "Thêm nhóm",
-    "newGroup": "Nhóm mới",
-    "groupName": "Nhóm",
-    "emptyGroups": "Chưa có nhóm nào. Thêm một nhóm (Làm móng, Nối mi, Chăm sóc da…) rồi liệt kê dịch vụ trong đó, hoặc điền từ ảnh bảng giá.",
-    "deleteGroup": "Xóa nhóm này",
-    "kindsTitleGroup": "Dịch vụ, mỗi dịch vụ có thời gian và giá riêng",
-    "addKindGroup": "Thêm dịch vụ",
-    "noExtrasGeneral": "Chưa có dịch vụ phụ: bất cứ gì làm thêm cho một dịch vụ.",
-    "notePlaceholderGeneral": "Gồm những gì",
     "view": "Xem",
     "undo": "Hoàn tác",
-    "groupDeleted": "Đã xoá {name}",
     "saveAfter": "Được giữ khi bạn nhấn Lưu ở cuối trang."
   },
   "pick": {
     "all": "Tất cả dịch vụ",
     "some": "{n}/{total}",
     "edit": "Sửa",
-    "everything": "Không chọn gì nghĩa là làm tất cả.",
+    "everything": "Mọi dịch vụ, kể cả dịch vụ thêm sau.",
     "choose": "Chọn dịch vụ cho {name}",
     "title": "Dịch vụ {name} làm",
     "thisStylist": "{staff} này",
@@ -1048,7 +993,9 @@
     "noMatch": "Không có dịch vụ nào khớp.",
     "done": "Xong",
     "two": "{a} và {b}",
-    "more": "{a} và {n} dịch vụ khác"
+    "more": "{a} và {n} dịch vụ khác",
+    "allHint": "Mọi dịch vụ trong bảng giá, kể cả dịch vụ thêm sau.",
+    "nothing": "Chưa chọn gì: không đặt được lịch với người này."
   },
   "sty": {
     "empty": "Chưa có ai.",
@@ -1080,7 +1027,6 @@
     "notBooked": "Trong nhóm, không nhận lịch",
     "noCalendar": "Chưa đặt lịch được: chưa có lịch",
     "everything": "mọi dịch vụ",
-    "treatmentsN": "{n} dịch vụ",
     "newPerson": "{staff} mới",
     "edit": "Sửa {name}",
     "view": "Xem {name}",
@@ -1116,7 +1062,9 @@
       "teamEmail": "Thêm email của {name} để gửi tài khoản cho họ.",
       "teamEmailBad": "Địa chỉ email của {name} có vẻ không đúng.",
       "teamEmailTwice": "Hai người trong nhóm có cùng email. Hãy cho {name} email riêng."
-    }
+    },
+    "nothing": "không có dịch vụ",
+    "servicesN": "{n} dịch vụ"
   },
   "pw": {
     "show": "Hiện mật khẩu",
@@ -1503,8 +1451,7 @@
     }
   },
   "price": {
-    "exampleGroup": "Làm móng, Chăm sóc da…",
-    "exampleExtraGeneral": "Thêm 15 phút"
+    "exampleGroup": "Làm móng, Chăm sóc da…"
   },
   "channel": {
     "website": "Chat trên trang web",
@@ -1782,7 +1729,7 @@
     },
     "prices": {
       "title": "Bảng giá",
-      "description": "Mỗi dịch vụ có giá và thời gian, các kiểu hoàn thiện, và các phần thêm. Giá được báo là “từ”."
+      "description": "Các dịch vụ của bạn, mỗi dịch vụ có thời gian và giá từ, xếp theo danh mục nếu muốn. Khách thấy phần mô tả khi đặt lịch trực tuyến."
     },
     "team": {
       "title": "Danh sách {staffs}",
@@ -2123,16 +2070,6 @@
       "removeTitle": "Xóa ảnh này?",
       "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay."
     },
-    "details": {
-      "title": "Chi tiết từng dịch vụ",
-      "description": "Hiện ở mục \"Chi tiết\" của mỗi dịch vụ trên website. Nói rõ dịch vụ gồm những gì và điều cần biết trước khi đặt; giá và thời gian đã hiển thị sẵn.",
-      "placeholder": "Dịch vụ gồm những gì, và điều cần biết trước khi đặt",
-      "label": "Chi tiết cho {name}",
-      "showAll": "Xem tất cả {n} dịch vụ",
-      "showFewer": "Thu gọn",
-      "written": "Đã viết {done} / {total}",
-      "empty": "Thêm dịch vụ ở mục Dịch vụ trước."
-    },
     "chars": "{n}/{max} ký tự"
   },
   "gs": {
@@ -2217,5 +2154,34 @@
       "invite": "Lời mời này không còn dùng được. Hãy nhờ tiệm gửi lời mời mới.",
       "cantSignIn": "Tài khoản này không thể đăng nhập. Hãy hỏi tiệm hoặc Kikai."
     }
+  },
+  "catalogue": {
+    "addService": "Thêm dịch vụ",
+    "addServiceIn": "Thêm dịch vụ vào {name}",
+    "addCategory": "Thêm danh mục",
+    "newService": "Dịch vụ mới",
+    "newCategory": "Danh mục mới",
+    "noCategory": "Không có danh mục",
+    "category": "Danh mục",
+    "categoryName": "Tên danh mục",
+    "servicesN": "{n, plural, =0 {Chưa có dịch vụ} other {# dịch vụ}}",
+    "editService": "Sửa {name}",
+    "editCategory": "Sửa {name}",
+    "empty": "Chưa có dịch vụ. Thêm một dịch vụ, hoặc điền danh sách từ ảnh bảng giá. Danh mục (Móng, Mi, Chăm sóc da…) không bắt buộc.",
+    "namePlaceholder": "Sơn gel tay",
+    "description": "Mô tả",
+    "descriptionPlaceholder": "Dịch vụ là gì và gồm những gì",
+    "descriptionHint": "Hiện cho khách trên trang đặt lịch.",
+    "patchTest": "Cần thử dị ứng",
+    "patchTestHint": "Khách mới cần thử dị ứng da 48 giờ trước.",
+    "moveUp": "Lên trên",
+    "moveDown": "Xuống dưới",
+    "deleteService": "Xoá dịch vụ này",
+    "deleteCategory": "Xoá danh mục này",
+    "deleteCategoryHint": "{n} dịch vụ của danh mục vẫn ở trong danh sách, không thuộc danh mục nào.",
+    "serviceDeleted": "Đã xoá {name}",
+    "categoryDeleted": "Đã xoá {name}",
+    "clash": "Có hai mục trùng tên: {names}. Đổi tên một mục để mỗi mục đều đặt được.",
+    "help": "Thời lượng quyết định bao nhiêu thời gian trong lịch bị giữ. Giá được báo là “từ”."
   }
 }

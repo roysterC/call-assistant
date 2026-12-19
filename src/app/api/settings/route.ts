@@ -2,6 +2,17 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isStaleTeamList, loadTeam, syncTeam } from "@/lib/technicians";
 import { syncSalonServices } from "@/lib/services-backfill";
+import {
+  catalogueForEditor,
+  hideOnlineByName,
+  servicesInTables,
+  refreshTechnicianServiceNames,
+  saveCatalogue,
+  saveTeamServices,
+  withServiceLinks,
+  type IdMap,
+} from "@/lib/services";
+import { parseCatalogue, servicesOf, type Catalogue } from "@/lib/catalogue";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import {
   openWeekdays,
@@ -11,12 +22,10 @@ import {
 } from "@/lib/business-hours";
 import {
   constrainWorkingDays,
-  parseServices,
   parseStylists,
   type Stylist,
 } from "@/lib/salon-config";
 import { Prisma } from "@/generated/prisma/client";
-import { flattenMenu, menuOf, parseMenu } from "@/lib/price-menu";
 import { getSalonConfig, selectProvider } from "@/lib/booking";
 import { featureFlags, resolveStartPage } from "@/lib/navigation";
 import { loadPlan, refuseIfRestricted } from "@/lib/plan-access";
@@ -100,9 +109,7 @@ const WRITABLE_FIELDS = [
   "teamMembers",
   "businessHours",
   "timezone",
-  "services",
-  // The price list as treatments (src/lib/price-menu.ts): `services` is made from it.
-  "menu",
+  // The price list is `catalogue`, saved onto its own tables (PUT, below).
   "voiceSystemPrompt",
   // The salon's FAQ, read by the receptionist and the chat bots.
   "salonFaq",
@@ -140,19 +147,6 @@ function sanitiseSettingsPayload(
   }
 
   if ("businessHours" in out) out.businessHours = parseBusinessHours(out.businessHours);
-  // The menu is the price list and the flat services are made from it, so
-  // the two cannot disagree. A flat list written on its own (an older screen)
-  // clears the menu, and one is then made from the list to show.
-  if ("menu" in out) {
-    const menu = parseMenu(out.menu);
-    if (menu) {
-      out.menu = menu;
-      out.services = flattenMenu(menu);
-    } else delete out.menu;
-  } else if ("services" in out) {
-    out.services = parseServices(out.services);
-    out.menu = Prisma.DbNull;
-  }
   if ("timezone" in out) out.timezone = parseTimezone(out.timezone);
   // teamMembers carries stylist calendar ids and working days now, so it goes
   // through the same treatment rather than being stored as arbitrary JSON.
@@ -172,9 +166,6 @@ function sanitiseSettingsPayload(
   if ("siteBrandColor" in out) out.siteBrandColor = parseBrandColor(out.siteBrandColor);
   if ("onlineMaxDaysAhead" in out) out.onlineMaxDaysAhead = parseDaysAhead(out.onlineMaxDaysAhead);
   if ("onlineHiddenServices" in out) out.onlineHiddenServices = parseHiddenServices(out.onlineHiddenServices);
-  // The price list, who does what or what is hidden online changed: the
-  // Service tables are synced from them in the same save (PUT, below).
-  if (["services", "menu", "onlineHiddenServices", "teamMembers"].some((f) => f in out)) out.servicesMigratedAt = null;
   // As in ig.me/m/<username>: letters, digits, dots and underscores, no @.
   if ("instagramUsername" in out) {
     const u = typeof out.instagramUsername === "string" ? out.instagramUsername.trim().replace(/^@/, "") : "";
@@ -204,13 +195,34 @@ function withoutSecrets<T extends Record<string, unknown>>(settings: T): T {
   return out as T;
 }
 
+type Db = typeof prisma;
+
 /**
  * The settings as the screens read them: keys masked for anyone but Kikai,
- * and always a menu, made from the services where none is saved.
+ * the price list from its tables (`catalogue`, and `services` made from it),
+ * and the team from its records, with who does which service by id. The
+ * saved `menu` and `services` copies are not what anything edits.
  */
-function forClient<T extends Record<string, unknown>>(settings: T, superAdmin: boolean) {
-  return { ...(superAdmin ? settings : withoutSecrets(settings)), menu: menuOf(settings) };
+async function forClient<T extends Record<string, unknown>>(db: Db, organizationId: string, settings: T, superAdmin: boolean) {
+  const catalogue: Catalogue = (await catalogueForEditor(db, organizationId)) ?? { categories: [], services: [] };
+  const services = servicesOf(catalogue);
+  const saved = await loadTeam(db, organizationId);
+  const team = saved ? await withServiceLinks(db, organizationId, saved, services) : settings.teamMembers;
+  const { menu: _menu, ...rest } = superAdmin ? settings : withoutSecrets(settings);
+  void _menu;
+  return { ...rest, teamMembers: team, catalogue, services };
 }
+
+/**
+ * Move a salon's price list onto the tables if it is not there yet. Checked
+ * first without a lock: every page reads settings, and nearly every salon's
+ * list is there already.
+ */
+async function servicesOnTables(organizationId: string) {
+  if (await servicesInTables(prisma, organizationId)) return;
+  await prisma.$transaction((tx) => syncSalonServices(tx, organizationId), { timeout: 30_000, maxWait: 10_000 });
+}
+
 
 export async function GET(req: NextRequest) {
   const ctx = await requireTenant(req, { members: true });
@@ -235,6 +247,9 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    // The price list on its tables, for this page and everything after it.
+    await servicesOnTables(ctx.organizationId);
+
     // Where this login opens, resolved here so the sidebar and the root
     // route agree without each re-deriving the diary's state.
     const cfg = await getSalonConfig(ctx.organizationId);
@@ -252,11 +267,9 @@ export async function GET(req: NextRequest) {
       select: { name: true, slug: true, needsOnboarding: true },
     });
 
-    // The team as its records have it: the saved list is only a copy.
-    const team = await loadTeam(prisma, ctx.organizationId);
-
     return NextResponse.json({
-      settings: forClient(team ? { ...settings, teamMembers: team } : settings, ctx.isSuperAdmin),
+      // The team as its records have it: the saved list is only a copy.
+      settings: await forClient(prisma, ctx.organizationId, settings, ctx.isSuperAdmin),
       // Onboarding first (src/app/(crm)/onboarding), until the owner finishes it.
       // Never for a super-admin, who sets salons up from Admin instead.
       startPage: org?.needsOnboarding && !ctx.isSuperAdmin ? "/onboarding" : startPage,
@@ -333,6 +346,30 @@ export async function PUT(req: NextRequest) {
         { error: `Two people on the team are called "${sameName}". Give one of them a different name.` },
         { status: 400 }
       );
+    }
+
+    // The price list as it was kept before its tables, from a page opened
+    // before they were: saving it would undo whatever was changed since.
+    if ("menu" in raw || "services" in raw) {
+      return NextResponse.json(
+        { error: "The price list has changed since this page was opened. Reload the page and make the change again.", code: "stale" },
+        { status: 409 }
+      );
+    }
+
+    // The price list: refused with what is wrong, for the editor to point at.
+    let catalogue: Catalogue | null = null;
+    if ("catalogue" in raw) {
+      const parsed = parseCatalogue((raw as Record<string, unknown>).catalogue);
+      if (!parsed.ok) {
+        const p = parsed.problem;
+        const error =
+          p.code === "duplicateService" ? `Two services are called "${p.name}". Give one of them a different name.`
+          : p.code === "duplicateCategory" ? `Two categories are called "${p.name}". Give one of them a different name.`
+          : "That price list is too long to save.";
+        return NextResponse.json({ error, ...p }, { status: 400 });
+      }
+      catalogue = parsed.catalogue;
     }
 
     // Allowlist first — anything not explicitly writable is dropped, which
@@ -420,8 +457,14 @@ export async function PUT(req: NextRequest) {
           select: { businessHours: true, teamMembers: true },
         });
         hours = hours ?? parseBusinessHours(current?.businessHours);
-        stylists =
-          stylists ?? (await loadTeam(prisma, ctx.organizationId)) ?? parseStylists(current?.teamMembers);
+        if (!stylists) {
+          await servicesOnTables(ctx.organizationId);
+          const saved = await loadTeam(prisma, ctx.organizationId);
+          // Who does which service with it, so saving the hours leaves that as it is.
+          stylists = saved
+            ? await withServiceLinks(prisma, ctx.organizationId, saved, servicesOf((await catalogueForEditor(prisma, ctx.organizationId)) ?? { categories: [], services: [] }))
+            : parseStylists(current?.teamMembers);
+        }
       }
 
       data.teamMembers = constrainWorkingDays(stylists, openWeekdays(hours));
@@ -433,12 +476,31 @@ export async function PUT(req: NextRequest) {
     // (src/lib/technicians.ts).
     // A rename rewrites every row of hers, so a long-serving technician's
     // can take longer than the default five seconds.
+    const touchesServices = Boolean(catalogue) || "teamMembers" in data || "onlineHiddenServices" in data;
     const settings = await prisma.$transaction(async (tx) => {
+      // The price list on its tables first: this save is made onto them.
+      if (touchesServices) await syncSalonServices(tx, ctx.organizationId);
+      let ids: IdMap = new Map();
+      if (catalogue) {
+        const saved = await saveCatalogue(tx, ctx.organizationId, catalogue);
+        ids = saved.ids;
+        // The copy, in the shape kept before the tables (rolling back reads it).
+        data.services = saved.copy.services;
+        data.onlineHiddenServices = saved.copy.onlineHiddenServices;
+        data.menu = Prisma.DbNull;
+        data.servicesMigratedAt = new Date();
+      } else if ("onlineHiddenServices" in data) {
+        await hideOnlineByName(tx, ctx.organizationId, data.onlineHiddenServices as string[]);
+      }
       if ("teamMembers" in data) {
         const { team, archived } = await syncTeam(tx, ctx.organizationId, data.teamMembers as Stylist[]);
-        data.teamMembers = team;
+        // Who does which service, by id: a new service's temporary id is its real one now.
+        data.teamMembers = await saveTeamServices(tx, ctx.organizationId, team, ids);
         // Taken off the team: their invitation and their login go too.
         await endAccess(tx, ctx.organizationId, archived);
+      } else if (catalogue) {
+        // A service renamed or taken off: the names on each record follow.
+        await refreshTechnicianServiceNames(tx, ctx.organizationId);
       }
       const saved = await tx.organizationSettings.upsert({
         where: { organizationId: ctx.organizationId },
@@ -451,9 +513,6 @@ export async function PUT(req: NextRequest) {
           ...data,
         },
       });
-      // The Service tables in step with the price list just saved, in the
-      // same write: everything that books reads them (src/lib/services.ts).
-      if ("servicesMigratedAt" in data) await syncSalonServices(tx, ctx.organizationId);
       return saved;
     }, { timeout: 30_000, maxWait: 10_000 });
 
@@ -478,7 +537,10 @@ export async function PUT(req: NextRequest) {
     // salon's keys back in the response.
     // Its website shows most of this: name, hours, services, team, options.
     await refreshSalonPages(ctx.organizationId);
-    return NextResponse.json({ settings: forClient(settings, ctx.isSuperAdmin), ...(invites.length ? { invites } : {}) });
+    return NextResponse.json({
+      settings: await forClient(prisma, ctx.organizationId, settings, ctx.isSuperAdmin),
+      ...(invites.length ? { invites } : {}),
+    });
   } catch (error) {
     console.error("[SETTINGS API] PUT error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

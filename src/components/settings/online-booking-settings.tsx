@@ -19,7 +19,6 @@ import { PageChat } from "@/components/settings/page-chat";
 import type { SalonService } from "@/lib/salon-config";
 import {
   DEFAULT_BRAND_COLOR,
-  isHiddenOnline,
   SITE_ABOUT_MAX,
   SITE_ADDRESS_MAX,
   SITE_HEADLINE_MAX,
@@ -35,7 +34,6 @@ export interface OnlineSettings {
   siteBrandColor: string | null;
   onlineMaxDaysAhead: number;
   onlineStylistChoice: boolean;
-  onlineHiddenServices: string[];
   /** The chat shown on the page (src/lib/salon-chat.ts, set up in PageChat), or null. */
   siteChatSiteId: string | null;
 }
@@ -50,7 +48,6 @@ export function onlineSettingsFrom(s: Record<string, unknown> | undefined | null
     siteBrandColor: typeof s?.siteBrandColor === "string" ? s.siteBrandColor : null,
     onlineMaxDaysAhead: typeof s?.onlineMaxDaysAhead === "number" ? s.onlineMaxDaysAhead : 56,
     onlineStylistChoice: s?.onlineStylistChoice !== false,
-    onlineHiddenServices: Array.isArray(s?.onlineHiddenServices) ? (s.onlineHiddenServices as string[]) : [],
     siteChatSiteId: typeof s?.siteChatSiteId === "string" ? s.siteChatSiteId : null,
   };
 }
@@ -117,6 +114,7 @@ export function OnlineBookingSettings({
   salonSite,
   live,
   services,
+  onBookableOnline,
   notReady,
   chatbotEnabled,
   businessName,
@@ -132,6 +130,8 @@ export function OnlineBookingSettings({
   /** Switched on and saved: the links work. */
   live: boolean;
   services: SalonService[];
+  /** A service ticked or unticked for clients to book online, by its id. */
+  onBookableOnline: (serviceId: string, on: boolean) => void;
   /** The diary cannot take bookings yet. */
   notReady: boolean;
   /** Website chat is on for the salon (Kikai switches it on), so a chat can go on the page. */
@@ -312,20 +312,14 @@ export function OnlineBookingSettings({
               <legend className="text-xs font-medium text-muted-foreground">{t("online.services")}</legend>
               <div className="flex flex-wrap gap-2 pt-1.5">
                 {services.map((s) => {
-                  const on = !isHiddenOnline(s.name, value.onlineHiddenServices);
+                  const on = s.bookableOnline !== false;
                   return (
-                    <label key={s.name} className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm">
+                    <label key={s.id ?? s.name} className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm">
                       <input
                         type="checkbox"
                         className="h-4 w-4 accent-primary"
                         checked={on}
-                        onChange={(e) =>
-                          set({
-                            onlineHiddenServices: e.target.checked
-                              ? value.onlineHiddenServices.filter((h) => h.toLowerCase() !== s.name.toLowerCase())
-                              : [...value.onlineHiddenServices, s.name],
-                          })
-                        }
+                        onChange={(e) => s.id && onBookableOnline(s.id, e.target.checked)}
                       />
                       {s.name}
                     </label>

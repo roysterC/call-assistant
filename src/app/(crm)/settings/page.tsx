@@ -10,8 +10,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SaveBar, useLeaveGuard } from "@/components/ui/unsaved-changes";
 import { LoadError } from "@/components/ui/load-error";
 import { OpeningHoursEditor, hoursProblem, hoursSet } from "@/components/settings/opening-hours-editor";
-import { PriceListEditor } from "@/components/settings/price-list-editor";
-import { addServicesToMenu, flattenMenu, type SalonMenu } from "@/lib/price-menu";
+import { ServicesEditor } from "@/components/settings/services-editor";
+import { addImported, EMPTY_CATALOGUE, servicesOf, type Catalogue } from "@/lib/catalogue";
+import { nextGroupColour } from "@/lib/colour";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { ServicesImport } from "@/components/settings/services-import";
 import type { DayHours } from "@/lib/business-hours";
@@ -43,9 +44,10 @@ interface Settings {
   staffWord: string;
   timezone: string;
   businessHours: DayHours[];
+  /** The price list: its categories and services, by id (src/lib/catalogue.ts). */
+  catalogue: Catalogue;
+  /** Made from the catalogue, as everything that books reads it. */
   services: SalonService[];
-  /** The price list as treatments (price-menu.ts); `services` is made from it. */
-  menu: SalonMenu;
   teamMembers: Stylist[];
   chatbotEnabled: boolean;
   whatsappEnabled: boolean;
@@ -82,8 +84,7 @@ type Editable = Pick<
   | "staffWord"
   | "timezone"
   | "businessHours"
-  | "services"
-  | "menu"
+  | "catalogue"
   | "teamMembers"
   | "salonFaq"
   | "rebookTextsEnabled"
@@ -97,13 +98,17 @@ function editable(s: Settings): Editable {
     staffWord: s.staffWord,
     timezone: s.timezone,
     businessHours: s.businessHours,
-    services: s.services,
-    menu: s.menu,
+    catalogue: s.catalogue,
     teamMembers: s.teamMembers,
     salonFaq: s.salonFaq,
     rebookTextsEnabled: s.rebookTextsEnabled,
     online: s.online,
   };
+}
+
+/** The settings with a new price list, and the services made from it. */
+function withCatalogue(s: Settings, catalogue: Catalogue): Settings {
+  return { ...s, catalogue, services: servicesOf(catalogue) };
 }
 
 export default function SettingsPage() {
@@ -199,8 +204,8 @@ export default function SettingsPage() {
           staffWord: staffKindOf(data.settings?.staffWord),
           timezone: data.settings?.timezone || "Europe/London",
           businessHours: data.settings?.businessHours || [],
-          services: data.settings?.services || [],
-          menu: data.settings?.menu ?? { treatments: [], extras: [] },
+          catalogue: data.settings?.catalogue ?? EMPTY_CATALOGUE,
+          services: servicesOf(data.settings?.catalogue ?? EMPTY_CATALOGUE),
           teamMembers: data.settings?.teamMembers || [],
           chatbotEnabled: !!data.settings?.chatbotEnabled,
           whatsappEnabled: !!data.settings?.whatsappEnabled,
@@ -291,8 +296,8 @@ export default function SettingsPage() {
           staffWord: settings.staffWord,
           timezone: settings.timezone,
           businessHours: settings.businessHours,
-          // The menu: the server makes the services from it.
-          menu: settings.menu,
+          // The price list, onto its tables; new rows' ids come back.
+          catalogue: settings.catalogue,
           teamMembers: settings.teamMembers,
           // The language anyone newly on the team is invited in: this screen's.
           inviteLanguage: lang,
@@ -317,9 +322,9 @@ export default function SettingsPage() {
         contactPhone: data.settings?.contactPhone ?? null,
         staffWord: staffKindOf(data.settings?.staffWord),
         salonFaq: data.settings?.salonFaq ?? "",
-        // As stored: rows left without a name dropped.
-        menu: data.settings?.menu ?? settings.menu,
-        services: data.settings?.services ?? settings.services,
+        // As stored: rows left without a name dropped, new ones with their ids.
+        catalogue: (data.settings?.catalogue as Catalogue | undefined) ?? settings.catalogue,
+        services: servicesOf((data.settings?.catalogue as Catalogue | undefined) ?? settings.catalogue),
         // As stored: blank text cleared, the colour checked.
         online: onlineSettingsFrom(data.settings),
         // As stored, with ids for anyone new: their sign-in is shown by id.
@@ -626,28 +631,21 @@ export default function SettingsPage() {
               description={t("settings.prices.description")}
               attention={needs("services")}
             >
-              <PriceListEditor
-                value={settings.menu}
+              <ServicesEditor
+                value={settings.catalogue}
                 // On the latest settings, not this render's: an Undo pressed after
                 // other changes (or from another tab) keeps them.
-                onChange={(menu) => setSettings((cur) => (cur ? { ...cur, menu, services: flattenMenu(menu) } : cur))}
-                update={(change) =>
-                  setSettings((cur) => {
-                    if (!cur) return cur;
-                    const menu = change(cur.menu);
-                    return { ...cur, menu, services: flattenMenu(menu) };
-                  })
-                }
+                onChange={(catalogue) => setSettings((cur) => (cur ? withCatalogue(cur, catalogue) : cur))}
+                update={(change) => setSettings((cur) => (cur ? withCatalogue(cur, change(cur.catalogue)) : cur))}
                 rebook={settings.rebookTextsEnabled}
                 readOnly={!canEdit}
                 importer={
                   <ServicesImport
                     short
                     services={settings.services}
-                    onApply={(services) => {
-                      const menu = addServicesToMenu(settings.menu, services);
-                      setSettings({ ...settings, menu, services: flattenMenu(menu) });
-                    }}
+                    onApply={(services) =>
+                      setSettings((cur) => (cur ? withCatalogue(cur, addImported(cur.catalogue, services, nextGroupColour)) : cur))
+                    }
                     className="h-11 w-full rounded-xl text-sm font-semibold"
                   />
                 }
@@ -695,21 +693,27 @@ export default function SettingsPage() {
               salonSite={salonSite}
               live={Boolean(saved?.online.onlineBookingEnabled)}
               services={settings.services}
+              onBookableOnline={(id, on) =>
+                setSettings((cur) =>
+                  cur ? withCatalogue(cur, { ...cur.catalogue, services: cur.catalogue.services.map((s) => (s.id === id ? { ...s, bookableOnline: on } : s)) }) : cur
+                )
+              }
               notReady={!readiness.ready}
               chatbotEnabled={settings.chatbotEnabled}
               businessName={settings.businessName}
             />
           )}
 
-          {/* The website's photos, bios and treatment details: the owner's
-              alone (settings-tabs.ts). Photos save as they upload; bios and
-              details ride on the team list and the menu, so the save bar. */}
+          {/* The website's photos and bios: the owner's alone
+              (settings-tabs.ts). Photos save as they upload; bios ride on the
+              team list, so the save bar. */}
           {tab === "website" && (
             <WebsiteTab
               teamMembers={settings.teamMembers}
               onTeamChange={(teamMembers) => setSettings({ ...settings, teamMembers })}
-              menu={settings.menu}
-              onMenuChange={(menu) => setSettings({ ...settings, menu, services: flattenMenu(menu) })}
+              categories={settings.catalogue.categories
+                .filter((c) => settings.catalogue.services.some((s) => s.categoryId === c.id))
+                .map((c) => c.name)}
               siteUrl={siteUrl}
             />
           )}

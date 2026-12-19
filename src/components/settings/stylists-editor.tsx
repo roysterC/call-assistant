@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
 import { Check, ChevronRight, Copy, Link2, Plus, Send, Trash2, CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Stylist, SalonService } from "@/lib/salon-config";
+import { doesEverything, type Stylist, type SalonService } from "@/lib/salon-config";
 import { avatarColorFor, initialsFor } from "@/lib/channels";
 import { openWeekdays, type DayHours } from "@/lib/business-hours";
 import { ServicePicker } from "@/components/settings/service-picker";
@@ -185,7 +185,7 @@ export function StylistsEditor({
   }
 
   function add() {
-    onChange([...value, { name: "", role: "", googleCalendarId: "", workingDays: [], services: [] }]);
+    onChange([...value, { name: "", role: "", googleCalendarId: "", workingDays: [], services: [], doesAllServices: true, serviceIds: [] }]);
     setOpen(value.length);
   }
 
@@ -242,10 +242,10 @@ export function StylistsEditor({
   function summary(s: Stylist): { text: string; warn: boolean } {
     if (s.takesBookings === false) return { text: t("sty.notBooked"), warn: false };
     if (usesGoogle && !s.googleCalendarId) return { text: t("sty.noCalendar"), warn: true };
-    const known = new Set(services.map((x) => x.name));
-    const n = (s.services ?? []).filter((x) => known.has(x)).length;
-    const what = n === 0 ? t("sty.everything") : t("sty.treatmentsN", { n });
-    return { text: `${daysText(s)} · ${what}`, warn: false };
+    if (doesEverything(s)) return { text: `${daysText(s)} · ${t("sty.everything")}`, warn: false };
+    const known = new Set(services.map((x) => x.id));
+    const n = (s.serviceIds ?? []).filter((x) => known.has(x)).length;
+    return { text: `${daysText(s)} · ${n === 0 ? t("sty.nothing") : t("sty.servicesN", { n })}`, warn: n === 0 };
   }
 
   /** Under their email: where their login has got to. */
@@ -497,8 +497,14 @@ export function StylistsEditor({
                       <ServicePicker
                         stylistName={person.name}
                         services={services}
-                        value={person.services ?? []}
-                        onChange={(next) => update(open, { services: next })}
+                        value={{ doesAllServices: doesEverything(person), serviceIds: person.serviceIds ?? [] }}
+                        onChange={(next) =>
+                          update(open, {
+                            ...next,
+                            // Their names too, for whatever reads them before a save.
+                            services: next.serviceIds.map((id) => services.find((x) => x.id === id)?.name ?? "").filter(Boolean),
+                          })
+                        }
                       />
                     </div>
                   )}

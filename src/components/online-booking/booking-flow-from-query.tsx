@@ -9,8 +9,9 @@ type Props = Omit<
 >;
 
 /**
- * The booking flow, opened where the link asked: ?service=, ?treatment=,
- * ?stylist=, ?start= (see the booking page).
+ * The booking flow, opened where the link asked: ?service=, ?category=
+ * (or ?treatment=, as links made before categories say it), ?stylist=,
+ * ?start= (see the booking page).
  *
  * Read here in the browser rather than by the page, so the page itself is
  * the same for every visitor and can be cached (src/app/(salon)). In a
@@ -23,7 +24,7 @@ export function BookingFlowFromQuery(props: Props) {
     <BookingFlow
       {...props}
       initialService={q.get("service")}
-      initialTreatment={q.get("treatment")}
+      initialTreatment={q.get("category") ?? q.get("treatment")}
       initialStylist={q.get("stylist")}
       initialStart={q.get("start")}
     />

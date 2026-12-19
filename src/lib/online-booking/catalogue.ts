@@ -38,10 +38,10 @@ export interface PublicService {
   requiresPatchTest: boolean;
   /** Who can do it, when clients may choose; empty otherwise. */
   stylists: string[];
-  /** The menu treatment it is under ("Acrylic"), to head the list with. */
-  treatment?: string;
+  /** The category it is under ("Hair"), to head the list with. */
+  category?: string;
   /** What it includes, in the salon's words: opened under "Details". */
-  details?: string;
+  description?: string;
   /**
    * Who can do it, as numbers that stand for people and say nothing about
    * them: enough for the page to tell which treatments one person can do
@@ -156,8 +156,7 @@ export function onlineServices(
   hidden: string[]
 ): SalonService[] {
   return services.filter(
-    // An extra (nail art, a removal) goes on top of a treatment, never alone.
-    (s) => !s.extra && s.bookableOnline !== false && !isHiddenOnline(s.name, hidden) && stylistsForService(s, stylists).length > 0
+    (s) => s.bookableOnline !== false && !isHiddenOnline(s.name, hidden) && stylistsForService(s, stylists).length > 0
   );
 }
 
@@ -188,7 +187,7 @@ export function buildPublicSalon(input: {
   // Only people who do something that can be booked online.
   const onPage = bookable.filter((p) => services.some((s) => stylistsForService(s, [p]).length > 0));
   const photo = (p: PublicPhoto): PublicPhoto => ({ src: p.src, srcSet: p.srcSet, width: p.width, height: p.height, alt: p.alt ?? null });
-  const groups = new Set(services.map((s) => s.treatment?.trim().toLowerCase()).filter(Boolean));
+  const groups = new Set(services.map((s) => s.category?.trim().toLowerCase()).filter(Boolean));
 
   return {
     staff: staffWordsOf(input.staffWord),
@@ -209,8 +208,8 @@ export function buildPublicSalon(input: {
       priceMinor: s.priceMinor,
       requiresPatchTest: s.requiresPatchTest,
       stylists: choice ? stylistsForService(s, bookable).map((p) => p.name) : [],
-      ...(s.treatment ? { treatment: s.treatment } : {}),
-      ...(s.details ? { details: s.details } : {}),
+      ...(s.category ? { category: s.category } : {}),
+      ...(s.description ? { description: s.description } : {}),
       doers: bookable.flatMap((p, i) => (stylistsForService(s, [p]).length > 0 ? [i] : [])),
     })),
     stylists: choice ? onPage.map((p) => ({ name: p.name, role: p.role?.trim() || null })) : [],
@@ -227,7 +226,7 @@ export function buildPublicSalon(input: {
     work: (input.photos?.work ?? []).map((w) => {
       // A tag naming a group no longer on the page (renamed, hidden) links nowhere.
       const tag = w.serviceGroup?.trim();
-      const group = tag && groups.has(tag.toLowerCase()) ? services.find((s) => s.treatment?.trim().toLowerCase() === tag.toLowerCase())!.treatment!.trim() : null;
+      const group = tag && groups.has(tag.toLowerCase()) ? services.find((s) => s.category?.trim().toLowerCase() === tag.toLowerCase())!.category!.trim() : null;
       return { ...photo(w), group };
     }),
   };

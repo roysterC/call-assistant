@@ -19,8 +19,6 @@ import type { SalonService } from "@/lib/salon-config";
 import { StylistBadge, type CalendarAppointment, type CalendarStylist } from "./day-grid";
 import { CloseButton } from "./client-picker";
 import { ServiceCard } from "./service-card";
-import { MenuPicker, menuCovers } from "./menu-picker";
-import type { SalonMenu } from "@/lib/price-menu";
 import { cn } from "@/lib/utils";
 
 const STEP = 15;
@@ -111,11 +109,10 @@ function StepHeader({
   );
 }
 
-/** What it is for: the price menu where the salon has one, else the form's own service cards. */
+/** What it is for: the salon's services, as cards to tick. */
 export function ServiceStep({
   kicker,
   services,
-  menu,
   initial,
   next,
   onBack,
@@ -124,7 +121,6 @@ export function ServiceStep({
 }: {
   kicker: string;
   services: SalonService[];
-  menu?: SalonMenu | null;
   initial: string[];
   /** Whether the next step picks the time (from a day) or is the overview (from a time). */
   next: "time" | "overview";
@@ -134,8 +130,6 @@ export function ServiceStep({
 }) {
   const { t } = useT();
   const [names, setNames] = useState(initial);
-  // The price menu, where it lists every service already chosen (as the form decides).
-  const [byMenu] = useState(() => Boolean(menu?.treatments.length) && menuCovers(menu, initial));
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = services.filter((s) => !q || s.name.toLowerCase().includes(q));
@@ -147,12 +141,6 @@ export function ServiceStep({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <StepHeader kicker={kicker} title={t("diary.pickServiceTitle")} onBack={onBack} onClose={onClose} />
-      {byMenu && menu ? (
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-2 md:max-h-[460px] phone:px-4">
-          <MenuPicker menu={menu} picked={names} onChange={setNames} />
-        </div>
-      ) : (
-      <>
       {services.length > 10 && (
         <div className="shrink-0 px-6 pb-3 phone:px-4">
           <label className="relative block">
@@ -174,8 +162,6 @@ export function ServiceStep({
         ))}
         {shown.length === 0 && <p className="col-span-full py-3 text-sm text-muted-foreground">{t("form.noServiceMatch", { q: query.trim() })}</p>}
       </div>
-      </>
-      )}
       <div className="mt-2 shrink-0 border-t border-tea-green-800 px-6 py-4 phone:px-4 phone:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <button
           type="button"

@@ -437,11 +437,6 @@
     "stylist": "{Staff}",
     "choose": "Choose",
     "services": "Services",
-    "treatment": "Treatment",
-    "chosen": "chosen",
-    "finish": "Finish",
-    "extras": "Extras (any)",
-    "photoQuote": "price from a photo",
     "minShort": "{n} min",
     "noPrice": "no price",
     "timeRange": "{from} to {to}",
@@ -973,71 +968,21 @@
   },
   "menu": {
     "addService": "Add a service",
-    "addAnother": "Add another",
-    "simpleTitle": "Your services",
-    "defaultGroup": "Services",
-    "groupOptional": "Group (optional)",
-    "moreLater": "Finishes, extras and colours can be added any time, in Settings → Price list.",
-    "moreOptions": "More options",
-    "moreOptionsHint": "Finishes, extras, colour",
     "newService": "New treatment",
     "edit": "Edit",
-    "editTreatment": "Edit {name}",
-    "services1": "1 treatment",
-    "servicesN": "{n} treatments",
-    "finishes1": "1 finish",
-    "finishesN": "{n} finishes",
-    "extrasOn": "extras: {list}",
-    "finishes": "Finishes",
-    "included": "included",
-    "extras": "Extras",
-    "extrasHint": "Added to a treatment: their price and time go on top.",
-    "addExtra": "Add extra",
-    "newExtra": "New extra",
-    "editExtra": "Edit {name}",
-    "photoQuote": "Photo for a quote",
     "clash": "Services with the same name: {names}. Rename so each one can be booked.",
-    "help": "Length decides how much of the diary is blocked; a finish or an extra adds its time on top. Prices are quoted as “from”.",
-    "colName": "Name",
     "colLength": "Minutes",
-    "colPrice": "From",
-    "colAdds": "Adds",
-    "remove": "Remove {name}",
-    "finishesTitle": "Finishes: the client picks one",
-    "finishesHelp": "The first is what the price includes; the others add their price and minutes.",
-    "noFinishes": "None: each treatment is booked as it is.",
-    "addFinish": "Add a finish",
-    "newFinish": "New finish",
-    "extrasTitle": "Extras that go on it",
-    "noExtrasYet": "Add extras under the price list first.",
-    "bookedAs": "Booked as",
     "rebookTitle": "Text when they are due again",
     "sameKind": "The same again",
-    "note": "What it covers",
-    "adds": "Adds",
-    "minutes": "minutes",
-    "photoSwitch": "Priced from a photo",
-    "photoHelp": "The receptionist asks for a photo of the design and says the price starts here.",
-    "deleteExtra": "Delete this extra",
-    "addGroup": "Add group",
-    "newGroup": "New group",
-    "groupName": "Group",
-    "emptyGroups": "No groups yet. Add one (Nails, Lashes, Facials…) and list its treatments in it, or fill the list from a photo of your price list.",
-    "deleteGroup": "Delete this group",
-    "kindsTitleGroup": "Treatments, each with its own length and price",
-    "addKindGroup": "Add a treatment",
-    "noExtrasGeneral": "No extras yet: anything added on top of a treatment.",
-    "notePlaceholderGeneral": "What it covers",
     "view": "View",
     "undo": "Undo",
-    "groupDeleted": "{name} deleted",
     "saveAfter": "Kept when you press Save at the bottom of the page."
   },
   "pick": {
-    "all": "All treatments",
+    "all": "All services",
     "some": "{n} of {total}",
     "edit": "Edit",
-    "everything": "None ticked, so they do everything.",
+    "everything": "Every service, including ones added later.",
     "choose": "Choose services for {name}",
     "title": "Services {name} does",
     "thisStylist": "this {staff}",
@@ -1048,7 +993,9 @@
     "noMatch": "No services match that.",
     "done": "Done",
     "two": "{a} and {b}",
-    "more": "{a} and {n} more"
+    "more": "{a} and {n} more",
+    "allHint": "Every service on the price list, including ones added later.",
+    "nothing": "None ticked: they can't be booked for anything."
   },
   "sty": {
     "empty": "No one added yet.",
@@ -1070,7 +1017,7 @@
     "days": "Working days",
     "closedDay": "The salon is closed this day",
     "anyDay": "None selected: available any day the salon is open.",
-    "services": "Treatments they do",
+    "services": "Services they do",
     "struck": "Struck-through days are ones the salon is closed. Change them under Opening hours.",
     "add": "Add {staff}",
     "takesBookings": "Takes bookings",
@@ -1079,8 +1026,7 @@
     "anyOpenDay": "Any open day",
     "notBooked": "On the team, not booked",
     "noCalendar": "Not bookable yet: no calendar",
-    "everything": "all treatments",
-    "treatmentsN": "{n, plural, one {# treatment} other {# treatments}}",
+    "everything": "all services",
     "newPerson": "New {staff}",
     "edit": "Edit {name}",
     "view": "View {name}",
@@ -1116,7 +1062,9 @@
       "teamEmail": "Add {name}'s email, so they can be sent their login.",
       "teamEmailBad": "{name}'s email address doesn't look right.",
       "teamEmailTwice": "Two people on the team have the same email. Give {name} their own."
-    }
+    },
+    "nothing": "no services",
+    "servicesN": "{n, plural, one {# service} other {# services}}"
   },
   "pw": {
     "show": "Show password",
@@ -1503,8 +1451,7 @@
     }
   },
   "price": {
-    "exampleGroup": "Nails, Facials…",
-    "exampleExtraGeneral": "Extra 15 minutes"
+    "exampleGroup": "Nails, Facials…"
   },
   "channel": {
     "website": "Website chat",
@@ -1782,7 +1729,7 @@
     },
     "prices": {
       "title": "Your price list",
-      "description": "Each group holds its treatments, with their prices and lengths, the finishes they come in and the extras that can go on them. Prices are quoted as “from”."
+      "description": "Your services, each with its length and from-price, in categories if you like. Clients see the descriptions when they book online."
     },
     "team": {
       "title": "Your {staffs}",
@@ -2123,16 +2070,6 @@
       "removeTitle": "Remove this photo?",
       "removeBody": "It comes off your website straight away."
     },
-    "details": {
-      "title": "What each treatment includes",
-      "description": "Opens under \"Details\" on each treatment on your website. Say what happens and anything to know before booking; the price and time are shown already.",
-      "placeholder": "What happens, and anything to know before booking",
-      "label": "Details for {name}",
-      "showAll": "Show all {n} treatments",
-      "showFewer": "Show fewer",
-      "written": "{done} of {total} written",
-      "empty": "Add your treatments on the Services tab first."
-    },
     "chars": "{n} / {max}"
   },
   "gs": {
@@ -2217,5 +2154,34 @@
       "invite": "This invitation can't be used any more. Ask the salon for a new one.",
       "cantSignIn": "That login can't sign in. Ask your salon, or Kikai, for help."
     }
+  },
+  "catalogue": {
+    "addService": "Add a service",
+    "addServiceIn": "Add a service to {name}",
+    "addCategory": "Add a category",
+    "newService": "New service",
+    "newCategory": "New category",
+    "noCategory": "No category",
+    "category": "Category",
+    "categoryName": "Category name",
+    "servicesN": "{n, plural, =0 {No services yet} one {# service} other {# services}}",
+    "editService": "Edit {name}",
+    "editCategory": "Edit {name}",
+    "empty": "No services yet. Add one, or fill the list from a photo of your price list. Categories (Nails, Lashes, Facials…) are optional.",
+    "namePlaceholder": "Gel manicure",
+    "description": "Description",
+    "descriptionPlaceholder": "What it is and what it includes",
+    "descriptionHint": "Shown to clients on your booking page.",
+    "patchTest": "Needs a patch test",
+    "patchTestHint": "New clients need a skin patch test 48 hours before.",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "deleteService": "Delete this service",
+    "deleteCategory": "Delete this category",
+    "deleteCategoryHint": "{n, plural, one {Its service stays on the list, in no category.} other {Its # services stay on the list, in no category.}}",
+    "serviceDeleted": "{name} deleted",
+    "categoryDeleted": "{name} deleted",
+    "clash": "Two with the same name: {names}. Rename one so each can be booked.",
+    "help": "Length decides how much of the diary is blocked. Prices are quoted as “from”."
   }
 }

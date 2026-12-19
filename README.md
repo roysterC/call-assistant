@@ -1230,35 +1230,38 @@ longer read.
 The prompts are held as snapshots (`trade.test.ts`).
 
 Not built yet, for spas and clinics: rooms and equipment that two people
-cannot use at once, treatment descriptions on the website, booking several
+cannot use at once, booking several
 treatments in one go, gift cards and deposits.
 
-### The price list: treatments, finishes and extras
+### The price list: services and categories
 
-A salon's price list is a menu (`OrganizationSettings.menu`,
-`src/lib/price-menu.ts`): groups (Facials, Acrylic), each with its
-treatments and their lengths and from-prices, the finishes they come in (the
-first included, the others adding price and minutes) and the extras that can
-go on them (a removal, hot stones: never booked alone). In the code a group
-is a "treatment" and its treatments are "kinds", from when it was nails only.
+A salon's price list is two tables (`src/lib/services.ts`): service
+categories (`ca_service_categories`: a name and a diary colour) and services
+(`ca_services`), each in one category or none, with its length, from-price,
+description (shown to clients), whether it needs a patch test, whether it can
+be booked online, and when the client is due again (and as which service).
+Everything refers to a service by id:
 
-Everything that books still reads the flat `services` list, which the
-settings API makes from the menu on every save: one service per service and
-finish, named as it is said ("Acrylic infill, French tip"), and one per extra,
-marked `extra`. So the phone, the chats, online booking, rebooking and sales
-work in service names as before, and a booking with an extra is two services
-in one appointment ("Acrylic infill, French tip + Nail art, tier 2").
+- who does it (`ca_technician_services`; `Technician.doesAllServices` is the
+  explicit "All services", a service added later included);
+- a booking's services (`ca_appointment_services`, one line each, with the
+  name, length and price as booked, so a later rename or price change does
+  not rewrite history);
+- a rebooking text (`RebookText.serviceId`) and a website photo's category
+  (`SitePhoto.categoryId`).
 
-- Settings → Services and onboarding edit the menu (`price-list-editor.tsx`).
-- The desk books by treatment, finish and extras (`menu-picker.tsx`) where the
-  menu has finishes or extras; otherwise, and for a booking whose services the
-  menu no longer makes, it shows the services as cards.
-- The bots are told which services are extras and which are priced from a
-  photo; online booking never offers an extra on its own, and lists services
-  under their treatments.
-- A salon whose list was last written flat (`menu` null) is shown a menu made
-  from it, each service on its own under its diary colour, so saving it
-  changes nothing that books.
+A deleted service or category is archived, not removed: its bookings,
+photos and texts keep it. Settings › Services (`services-editor.tsx`) and
+onboarding (`quick-services.tsx`) edit it as a `catalogue`
+(`src/lib/catalogue.ts`), which the settings API saves onto the tables; rows
+added on the page carry a temporary id until then, so a service can be put in
+a new category, or given to a technician, in the same save.
+
+Everything that books still reads services as `SalonService`
+(`getSalonConfig`), made from the tables. The settings' old `services` and
+`onlineHiddenServices` are still written on every save, as a copy for rolling
+back; `menu` is cleared. A page opened before the tables, sending `menu` or
+`services`, is told to reload.
 
 ### WhatsApp, Instagram and Messenger keys
 
