@@ -20,6 +20,8 @@
  */
 
 import {
+  useEffect,
+  useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
@@ -103,6 +105,27 @@ type Drag =
     }
   | { kind: "category"; id: string; to: { beforeId: string | null } | null };
 
+/** How near the top or bottom of the screen a drag starts it scrolling, in pixels. */
+const EDGE = 64;
+/** Pixels a frame, up to 18 right at the edge. */
+const speed = (into: number) => Math.ceil((Math.min(into, EDGE) / EDGE) * 18);
+
+/** What scrolls when a drag reaches the edge: the nearest scrolling box, or the page. */
+function scrollerOf(el: HTMLElement): HTMLElement {
+  for (let at = el.parentElement; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if (
+      (overflowY === "auto" || overflowY === "scroll") &&
+      at.scrollHeight > at.clientHeight
+    )
+      return at;
+  }
+  return (
+    (document.scrollingElement as HTMLElement | null) ??
+    document.documentElement
+  );
+}
+
 /** Below the middle of a box: the drop lands after it. */
 const below = (el: Element, y: number) => {
   const r = el.getBoundingClientRect();
@@ -147,6 +170,55 @@ export function ServicesEditor({
       : null;
   const clashes = clashingNames(value);
   const [drag, setDrag] = useState<Drag | null>(null);
+  /** Where the pointer is while dragging, and what scrolls under it. */
+  const pointer = useRef<{
+    x: number;
+    y: number;
+    scroller: HTMLElement;
+  } | null>(null);
+  /** The drop target as the list scrolls under a pointer held still. */
+  const retarget = useRef<(d: Drag, x: number, y: number) => Drag["to"]>(
+    () => null,
+  );
+  const dragging = drag ? `${drag.kind}:${drag.id}` : null;
+
+  // Held near the top or bottom of the screen, the page scrolls, faster
+  // the closer to the edge, and the drop target follows what is now under it.
+  useEffect(() => {
+    if (!dragging) return;
+    let frame = 0;
+    const step = () => {
+      const p = pointer.current;
+      if (p) {
+        const box =
+          p.scroller === document.scrollingElement
+            ? { top: 0, bottom: window.innerHeight }
+            : p.scroller.getBoundingClientRect();
+        const top = Math.max(box.top, 0);
+        const bottom = Math.min(box.bottom, window.innerHeight);
+        const by =
+          p.y < top + EDGE
+            ? -speed(top + EDGE - p.y)
+            : p.y > bottom - EDGE
+              ? speed(p.y - (bottom - EDGE))
+              : 0;
+        if (by) {
+          const before = p.scroller.scrollTop;
+          p.scroller.scrollTop += by;
+          if (p.scroller.scrollTop !== before)
+            setDrag((d) =>
+              d ? ({ ...d, to: retarget.current(d, p.x, p.y) } as Drag) : d,
+            );
+        }
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      pointer.current = null;
+    };
+  }, [dragging]);
 
   const setService = (next: CatalogueService) =>
     onChange({
@@ -323,6 +395,10 @@ export function ServicesEditor({
     };
   }
 
+  useEffect(() => {
+    retarget.current = targetAt;
+  });
+
   function dropped(d: Drag) {
     if (!d.to) return;
     if (d.kind === "service")
@@ -337,12 +413,19 @@ export function ServicesEditor({
         if (e.button !== 0) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
-        setDrag(
-          kind === "service" ? { kind, id, to: null } : { kind, id, to: null },
-        );
+        pointer.current = {
+          x: e.clientX,
+          y: e.clientY,
+          scroller: scrollerOf(e.currentTarget),
+        };
+        setDrag({ kind, id, to: null } as Drag);
       },
       onPointerMove(e: PointerEvent<HTMLElement>) {
         if (!drag || drag.id !== id) return;
+        if (pointer.current) {
+          pointer.current.x = e.clientX;
+          pointer.current.y = e.clientY;
+        }
         const to = targetAt(drag, e.clientX, e.clientY);
         setDrag({ ...drag, to } as Drag);
       },
