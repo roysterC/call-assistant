@@ -251,9 +251,9 @@ export function SalonSite({
                   </div>
                 </div>
                 {takesBookings ? (
-                  <div className="flex flex-nowrap items-center gap-1.5 md:gap-6">
-                    {/* On a phone the bar pinned to the bottom of the screen is the Book button. */}
-                    <BookLink href={withQuery(bookPath)} className={`${BUTTON} max-md:hidden`} style={brandButton}>
+                  // Not on a phone: the bar pinned to the bottom of the screen is the Book button there, and Services is just below.
+                  <div className="flex items-center gap-6 max-md:hidden">
+                    <BookLink href={withQuery(bookPath)} className={BUTTON} style={brandButton}>
                       Book an appointment
                       <ArrowUpRight className="h-[18px] w-[18px]" aria-hidden="true" />
                     </BookLink>
