@@ -1225,8 +1225,8 @@ and the settings API does too.
   profile picture (`SitePhoto` kind `profile`, square; the salon's initials
   without one), about text and brand colour set in that tab. Under the
   banner: the picture, the name and the rating; then Services (one group
-  open at a time, five rows then "Show all"), Team (opening with the about
-  text), Our work, Reviews and Find us.
+  open at a time, five rows then "Show all"), About us (when the salon has
+  written something), Team, Our work, Reviews and Find us.
 - **`/s/<slug>/book`**: the booking flow. Service, then time, then name and
   mobile; the stylist is a filter on the time step ("Anyone" by default), and
   colour services ask "had colour with us before?" first. `?service=`,

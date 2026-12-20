@@ -251,8 +251,9 @@ export function SalonSite({
                   </div>
                 </div>
                 {takesBookings ? (
-                  <div className="flex flex-nowrap items-center gap-1.5 md:gap-6">
-                    <BookLink href={withQuery(bookPath)} className={`${BUTTON} max-md:min-h-12 max-md:px-[18px] max-md:text-[15px]`} style={brandButton}>
+                  // Not on a phone: the bar pinned to the bottom of the screen is the Book button there, and Services is just below.
+                  <div className="flex items-center gap-6 max-md:hidden">
+                    <BookLink href={withQuery(bookPath)} className={BUTTON} style={brandButton}>
                       Book an appointment
                       <ArrowUpRight className="h-[18px] w-[18px]" aria-hidden="true" />
                     </BookLink>
@@ -346,13 +347,12 @@ export function SalonSite({
                 <h2 className={SECTION_H2} style={displayStyle}>
                   Services
                 </h2>
-                <p className="m-0 max-w-[44ch] text-[17px] leading-relaxed" style={{ color: MUTED }}>
-                  {takesBookings
-                    ? anyEnquire
-                      ? "Book to see free times, or Enquire and we\u2019ll contact you. You pay at the salon."
-                      : "Book to see free times. You pay at the salon."
-                    : `${tel ? `Call us on ${salon.phone} to book.` : "Get in touch to book."}${anyEnquire ? " For anything marked Enquire, send us a message and we\u2019ll contact you." : ""}`}
-                </p>
+                {/* With booking off there are no Book buttons: how to book instead. */}
+                {!takesBookings && (
+                  <p className="m-0 max-w-[44ch] text-[17px] leading-relaxed" style={{ color: MUTED }}>
+                    {`${tel ? `Call us on ${salon.phone} to book.` : "Get in touch to book."}${anyEnquire ? " For anything marked Enquire, send us a message and we\u2019ll contact you." : ""}`}
+                  </p>
+                )}
               </div>
               <SalonMenu
                 services={salon.menu}
@@ -373,24 +373,24 @@ export function SalonSite({
           </section>
         )}
 
-        {/* The team, opening with the salon's own words about itself. Without a team listed, those words alone, as About us. */}
-        {(salon.team.length > 0 || salon.about) && (
+        {/* The salon in its own words, when it has written some (Settings › Website & booking). */}
+        {salon.about && (
+          <section id="about" className="scroll-mt-20 border-t-[1.5px]" style={{ borderColor: INK }}>
+            <div className={`${WRAP} grid items-start gap-6 py-16 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:gap-[clamp(32px,5vw,80px)] md:py-28`}>
+              <h2 className={SECTION_H2} style={displayStyle}>
+                About us
+              </h2>
+              <p className="m-0 max-w-[52ch] whitespace-pre-line text-[20px] leading-[1.45] md:pt-3 md:text-[24px]">{salon.about}</p>
+            </div>
+          </section>
+        )}
+
+        {salon.team.length > 0 && (
           <section id="team" className="scroll-mt-20 border-t-[1.5px]" style={{ borderColor: INK }}>
             <div className={`${WRAP} flex flex-col gap-10 py-16 md:gap-14 md:py-28`}>
-              <div className="flex flex-col gap-6 md:gap-8">
-              <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-                <h2 className={SECTION_H2} style={displayStyle}>
-                  {salon.team.length > 0 ? "Team" : "About us"}
-                </h2>
-                {salon.team.length > 0 && takesBookings && pickable && (
-                  <p className="m-0 max-w-[38ch] text-[17px] leading-relaxed" style={{ color: MUTED }}>
-                    Pick someone you know, or book anyone and we&rsquo;ll show you every free time.
-                  </p>
-                )}
-              </div>
-              {salon.about && <p className="m-0 max-w-[52ch] whitespace-pre-line text-[20px] leading-[1.45] md:text-[24px]">{salon.about}</p>}
-              </div>
-              {salon.team.length > 0 && (
+              <h2 className={SECTION_H2} style={displayStyle}>
+                Team
+              </h2>
               <ul className={`m-0 grid list-none p-0 ${teamPhotos ? "grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4" : `grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 ${salon.team.length % 3 === 0 && salon.team.length % 4 !== 0 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}`}>
                 {salon.team.map((p) => {
                   const canBook = takesBookings && pickable && salon.stylists.some((x) => x.name === p.name);
@@ -472,7 +472,6 @@ export function SalonSite({
                   );
                 })}
               </ul>
-              )}
             </div>
           </section>
         )}
