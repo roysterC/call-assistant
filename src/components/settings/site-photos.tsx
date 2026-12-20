@@ -2,7 +2,8 @@
 
 /**
  * The salon's website photos (src/lib/photos, shown by src/lib/online-booking),
- * the owner's alone: the parts of Settings that add them.
+ * the owner's, apart from a team member's own photo: the parts of Settings
+ * that add them.
  *
  * - Banner (Settings › Website & booking): across the top of the page, at its
  *   own shape. Stored as the "cover". Replacing it stores the new one before
@@ -11,8 +12,9 @@
  *   gallery, in order, each tagged with a service category if they like.
  *   Dragged into order on a laptop; on a phone, or from the keyboard, a
  *   photo is tapped and moved with buttons.
- * - Their team (Settings › Team, in each person's edit): a photo and a short
- *   bio each. The photo is also that person's picture across Kikai.
+ * - Their team (Settings › Team, in each person's edit window): a photo and a
+ *   short bio each, through usePersonPhoto and BioField. The photo is also
+ *   that person's picture across Kikai. Staff can add or change their own.
  *
  * What each service includes is its description, written on the price list
  * (Settings › Services). Photos save as they upload, through
@@ -709,21 +711,14 @@ export function teamPhotoOf(store: SitePhotosStore | null | undefined, technicia
 }
 
 /**
- * Settings › Team, in someone's edit: their photo and a line or two about
- * them, as their card on the website shows them. The photo is also their
- * picture across Kikai (the team list, the edit's header). The owner's alone.
- * The photo saves as it uploads; the bio is part of the team list, so it
- * saves with the rest of Settings.
+ * Settings › Team, at the top of someone's edit: their photo in a circle,
+ * with Add photo, or Change and Remove, under it. It is their picture across
+ * Kikai (the team list, the edit's header) and on the salon's website. It
+ * saves as it uploads. `fallback` is what shows without one (their initials).
+ * `notes` goes under the header, full width: an upload's error, or why photos
+ * can't be added yet.
  */
-export function PersonOnWebsite({
-  store,
-  person,
-  onBio,
-}: {
-  store: SitePhotosStore;
-  person: Stylist;
-  onBio: (bio: string) => void;
-}) {
+export function usePersonPhoto(store: SitePhotosStore, person: Stylist, fallback: React.ReactNode) {
   const { t } = useT();
   const { confirm } = useDialogs();
   const id = person.id;
@@ -733,92 +728,95 @@ export function PersonOnWebsite({
   const error = store.uploads.find((u) => u.kind === "team" && u.technicianId === id && u.error);
   const canPhoto = Boolean(id && store.photos?.ready && !busy);
   const first = person.name.trim().split(/\s+/)[0] || t("sty.newPerson");
-  const bio = person.bio ?? "";
-  const bioId = `bio-${id ?? "new"}`;
+  const link =
+    "min-h-11 rounded-md px-1 text-[13px] font-semibold text-tea-green-200 underline underline-offset-4 hover:text-foreground disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 md:min-h-7";
 
-  return (
-    <div className="flex flex-col gap-3.5">
+  const picture = (
+    <div className="flex w-24 shrink-0 flex-col items-center gap-0.5">
       {picker.input}
-      <div>
-        <h3 className="font-heading text-[0.95rem] font-semibold">{t("website.team.title")}</h3>
-        <p className="text-xs text-muted-foreground">{t("website.team.description", { name: first })}</p>
+      <div className="relative size-20 overflow-hidden rounded-full bg-muted">
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photo.src}
+            srcSet={photo.srcSet}
+            sizes="80px"
+            alt={t("website.team.photoOf", { name: first })}
+            className={cn("size-full object-cover object-[50%_30%]", busy && "opacity-50")}
+          />
+        ) : (
+          fallback
+        )}
+        {busy && (
+          <span className="absolute inset-x-3 bottom-3">
+            <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
+          </span>
+        )}
       </div>
+      <span className="flex flex-wrap justify-center gap-x-2">
+        <button
+          type="button"
+          className={link}
+          disabled={!canPhoto}
+          title={!id ? t("website.team.unsaved") : undefined}
+          onClick={picker.open}
+        >
+          {photo ? t("website.team.change") : t("website.team.addPhoto")}
+        </button>
+        {photo && (
+          <button
+            type="button"
+            className={cn(link, "text-muted-foreground hover:text-destructive")}
+            disabled={Boolean(busy)}
+            onClick={async () => {
+              const ok = await confirm({
+                title: t("website.team.removeTitle"),
+                body: t("website.team.removeBody"),
+                confirmLabel: t("website.team.removePhoto"),
+                destructive: true,
+              });
+              if (ok) await store.remove(photo);
+            }}
+          >
+            {t("website.team.remove")}
+          </button>
+        )}
+      </span>
+    </div>
+  );
+
+  const notes = (
+    <>
       <PhotosNotice store={store} />
-      <div className="flex items-end gap-3.5">
-        <div className="relative aspect-[4/5] w-24 shrink-0 overflow-hidden rounded-[14px] bg-muted md:w-28">
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={photo.src}
-              srcSet={photo.srcSet}
-              sizes="112px"
-              alt={t("website.team.photoOf", { name: first })}
-              className={cn("size-full object-cover", busy && "opacity-50")}
-            />
-          ) : (
-            <button
-              type="button"
-              disabled={!canPhoto}
-              onClick={picker.open}
-              aria-label={t("website.team.addPhoto")}
-              className="flex size-full flex-col items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed border-tea-green-500 bg-background text-xs font-medium text-primary transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <ImagePlus className="size-5" aria-hidden="true" />
-            </button>
-          )}
-          {busy && (
-            <span className="absolute inset-x-2 bottom-2">
-              <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
-            </span>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col items-start gap-1">
-          {!id ? (
-            <p className="text-xs text-muted-foreground">{t("website.team.unsaved")}</p>
-          ) : (
-            <>
-              <Button type="button" variant="outline" className="min-h-11 rounded-xl md:min-h-9" disabled={!canPhoto} onClick={picker.open}>
-                {photo ? t("website.team.changePhoto") : t("website.team.addPhoto")}
-              </Button>
-              {photo && (
-                <button
-                  type="button"
-                  disabled={Boolean(busy)}
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: t("website.team.removeTitle"),
-                      body: t("website.team.removeBody"),
-                      confirmLabel: t("website.team.removePhoto"),
-                      destructive: true,
-                    });
-                    if (ok) await store.remove(photo);
-                  }}
-                  className="min-h-11 rounded-md px-1 text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-destructive disabled:opacity-50 md:min-h-8"
-                >
-                  {t("website.team.removePhoto")}
-                </button>
-              )}
-              <span className="text-xs text-muted-foreground">{t("website.team.savesNow")}</span>
-            </>
-          )}
-        </div>
-      </div>
+      {!id && store.photos?.ready && <p className="text-xs text-muted-foreground">{t("website.team.unsaved")}</p>}
       {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} />}
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={bioId} className="text-xs font-semibold text-muted-foreground">
-          {t("website.team.about", { name: first })}
-        </label>
-        <Textarea
-          id={bioId}
-          rows={3}
-          maxLength={BIO_MAX}
-          value={bio}
-          placeholder={t("website.team.placeholder")}
-          onChange={(e) => onBio(e.target.value)}
-          className="min-h-[5rem] resize-none bg-card"
-        />
-        <Counter n={bio.length} max={BIO_MAX} />
-      </div>
+    </>
+  );
+
+  return { picture, notes };
+}
+
+/** Settings › Team, "On your website" in someone's edit: a line or two about them. Saves with the team. */
+export function BioField({ person, onBio }: { person: Stylist; onBio: (bio: string) => void }) {
+  const { t } = useT();
+  const first = person.name.trim().split(/\s+/)[0] || t("sty.newPerson");
+  const bio = person.bio ?? "";
+  const bioId = `bio-${person.id ?? "new"}`;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={bioId} className="text-xs font-semibold text-muted-foreground">
+        {t("website.team.about", { name: first })}
+      </label>
+      <Textarea
+        id={bioId}
+        rows={3}
+        maxLength={BIO_MAX}
+        value={bio}
+        placeholder={t("website.team.placeholder", { name: first })}
+        onChange={(e) => onBio(e.target.value)}
+        className="min-h-[5rem] resize-none bg-card"
+      />
+      <Counter n={bio.length} max={BIO_MAX} />
     </div>
   );
 }

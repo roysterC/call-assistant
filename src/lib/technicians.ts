@@ -16,9 +16,9 @@
  * Matching (clashes, busy times, blocks, takings) is by id, falling back to
  * the name only for a row the backfill has not reached yet (byTechnician).
  */
-import { parseStylists, type Stylist } from "./salon-config";
+import { daysOf, parseOwnHours, parseStylists, type Stylist } from "./salon-config";
 import type { Tx } from "./booking-number";
-import type { Prisma, PrismaClient } from "../generated/prisma/client";
+import { Prisma, type PrismaClient } from "../generated/prisma/client";
 
 // The app's client or a transaction on it. Type-only, so the post-deploy
 // script can use this module with a client of its own.
@@ -208,8 +208,10 @@ function detailsOf(s: Stylist, sortOrder: number) {
     email: s.email?.trim() || null,
     phone: s.phone?.trim() || null,
     googleCalendarId: s.googleCalendarId?.trim() || null,
-    workingDays: s.workingDays ?? [],
+    workingDays: s.ownHours ? daysOf(s.ownHours) : (s.workingDays ?? []),
+    ownHours: s.ownHours ? (s.ownHours as Prisma.InputJsonValue) : Prisma.DbNull,
     takesBookings: s.takesBookings !== false,
+    ...(s.access ? { inviteAsOwner: s.access === "owner" } : {}),
     // Only from a list that carries bios: one that does not leaves hers alone.
     ...(s.bio !== undefined ? { bio: s.bio.trim() || null } : {}),
     sortOrder,
@@ -226,7 +228,10 @@ export async function loadTeam(db: Db, organizationId: string): Promise<Stylist[
   const rows = await db.technician.findMany({
     where: { organizationId },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    include: { serviceLinks: { select: { serviceId: true, service: { select: { name: true, archivedAt: true, sortOrder: true } } } } },
+    include: {
+      serviceLinks: { select: { serviceId: true, service: { select: { name: true, archivedAt: true, sortOrder: true } } } },
+      user: { select: { role: true } },
+    },
   });
   if (rows.length === 0) return null;
   return rows
@@ -239,11 +244,14 @@ export async function loadTeam(db: Db, organizationId: string): Promise<Stylist[
       ...(r.phone ? { phone: r.phone } : {}),
       ...(r.googleCalendarId ? { googleCalendarId: r.googleCalendarId } : {}),
       workingDays: r.workingDays,
+      ...(parseOwnHours(r.ownHours) ? { ownHours: parseOwnHours(r.ownHours) } : {}),
       // Who does what is by id (TechnicianService); names for prompts and screens.
       doesAllServices: r.doesAllServices,
       ...doneBy(r),
       ...(r.takesBookings ? {} : { takesBookings: false }),
       userId: r.userId,
+      // Their login's role once they sign in; until then, what they'll be invited as.
+      access: (r.user ? r.user.role !== "member" : r.inviteAsOwner) ? ("owner" as const) : ("staff" as const),
       ...(r.bio ? { bio: r.bio } : {}),
     }));
 }

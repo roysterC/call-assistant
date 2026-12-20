@@ -984,7 +984,7 @@
     "edit": "Edit",
     "everything": "Every service, including ones added later.",
     "choose": "Choose services for {name}",
-    "title": "Services {name} does",
+    "title": "{name}'s services",
     "thisStylist": "this {staff}",
     "search": "Search services",
     "ticked": "{n} ticked",
@@ -995,7 +995,12 @@
     "two": "{a} and {b}",
     "more": "{a} and {n} more",
     "allHint": "Every service you offer, including ones added later.",
-    "nothing": "None ticked: they can't be booked for anything."
+    "nothing": "None ticked: they can't be booked for anything.",
+    "sub": "What {name} can be booked for.",
+    "onlySome": "Only some",
+    "groupN": "{n} of {total}",
+    "newOff": "New services you add are off for {name} until you tick them.",
+    "someOf": "{n} of {total} services"
   },
   "sty": {
     "empty": "No one added yet.",
@@ -1021,7 +1026,7 @@
     "struck": "Struck-through days are ones the salon is closed. Change them under Opening hours.",
     "add": "Add {staff}",
     "takesBookings": "Takes bookings",
-    "takesBookingsOn": "Kikai and online booking can book them, and they have a column in the diary.",
+    "takesBookingsOn": "In the diary, and bookable by phone, chat and online.",
     "takesBookingsOff": "On the team, but never booked: no column in the diary, and Kikai will not offer them.",
     "anyOpenDay": "Any open day",
     "notBooked": "On the team, not booked",
@@ -1056,15 +1061,67 @@
       "takenSave": "Saved, but {email} already has a login at another salon, so {name} wasn't invited. Use a different address.",
       "failedSave": "Saved, but {name}'s invite couldn't be emailed. Open them to send it again or copy a link.",
       "sentSave": "Saved. {name} has been emailed a link to {email}.",
-      "sentSaveN": "Saved. {n} people have been emailed their links."
+      "sentSaveN": "Saved. {n} people have been emailed their links.",
+      "signedInShort": "Signed in",
+      "invitedOn": "Invited {date}",
+      "signsIn": "✓ Signs in with this email.",
+      "ownerWord": "Owner",
+      "staffWord": "Staff",
+      "ownerMeans": "Everything, including Settings, the plan and billing.",
+      "staffMeans": "The diary, clients and conversations, and their own details. No Settings or billing.",
+      "ownerSets": "Only an owner can change this.",
+      "ownEmail": "You sign in with this. Ask an owner to change it."
     },
     "err": {
       "teamEmail": "Add {name}'s email, so they can be sent their login.",
       "teamEmailBad": "{name}'s email address doesn't look right.",
-      "teamEmailTwice": "Two people on the team have the same email. Give {name} their own."
+      "teamEmailTwice": "Two people on the team have the same email. Give {name} their own.",
+      "lastOwner": "Someone has to stay an Owner. Make someone else an Owner first."
     },
     "nothing": "no services",
-    "servicesN": "{n, plural, one {# service} other {# services}}"
+    "servicesN": "{n, plural, one {# service} other {# services}}",
+    "hours": {
+      "title": "{name}'s working hours",
+      "sub": "When {name} can be booked.",
+      "label": "Working hours",
+      "row": "Working hours",
+      "salon": "Salon's hours",
+      "own": "Their own hours",
+      "salonClosed": "Salon closed",
+      "off": "Not working",
+      "from": "{day}, start",
+      "until": "{day}, finish",
+      "to": "to",
+      "whenOpen": "When the salon's open",
+      "wrongWay": "{day} finishes before it starts.",
+      "pickOne": "Pick at least one day. If {name} doesn't take bookings, turn that off instead.",
+      "both": "Bookings only go in when both {name} and the salon are open.",
+      "salonHint": "They work whenever the salon's open, on these days.",
+      "daysN": "{n, plural, one {# day a week} other {# days a week}}",
+      "ownShort": "own hours",
+      "salonShort": "salon's hours"
+    },
+    "nothingBookable": "No services: can't be booked",
+    "col": {
+      "person": "Person",
+      "works": "Works",
+      "access": "Access"
+    },
+    "sec": {
+      "contact": "Contact & sign-in",
+      "bookings": "Bookings"
+    },
+    "mobile": "Mobile",
+    "optional": "Optional",
+    "mobileHelp": "Only your team sees this.",
+    "takesBookingsOffShort": "Off: {name} isn't in the diary and can't be booked.",
+    "web": {
+      "notShown": "Not shown. Only people who take bookings are on your website.",
+      "noBio": "Nothing written yet."
+    },
+    "saveMine": "Save",
+    "saveMineNote": "Saves your details straight away.",
+    "savedMine": "Your details are saved."
   },
   "pw": {
     "show": "Show password",
@@ -2057,7 +2114,7 @@
       "title": "On your website",
       "description": "Shown on your website, and as {name}'s picture here in Kikai.",
       "about": "About {name}",
-      "placeholder": "What they're known for, in a line or two",
+      "placeholder": "A line about {name} for your clients.",
       "addPhoto": "Add photo",
       "changePhoto": "Change photo",
       "removePhoto": "Remove photo",
@@ -2065,7 +2122,9 @@
       "photoOf": "{name}'s photo",
       "removeTitle": "Remove this photo?",
       "removeBody": "It comes off your website straight away.",
-      "savesNow": "Saves as it uploads."
+      "savesNow": "Saves as it uploads.",
+      "change": "Change",
+      "remove": "Remove"
     },
     "chars": "{n} / {max}"
   },

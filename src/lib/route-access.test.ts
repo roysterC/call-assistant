@@ -78,8 +78,11 @@ const ACCESS: Record<string, Partial<Record<string, Access>>> = {
   "voice-booking/speech": { GET: "members" },
   "settings/services/import": { POST: "owner" },
   // The salon's website photos (Settings › Website & booking, and Team): the owner's, as the rest of the site.
-  "settings/photos": { GET: "owner", POST: "owner" },
-  "settings/photos/[id]": { PATCH: "owner", DELETE: "owner" },
+  // Staff see them (they're on the website) and add or remove their own team photo; the route checks it is theirs.
+  "settings/photos": { GET: "members", POST: "members" },
+  "settings/photos/[id]": { PATCH: "owner", DELETE: "members" },
+  // Each person's own details on the team (Settings › Team): theirs to change, but not their access or email.
+  "team/me": { GET: "members", PUT: "members" },
   "settings/photos/order": { PUT: "owner" },
   "chat-photos/[id]": { GET: "members" },
   // DELETE is requireSuperAdmin, so not listed here.

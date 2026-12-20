@@ -18,7 +18,7 @@ import { canReadAvailability, type BookingProvider } from "@/lib/booking/types";
 import type { SalonConfig } from "@/lib/booking";
 import { hoursForWeekday, zonedDateString, zonedParts } from "@/lib/business-hours";
 import { findClientOnNumber, hasBeenBefore, hasVisited, type NumberProof } from "@/lib/client-link";
-import { matchStylist, stylistDoesService, stylistsForService, type SalonService, type Stylist } from "@/lib/salon-config";
+import { matchStylist, ownWindow, stylistDoesService, stylistsForService, type SalonService, type Stylist } from "@/lib/salon-config";
 
 type ClientType = "new" | "returning" | "unknown";
 
@@ -100,6 +100,15 @@ export async function slotProblem(
   }
   if (stylist.workingDays.length > 0 && !stylist.workingDays.includes(start.weekday)) {
     return `${stylist.name} does not work on ${dayName}s. Offer another day, or someone else.`;
+  }
+  if (stylist.ownHours) {
+    const own = ownWindow(stylist, start.weekday, hours);
+    if (!own || hhmm(start) < own.open || hhmm(end) > own.close) {
+      return own
+        ? `${stylist.name} works ${own.open} to ${own.close} on ${dayName}s, and ${service.name.toLowerCase()} takes ` +
+            `${service.durationMinutes} minutes. Offer a time inside that, or someone else.`
+        : `${stylist.name} does not work on ${dayName}s. Offer another day, or someone else.`;
+    }
   }
   if (opts.offeredOnly && canReadAvailability(provider)) {
     try {

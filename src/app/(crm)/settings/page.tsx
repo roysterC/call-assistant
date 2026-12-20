@@ -138,6 +138,40 @@ export default function SettingsPage() {
     void loadAccess();
   }, [canEdit, loadAccess]);
 
+  // A member of staff's own place on the team: theirs to change and save.
+  const [selfId, setSelfId] = useState<string | null>(null);
+  useEffect(() => {
+    if (me === null || canEdit) return;
+    apiFetch("/api/team/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setSelfId(d?.technicianId ?? null))
+      .catch(() => {});
+  }, [me, canEdit]);
+
+  /** Their own details, saved from their window: the team as stored comes back. */
+  async function saveSelf(person: Stylist): Promise<boolean> {
+    try {
+      const res = await apiFetch("/api/team/me", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(person),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify(d.error || t("settings.saveFailed"));
+        return false;
+      }
+      const team = d.team as Stylist[];
+      setSettings((cur) => (cur ? { ...cur, teamMembers: team } : cur));
+      setSaved((cur) => (cur ? { ...cur, teamMembers: team } : cur));
+      notify(t("sty.savedMine"), "success");
+      return true;
+    } catch {
+      notify(t("common.offline"));
+      return false;
+    }
+  }
+
   /** A team member's invitation again: by email, or a link to pass on (returned). */
   async function inviteAgain(id: string, delivery: "email" | "link"): Promise<string | null | false> {
     try {
@@ -313,6 +347,10 @@ export default function SettingsPage() {
           notify(t(`sty.err.${data.code}` as MessageKey, { name: data.name || t("sty.newPerson") }));
           return false;
         }
+        if (data.code === "lastOwner") {
+          notify(t("sty.err.lastOwner"));
+          return false;
+        }
         notify(data.error || t("settings.saveFailed"));
         return false;
       }
@@ -336,7 +374,8 @@ export default function SettingsPage() {
       setSaved(editable(stored));
       const changedSince = onScreen.current !== settings;
       // The word for the team shows on every screen: have them read it again.
-      if (stored.staffWord !== staffKindOf(me?.staffWord)) window.dispatchEvent(new Event(ME_CHANGED));
+      // So does what they may do: an owner who made themselves Staff.
+      if (stored.staffWord !== staffKindOf(me?.staffWord) || settings.teamMembers.some((s) => s.id && saved?.teamMembers.find((x) => x.id === s.id)?.access !== s.access)) window.dispatchEvent(new Event(ME_CHANGED));
       // Invitations the save sent, and any that could not go.
       const invites = (data.invites ?? []) as Array<{ name: string; email: string; outcome: string }>;
       const sent = invites.filter((i) => i.outcome === "sent");
@@ -429,6 +468,8 @@ export default function SettingsPage() {
         onChange={(teamMembers) => setSettings((cur) => (cur ? { ...cur, teamMembers } : cur))}
         updateTeam={(change) => setSettings((cur) => (cur ? { ...cur, teamMembers: change(cur.teamMembers) } : cur))}
         photos={photos}
+        selfId={canEdit ? null : selfId}
+        onSaveSelf={saveSelf}
       />
     </SettingsSection>
   );
@@ -717,7 +758,7 @@ export default function SettingsPage() {
               {/* Each person's photo and bio for the website are in their
                   edit, for the owner: the photos load with the tab. */}
               {settings.hasDiary &&
-                (canEdit ? <WithSitePhotos>{(store) => teamSection(store)}</WithSitePhotos> : teamSection(null))}
+                (canEdit || selfId ? <WithSitePhotos>{(store) => teamSection(store)}</WithSitePhotos> : teamSection(null))}
 
               {/* Logins that belong to nobody on the team (from before logins
                   went with the team): shown only while there are any. */}

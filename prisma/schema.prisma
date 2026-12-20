@@ -1214,6 +1214,10 @@ model Technician {
   googleCalendarId String?
   /// 0 = Sunday ... 6 = Saturday. Empty: any day the salon is open.
   workingDays      Int[]         @default([])
+  /// Her own start and finish on the days she works, when they differ from
+  /// the salon's: {"2":{"open":"10:00","close":"16:00"}, ...}, by weekday.
+  /// Null: the salon's hours on her working days (src/lib/salon-config.ts).
+  ownHours         Json?
   /// Retired: the service names she did. Now doesAllServices and
   /// serviceLinks. Dropped by hand, as OrganizationSettings.services.
   services         String[]      @default([]) @ignore
@@ -1229,6 +1233,10 @@ model Technician {
   /// Her login, when she has one: what a per-person diary or permissions hang on.
   userId           String?       @unique
   user             User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Owner access for someone without a login yet: their invitation makes
+  /// an owner's login. Once they sign in, their login's role is what counts
+  /// (src/lib/team-access.ts).
+  inviteAsOwner    Boolean       @default(false)
   /// Set when she is taken off the team. Null while she is on it.
   archivedAt       DateTime?
   /// Her invitations to make a login (src/lib/team-access.ts).

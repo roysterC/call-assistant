@@ -506,3 +506,30 @@ describe("a quoted length", () => {
     }
   });
 });
+
+describe("own hours", () => {
+  it("keeps only real days and times, and makes her working days from them", async () => {
+    const { parseStylists } = await import("./salon-config");
+    const [s] = parseStylists([
+      { name: "Mai", workingDays: [1, 2, 3], ownHours: { "2": { open: "10:00", close: "16:00" }, "9": { open: "10:00", close: "11:00" }, "5": { open: "18:00", close: "12:00" } } },
+    ]);
+    expect(s.ownHours).toEqual({ "2": { open: "10:00", close: "16:00" } });
+    expect(s.workingDays).toEqual([2]);
+  });
+
+  it("is the salon's hours when nothing usable is left", async () => {
+    const { parseStylists } = await import("./salon-config");
+    const [s] = parseStylists([{ name: "Mai", workingDays: [1], ownHours: { "1": { open: "x", close: "y" } } }]);
+    expect(s.ownHours).toBeUndefined();
+    expect(s.workingDays).toEqual([1]);
+  });
+
+  it("cuts her hours to the salon's, and is closed when they don't meet", async () => {
+    const { ownWindow } = await import("./salon-config");
+    const mai = { ownHours: { "2": { open: "08:00", close: "16:00" }, "3": { open: "19:00", close: "21:00" } } };
+    expect(ownWindow(mai, 2, { open: "09:00", close: "18:00" })).toEqual({ open: "09:00", close: "16:00" });
+    expect(ownWindow(mai, 3, { open: "09:00", close: "18:00" })).toBeNull();
+    expect(ownWindow(mai, 4, { open: "09:00", close: "18:00" })).toBeNull();
+    expect(ownWindow({}, 4, { open: "09:00", close: "18:00" })).toEqual({ open: "09:00", close: "18:00" });
+  });
+});

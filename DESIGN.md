@@ -251,6 +251,9 @@ Rounded and soft, from one token: `--radius` is 16px, and the scale steps from i
 - **Style:** white, a 1px Sage Field border, 16px radius, 32px tall.
 - **Focus:** the border turns Sage Mid with a 3px ring. **Error:** red border and a red ring at 20%. **Disabled:** Sage Wash, 50%.
 
+- **Either-or choices** (`src/components/ui/segmented.tsx`): two or three options in a Sage Wash track, the chosen one raised on white with the Surface shadow; 44px tall on a phone. For a choice that changes what shows under it (Owner or Staff; the salon's hours or their own; all services or only some).
+- **Edit windows stay short:** one column, and anything with a row per day or per service (a team member's hours, their services) is a line with its summary that opens its own popup over the window, with Cancel and Done. Nothing in the popup changes until Done.
+
 ### Navigation
 - **Menu:** light (`.sidebar-light`): Sage Ink names, Sage Deep icons and second lines, a Sage Wash hover; the current page a Sage Ink pill with cornsilk text. Counts are Waiting Bronze pills. The menu's colours are tokens (`--sidebar-*`), so the dark variant is one class away.
 - **Phone:** the floating tab bar (Diary, Chats, Assistant, More); More opens a sheet of the rest.

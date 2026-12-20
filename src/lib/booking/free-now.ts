@@ -9,6 +9,7 @@
  */
 
 import { openWindowFor, zonedDateString, zonedParts, type BusinessHours } from "@/lib/business-hours";
+import { personalWindow } from "./availability";
 import { isBookable, stylistsForService, stylistWorksOn, type SalonService, type Stylist } from "@/lib/salon-config";
 
 /** A stretch someone is taken: an appointment ("Mai Tran, BIAB infill") or blocked time ("Lunch"). */
@@ -71,18 +72,21 @@ export function whoIsFree(input: {
 
   const people = team.map((stylist): PersonFree => {
     const mine = input.busy.get(stylist.name.toLowerCase()) ?? [];
-    const working = stylistWorksOn(stylist, weekday) && !mine.some((b) => b.allDay);
-    if (!working || closedNow) {
+    const own = personalWindow(window, stylist, today, timeZone, weekday);
+    // Not in: not her day, her own hours over for today, or off all day.
+    const working =
+      stylistWorksOn(stylist, weekday) && own !== null && (closedNow || from < own.end) && !mine.some((b) => b.allDay);
+    if (!working || !own || closedNow) {
       return { name: stylist.name, working, busyNow: null, nextFree: null, ...(service ? { canStartAt: null } : {}) };
     }
 
-    const merged = merge(mine.filter((b) => b.end > now && b.start < window.end));
+    const merged = merge(mine.filter((b) => b.end > now && b.start < own.end));
     const current = merged.find((m) => m.start <= now && now < m.end);
     const busyNow = current
       ? { until: current.end, what: mine.find((b) => b.start <= now && now < b.end)?.what ?? null }
       : null;
 
-    const free = freeStretches(merged, from, window.end);
+    const free = freeStretches(merged, own.start > from ? own.start : from, own.end);
     const fits = service && free.find((f) => f.end.getTime() - f.start.getTime() >= service.durationMinutes * MINUTE);
     return {
       name: stylist.name,

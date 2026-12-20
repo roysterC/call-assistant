@@ -79,6 +79,7 @@ export async function inviteTeam(input: {
       id: true,
       name: true,
       email: true,
+      inviteAsOwner: true,
       invitations: {
         where: { acceptedAt: null, revokedAt: null },
         select: { email: true, acceptedAt: true, revokedAt: true, expiresAt: true },
@@ -94,7 +95,7 @@ export async function inviteTeam(input: {
     const base = {
       organizationId: input.organizationId,
       email,
-      role: "member",
+      role: r.inviteAsOwner ? "admin" : "member",
       createdById: input.createdById,
       language: input.language,
       technicianId: r.id,
@@ -126,7 +127,7 @@ export async function inviteMember(input: {
 }): Promise<{ ok: true; link?: string } | { ok: false; status: number; error: string; code: string }> {
   const t = await prisma.technician.findFirst({
     where: { id: input.technicianId, organizationId: input.organizationId, archivedAt: null },
-    select: { id: true, email: true, userId: true },
+    select: { id: true, email: true, userId: true, inviteAsOwner: true },
   });
   if (!t) return { ok: false, status: 404, error: "Not found", code: "notFound" };
   if (t.userId) return { ok: false, status: 409, error: "They already sign in.", code: "signedIn" };
@@ -135,7 +136,7 @@ export async function inviteMember(input: {
   const base = {
     organizationId: input.organizationId,
     email,
-    role: "member",
+    role: t.inviteAsOwner ? "admin" : "member",
     createdById: input.createdById,
     language: input.language,
     technicianId: t.id,
@@ -225,4 +226,47 @@ export async function putOwnerOnTeam(organizationId: string, userId: string): Pr
     });
     return true;
   });
+}
+
+/**
+ * Owner or Staff, for each person on the team (Stylist.access): a login's own
+ * role once they sign in, else what their invitation makes them. An entry
+ * that doesn't say is left as it is; Kikai's own logins (superAdmin) never
+ * change here.
+ *
+ * Nobody may be left an owner: refused (accessProblem) before the save, so
+ * an owner can hand over to Staff only once someone else is an Owner.
+ */
+export async function accessProblem(db: Db, organizationId: string, team: readonly Stylist[]): Promise<"lastOwner" | null> {
+  if (!team.some((s) => s.userId && s.access === "staff")) return null; // nobody moved to Staff
+  const users = await db.user.findMany({
+    where: { organizationId, role: { in: ["admin", "member"] } },
+    select: { id: true, role: true },
+  });
+  const after = new Map(users.map((u) => [u.id, u.role]));
+  for (const s of team) {
+    if (s.userId && s.access && after.has(s.userId)) after.set(s.userId, s.access === "owner" ? "admin" : "member");
+  }
+  const owners = (m: Map<string, string>) => [...m.values()].filter((r) => r === "admin").length;
+  const before = owners(new Map(users.map((u) => [u.id, u.role])));
+  return before > 0 && owners(after) === 0 ? "lastOwner" : null;
+}
+
+/** Each signed-in person's role, and each open invitation's, as the list says. */
+export async function applyAccess(db: Db, organizationId: string, team: readonly Stylist[]): Promise<void> {
+  for (const s of team) {
+    if (!s.access) continue;
+    const role = s.access === "owner" ? "admin" : "member";
+    if (s.userId) {
+      await db.user.updateMany({ where: { id: s.userId, organizationId, role: { in: ["admin", "member"] } }, data: { role } });
+    } else if (s.id) {
+      await db.invitation.updateMany({ where: { organizationId, technicianId: s.id, acceptedAt: null, revokedAt: null }, data: { role } });
+    }
+  }
+}
+
+/** Whose place on the team a login is: their technician id, or null. */
+export async function ownTechnicianId(organizationId: string, userId: string): Promise<string | null> {
+  const t = await prisma.technician.findFirst({ where: { organizationId, userId, archivedAt: null }, select: { id: true } });
+  return t?.id ?? null;
 }

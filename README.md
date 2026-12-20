@@ -254,9 +254,11 @@ leaves `technicianId` nullable: `post-deploy.ts` gives every salon's team its
 ids and links every existing row ("Nail technicians by id: … rows linked"),
 and until a row is linked, matching falls back to its name.
 
-The `Technician` row is her whole record: role, contact details, calendar,
-working days, order on the team, whether she takes bookings, and (once
-linked) her login. Which services she does is by service id
+The `Technician` row is her whole record: role, contact details (her
+mobile is for the team only, never shown to clients), calendar, working
+days, her own hours if she keeps them (`ownHours`, start and finish by
+weekday; bookings go in only where they and the salon's hours overlap), order
+on the team, whether she takes bookings, and (once linked) her login. Which services she does is by service id
 (`doesAllServices` and `ca_technician_services`: see "The price list:
 services and categories"). Settings writes the rows, and the booking engine and
 Settings read them (`loadTeam`); `teamMembers` in the settings is kept as a
@@ -712,7 +714,15 @@ member. The member's row shows whether they have signed in, and offers to
 send the invitation again or copy a link; removing them from the team ends
 their login. Team members from before this have no email and are left as
 they are. Logins and invitations not tied to a team member are listed under
-"Logins not on the team". Making another owner stays in Admin.
+"Logins not on the team".
+
+Each member's access is **Owner** or **Staff**, set in their edit window. It
+changes the linked login's role (admin or member); for someone not signed in
+yet it is kept on the member (`inviteAsOwner`) and their invitation, so they
+join with it. Settings refuses a save that would leave the salon with no
+owner. Staff can open their own edit window and change everything there but
+their email and access, saved at once through `/api/team/me`; everyone
+else's they can only view.
 
 A login's email counts as **confirmed** (Admin shows it beside each user)
 only when the address is proven: by an invite the app emailed, a reset link,

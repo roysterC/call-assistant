@@ -984,7 +984,7 @@
     "edit": "Sửa",
     "everything": "Mọi dịch vụ, kể cả dịch vụ thêm sau.",
     "choose": "Chọn dịch vụ cho {name}",
-    "title": "Dịch vụ {name} làm",
+    "title": "Dịch vụ của {name}",
     "thisStylist": "{staff} này",
     "search": "Tìm dịch vụ",
     "ticked": "Đã chọn {n}",
@@ -995,7 +995,12 @@
     "two": "{a} và {b}",
     "more": "{a} và {n} dịch vụ khác",
     "allHint": "Mọi dịch vụ của tiệm, kể cả dịch vụ thêm sau.",
-    "nothing": "Chưa chọn gì: không đặt được lịch với người này."
+    "nothing": "Chưa chọn gì: không đặt được lịch với người này.",
+    "sub": "Những dịch vụ có thể đặt với {name}.",
+    "onlySome": "Chỉ một số",
+    "groupN": "{n}/{total}",
+    "newOff": "Dịch vụ mới bạn thêm sẽ chưa bật cho {name} cho đến khi bạn đánh dấu.",
+    "someOf": "{n}/{total} dịch vụ"
   },
   "sty": {
     "empty": "Chưa có ai.",
@@ -1021,7 +1026,7 @@
     "struck": "Ngày bị gạch là ngày tiệm đóng cửa. Đổi trong Giờ mở cửa.",
     "add": "Thêm {staff}",
     "takesBookings": "Nhận lịch hẹn",
-    "takesBookingsOn": "Kikai và đặt lịch online có thể đặt cho người này, và người này có cột trong lịch.",
+    "takesBookingsOn": "Có cột trong lịch hẹn, và có thể đặt qua điện thoại, tin nhắn và trực tuyến.",
     "takesBookingsOff": "Trong nhóm nhưng không nhận lịch: không có cột trong lịch, Kikai sẽ không đề xuất người này.",
     "anyOpenDay": "Mọi ngày mở cửa",
     "notBooked": "Trong nhóm, không nhận lịch",
@@ -1056,15 +1061,67 @@
       "takenSave": "Đã lưu, nhưng {email} đã có tài khoản ở tiệm khác nên {name} chưa được mời. Hãy dùng địa chỉ khác.",
       "failedSave": "Đã lưu, nhưng không gửi được email mời {name}. Mở hồ sơ để gửi lại hoặc sao chép liên kết.",
       "sentSave": "Đã lưu. Đã gửi liên kết cho {name} đến {email}.",
-      "sentSaveN": "Đã lưu. Đã gửi liên kết cho {n} người."
+      "sentSaveN": "Đã lưu. Đã gửi liên kết cho {n} người.",
+      "signedInShort": "Đã đăng nhập",
+      "invitedOn": "Đã mời {date}",
+      "signsIn": "✓ Đăng nhập bằng email này.",
+      "ownerWord": "Chủ tiệm",
+      "staffWord": "Nhân viên",
+      "ownerMeans": "Mọi thứ, kể cả Cài đặt, gói dịch vụ và thanh toán.",
+      "staffMeans": "Lịch hẹn, khách hàng, tin nhắn và thông tin của chính họ. Không có Cài đặt hay thanh toán.",
+      "ownerSets": "Chỉ chủ tiệm mới đổi được mục này.",
+      "ownEmail": "Bạn đăng nhập bằng email này. Hãy nhờ chủ tiệm đổi."
     },
     "err": {
       "teamEmail": "Thêm email của {name} để gửi tài khoản cho họ.",
       "teamEmailBad": "Địa chỉ email của {name} có vẻ không đúng.",
-      "teamEmailTwice": "Hai người trong nhóm có cùng email. Hãy cho {name} email riêng."
+      "teamEmailTwice": "Hai người trong nhóm có cùng email. Hãy cho {name} email riêng.",
+      "lastOwner": "Phải có ít nhất một Chủ tiệm. Hãy cho người khác làm Chủ tiệm trước."
     },
     "nothing": "không có dịch vụ",
-    "servicesN": "{n} dịch vụ"
+    "servicesN": "{n} dịch vụ",
+    "hours": {
+      "title": "Giờ làm của {name}",
+      "sub": "Khi nào có thể đặt lịch với {name}.",
+      "label": "Giờ làm",
+      "row": "Giờ làm",
+      "salon": "Giờ của tiệm",
+      "own": "Giờ riêng",
+      "salonClosed": "Tiệm đóng cửa",
+      "off": "Nghỉ",
+      "from": "{day}, bắt đầu",
+      "until": "{day}, kết thúc",
+      "to": "đến",
+      "whenOpen": "Khi tiệm mở cửa",
+      "wrongWay": "{day} kết thúc trước khi bắt đầu.",
+      "pickOne": "Chọn ít nhất một ngày. Nếu {name} không nhận lịch, hãy tắt mục đó.",
+      "both": "Chỉ nhận lịch khi cả {name} và tiệm đều làm việc.",
+      "salonHint": "Làm theo giờ mở cửa của tiệm, vào những ngày này.",
+      "daysN": "{n} ngày mỗi tuần",
+      "ownShort": "giờ riêng",
+      "salonShort": "giờ của tiệm"
+    },
+    "nothingBookable": "Không có dịch vụ: không đặt lịch được",
+    "col": {
+      "person": "Người",
+      "works": "Lịch làm",
+      "access": "Quyền"
+    },
+    "sec": {
+      "contact": "Liên hệ & đăng nhập",
+      "bookings": "Đặt lịch"
+    },
+    "mobile": "Số di động",
+    "optional": "Không bắt buộc",
+    "mobileHelp": "Chỉ nhóm của bạn thấy số này.",
+    "takesBookingsOffShort": "Tắt: {name} không có trong lịch hẹn và không thể đặt lịch.",
+    "web": {
+      "notShown": "Không hiển thị. Chỉ người nhận lịch mới có trên website.",
+      "noBio": "Chưa viết gì."
+    },
+    "saveMine": "Lưu",
+    "saveMineNote": "Lưu thông tin của bạn ngay.",
+    "savedMine": "Đã lưu thông tin của bạn."
   },
   "pw": {
     "show": "Hiện mật khẩu",
@@ -2057,7 +2114,7 @@
       "title": "Trên website",
       "description": "Hiển thị trên website, và là ảnh của {name} ở đây trong Kikai.",
       "about": "Giới thiệu {name}",
-      "placeholder": "Họ nổi tiếng về gì, trong một hai câu",
+      "placeholder": "Một dòng về {name} cho khách của bạn.",
       "addPhoto": "Thêm ảnh",
       "changePhoto": "Đổi ảnh",
       "removePhoto": "Xóa ảnh",
@@ -2065,7 +2122,9 @@
       "photoOf": "Ảnh của {name}",
       "removeTitle": "Xóa ảnh này?",
       "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay.",
-      "savesNow": "Lưu ngay khi tải lên."
+      "savesNow": "Lưu ngay khi tải lên.",
+      "change": "Đổi",
+      "remove": "Xoá"
     },
     "chars": "{n}/{max} ký tự"
   },

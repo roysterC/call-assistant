@@ -6,7 +6,8 @@
  *        technicianId (team), serviceGroup (work, optional)
  *                             → the photo as stored
  *
- * The owner's (owners and admins; staff logins never reach Settings).
+ * The owner's (owners and admins). A member of staff sees them all (they are
+ * on the salon's website anyway) and may add only their own team photo.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -14,6 +15,7 @@ import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { refuseIfRestricted } from "@/lib/plan-access";
 import { addPhoto, MAX_UPLOAD_BYTES, MAX_WORK_PHOTOS, PhotoError, photosReady, salonPhotos, type PhotoKind } from "@/lib/photos";
 import { refreshSalonPages } from "@/lib/online-booking/page-cache";
+import { ownTechnicianId } from "@/lib/team-access";
 
 const KINDS: readonly PhotoKind[] = ["cover", "work", "team"];
 
@@ -23,13 +25,13 @@ const g = globalThis as unknown as { __photoUploads?: Map<string, number[]> };
 const recent: Map<string, number[]> = (g.__photoUploads ??= new Map());
 
 export async function GET(req: NextRequest) {
-  const ctx = await requireTenant(req);
+  const ctx = await requireTenant(req, { members: true });
   if (isErrorResponse(ctx)) return ctx;
   return NextResponse.json({ ready: photosReady(), maxWork: MAX_WORK_PHOTOS, ...(await salonPhotos(ctx.organizationId)) });
 }
 
 export async function POST(req: NextRequest) {
-  const ctx = await requireTenant(req);
+  const ctx = await requireTenant(req, { members: true });
   if (isErrorResponse(ctx)) return ctx;
   const paused = await refuseIfRestricted(ctx.organizationId, ctx);
   if (paused) return paused;
@@ -59,6 +61,13 @@ export async function POST(req: NextRequest) {
   const kind = String(form.get("kind") ?? "") as PhotoKind;
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose a photo first." }, { status: 400 });
   if (!KINDS.includes(kind)) return NextResponse.json({ error: "Unknown kind of photo." }, { status: 400 });
+  // Staff: their own photo on the team, nothing else.
+  if (ctx.role === "member") {
+    const own = await ownTechnicianId(ctx.organizationId, ctx.userId);
+    if (kind !== "team" || !own || form.get("technicianId") !== own) {
+      return NextResponse.json({ error: "Only the salon's owner can do this.", code: "OWNER_ONLY" }, { status: 403 });
+    }
+  }
 
   try {
     times.push(now);
