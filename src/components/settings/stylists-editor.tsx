@@ -5,53 +5,90 @@ import type { MessageKey } from "@/lib/i18n";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
-import { Check, ChevronRight, Copy, Link2, Plus, Send, Trash2, CircleAlert } from "lucide-react";
+import { Segmented } from "@/components/ui/segmented";
+import { Check, ChevronRight, Copy, Plus, Trash2, CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { doesEverything, type Stylist, type SalonService } from "@/lib/salon-config";
 import { avatarColorFor, initialsFor } from "@/lib/channels";
 import { openWeekdays, type DayHours } from "@/lib/business-hours";
 import { ServicePicker } from "@/components/settings/service-picker";
+import { DAY_ORDER, HoursPicker } from "@/components/settings/hours-picker";
 import { apiFetch } from "@/lib/api-fetch";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import type { MemberAccess } from "@/lib/member-access";
+import { BioField, teamPhotoOf, usePersonPhoto, type SitePhotosStore } from "@/components/settings/site-photos";
 
 /**
- * The team, and what makes each of them bookable.
+ * The team, and everything about each person.
  *
- * Like the price list: each person is one row saying what matters at a
- * glance (their days, how many treatments, whether they take bookings), and
- * opens in a drawer (a sheet from the bottom on a phone) with everything
- * about them. `readOnly` (a team member): the drawers open to be read, with
- * nothing in them that changes anything.
+ * The list says what matters at a glance: who they are, when they work and
+ * for what, and whether they're an Owner or Staff and signed in. Each person
+ * opens in one short column (a popup in the middle of a wide screen, a sheet
+ * from the bottom on a phone): their photo, name and job title at the top,
+ * then Contact & sign-in, Bookings and On your website. Working hours and
+ * services are a line each there ("Tue–Sat · salon's hours", "6 of 11
+ * services") that opens a popup of its own (hours-picker.tsx,
+ * service-picker.tsx), so the window stays short.
+ *
+ * Their photo is their picture here and on the website (`photos`, saved as it
+ * uploads); everything else rides on the team list and saves with Settings.
+ * `readOnly` (a member of staff): it opens to be read, except their own
+ * (`selfId`), which they can change, all but their access and email, and
+ * save from the window itself (`onSaveSelf`).
  *
  * Everyone added has an email, and saving the team emails them a link to make
- * their own login (src/lib/team-access.ts); the drawer shows where that has
- * got to (`access`), and can send it again or give a link to pass on. There
- * is no login that is not someone on the team.
+ * their own login (src/lib/team-access.ts); the window shows where that has
+ * got to (`access`), and can send it again or give a link to pass on.
  *
  * On a Google Calendar diary, someone without a calendar id is listed but
  * cannot be booked: the agent knows the name but has no diary to check. That
  * is normal during setup, so the row says so plainly rather than as an error.
  */
 
-const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+/**
+ * Someone's picture: their website photo (src/lib/photos), cropped to a
+ * circle a little above the middle, where a face usually is; without one,
+ * their initials on a colour of their own.
+ */
+function Avatar({ person, colourKey, photos, size }: { person: Stylist; colourKey: string; photos?: SitePhotosStore | null; size: "row" | "big" }) {
+  const photo = teamPhotoOf(photos, person.id);
+  const box = size === "row" ? "h-10 w-10 text-sm" : "size-20 text-2xl";
+  if (photo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photo.src}
+        srcSet={photo.srcSet}
+        sizes={size === "row" ? "40px" : "80px"}
+        alt=""
+        aria-hidden="true"
+        className={cn("shrink-0 rounded-full bg-muted object-cover object-[50%_30%]", box)}
+      />
+    );
+  }
+  return (
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full font-bold", box, avatarColorFor(colourKey))} aria-hidden="true">
+      {initialsFor(person.name || null, "?")}
+    </span>
+  );
+}
 
-/** A drawer down the right on a wide screen, a sheet from the bottom on a phone (as the price list's). */
-const DRAWER = "md:m-0 md:ml-auto md:h-dvh md:max-h-dvh md:w-[460px] md:max-w-none md:rounded-none";
 const label = "text-xs font-semibold text-muted-foreground";
 const box =
-  "h-11 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-base focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-10 md:text-sm";
+  "h-11 w-full min-w-0 rounded-[10px] border-[1.5px] border-tea-green-600 bg-card px-2.5 text-base focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 md:h-10 md:text-sm";
+const heading = "font-heading text-[0.95rem] font-semibold";
 
 /** The app's switch, a 44px tap on a phone. */
-function Switch({ on, onFlip, labelledBy }: { on: boolean; onFlip: (on: boolean) => void; labelledBy: string }) {
+function Switch({ on, onFlip, labelledBy, disabled }: { on: boolean; onFlip: (on: boolean) => void; labelledBy: string; disabled?: boolean }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       aria-labelledby={labelledBy}
+      disabled={disabled}
       onClick={() => onFlip(!on)}
-      className="group flex shrink-0 items-center rounded-full focus-visible:outline-none phone:h-11 phone:w-[54px] phone:justify-center"
+      className="group flex h-11 w-[54px] shrink-0 items-center justify-center rounded-full focus-visible:outline-none disabled:cursor-not-allowed"
     >
       <span
         aria-hidden="true"
@@ -66,6 +103,38 @@ function Switch({ on, onFlip, labelledBy }: { on: boolean; onFlip: (on: boolean)
   );
 }
 
+/** A line in the Bookings list that opens a popup: what it is, what it's set to, and a chevron. */
+function OpenRow({ title, value, warn, onOpen, disabled }: { title: string; value: string; warn?: boolean; onOpen: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      disabled={disabled}
+      className="flex min-h-[60px] w-full items-center gap-3 border-t border-tea-green-900 px-4 py-2.5 text-left transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className={cn("flex items-center gap-1 text-[13px]", warn ? "font-semibold text-red-800" : "text-muted-foreground")}>
+          {warn && <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+          {value}
+        </span>
+      </span>
+      {!disabled && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-tea-green-200" aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** The photo at the top of the window: changeable where there's a photo store, else just their picture. */
+function HeaderPhoto({ store, person, colourKey, children }: { store: SitePhotosStore | null; person: Stylist; colourKey: string; children: (picture: React.ReactNode, notes: React.ReactNode) => React.ReactNode }) {
+  const fallback = <Avatar person={person} colourKey={colourKey} size="big" />;
+  if (!store) return <>{children(<div className="flex w-24 shrink-0 justify-center">{fallback}</div>, null)}</>;
+  return <WithPhoto store={store} person={person} fallback={fallback}>{children}</WithPhoto>;
+}
+function WithPhoto({ store, person, fallback, children }: { store: SitePhotosStore; person: Stylist; fallback: React.ReactNode; children: (picture: React.ReactNode, notes: React.ReactNode) => React.ReactNode }) {
+  const { picture, notes } = usePersonPhoto(store, person, fallback);
+  return <>{children(picture, notes)}</>;
+}
+
 export function StylistsEditor({
   value,
   services,
@@ -77,6 +146,9 @@ export function StylistsEditor({
   onInviteAgain,
   onChange,
   keptNote,
+  photos,
+  selfId,
+  onSaveSelf,
 }: {
   value: Stylist[];
   services: SalonService[];
@@ -87,7 +159,7 @@ export function StylistsEditor({
    * field is not shown.
    */
   usesGoogle?: boolean;
-  /** A team member: read, not changed. */
+  /** A member of staff: read, not changed (but for their own, `selfId`). */
   readOnly?: boolean;
   /**
    * A change made to the team as it is when it runs. Given, removing
@@ -103,26 +175,34 @@ export function StylistsEditor({
   /** Send their invitation again ("email"), or make a link to pass on ("link"): the link, or null when it went by email, or false when it failed. */
   onInviteAgain?: (id: string, delivery: "email" | "link") => Promise<string | null | false>;
   onChange: (next: Stylist[]) => void;
-  /** Under a drawer's Done: when what is typed is kept (default: the page's Save). */
+  /** Under the window's Done: when what is typed is kept (default: the page's Save). */
   keptNote?: string;
+  /** The salon's website photos: each person's photo, their picture here and on the website. */
+  photos?: SitePhotosStore | null;
+  /** A member of staff's own place on the team: theirs to change, though the rest is read only. */
+  selfId?: string | null;
+  /** Their own details saved, from the window (a member of staff has no save bar): true when saved. */
+  onSaveSelf?: (person: Stylist) => Promise<boolean>;
 }) {
   const { t, locale } = useT();
   const { notify } = useDialogs();
-  // A link made for someone, shown in their drawer to copy.
+  // A link made for someone, shown in their window to copy.
   const [link, setLink] = useState<{ id: string; url: string; copied: boolean } | null>(null);
   const [sending, setSending] = useState(false);
   // Done pressed on someone new without an email: said under the field.
   const [emailError, setEmailError] = useState(false);
+  const [hoursOpen, setHoursOpen] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
+  // A member of staff changing their own details: a copy, saved from the window.
+  const [mine, setMine] = useState<Stylist | null>(null);
+  const [savingMine, setSavingMine] = useState(false);
 
-  // Nobody works a day the salon is shut. With hours unconfigured every day
-  // stays selectable: the alternative is an editor that silently refuses
-  // every button before opening hours have been filled in.
   const openDays = openWeekdays(businessHours);
   const constrained = openDays.length > 0;
   const isOpen = (day: number) => !constrained || openDays.includes(day);
   const dayShort = (day: number) => t(`dayShort.${day}` as MessageKey);
 
-  // The person open in the drawer, by place in the list.
+  // The person open in the window, by place in the list.
   const [open, setOpen] = useState<number | null>(null);
 
   // Removing someone with bookings still to come asks first. The bookings are
@@ -171,22 +251,23 @@ export function StylistsEditor({
     }
   }
 
+  const ownWindow = open !== null && readOnly && Boolean(selfId) && value[open]?.id === selfId;
+
   function update(index: number, patch: Partial<Stylist>) {
+    if (ownWindow) return setMine((m) => (m ? { ...m, ...patch } : m));
     const next = [...value];
     next[index] = { ...next[index], ...patch };
     onChange(next);
   }
 
-  function toggleDay(index: number, day: number) {
-    if (!isOpen(day)) return;
-    const current = value[index].workingDays ?? [];
-    const next = current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort();
-    update(index, { workingDays: next });
+  function add() {
+    onChange([...value, { name: "", role: "", googleCalendarId: "", workingDays: [], services: [], doesAllServices: true, serviceIds: [], access: "staff" }]);
+    setOpen(value.length);
   }
 
-  function add() {
-    onChange([...value, { name: "", role: "", googleCalendarId: "", workingDays: [], services: [], doesAllServices: true, serviceIds: [] }]);
-    setOpen(value.length);
+  function openPerson(i: number) {
+    setMine(readOnly && selfId && value[i]?.id === selfId ? { ...value[i] } : null);
+    setOpen(i);
   }
 
   /** Closed with no name typed: someone just added goes again. */
@@ -197,11 +278,20 @@ export function StylistsEditor({
     setConfirmRemove(null);
     setLink(null);
     setEmailError(false);
+    setMine(null);
     setOpen(null);
   }
 
-  /** Done: someone new needs an email first, for their login. */
-  function done() {
+  /** Done: someone new needs an email first, for their login. Their own, saved now. */
+  async function done() {
+    if (ownWindow && mine) {
+      if (!mine.name.trim() || !onSaveSelf) return;
+      setSavingMine(true);
+      const ok = await onSaveSelf(mine);
+      setSavingMine(false);
+      if (ok) close();
+      return;
+    }
     const p = open !== null ? value[open] : null;
     if (access && p && !p.id && !p.userId && p.name.trim() && !(p.email ?? "").trim()) {
       setEmailError(true);
@@ -220,39 +310,55 @@ export function StylistsEditor({
     if (typeof got === "string") setLink({ id, url: got, copied: false });
   }
 
-  /** The row's word on their sign-in, when there is one to say. */
-  function badge(s: Stylist): string | null {
-    if (!access) return null;
-    if (!s.id) return s.email?.trim() ? t("sty.access.onSave") : null;
-    const a = access[s.id];
-    if (!a || a.state === "signedIn") return null;
-    if (a.state === "invited") return t("sty.access.invitedShort");
-    if (a.state === "expired") return t("sty.access.expiredShort");
-    return t("sty.access.noLoginShort");
-  }
-
-  /** "Mon–Fri" style: the days they work (any open day when none are ticked). */
+  /** "Tue–Sat" style for a run of days, else "Tue, Wed, Fri". */
   function daysText(s: Stylist): string {
     const days = (s.workingDays ?? []).filter(isOpen);
     if (days.length === 0) return t("sty.anyOpenDay");
-    return DAY_ORDER.filter((d) => days.includes(d)).map(dayShort).join(" ");
+    const ordered = DAY_ORDER.filter((d) => days.includes(d));
+    const at = ordered.map((d) => DAY_ORDER.indexOf(d));
+    const run = ordered.length >= 3 && at.every((x, i) => i === 0 || x === at[i - 1] + 1);
+    return run ? `${dayShort(ordered[0])}–${dayShort(ordered[ordered.length - 1])}` : ordered.map(dayShort).join(", ");
   }
 
-  /** What the row says under the name. */
-  function summary(s: Stylist): { text: string; warn: boolean } {
-    if (s.takesBookings === false) return { text: t("sty.notBooked"), warn: false };
-    if (usesGoogle && !s.googleCalendarId) return { text: t("sty.noCalendar"), warn: true };
-    if (doesEverything(s)) return { text: `${daysText(s)} · ${t("sty.everything")}`, warn: false };
+  /** The Working hours line: their days, and whose hours. */
+  function hoursText(s: Stylist): string {
+    return `${daysText(s)} · ${s.ownHours ? t("sty.hours.ownShort") : t("sty.hours.salonShort")}`;
+  }
+
+  /** The Services line, and whether it's a problem (nothing ticked). */
+  function servicesText(s: Stylist): { text: string; warn: boolean } {
+    if (doesEverything(s)) return { text: t("pick.all"), warn: false };
     const known = new Set(services.map((x) => x.id));
     const n = (s.serviceIds ?? []).filter((x) => known.has(x)).length;
-    return { text: `${daysText(s)} · ${n === 0 ? t("sty.nothing") : t("sty.servicesN", { n })}`, warn: n === 0 };
+    if (n === 0) return { text: t("sty.nothingBookable"), warn: true };
+    return { text: t("pick.someOf", { n, total: services.filter((x) => x.id).length }), warn: false };
+  }
+
+  /** What the row says under "Works". */
+  function works(s: Stylist): { days: string; what: string; warn: boolean } | null {
+    if (s.takesBookings === false) return null;
+    if (usesGoogle && !s.googleCalendarId) return { days: daysText(s), what: t("sty.noCalendar"), warn: true };
+    const sv = servicesText(s);
+    return { days: s.ownHours ? `${daysText(s)} · ${t("sty.hours.ownShort")}` : daysText(s), what: sv.text, warn: sv.warn };
+  }
+
+  /** The row's word on their sign-in. */
+  function signIn(s: Stylist): string | null {
+    if (!access) return null;
+    if (!s.id) return s.email?.trim() ? t("sty.access.onSave") : null;
+    const a = access[s.id];
+    if (!a) return null;
+    if (a.state === "signedIn") return t("sty.access.signedInShort");
+    if (a.state === "invited") return t("sty.access.invitedOn", { date: new Date(a.sentAt).toLocaleDateString(locale, { day: "numeric", month: "short" }) });
+    if (a.state === "expired") return t("sty.access.expiredShort");
+    return t("sty.access.noLoginShort");
   }
 
   /** Under their email: where their login has got to. */
   function memberHelp(p: Stylist): string {
     const typed = (p.email ?? "").trim();
     const a = p.id ? access?.[p.id] : undefined;
-    if (a?.state === "signedIn") return t(a.owner ? "sty.access.owner" : "sty.access.signedIn", { email: a.email });
+    if (a?.state === "signedIn") return t("sty.access.signsIn");
     if (!typed) return p.id ? t("sty.access.addEmail") : t("sty.access.newHelp");
     if (!a) return t("sty.access.newHelp");
     // Changed here, not saved yet: the invitation follows the new address on Save.
@@ -265,53 +371,84 @@ export function StylistsEditor({
     return t("sty.access.notSent");
   }
 
-  const person = open !== null ? value[open] ?? null : null;
+  const listed = open !== null ? value[open] ?? null : null;
+  const person = ownWindow ? mine : listed;
+  // Read only: a member of staff looking at someone else.
+  const locked = readOnly && !ownWindow;
+  const first = (p: Stylist) => p.name.trim().split(/\s+/)[0] || t("sty.newPerson");
+  const AccessChip = ({ s }: { s: Stylist }) => (
+    <span className={cn("inline-flex h-[22px] items-center rounded-full px-2 text-[11.5px] font-semibold", s.access === "owner" ? "bg-foreground text-background" : "bg-tea-green-900 text-foreground")}>
+      {s.access === "owner" ? t("sty.access.ownerWord") : t("sty.access.staffWord")}
+    </span>
+  );
 
   return (
     <div className="space-y-3">
       {value.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("sty.empty")}</p>
       ) : (
-        <ul className="overflow-hidden rounded-2xl border border-border bg-card">
-          {value.map((s, i) => {
-            const sum = summary(s);
-            const name = s.name || t("sty.newPerson");
-            return (
-              <li key={i} className="border-b border-tea-green-900 last:border-b-0">
-                <button
-                  type="button"
-                  onClick={() => setOpen(i)}
-                  aria-label={t(readOnly ? "sty.view" : "sty.edit", { name })}
-                  className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  <span
-                    className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold", avatarColorFor(s.id ?? `new-${i}`))}
-                    aria-hidden="true"
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_11rem_4.5rem] gap-4 border-b border-border bg-tea-green-900 px-4 py-2.5 text-xs font-semibold text-muted-foreground md:grid" aria-hidden="true">
+            <span>{t("sty.col.person")}</span>
+            <span>{t("sty.col.works")}</span>
+            <span>{access ? t("sty.col.access") : ""}</span>
+            <span />
+          </div>
+          <ul>
+            {value.map((s, i) => {
+              const w = works(s);
+              const name = s.name || t("sty.newPerson");
+              const si = signIn(s);
+              return (
+                <li key={i} className="border-b border-tea-green-900 last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => openPerson(i)}
+                    aria-label={t(readOnly && s.id !== selfId ? "sty.view" : "sty.edit", { name })}
+                    className="flex min-h-[72px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-tea-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_11rem_4.5rem] md:gap-4"
                   >
-                    {initialsFor(s.name || null, "?")}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={cn("block truncate text-sm font-semibold", !s.name && "text-muted-foreground")}>
-                      {name}
-                      {s.role && <span className="font-normal text-muted-foreground"> · {s.role}</span>}
+                    <span className="flex min-w-0 flex-1 items-center gap-3">
+                      <Avatar person={s} colourKey={s.id ?? `new-${i}`} photos={photos} size="row" />
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1.5">
+                          <span className={cn("truncate text-sm font-semibold", !s.name && "text-muted-foreground")}>{name}</span>
+                          {access && <span className="md:hidden"><AccessChip s={s} /></span>}
+                        </span>
+                        {s.role && <span className="block truncate text-[13px] text-muted-foreground">{s.role}</span>}
+                        {/* On a phone, when and what (and sign-in) under the name. */}
+                        <span className={cn("block truncate text-xs md:hidden", w?.warn ? "font-semibold text-red-800" : "text-muted-foreground")}>
+                          {w ? `${w.days} · ${w.what}` : t("sty.notBooked")}
+                          {si && s.access !== undefined && ` · ${si}`}
+                        </span>
+                      </span>
                     </span>
-                    <span className={cn("flex items-center gap-1 truncate text-xs", sum.warn ? "font-semibold text-red-800" : "text-muted-foreground")}>
-                      {sum.warn && <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                      {sum.text}
+                    <span className="hidden min-w-0 text-[13px] md:block">
+                      {w ? (
+                        <>
+                          <span className="block truncate">{w.days}</span>
+                          <span className={cn("flex items-center gap-1 truncate", w.warn ? "font-semibold text-red-800" : "text-muted-foreground")}>
+                            {w.warn && <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                            {w.what}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">{t("sty.notBooked")}</span>
+                      )}
                     </span>
-                  </span>
-                  {badge(s) && (
-                    <span className="shrink-0 rounded-full bg-tea-green-900 px-2 py-0.5 text-[11px] font-semibold text-tea-green-200">{badge(s)}</span>
-                  )}
-                  <span className="flex shrink-0 items-center text-[13px] font-semibold text-tea-green-200">
-                    {readOnly ? t("menu.view") : t("menu.edit")}
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="hidden flex-col items-start gap-0.5 md:flex">
+                      {access && <AccessChip s={s} />}
+                      {si && <span className="text-xs text-muted-foreground">{si}</span>}
+                    </span>
+                    <span className="flex shrink-0 items-center justify-end text-[13px] font-semibold text-tea-green-200">
+                      <span className="hidden md:inline">{readOnly && s.id !== selfId ? t("menu.view") : t("menu.edit")}</span>
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {!readOnly && (
@@ -322,103 +459,105 @@ export function StylistsEditor({
       )}
 
       <Dialog open={person !== null} onOpenChange={(o) => !o && close()}>
-        <DialogContent className={cn("gap-0 scroll-pb-36 p-0 sm:max-w-[28rem]", PHONE_SHEET, DRAWER)}>
+        <DialogContent className={cn("gap-0 scroll-pb-36 p-0 sm:max-w-[40rem]", PHONE_SHEET)}>
           {person && open !== null && (
-            // min-w-0: inside the dialog's grid, so a long name truncates. A
-            // team member's copy reads the same, every control in it off.
-            <fieldset disabled={readOnly} className="flex min-h-full min-w-0 flex-col gap-5 px-[18px] pb-5 pt-3 md:px-6 md:pt-5">
-              <div className="mx-auto h-1.5 w-10 rounded-full bg-tea-green-700 md:hidden" aria-hidden="true" />
-              <DialogTitle className="truncate pr-12 font-heading text-xl font-semibold">{person.name || t("sty.newPerson")}</DialogTitle>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5">
-                  <span className={label}>{t("sty.nameLabel")}</span>
-                  <input
-                    value={person.name}
-                    onChange={(e) => update(open, { name: e.target.value })}
-                    placeholder={t("sty.name")}
-                    autoComplete="off"
-                    className={box}
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className={label}>{t("sty.roleLabel")}</span>
-                  <input
-                    value={person.role ?? ""}
-                    onChange={(e) => update(open, { role: e.target.value })}
-                    placeholder={t("sty.role", { example: t("sty.roleExample") })}
-                    className={box}
-                  />
-                </label>
-              </div>
-
-              <div className="flex items-center gap-3 rounded-[14px] bg-tea-green-900 px-3.5 py-3">
-                <div className="min-w-0 flex-1">
-                  <p id="takes-bookings" className="text-sm font-semibold">
-                    {t("sty.takesBookings")}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{person.takesBookings !== false ? t("sty.takesBookingsOn") : t("sty.takesBookingsOff")}</p>
-                </div>
-                <Switch
-                  labelledBy="takes-bookings"
-                  on={person.takesBookings !== false}
-                  onFlip={(on) => {
-                    const { takesBookings: _old, ...rest } = person;
-                    void _old;
-                    const next = [...value];
-                    next[open] = on ? rest : { ...rest, takesBookings: false };
-                    onChange(next);
-                  }}
-                />
-              </div>
-
-              {access && (
-                <label className="flex flex-col gap-1.5">
-                  <span className={label}>{t("sty.emailLabel")}</span>
-                  <input
-                    id="member-email"
-                    type="email"
-                    inputMode="email"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    value={person.email ?? ""}
-                    onChange={(e) => {
-                      setEmailError(false);
-                      update(open, { email: e.target.value });
-                    }}
-                    placeholder={t("sty.emailPlaceholder")}
-                    autoComplete="off"
-                    aria-invalid={emailError || undefined}
-                    aria-describedby="email-help"
-                    className={cn(box, emailError && "border-destructive")}
-                  />
-                  <span id="email-help" role={emailError ? "alert" : undefined} className={cn("text-xs", emailError ? "font-semibold text-destructive" : "text-muted-foreground")}>
-                    {emailError ? t("sty.access.needEmail", { name: person.name }) : memberHelp(person)}
-                  </span>
-                </label>
-              )}
-
-              {access && person.id && access[person.id] && access[person.id].state !== "signedIn" && (person.email ?? "").trim() && (
-                <div className="flex flex-col gap-2 rounded-[14px] bg-tea-green-900 px-3.5 py-3">
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" className="phone:h-11" disabled={sending} onClick={() => void again(person.id!, "email")}>
-                      <Send aria-hidden />
-                      {access[person.id].state === "none" ? t("sty.access.send") : t("sty.access.sendAgain")}
-                    </Button>
-                    <Button type="button" variant="ghost" className="phone:h-11" disabled={sending} onClick={() => void again(person.id!, "link")}>
-                      <Link2 aria-hidden />
-                      {t("sty.access.copyLink")}
-                    </Button>
+            // min-w-0: inside the dialog's grid, so a long name truncates.
+            <fieldset disabled={locked} className="flex min-h-full min-w-0 flex-col">
+              <div className="mx-auto mt-3 h-1.5 w-10 rounded-full bg-tea-green-700 md:hidden" aria-hidden="true" />
+              <HeaderPhoto store={locked ? null : (photos ?? null)} person={person} colourKey={person.id ?? `new-${open}`}>
+                {(picture, notes) => (
+                  <div className="flex flex-col gap-3 px-5 pt-4 pb-5 md:px-8 md:pt-6">
+                    <DialogTitle className="sr-only">{person.name || t("sty.newPerson")}</DialogTitle>
+                    <div className="flex items-center gap-4 pr-10 md:gap-5">
+                      {picture}
+                      <div className="flex min-w-0 flex-1 flex-col gap-3">
+                        <label className="flex flex-col gap-1.5">
+                          <span className={label}>{t("sty.nameLabel")}</span>
+                          <input
+                            value={person.name}
+                            onChange={(e) => update(open, { name: e.target.value })}
+                            placeholder={t("sty.name")}
+                            autoComplete="off"
+                            className={box}
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1.5">
+                          <span className={label}>{t("sty.roleLabel")}</span>
+                          <input
+                            value={person.role ?? ""}
+                            onChange={(e) => update(open, { role: e.target.value })}
+                            placeholder={t("sty.role", { example: t("sty.roleExample") })}
+                            className={box}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                    {notes}
                   </div>
-                  {link?.id === person.id && (
-                    <div className="flex gap-2">
+                )}
+              </HeaderPhoto>
+
+              {/* Contact & sign-in */}
+              <section className="flex flex-col gap-3.5 border-t px-5 py-5 md:px-8">
+                <h3 className={heading}>{t("sty.sec.contact")}</h3>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  {(access || ownWindow) && (
+                    <label className="flex flex-col gap-1.5">
+                      <span className={label}>{t("sty.emailLabel")}</span>
                       <input
-                        readOnly
-                        value={link.url}
-                        onFocus={(e) => e.currentTarget.select()}
-                        aria-label={t("logins.linkLabel")}
-                        className={cn(box, "font-mono text-xs md:text-xs")}
+                        id="member-email"
+                        type="email"
+                        inputMode="email"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        value={person.email ?? ""}
+                        disabled={ownWindow}
+                        onChange={(e) => {
+                          setEmailError(false);
+                          update(open, { email: e.target.value });
+                        }}
+                        placeholder={t("sty.emailPlaceholder")}
+                        autoComplete="off"
+                        aria-invalid={emailError || undefined}
+                        aria-describedby="email-help"
+                        className={cn(box, emailError && "border-destructive")}
                       />
+                      <span id="email-help" role={emailError ? "alert" : undefined} className={cn("text-xs", emailError ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                        {emailError ? t("sty.access.needEmail", { name: person.name }) : ownWindow ? t("sty.access.ownEmail") : memberHelp(person)}
+                        {!emailError && access && person.id && access[person.id] && access[person.id].state !== "signedIn" && (person.email ?? "").trim() && (
+                          <>
+                            {" "}
+                            <button type="button" disabled={sending} onClick={() => void again(person.id!, "email")} className="font-semibold text-tea-green-200 underline underline-offset-2 hover:text-foreground">
+                              {access[person.id].state === "none" ? t("sty.access.send") : t("sty.access.sendAgain")}
+                            </button>
+                            {" · "}
+                            <button type="button" disabled={sending} onClick={() => void again(person.id!, "link")} className="font-semibold text-tea-green-200 underline underline-offset-2 hover:text-foreground">
+                              {t("sty.access.copyLink")}
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    </label>
+                  )}
+                  <label className="flex flex-col gap-1.5">
+                    <span className={label}>{t("sty.mobile")}</span>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="off"
+                      value={person.phone ?? ""}
+                      onChange={(e) => update(open, { phone: e.target.value })}
+                      placeholder={t("sty.optional")}
+                      className={cn(box, "tabular-nums")}
+                    />
+                    <span className="text-xs text-muted-foreground">{t("sty.mobileHelp")}</span>
+                  </label>
+                </div>
+
+                {link && link.id === person.id && (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex gap-2">
+                      <input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} aria-label={t("logins.linkLabel")} className={cn(box, "font-mono text-xs md:text-xs")} />
                       <Button
                         type="button"
                         className="h-11 shrink-0 md:h-10"
@@ -431,88 +570,109 @@ export function StylistsEditor({
                         {t(link.copied ? "logins.copied" : "logins.copy")}
                       </Button>
                     </div>
-                  )}
-                  {link?.id === person.id && <p className="text-xs text-muted-foreground">{t("sty.access.linkHelp", { name: person.name })}</p>}
-                </div>
-              )}
-
-              {person.takesBookings !== false && usesGoogle && (
-                <label className="flex flex-col gap-1.5">
-                  <span className={label}>{t("sty.calendar")}</span>
-                  <input
-                    value={person.googleCalendarId ?? ""}
-                    placeholder="…@group.calendar.google.com"
-                    onChange={(e) => update(open, { googleCalendarId: e.target.value.trim() })}
-                    className={cn(box, "font-mono text-xs md:text-xs")}
-                  />
-                  {!person.googleCalendarId && (
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-red-800">
-                      <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      {t("sty.notBookable")}
-                    </span>
-                  )}
-                </label>
-              )}
-
-              {person.takesBookings !== false && (
-                <>
-                  <div>
-                    <p id="working-days" className={cn(label, "mb-2")}>
-                      {t("sty.days")}
-                    </p>
-                    <div role="group" aria-labelledby="working-days" className="flex flex-wrap gap-1.5">
-                      {DAY_ORDER.map((day) => {
-                        const dayOpen = isOpen(day);
-                        const on = dayOpen && (person.workingDays ?? []).includes(day);
-                        return (
-                          <button
-                            key={day}
-                            type="button"
-                            disabled={!dayOpen}
-                            onClick={() => toggleDay(open, day)}
-                            aria-pressed={on}
-                            title={dayOpen ? undefined : t("sty.closedDay")}
-                            className={cn(
-                              "h-10 min-w-12 rounded-full border-[1.5px] px-3 text-[13px] font-semibold transition-colors phone:h-11",
-                              !dayOpen
-                                ? "cursor-not-allowed border-dashed border-border text-muted-foreground line-through"
-                                : on
-                                  ? "border-foreground bg-foreground text-background"
-                                  : "border-tea-green-700 bg-card hover:bg-tea-green-900"
-                            )}
-                          >
-                            {dayShort(day)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      {(person.workingDays ?? []).filter(isOpen).length === 0 ? t("sty.anyDay") : constrained ? t("sty.struck") : ""}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t("sty.access.linkHelp", { name: person.name })}</p>
                   </div>
+                )}
 
-                  {services.length > 0 && (
-                    <div>
-                      <p className={cn(label, "mb-1")}>{t("sty.services")}</p>
-                      <ServicePicker
-                        stylistName={person.name}
-                        services={services}
-                        value={{ doesAllServices: doesEverything(person), serviceIds: person.serviceIds ?? [] }}
-                        onChange={(next) =>
-                          update(open, {
-                            ...next,
-                            // Their names too, for whatever reads them before a save.
-                            services: next.serviceIds.map((id) => services.find((x) => x.id === id)?.name ?? "").filter(Boolean),
-                          })
-                        }
-                      />
+                {(access || ownWindow) && (
+                  <div className="flex flex-col gap-2">
+                    <span className={label} id="access-label">{t("sty.col.access")}</span>
+                    <Segmented
+                      label={t("sty.col.access")}
+                      value={person.access === "owner" ? "owner" : "staff"}
+                      disabled={locked || ownWindow}
+                      onChange={(v) => update(open, { access: v })}
+                      options={[
+                        { value: "owner", label: t("sty.access.ownerWord") },
+                        { value: "staff", label: t("sty.access.staffWord") },
+                      ]}
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      {person.access === "owner" ? t("sty.access.ownerMeans") : t("sty.access.staffMeans")}
+                      {ownWindow && ` ${t("sty.access.ownerSets")}`}
+                    </span>
+                  </div>
+                )}
+              </section>
+
+              {/* Bookings */}
+              <section className="flex flex-col gap-3.5 border-t px-5 py-5 md:px-8">
+                <h3 className={heading}>{t("sty.sec.bookings")}</h3>
+                <div className="overflow-hidden rounded-2xl border border-border bg-card">
+                  <div className="flex min-h-[60px] items-center gap-3 px-4 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p id="takes-bookings" className="text-sm font-semibold">
+                        {t("sty.takesBookings")}
+                      </p>
+                      <p className="text-[13px] text-muted-foreground">
+                        {person.takesBookings !== false ? t("sty.takesBookingsOn") : t("sty.takesBookingsOffShort", { name: first(person) })}
+                      </p>
                     </div>
+                    <Switch
+                      labelledBy="takes-bookings"
+                      disabled={locked}
+                      on={person.takesBookings !== false}
+                      onFlip={(on) => {
+                        const { takesBookings: _old, ...rest } = person;
+                        void _old;
+                        if (ownWindow) return setMine(on ? rest : { ...rest, takesBookings: false });
+                        const next = [...value];
+                        next[open] = on ? rest : { ...rest, takesBookings: false };
+                        onChange(next);
+                      }}
+                    />
+                  </div>
+                  {person.takesBookings !== false && (
+                    <>
+                      <OpenRow title={t("sty.hours.row")} value={hoursText(person)} onOpen={() => setHoursOpen(true)} disabled={locked} />
+                      {services.length > 0 && (
+                        <OpenRow
+                          title={t("sty.services")}
+                          value={servicesText(person).text}
+                          warn={servicesText(person).warn}
+                          onOpen={() => setServicesOpen(true)}
+                          disabled={locked}
+                        />
+                      )}
+                    </>
                   )}
-                </>
+                </div>
+
+                {person.takesBookings !== false && usesGoogle && (
+                  <label className="flex flex-col gap-1.5">
+                    <span className={label}>{t("sty.calendar")}</span>
+                    <input
+                      value={person.googleCalendarId ?? ""}
+                      placeholder="…@group.calendar.google.com"
+                      onChange={(e) => update(open, { googleCalendarId: e.target.value.trim() })}
+                      className={cn(box, "font-mono text-xs md:text-xs")}
+                    />
+                    {!person.googleCalendarId && (
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-red-800">
+                        <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {t("sty.notBookable")}
+                      </span>
+                    )}
+                  </label>
+                )}
+              </section>
+
+              {/* On your website */}
+              {(photos || ownWindow || locked) && (
+                <section className="flex flex-col gap-3 border-t px-5 py-5 md:px-8">
+                  <h3 className={heading}>{t("website.team.title")}</h3>
+                  {person.takesBookings === false ? (
+                    <p className="text-[13px] text-muted-foreground">{t("sty.web.notShown")}</p>
+                  ) : locked ? (
+                    <p className="text-[13px]">{person.bio || <span className="text-muted-foreground">{t("sty.web.noBio")}</span>}</p>
+                  ) : (
+                    <BioField person={person} onBio={(bio) => update(open, { bio })} />
+                  )}
+                </section>
               )}
 
               {confirmRemove?.index === open && (
-                <div role="alert" className="flex flex-col gap-2 rounded-[14px] border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-900">
+                <div role="alert" className="mx-5 mb-4 flex flex-col gap-2 rounded-[14px] border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-900 md:mx-8">
                   <p className="flex items-start gap-2">
                     <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>
@@ -535,29 +695,35 @@ export function StylistsEditor({
                 </div>
               )}
 
-              {/* Done kept in sight at the bottom, however long the drawer. */}
-              <div className="sticky -bottom-5 z-10 -mx-[18px] -mb-5 mt-auto flex flex-col gap-1 bg-popover px-[18px] pb-5 pt-2 md:-mx-6 md:px-6">
-                {readOnly ? (
+              {/* Done kept in sight at the bottom, however long it is. On a
+                  wide screen one row: Remove on the left, Done on the right. */}
+              <div className="sticky bottom-0 z-10 mt-auto flex flex-col gap-1 border-t bg-popover px-5 pb-5 pt-2.5 md:flex-row-reverse md:items-center md:gap-4 md:px-8 md:py-4">
+                {locked ? (
                   <p className="text-center text-xs text-muted-foreground">{t("settings.ownerOnly")}</p>
                 ) : (
                   <>
                     <button
                       type="button"
-                      onClick={done}
-                      className="h-[52px] rounded-[14px] bg-primary text-base font-semibold text-primary-foreground md:h-11 md:text-[0.95rem]"
+                      onClick={() => void done()}
+                      disabled={savingMine}
+                      className="h-[52px] rounded-[14px] bg-primary text-base font-semibold text-primary-foreground disabled:opacity-60 md:h-11 md:px-7 md:text-[0.95rem]"
                     >
-                      {t("svc.done")}
+                      {ownWindow ? t("sty.saveMine") : t("svc.done")}
                     </button>
-                    <p className="text-center text-xs text-muted-foreground">{keptNote ?? t("menu.saveAfter")}</p>
-                    <button
-                      type="button"
-                      onClick={() => void askToRemove(open)}
-                      disabled={checking === open}
-                      className="flex h-11 items-center justify-center gap-1.5 text-sm font-semibold text-red-700 disabled:opacity-60"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      {t("sty.remove", { name: person.name || t("sty.stylist") })}
-                    </button>
+                    <p className="text-center text-xs text-muted-foreground md:flex-1 md:text-right">
+                      {ownWindow ? t("sty.saveMineNote") : keptNote ?? t("menu.saveAfter")}
+                    </p>
+                    {!ownWindow && (
+                      <button
+                        type="button"
+                        onClick={() => void askToRemove(open)}
+                        disabled={checking === open}
+                        className="flex h-11 items-center justify-center gap-1.5 text-sm font-semibold text-red-700 disabled:opacity-60"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        {t("sty.remove", { name: person.name || t("sty.stylist") })}
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -565,6 +731,41 @@ export function StylistsEditor({
           )}
         </DialogContent>
       </Dialog>
+
+      {person && open !== null && (
+        <>
+          <HoursPicker
+            open={hoursOpen}
+            onOpenChange={setHoursOpen}
+            name={first(person)}
+            businessHours={businessHours}
+            value={{ workingDays: person.workingDays ?? [], ownHours: person.ownHours }}
+            onChange={(next) => {
+              const { ownHours: _was, ...rest } = person;
+              void _was;
+              const changed = { ...rest, workingDays: next.workingDays, ...(next.ownHours ? { ownHours: next.ownHours } : {}) };
+              if (ownWindow) return setMine(changed);
+              const list = [...value];
+              list[open] = changed;
+              onChange(list);
+            }}
+          />
+          <ServicePicker
+            open={servicesOpen}
+            onOpenChange={setServicesOpen}
+            name={first(person)}
+            services={services}
+            value={{ doesAllServices: doesEverything(person), serviceIds: person.serviceIds ?? [] }}
+            onChange={(next) =>
+              update(open, {
+                ...next,
+                // Their names too, for whatever reads them before a save.
+                services: next.serviceIds.map((id) => services.find((x) => x.id === id)?.name ?? "").filter(Boolean),
+              })
+            }
+          />
+        </>
+      )}
     </div>
   );
 }

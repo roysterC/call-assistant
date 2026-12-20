@@ -1,5 +1,5 @@
 /**
- * The gallery's order (src/lib/photos), for Settings › Website.
+ * The gallery's order (src/lib/photos), for Settings › Website & booking.
  *
  *   PUT { ids: [...] }   every work photo's id, once, in the order to show
  */

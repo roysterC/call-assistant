@@ -3,12 +3,18 @@ import { settingsTabs, setupSteps, tabFromHash } from "./settings-tabs";
 
 describe("the Settings tabs", () => {
   it("a salon with a diary has them all, in order", () => {
-    expect(settingsTabs({ hasDiary: true, canEdit: true })).toEqual(["salon", "services", "team", "online", "website", "chats", "plan"]);
+    expect(settingsTabs({ hasDiary: true, canEdit: true })).toEqual(["salon", "services", "team", "online", "chats", "plan"]);
   });
 
-  it("the website's photos and words are the owner's alone", () => {
+  it("the plan is the owner's alone", () => {
     expect(settingsTabs({ hasDiary: true, canEdit: false })).toEqual(["salon", "services", "team", "online", "chats"]);
-    expect(tabFromHash("#website", settingsTabs({ hasDiary: true, canEdit: false }))).toBe("salon");
+  });
+
+  it("old links to the Website tab open where its parts went", () => {
+    const all = settingsTabs({ hasDiary: true, canEdit: true });
+    expect(tabFromHash("#website", all)).toBe("online");
+    expect(tabFromHash("#work", all)).toBe("online");
+    expect(tabFromHash("#team-site", all)).toBe("team");
   });
 
   it("without a diary: the salon, its logins and its chats", () => {

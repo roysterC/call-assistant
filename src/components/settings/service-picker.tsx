@@ -1,25 +1,26 @@
 "use client";
 
 /**
- * Which services one team member does, chosen in a pop-up.
+ * Which services one team member does, in a popup over their edit window:
+ * the edit window shows only a line ("All services", "6 of 11 services")
+ * and opens this.
  *
- * "All services" is a switch of its own: on, they do every service on the
- * price list, a service added later included. Off, they do the services
- * ticked, by id, so renaming a service keeps it theirs; none ticked means
- * nothing can be booked with them, and the pop-up says so.
- *
- * The services list can run to dozens, so the editor shows a one-line
- * summary and the pop-up has a search box and the full list. Nothing changes
- * until Done, so Cancel leaves them as they were.
+ * All services (they do every service, a service added later included) or
+ * only some: the ones ticked, by id, so renaming a service keeps it theirs.
+ * The list is grouped as on the Services tab, each group with a tick of its
+ * own and a count, and a search box for a long price list. None ticked means
+ * nothing can be booked with them, and it says so. Nothing changes until Done.
  */
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Check, Minus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
+import { Segmented } from "@/components/ui/segmented";
 import type { SalonService } from "@/lib/salon-config";
 import { useT } from "@/components/providers/language-provider";
+import { cn } from "@/lib/utils";
 
 export interface ServiceChoice {
   doesAllServices: boolean;
@@ -27,163 +28,194 @@ export interface ServiceChoice {
   serviceIds: string[];
 }
 
+type Listed = SalonService & { id: string };
+
+/** A tick box drawn as the app's own: ticked, part-ticked (a group), or not. */
+function Tick({ state }: { state: "on" | "some" | "off" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex size-5 shrink-0 items-center justify-center rounded-md",
+        state === "off" ? "border-[1.5px] border-tea-green-500 bg-card" : "bg-primary text-primary-foreground"
+      )}
+    >
+      {state === "on" && <Check className="size-3.5" strokeWidth={3.2} />}
+      {state === "some" && <Minus className="size-3.5" strokeWidth={3.2} />}
+    </span>
+  );
+}
+
 export function ServicePicker({
-  stylistName,
+  open,
+  onOpenChange,
+  name,
   services,
   value,
   onChange,
 }: {
-  stylistName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Their first name, for the title. */
+  name: string;
   /** The price list, each with its id. */
   services: SalonService[];
   value: ServiceChoice;
   onChange: (next: ServiceChoice) => void;
 }) {
   const { t } = useT();
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ServiceChoice>({ doesAllServices: true, serviceIds: [] });
   const [query, setQuery] = useState("");
+  const [seeded, setSeeded] = useState(false);
 
-  const listed = useMemo(() => services.filter((s): s is SalonService & { id: string } => Boolean(s.id)), [services]);
-  // A ticked service no longer on the list (removed) is not shown, and is
-  // dropped on Done rather than kept invisibly.
+  const listed = useMemo(() => services.filter((s): s is Listed => Boolean(s.id)), [services]);
+  // A ticked service no longer on the list (removed) is dropped on Done.
   const known = useMemo(() => new Set(listed.map((s) => s.id)), [listed]);
-  const current = value.serviceIds.filter((id) => known.has(id));
-  const nameOf = (id: string) => listed.find((s) => s.id === id)?.name ?? "";
+
+  if (open && !seeded) {
+    setSeeded(true);
+    setDraft({ doesAllServices: value.doesAllServices, serviceIds: value.serviceIds.filter((id) => known.has(id)) });
+    setQuery("");
+  }
+  if (!open && seeded) setSeeded(false);
 
   const q = query.trim().toLowerCase();
-  const shown = q ? listed.filter((s) => s.name.toLowerCase().includes(q)) : listed;
+  const groups = useMemo(() => {
+    const out: Array<{ name: string; items: Listed[] }> = [];
+    for (const s of listed) {
+      const g = s.category?.trim() || "";
+      let group = out.find((x) => x.name === g);
+      if (!group) out.push((group = { name: g, items: [] }));
+      group.items.push(s);
+    }
+    return out;
+  }, [listed]);
+  const shown = groups
+    .map((g) => ({ ...g, items: q ? g.items.filter((s) => s.name.toLowerCase().includes(q)) : g.items }))
+    .filter((g) => g.items.length > 0);
 
-  function start() {
-    setDraft({ doesAllServices: value.doesAllServices, serviceIds: current });
-    setQuery("");
-    setOpen(true);
-  }
-
-  function toggle(id: string) {
-    setDraft((d) => ({ ...d, serviceIds: d.serviceIds.includes(id) ? d.serviceIds.filter((n) => n !== id) : [...d.serviceIds, id] }));
+  const ticked = (id: string) => draft.serviceIds.includes(id);
+  function toggle(ids: string[], on: boolean) {
+    setDraft((d) => ({
+      ...d,
+      serviceIds: on ? [...new Set([...d.serviceIds, ...ids])] : d.serviceIds.filter((x) => !ids.includes(x)),
+    }));
   }
 
   function done() {
     // In the list's own order, so the summary and the stored value are stable.
     onChange({
       doesAllServices: draft.doesAllServices,
-      serviceIds: draft.doesAllServices ? [] : listed.map((s) => s.id).filter((id) => draft.serviceIds.includes(id)),
+      serviceIds: draft.doesAllServices ? [] : listed.map((s) => s.id).filter(ticked),
     });
-    setOpen(false);
+    onOpenChange(false);
   }
 
-  const who = stylistName.trim() || t("pick.thisStylist");
-  const summary = (selected: string[]) => {
-    const names = selected.map(nameOf);
-    return names.length === 1
-      ? names[0]
-      : names.length === 2
-        ? t("pick.two", { a: names[0], b: names[1] })
-        : t("pick.more", { a: names[0], n: names.length - 1 });
-  };
+  const n = draft.serviceIds.filter((id) => known.has(id)).length;
 
   return (
-    <>
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={start} aria-label={t("pick.choose", { name: who })}>
-          {value.doesAllServices ? t("pick.all") : t("pick.some", { n: current.length, total: listed.length })}
-          <span className="ml-1 text-muted-foreground">· {t("pick.edit")}</span>
-        </Button>
-        <span className={`min-w-0 truncate text-xs ${!value.doesAllServices && current.length === 0 ? "text-destructive" : "text-muted-foreground"}`}>
-          {value.doesAllServices ? t("pick.everything") : current.length === 0 ? t("pick.nothing") : summary(current)}
-        </span>
-      </div>
+    // Over a team member's edit window: a click on the dimmed page does
+    // nothing, so their Done can't be reached past this (losing the ticks).
+    <Dialog open={open} onOpenChange={onOpenChange} disablePointerDismissal>
+      <DialogContent dimNested className={cn("gap-0 p-0 sm:max-w-[34rem]", PHONE_SHEET, "phone:flex phone:flex-col phone:overflow-hidden")}>
+        <DialogHeader className="px-5 pt-5 pr-14 md:px-6">
+          <DialogTitle className="font-heading text-lg font-semibold">{t("pick.title", { name })}</DialogTitle>
+          <p className="text-[13px] text-muted-foreground">{t("pick.sub", { name })}</p>
+        </DialogHeader>
 
-      {/* Opened over a team member's drawer: the page behind is dimmed and a
-          click on it does nothing, so the drawer's own Done can't be reached
-          (closing this and losing the ticks). Done, Cancel, ✕ or Esc close it. */}
-      <Dialog open={open} onOpenChange={setOpen} disablePointerDismissal>
-        <DialogContent dimNested className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("pick.title", { name: who })}</DialogTitle>
-          </DialogHeader>
+        <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-5 pt-4 pb-5 md:px-6">
+          <Segmented
+            label={t("sty.services")}
+            value={draft.doesAllServices ? "all" : "some"}
+            onChange={(v) => setDraft((d) => ({ ...d, doesAllServices: v === "all" }))}
+            options={[
+              { value: "all", label: t("pick.all") },
+              { value: "some", label: t("pick.onlySome") },
+            ]}
+          />
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 text-sm">
-            <input
-              type="checkbox"
-              role="switch"
-              aria-checked={draft.doesAllServices}
-              checked={draft.doesAllServices}
-              onChange={(e) => setDraft((d) => ({ ...d, doesAllServices: e.target.checked }))}
-              className="mt-0.5 h-4 w-4 accent-primary"
-            />
-            <span>
-              <span className="block font-medium">{t("pick.all")}</span>
-              <span className="block text-xs text-muted-foreground">{t("pick.allHint")}</span>
-            </span>
-          </label>
-
-          {!draft.doesAllServices && (
+          {draft.doesAllServices ? (
+            <p className="text-xs text-muted-foreground">{t("pick.allHint")}</p>
+          ) : (
             <>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  type="search"
-                  aria-label={t("pick.search")}
-                  placeholder={t("pick.search")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="pl-9"
-                />
-              </div>
+              {listed.length > 8 && (
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                  <Input
+                    type="search"
+                    aria-label={t("pick.search")}
+                    placeholder={t("pick.search")}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    className="h-11 pl-9 md:h-10"
+                  />
+                </div>
+              )}
 
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className={draft.serviceIds.length === 0 ? "text-destructive" : undefined}>
-                  {draft.serviceIds.length === 0 ? t("pick.nothing") : t("pick.ticked", { n: draft.serviceIds.length })}
-                </span>
-                <span className="flex gap-3">
-                  <button type="button" className="hover:text-foreground hover:underline" onClick={() => setDraft((d) => ({ ...d, serviceIds: listed.map((s) => s.id) }))}>
-                    {t("pick.tickAll")}
-                  </button>
-                  <button type="button" className="hover:text-foreground hover:underline" onClick={() => setDraft((d) => ({ ...d, serviceIds: [] }))}>
-                    {t("pick.clear")}
-                  </button>
-                </span>
-              </div>
-
-              <ul className="max-h-[50vh] divide-y overflow-y-auto rounded-md border" aria-label={t("sty.services")}>
+              {/* A phone: the list takes what the sheet has left, so Done stays in sight. */}
+              <div className="min-h-0 flex-1 overflow-y-auto rounded-[14px] border border-border bg-card md:max-h-[50vh] md:flex-none">
                 {shown.length === 0 ? (
-                  <li className="px-3 py-6 text-center text-sm text-muted-foreground">{t("pick.noMatch")}</li>
+                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("pick.noMatch")}</p>
                 ) : (
-                  shown.map((s) => {
-                    const id = `svc-${s.id.replace(/\W+/g, "-")}`;
+                  shown.map((g) => {
+                    const ids = g.items.map((s) => s.id);
+                    const on = ids.filter(ticked).length;
+                    const all = groups.find((x) => x.name === g.name)!.items;
+                    const onAll = all.filter((s) => ticked(s.id)).length;
                     return (
-                      <li key={s.id}>
-                        <label htmlFor={id} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-accent/50">
-                          <input
-                            id={id}
-                            type="checkbox"
-                            checked={draft.serviceIds.includes(s.id)}
-                            onChange={() => toggle(s.id)}
-                            className="h-4 w-4 accent-primary"
-                          />
-                          <span className="flex-1">{s.name}</span>
-                          <span className="text-xs text-muted-foreground">{s.durationMinutes} {t("svc.min")}</span>
-                        </label>
-                      </li>
+                      <section key={g.name || "-"} className="border-b border-border last:border-b-0">
+                        {g.name && (
+                          <button
+                            type="button"
+                            onClick={() => toggle(ids, on < ids.length)}
+                            aria-pressed={on === ids.length}
+                            className="flex min-h-11 w-full items-center gap-2.5 bg-tea-green-900 px-3.5 py-2 text-left text-sm font-semibold hover:bg-tea-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                          >
+                            <Tick state={on === 0 ? "off" : on === ids.length ? "on" : "some"} />
+                            <span className="flex-1">{g.name}</span>
+                            <span className="text-xs font-normal tabular-nums text-muted-foreground">{t("pick.groupN", { n: onAll, total: all.length })}</span>
+                          </button>
+                        )}
+                        <ul className="grid px-3.5 py-1 md:grid-cols-2 md:gap-x-4">
+                          {g.items.map((s) => (
+                            <li key={s.id}>
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={ticked(s.id)}
+                                onClick={() => toggle([s.id], !ticked(s.id))}
+                                className="flex min-h-11 w-full items-center gap-2.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+                              >
+                                <Tick state={ticked(s.id) ? "on" : "off"} />
+                                <span className={cn("min-w-0 flex-1", !ticked(s.id) && "text-muted-foreground")}>{s.name}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
                     );
                   })
                 )}
-              </ul>
+              </div>
+              <p className={cn("text-xs", n === 0 ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                {n === 0 ? t("pick.nothing") : t("pick.newOff", { name })}
+              </p>
             </>
           )}
+        </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="button" onClick={done}>
-              {t("pick.done")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+        <DialogFooter className="m-0 flex-row items-center gap-2 rounded-none border-t bg-popover px-5 py-3.5 md:px-6">
+          <span className="mr-auto text-[13px] tabular-nums text-muted-foreground">
+            {!draft.doesAllServices && t("pick.some", { n, total: listed.length })}
+          </span>
+          <Button type="button" variant="outline" className="h-11 md:h-10" onClick={() => onOpenChange(false)}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="button" className="h-11 px-6 md:h-10" onClick={done}>
+            {t("pick.done")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

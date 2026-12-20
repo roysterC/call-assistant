@@ -1,7 +1,7 @@
 /**
- * A salon's website photos: its cover, its work (the gallery, each tagged
- * with a menu group if the owner likes) and its team. Settings › Website
- * adds and arranges them; the salon's pages show them (src/lib/online-booking).
+ * A salon's website photos: its banner (kind "cover"), its work (the
+ * gallery, each tagged with a menu group if the owner likes) and its team.
+ * Settings › Website & booking and Settings › Team add and arrange them; the salon's pages show them (src/lib/online-booking).
  *
  * Files are processed (process.ts) and kept in R2 (storage.ts); a SitePhoto
  * row says where. A new photo is stored before anything it replaces is

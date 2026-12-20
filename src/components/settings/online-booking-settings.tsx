@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * Settings › Website & online booking: switching it on, the links and code a
- * salon needs (its own website, or booking on the website it already has),
- * the few things the site adds to the rest of Settings, and the online rules.
+ * Settings › Website & booking: switching it on, the links and code a salon
+ * needs (its own website, or booking on the website it already has) and the
+ * chat on the page; then the page in the order it reads: its banner
+ * (site-photos.tsx), its words and colour, its work, and the online rules.
  *
  * Services, prices, team, hours and phone are not repeated here: the site
  * reads them from the rest of Settings (src/lib/online-booking).
@@ -118,6 +119,8 @@ export function OnlineBookingSettings({
   notReady,
   chatbotEnabled,
   businessName,
+  banner,
+  work,
 }: {
   value: OnlineSettings;
   onChange: (v: OnlineSettings) => void;
@@ -138,6 +141,10 @@ export function OnlineBookingSettings({
   chatbotEnabled: boolean;
   /** The salon's name, which its chat answers as to begin with. */
   businessName: string;
+  /** The banner's section (site-photos.tsx), for the owner: placed where the page has it, above the words. */
+  banner?: React.ReactNode;
+  /** The work gallery's section (site-photos.tsx), for the owner. */
+  work?: React.ReactNode;
 }) {
   const { t } = useT();
   const set = (patch: Partial<OnlineSettings>) => onChange({ ...value, ...patch });
@@ -148,82 +155,86 @@ export function OnlineBookingSettings({
   const brand = value.siteBrandColor ?? DEFAULT_BRAND_COLOR;
 
   return (
-    <SettingsSection
-      id="online-booking"
-      title={t("online.title")}
-      description={t("online.description")}
-      actions={
-        <span
-          className={
-            value.onlineBookingEnabled && live
-              ? "rounded-full bg-tea-green-800 px-2.5 py-0.5 text-xs font-semibold text-tea-green-200"
-              : "rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-          }
-        >
-          {value.onlineBookingEnabled ? (live ? t("online.live") : t("online.onNotSaved")) : t("online.off")}
-        </span>
-      }
-    >
-      <div className="space-y-6">
-        <SwitchRow
-          checked={value.onlineBookingEnabled}
-          onChange={(on) => set({ onlineBookingEnabled: on })}
-          label={t("online.take")}
-          hint={t("online.takeHow")}
-        />
-
-        {value.onlineBookingEnabled && notReady && (
-          <p role="status" className="flex items-start gap-2 text-xs font-semibold text-red-800">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{t("online.notReady")}</span>
-          </p>
-        )}
-
-        {value.onlineBookingEnabled && slug && (
-          <div className="space-y-4 rounded-xl border p-4">
-            {!live && <p className="text-xs text-muted-foreground">{t("online.saveToLive")}</p>}
-            <CopyBox label={t("online.yourWebsite")} value={site} open={live ? site : undefined} />
-            <CopyBox
-              label={t("online.bookingLink")}
-              value={`${site}/book`}
-              open={live ? `${site}/book` : undefined}
-            />
-            <div className="space-y-3 border-t pt-4">
-              <p className="text-xs font-medium">{t("online.haveSite")}</p>
-              <CopyBox
-                label={t("online.step1")}
-                value={`<script src="${origin}/book.js" data-salon="${slug}" async></script>`}
-              />
-              <CopyBox
-                label={t("online.step2")}
-                value={`<a href="#" data-kikai-book>Book now</a>`}
-              />
-              <CopyBox
-                label={t("online.inline")}
-                value={`<div data-kikai-book-inline></div>`}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("online.addService", { service: 'data-service="Gel polish"', button: 'data-button="Book now"' })}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {value.onlineBookingEnabled && (
-          <PageChat
-            chatbotEnabled={chatbotEnabled}
-            value={value.siteChatSiteId}
-            onChange={(siteChatSiteId) => set({ siteChatSiteId })}
-            businessName={businessName}
-            brand={brand}
-            pageUrl={site}
-            headline={value.siteHeadline}
+    <>
+      <SettingsSection
+        id="online-booking"
+        title={t("online.title")}
+        description={t("online.description")}
+        actions={
+          <span
+            className={
+              value.onlineBookingEnabled && live
+                ? "rounded-full bg-tea-green-800 px-2.5 py-0.5 text-xs font-semibold text-tea-green-200"
+                : "rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+            }
+          >
+            {value.onlineBookingEnabled ? (live ? t("online.live") : t("online.onNotSaved")) : t("online.off")}
+          </span>
+        }
+      >
+        <div className="space-y-6">
+          <SwitchRow
+            checked={value.onlineBookingEnabled}
+            onChange={(on) => set({ onlineBookingEnabled: on })}
+            label={t("online.take")}
+            hint={t("online.takeHow")}
           />
-        )}
 
+          {value.onlineBookingEnabled && notReady && (
+            <p role="status" className="flex items-start gap-2 text-xs font-semibold text-red-800">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t("online.notReady")}</span>
+            </p>
+          )}
+
+          {value.onlineBookingEnabled && slug && (
+            <div className="space-y-4 rounded-xl border p-4">
+              {!live && <p className="text-xs text-muted-foreground">{t("online.saveToLive")}</p>}
+              <CopyBox label={t("online.yourWebsite")} value={site} open={live ? site : undefined} />
+              <CopyBox
+                label={t("online.bookingLink")}
+                value={`${site}/book`}
+                open={live ? `${site}/book` : undefined}
+              />
+              <div className="space-y-3 border-t pt-4">
+                <p className="text-xs font-medium">{t("online.haveSite")}</p>
+                <CopyBox
+                  label={t("online.step1")}
+                  value={`<script src="${origin}/book.js" data-salon="${slug}" async></script>`}
+                />
+                <CopyBox
+                  label={t("online.step2")}
+                  value={`<a href="#" data-kikai-book>Book now</a>`}
+                />
+                <CopyBox
+                  label={t("online.inline")}
+                  value={`<div data-kikai-book-inline></div>`}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("online.addService", { service: 'data-service="Gel polish"', button: 'data-button="Book now"' })}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {value.onlineBookingEnabled && (
+            <PageChat
+              chatbotEnabled={chatbotEnabled}
+              value={value.siteChatSiteId}
+              onChange={(siteChatSiteId) => set({ siteChatSiteId })}
+              businessName={businessName}
+              brand={brand}
+              pageUrl={site}
+              headline={value.siteHeadline}
+            />
+          )}
+        </div>
+      </SettingsSection>
+
+      {banner}
+
+      <SettingsSection id="page" title={t("online.page")} description={t("online.pageFrom")}>
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold">{t("online.page")}</h3>
-          <p className="text-xs text-muted-foreground">{t("online.pageFrom")}</p>
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-muted-foreground">{t("online.headline")}</span>
             <Input
@@ -281,10 +292,12 @@ export function OnlineBookingSettings({
             </div>
           </div>
         </div>
+      </SettingsSection>
 
+      {work}
+
+      <SettingsSection id="rules" title={t("online.rules")} description={t("online.rulesHow")}>
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold">{t("online.rules")}</h3>
-          <p className="text-xs text-muted-foreground">{t("online.rulesHow")}</p>
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-muted-foreground">{t("online.upTo")}</span>
             <select
@@ -330,7 +343,7 @@ export function OnlineBookingSettings({
             </fieldset>
           )}
         </div>
-      </div>
-    </SettingsSection>
+      </SettingsSection>
+    </>
   );
 }

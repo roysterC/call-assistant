@@ -71,13 +71,24 @@ export function weekHours(
   });
 }
 
-/** The lowest list price and what it is for, for "From £28". */
+/** Treatments at least this long are what "From £X" is quoted on; shorter ones are add-ons. */
+const MAIN_TREATMENT_MINUTES = 30;
+
+/**
+ * The lowest list price and what it is for, for "From £28": the cheapest
+ * treatment of half an hour or more, so a page doesn't lead with a £3 add-on
+ * ("Simple art, per nail") or a removal. A menu of only short treatments
+ * (a brow bar) is quoted on all of them.
+ */
 export function lowestPrice(services: PublicService[]): { minor: number; service: string } | null {
-  let best: { minor: number; service: string } | null = null;
-  for (const s of services) {
-    if (s.priceMinor !== null && (!best || s.priceMinor < best.minor)) best = { minor: s.priceMinor, service: s.name };
-  }
-  return best;
+  const cheapest = (list: PublicService[]) => {
+    let best: { minor: number; service: string } | null = null;
+    for (const s of list) {
+      if (s.priceMinor !== null && (!best || s.priceMinor < best.minor)) best = { minor: s.priceMinor, service: s.name };
+    }
+    return best;
+  };
+  return cheapest(services.filter((s) => s.durationMinutes >= MAIN_TREATMENT_MINUTES)) ?? cheapest(services);
 }
 
 /** "Open 6 days" and which day it shuts, or "Open every day". */

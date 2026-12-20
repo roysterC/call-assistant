@@ -1,15 +1,20 @@
 "use client";
 
 /**
- * Settings › Website: what makes the salon's page its own (src/lib/photos,
- * shown by src/lib/online-booking). The owner's alone (settings-tabs.ts).
+ * The salon's website photos (src/lib/photos, shown by src/lib/online-booking),
+ * the owner's, apart from a team member's own photo: the parts of Settings
+ * that add them.
  *
- * - Cover photo: the big one at the top. Replacing it stores the new one
- *   before the old one goes.
- * - Photos of their work: the "Our work" gallery, in order, each tagged with
- *   a service category if they like. Dragged into order on a laptop; on a phone, or
- *   from the keyboard, a photo is tapped and moved with buttons.
- * - Their team: a photo and a short bio each.
+ * - Banner (Settings › Website & booking): across the top of the page, at its
+ *   own shape. Stored as the "cover". Replacing it stores the new one before
+ *   the old one goes.
+ * - Photos of their work (Settings › Website & booking): the "Our work"
+ *   gallery, in order, each tagged with a service category if they like.
+ *   Dragged into order on a laptop; on a phone, or from the keyboard, a
+ *   photo is tapped and moved with buttons.
+ * - Their team (Settings › Team, in each person's edit window): a photo and a
+ *   short bio each, through usePersonPhoto and BioField. The photo is also
+ *   that person's picture across Kikai. Staff can add or change their own.
  *
  * What each service includes is its description, written on the price list
  * (Settings › Services). Photos save as they upload, through
@@ -18,7 +23,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ExternalLink, GripVertical, ImagePlus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, GripVertical, ImagePlus, Trash2, TriangleAlert } from "lucide-react";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -96,21 +101,21 @@ function sendPhoto(file: File, fields: Record<string, string>, onProgress: (p: n
   });
 }
 
-export function WebsiteTab({
-  teamMembers,
-  onTeamChange,
-  categories,
-  siteUrl,
-}: {
-  teamMembers: Stylist[];
-  onTeamChange: (team: Stylist[]) => void;
-  /** The price list's categories that have services, in order: what a photo can be tagged with. */
-  categories: string[];
-  /** The salon's public page, when it has an address. */
-  siteUrl: string | null;
-}) {
+/** The salon's photos and what changes them: shared by the Website & booking tab and the Team tab. */
+export interface SitePhotosStore {
+  photos: Photos | null;
+  setPhotos: React.Dispatch<React.SetStateAction<Photos | null>>;
+  failed: boolean;
+  uploads: Upload[];
+  upload: (files: File[], kind: SitePhoto["kind"], technicianId?: string) => Promise<void>;
+  remove: (photo: SitePhoto) => Promise<boolean>;
+  dropUpload: (key: string) => void;
+}
+
+/** Loads the salon's photos once, for whichever tab is open. */
+export function useSitePhotos(): SitePhotosStore {
   const { t } = useT();
-  const { confirm, notify } = useDialogs();
+  const { notify } = useDialogs();
   const [photos, setPhotos] = useState<Photos | null>(null);
   const [failed, setFailed] = useState(false);
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -128,7 +133,7 @@ export function WebsiteTab({
 
   const patchUpload = (key: string, patch: Partial<Upload>) =>
     setUploads((list) => list.map((u) => (u.key === key ? { ...u, ...patch } : u)));
-  const dropUpload = (key: string) => setUploads((list) => list.filter((u) => u.key !== key));
+  const dropUpload = useCallback((key: string) => setUploads((list) => list.filter((u) => u.key !== key)), []);
 
   /** Upload files one after another, each placed as it lands. */
   const upload = useCallback(
@@ -159,7 +164,7 @@ export function WebsiteTab({
         }
       }
     },
-    [t]
+    [t, dropUpload]
   );
 
   const remove = async (photo: SitePhoto) => {
@@ -181,79 +186,75 @@ export function WebsiteTab({
     return true;
   };
 
-  const ready = photos?.ready ?? false;
+  return { photos, setPhotos, failed, uploads, upload, remove, dropUpload };
+}
 
+/** Loads the photos for whatever is rendered with them (a hook, for a tab only the owner gets them on). */
+export function WithSitePhotos({ children }: { children: (store: SitePhotosStore) => React.ReactNode }) {
+  const store = useSitePhotos();
+  return <>{children(store)}</>;
+}
+
+/** Why photos can't be added right now, if they can't. */
+export function PhotosNotice({ store }: { store: SitePhotosStore }) {
+  const { t } = useT();
+  if (store.failed) return <Notice>{t("website.loadFailed")}</Notice>;
+  if (store.photos && !store.photos.ready) return <Notice>{t("website.notReady")}</Notice>;
+  return null;
+}
+
+/** The banner across the top of the salon's page. */
+export function BannerSection({ store }: { store: SitePhotosStore }) {
+  const { t } = useT();
+  const { confirm } = useDialogs();
   return (
-    <div className="space-y-5">
-      {siteUrl && (
-        <div className="flex justify-end">
-          <a
-            href={siteUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {t("website.view")}
-            <ExternalLink className="size-4" aria-hidden="true" />
-          </a>
-        </div>
-      )}
+    <CoverSection
+      photos={store.photos}
+      uploads={store.uploads.filter((u) => u.kind === "cover")}
+      onUpload={(f) => void store.upload(f, "cover")}
+      onDismiss={store.dropUpload}
+      onRemove={async (p) => {
+        const ok = await confirm({
+          title: t("website.cover.removeTitle"),
+          body: t("website.cover.removeBody"),
+          confirmLabel: t("website.cover.remove"),
+          destructive: true,
+        });
+        if (ok) await store.remove(p);
+      }}
+    />
+  );
+}
 
-      {failed && <Notice>{t("website.loadFailed")}</Notice>}
-      {photos && !ready && <Notice>{t("website.notReady")}</Notice>}
-
-      <CoverSection
-        photos={photos}
-        uploads={uploads.filter((u) => u.kind === "cover")}
-        onUpload={(f) => upload(f, "cover")}
-        onDismiss={dropUpload}
-        onRemove={async (p) => {
-          const ok = await confirm({
-            title: t("website.cover.removeTitle"),
-            body: t("website.cover.removeBody"),
-            confirmLabel: t("website.cover.remove"),
-            destructive: true,
-          });
-          if (ok) await remove(p);
-        }}
-      />
-
-      <WorkSection
-        photos={photos}
-        setPhotos={setPhotos}
-        groups={categories}
-        uploads={uploads.filter((u) => u.kind === "work")}
-        onUpload={(f) => upload(f, "work")}
-        onDismiss={dropUpload}
-        onRemove={async (p) => {
-          const ok = await confirm({
-            title: t("website.work.removeTitle"),
-            body: t("website.work.removeBody"),
-            confirmLabel: t("website.work.remove"),
-            destructive: true,
-          });
-          return ok ? remove(p) : false;
-        }}
-      />
-
-      <TeamSection
-        team={teamMembers}
-        onChange={onTeamChange}
-        photos={photos}
-        uploads={uploads.filter((u) => u.kind === "team")}
-        onUpload={(f, id) => upload(f, "team", id)}
-        onDismiss={dropUpload}
-        onRemove={async (p) => {
-          const ok = await confirm({
-            title: t("website.team.removeTitle"),
-            body: t("website.team.removeBody"),
-            confirmLabel: t("website.team.removePhoto"),
-            destructive: true,
-          });
-          return ok ? remove(p) : false;
-        }}
-      />
-    </div>
+/** "Our work": the gallery. */
+export function WorkPhotosSection({
+  store,
+  categories,
+}: {
+  store: SitePhotosStore;
+  /** The price list's categories that have services, in order: what a photo can be tagged with. */
+  categories: string[];
+}) {
+  const { t } = useT();
+  const { confirm } = useDialogs();
+  return (
+    <WorkSection
+      photos={store.photos}
+      setPhotos={store.setPhotos}
+      groups={categories}
+      uploads={store.uploads.filter((u) => u.kind === "work")}
+      onUpload={(f) => void store.upload(f, "work")}
+      onDismiss={store.dropUpload}
+      onRemove={async (p) => {
+        const ok = await confirm({
+          title: t("website.work.removeTitle"),
+          body: t("website.work.removeBody"),
+          confirmLabel: t("website.work.remove"),
+          destructive: true,
+        });
+        return ok ? store.remove(p) : false;
+      }}
+    />
   );
 }
 
@@ -338,25 +339,28 @@ function CoverSection({
   const canAdd = Boolean(photos?.ready) && !busy;
 
   return (
-    <SettingsSection id="cover" title={t("website.cover.title")} description={t("website.cover.description")}>
+    <SettingsSection id="banner" title={t("website.cover.title")} description={t("website.cover.description")}>
       {picker.input}
-      <div className="grid items-center gap-5 md:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-muted">
+      <div className="space-y-3">
+        {/* As the page shows it: across the width, at its own shape. */}
+        <div className="relative overflow-hidden rounded-2xl bg-muted">
           {cover ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={cover.src}
               srcSet={cover.srcSet}
-              sizes="(min-width: 768px) 360px, 100vw"
+              sizes="(min-width: 1024px) 760px, 100vw"
+              width={cover.width}
+              height={cover.height}
               alt={t("website.cover.alt")}
-              className={cn("size-full object-cover", busy && "opacity-50")}
+              className={cn("block h-auto max-h-[360px] w-full object-cover", busy && "opacity-50")}
             />
           ) : (
             <button
               type="button"
               disabled={!canAdd}
               onClick={picker.open}
-              className="flex size-full flex-col items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-tea-green-500 bg-background font-medium text-primary transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex aspect-[3/1] w-full flex-col items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-tea-green-500 bg-background font-medium text-primary transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 phone:aspect-[2/1]"
             >
               <ImagePlus className="size-6" aria-hidden="true" />
               {t("website.cover.add")}
@@ -368,8 +372,8 @@ function CoverSection({
             </div>
           )}
         </div>
-        <div className="flex flex-col items-start gap-2.5">
-          {error && <UploadError upload={error} onDismiss={() => onDismiss(error.key)} className="w-full" />}
+        {error && <UploadError upload={error} onDismiss={() => onDismiss(error.key)} className="w-full" />}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {cover && (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="lg" className="min-h-11 rounded-xl px-3.5 md:min-h-9" disabled={!canAdd} onClick={picker.open}>
@@ -701,116 +705,118 @@ function Counter({ n, max }: { n: number; max: number }) {
   );
 }
 
-function TeamSection({
-  team,
-  onChange,
-  photos,
-  uploads,
-  onUpload,
-  onDismiss,
-  onRemove,
-}: {
-  team: Stylist[];
-  onChange: (team: Stylist[]) => void;
-  photos: Photos | null;
-  uploads: Upload[];
-  onUpload: (files: File[], technicianId: string) => void;
-  onDismiss: (key: string) => void;
-  onRemove: (p: SitePhoto) => Promise<boolean>;
-}) {
-  const { t } = useT();
-  const [target, setTarget] = useState<string | null>(null);
-  const picker = usePicker((files) => target && onUpload(files.slice(0, 1), target));
+/** Someone's website photo, which is also their picture in Kikai, or null. */
+export function teamPhotoOf(store: SitePhotosStore | null | undefined, technicianId: string | undefined): SitePhoto | null {
+  return (technicianId && store?.photos?.team[technicianId]) || null;
+}
 
-  return (
-    <SettingsSection id="team-site" title={t("website.team.title")} description={t("website.team.description")}>
+/**
+ * Settings › Team, at the top of someone's edit: their photo in a circle,
+ * with Add photo, or Change and Remove, under it. It is their picture across
+ * Kikai (the team list, the edit's header) and on the salon's website. It
+ * saves as it uploads. `fallback` is what shows without one (their initials).
+ * `notes` goes under the header, full width: an upload's error, or why photos
+ * can't be added yet.
+ */
+export function usePersonPhoto(store: SitePhotosStore, person: Stylist, fallback: React.ReactNode) {
+  const { t } = useT();
+  const { confirm } = useDialogs();
+  const id = person.id;
+  const picker = usePicker((files) => id && void store.upload(files.slice(0, 1), "team", id));
+  const photo = teamPhotoOf(store, id);
+  const busy = store.uploads.find((u) => u.kind === "team" && u.technicianId === id && !u.error);
+  const error = store.uploads.find((u) => u.kind === "team" && u.technicianId === id && u.error);
+  const canPhoto = Boolean(id && store.photos?.ready && !busy);
+  const first = person.name.trim().split(/\s+/)[0] || t("sty.newPerson");
+  const link =
+    "min-h-11 rounded-md px-1 text-[13px] font-semibold text-tea-green-200 underline underline-offset-4 hover:text-foreground disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 md:min-h-7";
+
+  const picture = (
+    <div className="flex w-24 shrink-0 flex-col items-center gap-0.5">
       {picker.input}
-      {team.length === 0 ? (
-        <p className="text-muted-foreground">{t("website.team.empty")}</p>
-      ) : (
-        <ul className="divide-y">
-          {team.map((m, i) => {
-            const photo = m.id ? photos?.team[m.id] : undefined;
-            const busy = uploads.find((u) => u.technicianId === m.id && !u.error);
-            const error = uploads.find((u) => u.technicianId === m.id && u.error);
-            const bio = m.bio ?? "";
-            const bioId = `bio-${m.id ?? i}`;
-            const canPhoto = Boolean(m.id && photos?.ready && !busy);
-            return (
-              <li key={m.id ?? `new-${i}`} className="grid gap-x-4 gap-y-3 py-3.5 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,220px)_minmax(0,1fr)] md:items-start">
-                <div className="flex items-center gap-3">
-                  <span className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-muted font-heading text-lg font-semibold text-primary">
-                    {photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={photo.src}
-                        srcSet={photo.srcSet}
-                        sizes="56px"
-                        alt={t("website.team.photoOf", { name: m.name })}
-                        className={cn("size-full object-cover", busy && "opacity-50")}
-                      />
-                    ) : (
-                      <span aria-hidden="true">{m.name.trim().charAt(0).toUpperCase()}</span>
-                    )}
-                    {busy && (
-                      <span className="absolute inset-x-1.5 bottom-2">
-                        <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
-                      </span>
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold">{m.name}</p>
-                    {m.role && <p className="truncate text-muted-foreground">{m.role}</p>}
-                    {!m.id ? (
-                      <p className="text-xs text-muted-foreground">{t("website.team.unsaved")}</p>
-                    ) : (
-                      <div className="-ml-1 flex flex-wrap gap-x-1">
-                        <button
-                          type="button"
-                          disabled={!canPhoto}
-                          onClick={() => {
-                            setTarget(m.id!);
-                            picker.open();
-                          }}
-                          className="min-h-11 rounded-md px-1 text-sm font-medium text-primary underline underline-offset-4 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 md:min-h-8"
-                        >
-                          {photo ? t("website.team.changePhoto") : t("website.team.addPhoto")}
-                        </button>
-                        {photo && (
-                          <button
-                            type="button"
-                            disabled={Boolean(busy)}
-                            onClick={() => void onRemove(photo)}
-                            className="min-h-11 rounded-md px-1 text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-destructive disabled:opacity-50 md:min-h-8"
-                          >
-                            {t("website.team.removePhoto")}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor={bioId} className="text-sm font-medium">
-                    {t("website.team.about", { name: m.name.split(" ")[0] })}
-                  </label>
-                  <Textarea
-                    id={bioId}
-                    rows={2}
-                    maxLength={BIO_MAX}
-                    value={bio}
-                    placeholder={t("website.team.placeholder")}
-                    onChange={(e) => onChange(team.map((x, j) => (j === i ? { ...x, bio: e.target.value } : x)))}
-                    className="min-h-[4.5rem] resize-none"
-                  />
-                  <Counter n={bio.length} max={BIO_MAX} />
-                  {error && <UploadError upload={error} onDismiss={() => onDismiss(error.key)} />}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </SettingsSection>
+      <div className="relative size-20 overflow-hidden rounded-full bg-muted">
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photo.src}
+            srcSet={photo.srcSet}
+            sizes="80px"
+            alt={t("website.team.photoOf", { name: first })}
+            className={cn("size-full object-cover object-[50%_30%]", busy && "opacity-50")}
+          />
+        ) : (
+          fallback
+        )}
+        {busy && (
+          <span className="absolute inset-x-3 bottom-3">
+            <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
+          </span>
+        )}
+      </div>
+      <span className="flex flex-wrap justify-center gap-x-2">
+        <button
+          type="button"
+          className={link}
+          disabled={!canPhoto}
+          title={!id ? t("website.team.unsaved") : undefined}
+          onClick={picker.open}
+        >
+          {photo ? t("website.team.change") : t("website.team.addPhoto")}
+        </button>
+        {photo && (
+          <button
+            type="button"
+            className={cn(link, "text-muted-foreground hover:text-destructive")}
+            disabled={Boolean(busy)}
+            onClick={async () => {
+              const ok = await confirm({
+                title: t("website.team.removeTitle"),
+                body: t("website.team.removeBody"),
+                confirmLabel: t("website.team.removePhoto"),
+                destructive: true,
+              });
+              if (ok) await store.remove(photo);
+            }}
+          >
+            {t("website.team.remove")}
+          </button>
+        )}
+      </span>
+    </div>
+  );
+
+  const notes = (
+    <>
+      <PhotosNotice store={store} />
+      {!id && store.photos?.ready && <p className="text-xs text-muted-foreground">{t("website.team.unsaved")}</p>}
+      {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} />}
+    </>
+  );
+
+  return { picture, notes };
+}
+
+/** Settings › Team, "On your website" in someone's edit: a line or two about them. Saves with the team. */
+export function BioField({ person, onBio }: { person: Stylist; onBio: (bio: string) => void }) {
+  const { t } = useT();
+  const first = person.name.trim().split(/\s+/)[0] || t("sty.newPerson");
+  const bio = person.bio ?? "";
+  const bioId = `bio-${person.id ?? "new"}`;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={bioId} className="text-xs font-semibold text-muted-foreground">
+        {t("website.team.about", { name: first })}
+      </label>
+      <Textarea
+        id={bioId}
+        rows={3}
+        maxLength={BIO_MAX}
+        value={bio}
+        placeholder={t("website.team.placeholder", { name: first })}
+        onChange={(e) => onBio(e.target.value)}
+        className="min-h-[5rem] resize-none bg-card"
+      />
+      <Counter n={bio.length} max={BIO_MAX} />
+    </div>
   );
 }

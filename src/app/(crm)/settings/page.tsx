@@ -25,7 +25,7 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { ChatsTab, type PhoneNumber } from "@/components/settings/chats-tab";
 import { TeamLogins } from "@/components/settings/team-logins";
-import { WebsiteTab } from "@/components/settings/website-tab";
+import { BannerSection, PhotosNotice, WithSitePhotos, WorkPhotosSection, type SitePhotosStore } from "@/components/settings/site-photos";
 import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/i18n";
 import { settingsTabs, setupSteps, tabFromHash, type SettingsTab, type SetupStep } from "@/lib/settings-tabs";
@@ -137,6 +137,40 @@ export default function SettingsPage() {
     if (!canEdit) return;
     void loadAccess();
   }, [canEdit, loadAccess]);
+
+  // A member of staff's own place on the team: theirs to change and save.
+  const [selfId, setSelfId] = useState<string | null>(null);
+  useEffect(() => {
+    if (me === null || canEdit) return;
+    apiFetch("/api/team/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setSelfId(d?.technicianId ?? null))
+      .catch(() => {});
+  }, [me, canEdit]);
+
+  /** Their own details, saved from their window: the team as stored comes back. */
+  async function saveSelf(person: Stylist): Promise<boolean> {
+    try {
+      const res = await apiFetch("/api/team/me", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(person),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify(d.error || t("settings.saveFailed"));
+        return false;
+      }
+      const team = d.team as Stylist[];
+      setSettings((cur) => (cur ? { ...cur, teamMembers: team } : cur));
+      setSaved((cur) => (cur ? { ...cur, teamMembers: team } : cur));
+      notify(t("sty.savedMine"), "success");
+      return true;
+    } catch {
+      notify(t("common.offline"));
+      return false;
+    }
+  }
 
   /** A team member's invitation again: by email, or a link to pass on (returned). */
   async function inviteAgain(id: string, delivery: "email" | "link"): Promise<string | null | false> {
@@ -313,6 +347,10 @@ export default function SettingsPage() {
           notify(t(`sty.err.${data.code}` as MessageKey, { name: data.name || t("sty.newPerson") }));
           return false;
         }
+        if (data.code === "lastOwner") {
+          notify(t("sty.err.lastOwner"));
+          return false;
+        }
         notify(data.error || t("settings.saveFailed"));
         return false;
       }
@@ -336,7 +374,8 @@ export default function SettingsPage() {
       setSaved(editable(stored));
       const changedSince = onScreen.current !== settings;
       // The word for the team shows on every screen: have them read it again.
-      if (stored.staffWord !== staffKindOf(me?.staffWord)) window.dispatchEvent(new Event(ME_CHANGED));
+      // So does what they may do: an owner who made themselves Staff.
+      if (stored.staffWord !== staffKindOf(me?.staffWord) || settings.teamMembers.some((s) => s.id && saved?.teamMembers.find((x) => x.id === s.id)?.access !== s.access)) window.dispatchEvent(new Event(ME_CHANGED));
       // Invitations the save sent, and any that could not go.
       const invites = (data.invites ?? []) as Array<{ name: string; email: string; outcome: string }>;
       const sent = invites.filter((i) => i.outcome === "sent");
@@ -409,9 +448,71 @@ export default function SettingsPage() {
     staff: staffWordsOf(me?.staffWord),
   });
   const usesGoogle = settings.diaryProvider === "google";
-  // The salon's public page, as the Online booking tab works it out.
-  const here = typeof window === "undefined" ? "" : window.location.origin;
-  const siteUrl = slug ? (salonSite ?? (bookingOrigin ? `${bookingOrigin}/${slug}` : `${here}/s/${slug}`)) : null;
+
+  // Settings › Team's people, with the owner's photos: each person's for the website, and their picture.
+  const teamSection = (photos: SitePhotosStore | null) => (
+    <SettingsSection
+      id="people"
+      title={t("settings.team.title")}
+      description={usesGoogle ? t("settings.team.descriptionGoogle") : t("settings.team.description")}
+      attention={needs("team")}
+    >
+      <StylistsEditor
+        value={settings.teamMembers}
+        services={settings.services}
+        businessHours={settings.businessHours}
+        usesGoogle={usesGoogle}
+        readOnly={!canEdit}
+        access={canEdit ? (access ?? {}) : null}
+        onInviteAgain={inviteAgain}
+        onChange={(teamMembers) => setSettings((cur) => (cur ? { ...cur, teamMembers } : cur))}
+        updateTeam={(change) => setSettings((cur) => (cur ? { ...cur, teamMembers: change(cur.teamMembers) } : cur))}
+        photos={photos}
+        selfId={canEdit ? null : selfId}
+        onSaveSelf={saveSelf}
+      />
+    </SettingsSection>
+  );
+
+  // Settings › Website & booking, with the owner's photos when there are any to show.
+  const onlineTab = (photos: SitePhotosStore | null) => (
+    <OnlineBookingSettings
+      value={settings.online}
+      onChange={(online) => setSettings({ ...settings, online })}
+      slug={slug}
+      bookingOrigin={bookingOrigin}
+      salonSite={salonSite}
+      live={Boolean(saved?.online.onlineBookingEnabled)}
+      services={settings.services}
+      onBookableOnline={(id, on) =>
+        setSettings((cur) =>
+          cur ? withCatalogue(cur, { ...cur.catalogue, services: cur.catalogue.services.map((s) => (s.id === id ? { ...s, bookableOnline: on } : s)) }) : cur
+        )
+      }
+      notReady={!readiness.ready}
+      chatbotEnabled={settings.chatbotEnabled}
+      businessName={settings.businessName}
+      banner={
+        photos && (
+          <>
+            <PhotosNotice store={photos} />
+            <BannerSection store={photos} />
+          </>
+        )
+      }
+      work={
+        photos && (
+          <WorkPhotosSection
+            store={photos}
+            // Saved ones only: a photo is tagged with its category's id.
+            categories={settings.catalogue.categories
+              .filter((c) => !isNewId(c.id) && settings.catalogue.services.some((s) => s.categoryId === c.id))
+              .map((c) => c.name)}
+          />
+        )
+      }
+    />
+  );
 
   // The tabs, and the one open.
   const tabs = settingsTabs({ hasDiary: settings.hasDiary, canEdit });
@@ -654,26 +755,10 @@ export default function SettingsPage() {
 
           {tab === "team" && (
             <>
-              {settings.hasDiary && (
-                <SettingsSection
-                  id="people"
-                  title={t("settings.team.title")}
-                  description={usesGoogle ? t("settings.team.descriptionGoogle") : t("settings.team.description")}
-                  attention={needs("team")}
-                >
-                  <StylistsEditor
-                    value={settings.teamMembers}
-                    services={settings.services}
-                    businessHours={settings.businessHours}
-                    usesGoogle={usesGoogle}
-                    readOnly={!canEdit}
-                    access={canEdit ? (access ?? {}) : null}
-                    onInviteAgain={inviteAgain}
-                    onChange={(teamMembers) => setSettings((cur) => (cur ? { ...cur, teamMembers } : cur))}
-                    updateTeam={(change) => setSettings((cur) => (cur ? { ...cur, teamMembers: change(cur.teamMembers) } : cur))}
-                  />
-                </SettingsSection>
-              )}
+              {/* Each person's photo and bio for the website are in their
+                  edit, for the owner: the photos load with the tab. */}
+              {settings.hasDiary &&
+                (canEdit || selfId ? <WithSitePhotos>{(store) => teamSection(store)}</WithSitePhotos> : teamSection(null))}
 
               {/* Logins that belong to nobody on the team (from before logins
                   went with the team): shown only while there are any. */}
@@ -682,41 +767,10 @@ export default function SettingsPage() {
           )}
 
           {/* The salon's website and online booking (src/lib/online-booking):
-              the salon's own choice, like rebooking texts. */}
-          {tab === "online" && (
-            <OnlineBookingSettings
-              value={settings.online}
-              onChange={(online) => setSettings({ ...settings, online })}
-              slug={slug}
-              bookingOrigin={bookingOrigin}
-              salonSite={salonSite}
-              live={Boolean(saved?.online.onlineBookingEnabled)}
-              services={settings.services}
-              onBookableOnline={(id, on) =>
-                setSettings((cur) =>
-                  cur ? withCatalogue(cur, { ...cur.catalogue, services: cur.catalogue.services.map((s) => (s.id === id ? { ...s, bookableOnline: on } : s)) }) : cur
-                )
-              }
-              notReady={!readiness.ready}
-              chatbotEnabled={settings.chatbotEnabled}
-              businessName={settings.businessName}
-            />
-          )}
-
-          {/* The website's photos and bios: the owner's alone
-              (settings-tabs.ts). Photos save as they upload; bios ride on the
-              team list, so the save bar. */}
-          {tab === "website" && (
-            <WebsiteTab
-              teamMembers={settings.teamMembers}
-              onTeamChange={(teamMembers) => setSettings({ ...settings, teamMembers })}
-              // Saved ones only: a photo is tagged with its category's id.
-              categories={settings.catalogue.categories
-                .filter((c) => !isNewId(c.id) && settings.catalogue.services.some((s) => s.categoryId === c.id))
-                .map((c) => c.name)}
-              siteUrl={siteUrl}
-            />
-          )}
+              the salon's own choice, like rebooking texts. Its photos are the
+              owner's alone, and save as they upload. */}
+          {tab === "online" &&
+            (canEdit ? <WithSitePhotos>{(store) => onlineTab(store)}</WithSitePhotos> : onlineTab(null))}
 
           {/* What the salon pays, and its AI tools (src/lib/plan.ts). */}
           {tab === "plan" && <PlanBilling />}

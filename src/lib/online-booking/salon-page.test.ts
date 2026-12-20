@@ -76,6 +76,15 @@ describe("the rest of the page", () => {
     expect(lowestPrice([svc("A", undefined, 3500), svc("B", undefined, 2800), svc("C")])).toEqual({ minor: 2800, service: "B" });
     expect(lowestPrice([svc("C")])).toBeNull();
   });
+  it("quotes the lowest price on a treatment, not on a short add-on", () => {
+    const short = (name: string, minutes: number, price: number) => ({ ...svc(name, undefined, price), durationMinutes: minutes });
+    expect(lowestPrice([short("Nail art (per nail)", 10, 300), short("Removal", 20, 1000), svc("Gel", undefined, 2800)])).toEqual({
+      minor: 2800,
+      service: "Gel",
+    });
+    // Only short treatments: quoted on those.
+    expect(lowestPrice([short("Brow tint", 15, 1200), short("Brow wax", 15, 1000)])).toEqual({ minor: 1000, service: "Brow wax" });
+  });
   it("sends a design to Instagram first, else WhatsApp", () => {
     expect(designMessageLink({ instagram: "lumi.nails", whatsapp: { number: "+447700900123" } })).toEqual({
       label: "Message @lumi.nails",

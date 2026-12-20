@@ -1024,7 +1024,7 @@ function TimeStep({
 
 /**
  * Who with, on the time step: a filter, "Anyone" unless they pick. Where the
- * salon has put up team photos (Settings › Website), each person is their
+ * salon has put up team photos (Settings › Team), each person is their
  * face with their first name, and a line under says who the chosen one is;
  * without photos, a row of names.
  */

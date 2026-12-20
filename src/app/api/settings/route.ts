@@ -37,7 +37,7 @@ import type { DayHours } from "@/lib/business-hours";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 import { afterTeamChange } from "@/lib/stripe-billing";
-import { endAccess, inviteTeam, teamEmailProblem, type InviteOutcome } from "@/lib/team-access";
+import { accessProblem, applyAccess, endAccess, inviteTeam, teamEmailProblem, type InviteOutcome } from "@/lib/team-access";
 import { linkOrigin } from "@/lib/app-origin";
 import { DEFAULT_STAFF_KIND, staffKindOf } from "@/lib/staff-word";
 import {
@@ -393,6 +393,15 @@ export async function PUT(req: NextRequest) {
       }
     }
 
+    // Somebody always keeps owner access: an owner moves to Staff only once
+    // someone else is an Owner.
+    if ("teamMembers" in data && (await accessProblem(prisma, ctx.organizationId, data.teamMembers as Stylist[]))) {
+      return NextResponse.json(
+        { error: "Someone has to stay an Owner. Make someone else an Owner first.", code: "lastOwner" },
+        { status: 400 }
+      );
+    }
+
     // Refused rather than stored as typed: a number nobody can ring is worse
     // in a text than no number, and the screen can say what is wrong.
     if ("contactPhone" in data) {
@@ -485,6 +494,8 @@ export async function PUT(req: NextRequest) {
         data.teamMembers = await saveTeamServices(tx, ctx.organizationId, team, ids);
         // Taken off the team: their invitation and their login go too.
         await endAccess(tx, ctx.organizationId, archived);
+        // Owner or Staff, as set on each person.
+        await applyAccess(tx, ctx.organizationId, team);
       }
       const saved = await tx.organizationSettings.upsert({
         where: { organizationId: ctx.organizationId },

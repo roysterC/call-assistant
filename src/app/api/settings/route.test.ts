@@ -81,7 +81,7 @@ vi.mock("@/lib/prisma", () => {
       return db.settings[0];
     },
   };
-  const client = { technician, organizationSettings, appointment: none, timeBlock: none, callback: none, rebookText: none };
+  const client = { technician, organizationSettings, appointment: none, timeBlock: none, callback: none, rebookText: none, invitation: none, user: { ...none, findMany: async () => [] } };
   return {
     prisma: {
       ...client,

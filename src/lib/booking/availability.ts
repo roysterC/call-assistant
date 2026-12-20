@@ -28,6 +28,31 @@ import {
 } from "@/lib/salon-config";
 import type { TimeSlot } from "./types";
 
+/**
+ * The salon's open window on `date`, cut to a team member's own hours where
+ * she has them: null when she isn't in that day, or her hours and the salon's
+ * don't overlap. Without own hours, the salon's window as it is.
+ */
+export function personalWindow(
+  window: { start: Date; end: Date },
+  stylist: Pick<Stylist, "ownHours">,
+  date: string,
+  timeZone: string,
+  weekday: number
+): { start: Date; end: Date } | null {
+  if (!stylist.ownHours) return window;
+  const mine = stylist.ownHours[String(weekday)];
+  if (!mine) return null;
+  const { year, month, day } = parseDateOnly(date);
+  const at = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return zonedWallTimeToUtc(year, month, day, h, m, timeZone);
+  };
+  const start = new Date(Math.max(window.start.getTime(), at(mine.open).getTime()));
+  const end = new Date(Math.min(window.end.getTime(), at(mine.close).getTime()));
+  return start < end ? { start, end } : null;
+}
+
 export interface BusyBlock {
   start: Date;
   end: Date;
@@ -152,11 +177,14 @@ export function computeBookableSlots(input: SlotComputationInput): TimeSlot[] {
   for (const { stylist, busy } of candidates) {
     if (!isBookable(stylist)) continue;
     if (!stylistWorksOn(stylist, weekday)) continue;
+    // Her own hours, inside the salon's.
+    const window = personalWindow(openWindow, stylist, date, timeZone, weekday);
+    if (!window) continue;
 
     for (
-      let start = new Date(openWindow.start.getTime());
-      // The service must finish by closing time.
-      start.getTime() + durationMs <= openWindow.end.getTime();
+      let start = new Date(window.start.getTime());
+      // The service must finish by closing time (hers, when she leaves earlier).
+      start.getTime() + durationMs <= window.end.getTime();
       start = new Date(start.getTime() + stepMs)
     ) {
       if (start < floor) continue;

@@ -557,3 +557,41 @@ describe("computeForwardSlots", () => {
     expect(forward).toEqual(single);
   });
 });
+
+describe("a team member's own hours", () => {
+  const TUE = "2026-09-15";
+  const WED = "2026-09-16";
+  const mai: Stylist = {
+    ...stylist("Mai", [2, 3]),
+    // Tuesday 10-16 inside the salon's 9-18; Wednesday 07-12 starts before it opens.
+    ownHours: { "2": { open: "10:00", close: "16:00" }, "3": { open: "07:00", close: "12:00" } },
+  };
+  const slotsOn = (date: string) =>
+    localTimes(
+      computeBookableSlots({
+        date,
+        timeZone: TZ,
+        hours: HOURS,
+        service: CUT,
+        candidates: [{ stylist: mai, busy: [] }],
+        clientType: "returning",
+        now: at(date, 6),
+      })
+    );
+
+  it("offers only her hours, with the service finished by the time she leaves", () => {
+    const times = slotsOn(TUE);
+    expect(times[0]).toBe("10:00");
+    expect(times.at(-1)).toBe("15:15");
+  });
+
+  it("never before the salon opens, whatever her own hours say", () => {
+    const times = slotsOn(WED);
+    expect(times[0]).toBe("09:00");
+    expect(times.at(-1)).toBe("11:15");
+  });
+
+  it("offers nothing on a day outside her hours", () => {
+    expect(slotsOn("2026-09-17")).toEqual([]);
+  });
+});

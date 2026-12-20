@@ -31,7 +31,7 @@ vi.mock("@/lib/invitations", async (orig) => ({
   }),
 }));
 
-import { endAccess, inviteTeam, teamEmailProblem } from "@/lib/team-access";
+import { accessProblem, endAccess, inviteTeam, teamEmailProblem } from "@/lib/team-access";
 import { prisma } from "@/lib/prisma";
 
 const NOW = new Date("2026-12-19T10:00:00Z");
@@ -103,5 +103,23 @@ describe("endAccess", () => {
   it("does nothing for nobody", async () => {
     expect(await endAccess(prisma, "org", [])).toBe(0);
     expect(db.revoked).toHaveLength(0);
+  });
+});
+
+describe("accessProblem", () => {
+  const fake = (users: Array<{ id: string; role: string }>) =>
+    ({ user: { findMany: async () => users } }) as unknown as Parameters<typeof accessProblem>[0];
+  const owners = [{ id: "u1", role: "admin" }, { id: "u2", role: "member" }];
+
+  it("refuses to leave the salon without an owner", async () => {
+    expect(await accessProblem(fake(owners), "o", [{ name: "Linh", userId: "u1", access: "staff", workingDays: [], services: [] }])).toBe("lastOwner");
+  });
+
+  it("lets an owner move to Staff once someone else is an owner", async () => {
+    const team = [
+      { name: "Linh", userId: "u1", access: "staff" as const, workingDays: [], services: [] },
+      { name: "Mai", userId: "u2", access: "owner" as const, workingDays: [], services: [] },
+    ];
+    expect(await accessProblem(fake(owners), "o", team)).toBeNull();
   });
 });

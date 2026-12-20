@@ -6,7 +6,7 @@
  *
  * The look: the salon's colour as a poster-like ground, big narrow capitals
  * for headings, cream between, and the salon's own photos (Settings ›
- * Website, src/lib/photos): a cover, its team, and its work. Every photo is
+ * Website, src/lib/photos): a banner across the top, its team, and its work. Every photo is
  * optional and never stock; without one, the page uses the salon's colour
  * in the same shapes.
  *
@@ -51,8 +51,10 @@ function Sparkle({ size, fill = "currentColor", stroke, className }: { size: num
 
 
 /** How big the hero's heading can be for how long it is. */
-function heroSize(text: string): string {
+function heroSize(text: string, underBanner: boolean): string {
   const n = text.length;
+  // Under a banner the heading is second to it, so a size smaller.
+  if (underBanner) return n <= 28 ? "clamp(44px, 6.4vw, 96px)" : n <= 60 ? "clamp(38px, 4.8vw, 72px)" : "clamp(32px, 3.8vw, 56px)";
   if (n <= 28) return "clamp(52px, 8.2vw, 120px)";
   if (n <= 60) return "clamp(42px, 5.8vw, 84px)";
   return "clamp(34px, 4.2vw, 62px)";
@@ -105,6 +107,9 @@ export function SalonSite({
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${salon.name}, ${salon.address}`)}`
     : null;
   const heading = salon.headline || salon.name;
+  const today = week.find((d) => d.today) ?? null;
+  // The hero's card: only when there is something to put in it.
+  const visit = Boolean(status || address || tel);
   const facts = [
     lowest && { title: `From ${formatMoneyShort(lowest.minor)}`, detail: lowest.service },
     days && { title: days.title, detail: days.detail },
@@ -182,26 +187,40 @@ export function SalonSite({
       </header>
 
       <main id="top">
-        {/* Hero, on the salon's colour */}
+        {/* Hero: the salon's own banner across the top, if it has one, then its words and how to find it, on its colour */}
         <section className={`${ON_BRAND} overflow-hidden`} style={{ background: "var(--brand)", color: "var(--brand-fg)" }}>
-          <div className={`${WRAP} pt-6 md:pt-7`}>
-            <div className="grid items-end gap-8 pt-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:gap-[clamp(24px,4vw,64px)] md:pt-16">
-              <div className="flex min-w-0 flex-col gap-7 pb-2 md:gap-8 md:pb-20">
-                {status && (
-                  <span className="inline-flex items-center gap-2 self-start text-sm font-semibold lg:hidden">
-                    <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: "currentColor", opacity: status.open ? 1 : 0.5 }} />
-                    {status.text}
-                  </span>
-                )}
+          {salon.cover && (
+            // The banner at its own shape (a logo or lettering in it stays whole), never taller than most of the screen.
+            <div className="border-b-[1.5px]" style={{ borderColor: INK, background: "color-mix(in srgb, var(--brand-fg) 14%, var(--brand))" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={salon.cover.src}
+                srcSet={salon.cover.srcSet}
+                sizes="100vw"
+                width={salon.cover.width}
+                height={salon.cover.height}
+                fetchPriority="high"
+                alt={salon.cover.alt ?? `${salon.name}`}
+                className="mx-auto block h-auto max-h-[min(68vh,620px)] w-full max-w-[2400px] object-cover"
+              />
+            </div>
+          )}
+          <div className={WRAP}>
+            <div
+              className={`grid items-center gap-8 md:gap-[clamp(24px,4vw,64px)] ${salon.cover ? "py-10 md:py-16" : "py-10 md:py-24"} ${
+                visit ? "md:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]" : ""
+              }`}
+            >
+              <div className="flex min-w-0 flex-col gap-7 md:gap-8">
                 <div className="flex flex-col gap-3">
-                  <h1 className="m-0" style={{ ...displayStyle, fontSize: heroSize(heading) }}>
+                  <h1 className="m-0" style={{ ...displayStyle, fontSize: heroSize(heading, Boolean(salon.cover)) }}>
                     {heading}
                   </h1>
                   <svg viewBox="0 0 400 18" preserveAspectRatio="none" aria-hidden="true" className="h-3.5 w-[min(60%,320px)] overflow-visible">
                     <path d="M3 12C70 4 150 3 215 8S338 15 397 6" fill="none" stroke="var(--pop)" strokeWidth="6" strokeLinecap="round" />
                   </svg>
                 </div>
-                {salon.about && <p className="m-0 max-w-[40ch] whitespace-pre-line text-lg leading-relaxed md:text-[20px]">{salon.about}</p>}
+                {salon.about && <p className="m-0 max-w-[44ch] whitespace-pre-line text-lg leading-relaxed md:text-[20px]">{salon.about}</p>}
                 {takesBookings ? (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-3 md:gap-x-6">
                     <BookLink href={withQuery(bookPath)} className={BUTTON} style={brandButton}>
@@ -223,48 +242,62 @@ export function SalonSite({
                   )
                 )}
               </div>
-              <div className="relative min-w-0 self-center pb-8 md:pb-16">
-                {/* The salon's cover, as Settings previews it: a rounded 4:3, cropped from the centre. Without one, the same shape in its colour. */}
+
+              {/* Whether it's open, today's hours, where it is and its number: what someone deciding to come wants first. */}
+              {visit && (
                 <div
-                  className="relative aspect-[4/3] w-full overflow-hidden rounded-[20px] md:rounded-[24px]"
-                  style={{
-                    background: "color-mix(in srgb, var(--brand-fg) 14%, var(--brand))",
-                    boxShadow: salon.cover ? "0 18px 40px -22px rgba(22,18,26,.55)" : undefined,
-                  }}
+                  className="flex min-w-0 flex-col rounded-[20px] border-[1.5px] px-5 py-2 [--ring:#16121A] md:rounded-[24px] md:px-6"
+                  style={{ background: CREAM, color: INK, borderColor: INK, boxShadow: "0 18px 40px -26px rgba(22,18,26,.6)" }}
                 >
-                  {salon.cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={salon.cover.src}
-                      srcSet={salon.cover.srcSet}
-                      sizes="(min-width: 768px) 45vw, 100vw"
-                      width={salon.cover.width}
-                      height={salon.cover.height}
-                      fetchPriority="high"
-                      alt={salon.cover.alt ?? `Inside ${salon.name}`}
-                      className="block h-full w-full object-cover"
-                    />
-                  ) : (
-                    <Sparkle size={120} fill="none" stroke={CREAM} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-80" />
+                  {status && (
+                    <div className="flex items-start justify-between gap-4 py-4">
+                      <span className="flex min-w-0 items-center gap-2.5 text-[17px] font-semibold">
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: status.open ? "#1F7A4A" : "#9a9196", boxShadow: status.open ? "0 0 0 4px rgba(31,122,74,.16)" : undefined }}
+                        />
+                        <span className="min-w-0">
+                          {today?.closed && <span className="block text-[15px] font-medium" style={{ color: MUTED }}>Closed today</span>}
+                          {status.text}
+                        </span>
+                      </span>
+                      <a
+                        href="#visit"
+                        className="-my-2 inline-flex min-h-11 shrink-0 items-center text-[15px] font-semibold underline decoration-[1.5px] underline-offset-4"
+                      >
+                        Hours
+                      </a>
+                    </div>
+                  )}
+                  {address && (
+                    <div className="flex items-start justify-between gap-4 border-t py-4" style={{ borderColor: "rgb(22 18 26 / 0.2)" }}>
+                      <span className="flex min-w-0 items-start gap-2.5 text-[16px] leading-snug">
+                        <MapPin className="mt-0.5 h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                        <span className="min-w-0">{address}</span>
+                      </span>
+                      {maps && (
+                        <a
+                          href={maps}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="-my-2 inline-flex min-h-11 shrink-0 items-center text-[15px] font-semibold underline decoration-[1.5px] underline-offset-4"
+                        >
+                          Directions
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  {tel && (
+                    <div className="flex items-center border-t py-3" style={{ borderColor: "rgb(22 18 26 / 0.2)" }}>
+                      <a href={tel} className="inline-flex min-h-11 items-center gap-2.5 text-[16px] font-semibold tabular-nums">
+                        <Phone className="h-[18px] w-[18px]" aria-hidden="true" />
+                        {salon.phone}
+                      </a>
+                    </div>
                   )}
                 </div>
-                {takesBookings && (
-                  <div
-                    className="absolute left-2 top-4 flex h-[104px] w-[104px] -rotate-[10deg] items-center justify-center rounded-full md:-left-7 md:top-10 md:h-[136px] md:w-[136px]"
-                    style={{ background: "var(--pop)", color: INK, boxShadow: "0 14px 30px -14px rgba(22,18,26,.5)" }}
-                  >
-                    <svg viewBox="0 0 136 136" aria-hidden="true" className="absolute inset-0 h-full w-full motion-safe:animate-spin" style={{ animationDuration: "18s" }}>
-                      <defs>
-                        <path id="salon-sticker-ring" d="M68 68m-48 0a48 48 0 1 1 96 0a48 48 0 1 1 -96 0" />
-                      </defs>
-                      <text fill={INK} style={{ font: "700 11.5px var(--font-salon-text), sans-serif", letterSpacing: "0.18em", textTransform: "uppercase" }}>
-                        <textPath href="#salon-sticker-ring">Book in a minute · Book in a minute ·</textPath>
-                      </text>
-                    </svg>
-                    <Sparkle size={28} fill={INK} />
-                  </div>
-                )}
-              </div>
+              )}
             </div>
           </div>
         </section>
@@ -332,7 +365,7 @@ export function SalonSite({
                   </p>
                 )}
               </div>
-              <ul className={`m-0 grid list-none gap-4 p-0 md:gap-5 ${teamPhotos ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"}`}>
+              <ul className={`m-0 grid list-none p-0 ${teamPhotos ? "grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4" : `grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 ${salon.team.length % 3 === 0 && salon.team.length % 4 !== 0 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}`}>
                 {salon.team.map((p) => {
                   const canBook = takesBookings && pickable && salon.stylists.some((x) => x.name === p.name);
                   const first = p.name.trim().split(/\s+/)[0];
@@ -364,14 +397,14 @@ export function SalonSite({
                       ) : (
                         <span
                           aria-hidden="true"
-                          className="mx-5 mt-5 flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-[28px] sm:mx-7 sm:mt-7 md:h-[72px] md:w-[72px] md:text-[34px]"
+                          className="ml-4 mt-4 flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[24px] md:ml-5 md:mt-5 md:h-14 md:w-14 md:text-[28px]"
                           style={{ ...displayStyle, background: "var(--brand)", color: "var(--brand-fg)" }}
                         >
                           {p.name.trim()[0]?.toUpperCase()}
                         </span>
                       )}
-                      <span className={`flex min-w-0 flex-1 flex-col gap-1.5 ${teamPhotos ? "p-4 md:p-6" : "px-5 pb-5 pt-4 sm:px-7 sm:pb-7"}`}>
-                        <span className={teamPhotos ? "text-[24px] md:text-[32px]" : "text-[30px] md:text-[36px]"} style={displayStyle}>
+                      <span className={`flex min-w-0 flex-1 flex-col gap-1.5 ${teamPhotos ? "p-4 md:p-6" : "py-4 pr-4 md:py-5 md:pr-5"}`}>
+                        <span className={teamPhotos ? "text-[24px] md:text-[32px]" : "pt-1 text-[26px] md:text-[30px]"} style={displayStyle}>
                           {p.name}
                         </span>
                         {p.role && (
@@ -392,7 +425,8 @@ export function SalonSite({
                       </span>
                     </>
                   );
-                  const card = "flex h-full flex-col overflow-hidden rounded-[20px] border-[1.5px] bg-white md:rounded-[24px]";
+                  // Without photos, a compact card: their initial beside their name, not a tall empty one.
+                  const card = `flex h-full overflow-hidden rounded-[20px] border-[1.5px] bg-white md:rounded-[24px] ${teamPhotos ? "flex-col" : "flex-row gap-4"}`;
                   return (
                     <li key={p.name} className="min-w-0">
                       {canBook ? (

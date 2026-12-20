@@ -88,7 +88,7 @@ export function hoursSet(value: DayHours[]): boolean {
   return value.some((d) => !d.closed && !wrongWay(d));
 }
 
-function show(hhmm: string, clock: Clock): string {
+export function show(hhmm: string, clock: Clock): string {
   const m = toMin(hhmm);
   return m === null ? "–" : minutesTime(m, clock);
 }
@@ -283,13 +283,14 @@ export function OpeningHoursEditor({
   );
 }
 
-function TimeSelect({
+export function TimeSelect({
   value,
   onChange,
   label,
   bad,
   errorId,
   clock,
+  className,
 }: {
   value: string;
   onChange: (hhmm: string) => void;
@@ -298,9 +299,11 @@ function TimeSelect({
   /** The line saying what is wrong, read out with the box. */
   errorId: string;
   clock: Clock;
+  /** On the label: its width in a tight row (the team member's hours). */
+  className?: string;
 }) {
   return (
-    <label className="relative">
+    <label className={cn("relative min-w-[6.75rem]", className)}>
       <span className="sr-only">{label}</span>
       <select
         value={toMin(value) === null ? "" : toHHMM(toMin(value)!)}
@@ -308,7 +311,7 @@ function TimeSelect({
         aria-invalid={bad || undefined}
         aria-describedby={bad ? errorId : undefined}
         className={cn(
-          "h-9 min-w-[6.75rem] appearance-none rounded-[10px] border-[1.5px] bg-card pl-3 pr-8 text-sm font-semibold tabular-nums",
+          "h-9 w-full appearance-none rounded-[10px] border-[1.5px] bg-card pl-3 pr-8 text-sm font-semibold tabular-nums",
           "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           bad ? "border-red-300" : "border-input hover:border-tea-green-500"
         )}

@@ -2,7 +2,7 @@
 
 /**
  * "Our work" on a salon's page: its own photos, in the order the owner set
- * (Settings › Website). When some are tagged with menu groups, buttons above
+ * (Settings › Website & booking). When some are tagged with menu groups, buttons above
  * show one group's at a time; a group's "See our work" link on the menu
  * (salon-menu.tsx) opens the gallery on that group.
  *

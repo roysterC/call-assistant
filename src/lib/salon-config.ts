@@ -89,12 +89,24 @@ export interface Stylist {
    */
   userId?: string | null;
   /**
-   * A line or two about her on the salon's website (Settings › Website), up to
+   * What they can open in Kikai: "owner" (everything) or "staff". Missing on
+   * a list that does not say: theirs is left as it is.
+   */
+  access?: "owner" | "staff";
+  /**
+   * A line or two about her on the salon's website (Settings › Team), up to
    * BIO_MAX. Missing on a list that does not carry bios: hers is kept.
    */
   bio?: string;
   /** 0 = Sunday ... 6 = Saturday. Empty means "any day the salon is open". */
   workingDays: number[];
+  /**
+   * Her own start and finish on each day she works, by weekday ("0" Sunday
+   * ... "6" Saturday), when they differ from the salon's. Missing: the
+   * salon's hours. When set, its days are her working days, and she is
+   * booked only where her hours and the salon's overlap (ownWindow).
+   */
+  ownHours?: OwnHours;
   /**
    * Service names this stylist performs. Empty means "all services", unless
    * doesAllServices says otherwise (use doesEverything to ask).
@@ -198,6 +210,54 @@ export function parseServices(raw: unknown): SalonService[] {
 /** How long a team member's bio on the salon's website can be. */
 export const BIO_MAX = 140;
 
+/** A team member's own hours: a start and finish ("HH:MM") by weekday ("0"-"6"). */
+export type OwnHours = Partial<Record<string, { open: string; close: string }>>;
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Own hours as saved, or undefined for "the salon's hours": only real
+ * weekdays, real times, and a finish after the start. Nothing left (or
+ * nothing sent) is the salon's hours, never "works no days".
+ */
+export function parseOwnHours(raw: unknown): OwnHours | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: OwnHours = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const d = Number(k);
+    if (!Number.isInteger(d) || d < 0 || d > 6 || !v || typeof v !== "object") continue;
+    const open = String((v as Record<string, unknown>).open ?? "");
+    const close = String((v as Record<string, unknown>).close ?? "");
+    if (!HHMM.test(open) || !HHMM.test(close) || close <= open) continue;
+    out[String(d)] = { open, close };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** The weekdays own hours cover, in order. */
+export function daysOf(hours: OwnHours): number[] {
+  return Object.keys(hours).map(Number).sort((a, b) => a - b);
+}
+
+/**
+ * When she can be booked on a weekday, as wall-clock times: the salon's hours
+ * cut to her own where she has them. Null when either is closed then, or the
+ * two don't overlap.
+ */
+export function ownWindow(
+  stylist: Pick<Stylist, "ownHours">,
+  weekday: number,
+  salon: { open: string; close: string } | null
+): { open: string; close: string } | null {
+  if (!salon) return null;
+  const mine = stylist.ownHours?.[String(weekday)];
+  if (!stylist.ownHours) return salon;
+  if (!mine) return null;
+  const open = mine.open > salon.open ? mine.open : salon.open;
+  const close = mine.close < salon.close ? mine.close : salon.close;
+  return open < close ? { open, close } : null;
+}
+
 export function parseStylists(raw: unknown): Stylist[] {
   if (!Array.isArray(raw)) return [];
   const out: Stylist[] = [];
@@ -229,6 +289,7 @@ export function parseStylists(raw: unknown): Stylist[] {
       : [];
 
     const googleCalendarId = String(e.googleCalendarId ?? "").trim();
+    const ownHours = parseOwnHours(e.ownHours);
 
     const id = typeof e.id === "string" && e.id.trim() ? e.id.trim() : undefined;
     out.push({
@@ -240,8 +301,10 @@ export function parseStylists(raw: unknown): Stylist[] {
       googleCalendarId: googleCalendarId || undefined,
       ...(e.takesBookings === false ? { takesBookings: false } : {}),
       ...("userId" in e ? { userId: typeof e.userId === "string" && e.userId.trim() ? e.userId.trim() : null } : {}),
+      ...(e.access === "owner" || e.access === "staff" ? { access: e.access } : {}),
       ...(typeof e.bio === "string" ? { bio: e.bio.trim().replace(/\s+/g, " ").slice(0, BIO_MAX) } : {}),
-      workingDays,
+      workingDays: ownHours ? daysOf(ownHours) : workingDays,
+      ...(ownHours ? { ownHours } : {}),
       services,
       ...(typeof e.doesAllServices === "boolean" ? { doesAllServices: e.doesAllServices } : {}),
       ...(Array.isArray(e.serviceIds)
@@ -618,6 +681,13 @@ export function constrainWorkingDays(
   if (openDays.length === 0) return stylists;
 
   return stylists.map((s) => {
+    if (s.ownHours) {
+      // Her own hours on a day the salon now shuts go. None left is kept as
+      // it was, as with days below: never quietly "every open day".
+      const left = parseOwnHours(Object.fromEntries(Object.entries(s.ownHours).filter(([d]) => openDays.includes(Number(d)))));
+      if (!left || Object.keys(left).length === Object.keys(s.ownHours).length) return s;
+      return { ...s, ownHours: left, workingDays: daysOf(left) };
+    }
     if (s.workingDays.length === 0) return s; // already "any open day"
     const kept = s.workingDays.filter((d) => openDays.includes(d));
     if (kept.length === 0 || kept.length === s.workingDays.length) return s;
@@ -697,9 +767,13 @@ export function describeTeamForPrompt(
   if (stylists.length === 0) return "No stylists are configured.";
 
   const describeDays = (s: Stylist) =>
-    s.workingDays.length === 0
-      ? "any day the salon is open"
-      : s.workingDays.map((d) => DAY_NAMES_SHORT[d]).join(", ");
+    s.ownHours
+      ? daysOf(s.ownHours)
+          .map((d) => `${DAY_NAMES_SHORT[d]} ${s.ownHours![String(d)]!.open}-${s.ownHours![String(d)]!.close}`)
+          .join(", ")
+      : s.workingDays.length === 0
+        ? "any day the salon is open"
+        : s.workingDays.map((d) => DAY_NAMES_SHORT[d]).join(", ");
 
   const describeServices = (s: Stylist) => {
     if (doesEverything(s)) return "everything";

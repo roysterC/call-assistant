@@ -21,6 +21,12 @@ describe("processPhoto", () => {
     expect(meta.width).toBe(1400);
   });
 
+  it("takes a long, low banner, as a social media header is", async () => {
+    const out = await processPhoto("cover", upload(await jpeg(1500, 500)));
+    expect(out.files.map((f) => f.width)).toEqual([1500, 1200, 640]);
+    expect(out.height).toBe(500);
+  });
+
   it("caps the large size at the photo's own width", async () => {
     const out = await processPhoto("work", upload(await jpeg(1000, 800)));
     expect(out.files.map((f) => f.width)).toEqual([1000, 600]);
@@ -38,7 +44,8 @@ describe("processPhoto", () => {
 
   it("refuses what it can't use, saying what to do", async () => {
     const small = await jpeg(400, 300);
-    await expect(processPhoto("cover", upload(small))).rejects.toThrow(/too small.*700 pixels/);
+    await expect(processPhoto("cover", upload(small))).rejects.toThrow(/too small.*400 pixels/);
+    await expect(processPhoto("cover", upload(await jpeg(1000, 600)))).rejects.toThrow(/1200 pixels wide/);
     await expect(processPhoto("work", upload(small, "IMG_1.HEIC", "image/heic"))).rejects.toThrow(/HEIC/);
     await expect(processPhoto("work", upload(small, "menu.pdf", "application/pdf"))).rejects.toThrow(PhotoError);
     await expect(processPhoto("work", { ...upload(small), size: 21 * 1024 * 1024 })).rejects.toThrow(/over 20 MB/);
