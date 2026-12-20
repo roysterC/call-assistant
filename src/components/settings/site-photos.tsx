@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 /** A photo as /api/settings/photos gives it (ShownPhoto, src/lib/photos). */
 export interface SitePhoto {
   id: string;
-  kind: "cover" | "work" | "team";
+  kind: "cover" | "profile" | "work" | "team";
   technicianId: string | null;
   serviceGroup: string | null;
   alt: string | null;
@@ -50,6 +50,7 @@ interface Photos {
   ready: boolean;
   maxWork: number;
   cover: SitePhoto | null;
+  profile: SitePhoto | null;
   work: SitePhoto[];
   team: Record<string, SitePhoto>;
 }
@@ -57,7 +58,7 @@ interface Photos {
 /** Changes whenever a photo the page shows does: one added, removed, moved or tagged. */
 export function photosKeyOf(p: Photos): string {
   const team = Object.entries(p.team).map(([who, x]) => `${who}:${x.id}`).sort();
-  return [p.cover?.id ?? "", ...p.work.map((w) => `${w.id}:${w.serviceGroup ?? ""}`), ...team].join("|");
+  return [p.cover?.id ?? "", p.profile?.id ?? "", ...p.work.map((w) => `${w.id}:${w.serviceGroup ?? ""}`), ...team].join("|");
 }
 
 /** An upload under way, or one that failed and says why. */
@@ -161,6 +162,7 @@ export function useSitePhotos(): SitePhotosStore {
           setPhotos((p) => {
             if (!p) return p;
             if (kind === "cover") return { ...p, cover: photo };
+            if (kind === "profile") return { ...p, profile: photo };
             if (kind === "team" && technicianId) return { ...p, team: { ...p.team, [technicianId]: photo } };
             return { ...p, work: [...p.work, photo] };
           });
@@ -182,6 +184,7 @@ export function useSitePhotos(): SitePhotosStore {
     setPhotos((p) => {
       if (!p) return p;
       if (photo.kind === "cover") return { ...p, cover: null };
+      if (photo.kind === "profile") return { ...p, profile: null };
       if (photo.kind === "team") {
         const team = { ...p.team };
         if (photo.technicianId) delete team[photo.technicianId];
@@ -229,6 +232,80 @@ export function BannerField({ store }: { store: SitePhotosStore }) {
         if (ok) await store.remove(p);
       }}
     />
+  );
+}
+
+/**
+ * The salon's profile picture: the one on its socials, shown round by its
+ * name at the top of the page. Without one, the salon's initials show.
+ */
+export function ProfileField({ store }: { store: SitePhotosStore }) {
+  const { t } = useT();
+  const { confirm } = useDialogs();
+  const picker = usePicker((files) => void store.upload(files.slice(0, 1), "profile"));
+  const uploads = store.uploads.filter((u) => u.kind === "profile");
+  const profile = store.photos?.profile ?? null;
+  const busy = uploads.find((u) => !u.error);
+  const error = uploads.find((u) => u.error);
+  const canAdd = Boolean(store.photos?.ready) && !busy;
+
+  const onRemove = async (p: SitePhoto) => {
+    const ok = await confirm({
+      title: t("website.profile.removeTitle"),
+      body: t("website.profile.removeBody"),
+      confirmLabel: t("website.profile.remove"),
+      destructive: true,
+    });
+    if (ok) await store.remove(p);
+  };
+
+  return (
+    <div id="profile-picture" className="space-y-1.5">
+      {picker.input}
+      <span className="block text-xs font-medium text-muted-foreground">{t("website.profile.title")}</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border bg-card p-2.5">
+        <div className="relative size-14 shrink-0 overflow-hidden rounded-full bg-muted">
+          {profile ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={profile.src}
+              srcSet={profile.srcSet}
+              sizes="56px"
+              alt={t("website.profile.alt")}
+              className={cn("h-full w-full object-cover", busy && "opacity-50")}
+            />
+          ) : (
+            <ImagePlus className="absolute inset-0 m-auto size-5 text-muted-foreground" aria-hidden="true" />
+          )}
+        </div>
+        {busy ? (
+          <div className="min-w-0 flex-1">
+            <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
+          </div>
+        ) : profile ? (
+          <div className="ml-auto flex gap-1">
+            <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
+              {t("website.profile.change")}
+            </Button>
+            <Button
+              variant="ghost"
+              className="min-h-11 px-3 font-semibold text-destructive hover:text-destructive md:min-h-9"
+              onClick={() => void onRemove(profile)}
+            >
+              {t("website.profile.remove")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="text-sm text-muted-foreground">{t("website.profile.hint")}</span>
+            <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
+              {t("website.profile.add")}
+            </Button>
+          </div>
+        )}
+      </div>
+      {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} className="w-full" />}
+    </div>
   );
 }
 

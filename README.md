@@ -1165,9 +1165,31 @@ and the settings API does too.
   or Not bookable (on the price list, no button): `Service.bookableOnline`
   and `Service.enquireOnline`, set together in a popup
   (`src/components/settings/site-services-picker.tsx`,
-  `siteModeOf`/`withSiteModes` in `src/lib/catalogue.ts`). The page does not
-  show Enquire or Not bookable yet: a service that cannot be booked online is
-  still left off it.
+  `siteModeOf`/`withSiteModes` in `src/lib/catalogue.ts`). The page's
+  Services list carries all three (`PublicSalon.menu`, each with its `mode`);
+  the booking flow only the bookable ones (`PublicSalon.services`). With
+  booking off, only Enquire keeps a button.
+- **Enquiries** (`src/lib/enquiries.ts`, `POST /api/book/<slug>/enquiries`):
+  name, mobile, an optional email and message, and up to three photos. Each
+  becomes a callback with `channel: "enquiry"` and `enquiryService`, shown on
+  Callbacks as "Website enquiry" with its photos. The photos are shrunk on the
+  phone and again on the server (one WebP, 1600px at most) and kept as
+  ChatPhotos (`channel: "enquiry"`, `conversationId` the callback's id), so
+  they are private to the salon (`/api/chat-photos/[id]`). They are deleted
+  30 days after the callback is done, 90 days after it came in otherwise, and
+  with the client (`/api/cron/enquiry-photos`, nightly from
+  `scripts/send-reminders.sh`; `src/lib/client-delete.ts`). With an email,
+  the client is sent a copy.
+- **Reviews** (`src/lib/reviews.ts`, `Review` table): left on the page
+  (`/api/book/<slug>/reviews`), up at once with no approval. Name and email
+  are required; the page shows the first name and an initial, never the
+  email. An email matching a past visit marks it Visited, with what and
+  with whom. The client is emailed a link to change or delete it
+  (`/your-review/<token>` on the app's address; only the token's hash is
+  stored). The salon replies or reports from **Reviews** in the menu
+  (`/api/reviews`, the owner); it can't edit or hide one. A report emails
+  Kikai (`NOTIFY_EMAIL`); taking one down is `Review.hiddenAt`, set by us.
+  The rating shows by the salon's name from three reviews.
 
 - **Address.** With `BOOKING_URL` set (production:
   `https://book.getkikai.com`), salons' pages are `book.getkikai.com/<slug>`
@@ -1200,8 +1222,11 @@ and the settings API does too.
   else, goes to `/s/<slug>`, rendered per request.
 - **`/s/<slug>`**: a one-page website built from the salon's settings
   (services and prices, team, opening hours, phone, address), plus a banner,
-  headline, about text and brand colour set in that tab. A "Next free" button
-  books the soonest time for the first service in one tap.
+  profile picture (`SitePhoto` kind `profile`, square; the salon's initials
+  without one), about text and brand colour set in that tab. Under the
+  banner: the picture, the name and the rating; then Services (one group
+  open at a time, five rows then "Show all"), Team (opening with the about
+  text), Our work, Reviews and Find us.
 - **`/s/<slug>/book`**: the booking flow. Service, then time, then name and
   mobile; the stylist is a filter on the time step ("Anyone" by default), and
   colour services ask "had colour with us before?" first. `?service=`,
@@ -1241,8 +1266,8 @@ form carries a hidden field that only bots fill in. No client account, no
 cookies on the salon's site.
 
 Not built yet: clients changing or cancelling online (they ring the salon,
-whose number is on the confirmation), a photo on the website, deposits, and
-booking several services at once.
+whose number is on the confirmation), deposits, and booking several
+services at once.
 
 ### Any salon or clinic
 

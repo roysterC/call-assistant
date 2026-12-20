@@ -21,7 +21,6 @@ import { Switch } from "@/components/ui/switch";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, PHONE_FULL_SCREEN } from "@/components/ui/dialog";
 import { SettingsSection } from "@/components/settings/settings-section";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PageChat } from "@/components/settings/page-chat";
 import { SiteServicesPicker, siteModesSummary } from "@/components/settings/site-services-picker";
@@ -30,7 +29,7 @@ import { onPreviewReady, sendPreviewDraft, type PreviewDraft } from "@/component
 import { withAsOrg } from "@/lib/api-fetch";
 import type { SiteMode } from "@/lib/catalogue";
 import type { SalonService } from "@/lib/salon-config";
-import { DEFAULT_BRAND_COLOR, SITE_ABOUT_MAX, SITE_HEADLINE_MAX } from "@/lib/online-booking/catalogue";
+import { DEFAULT_BRAND_COLOR, SITE_ABOUT_MAX } from "@/lib/online-booking/catalogue";
 import { useT } from "@/components/providers/language-provider";
 import type { Translate } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -40,7 +39,6 @@ export interface OnlineSettings {
   websiteEnabled: boolean;
   /** Its Book buttons: clients book online. Only with the page up. */
   onlineBookingEnabled: boolean;
-  siteHeadline: string;
   siteAbout: string;
   /** Set in Settings › Salon; the page shows it. */
   siteAddress: string;
@@ -58,7 +56,6 @@ export function onlineSettingsFrom(s: Record<string, unknown> | undefined | null
     // A salon that took bookings before the page had a switch of its own has its page up.
     websiteEnabled: s?.websiteEnabled === true || booking,
     onlineBookingEnabled: booking,
-    siteHeadline: typeof s?.siteHeadline === "string" ? s.siteHeadline : "",
     siteAbout: typeof s?.siteAbout === "string" ? s.siteAbout : "",
     siteAddress: typeof s?.siteAddress === "string" ? s.siteAddress : "",
     siteBrandColor: typeof s?.siteBrandColor === "string" ? s.siteBrandColor : null,
@@ -215,6 +212,7 @@ export function OnlineBookingSettings({
   businessName,
   contactPhone,
   banner,
+  profile,
   photosNotice,
   work,
   saved,
@@ -243,6 +241,8 @@ export function OnlineBookingSettings({
   contactPhone: string;
   /** The banner's field (site-photos.tsx), for the owner. */
   banner?: React.ReactNode;
+  /** The profile picture's field (site-photos.tsx), for the owner. */
+  profile?: React.ReactNode;
   /** Why photos can't be added just now, if they can't. */
   photosNotice?: React.ReactNode;
   /** The work gallery's section (site-photos.tsx), for the owner. */
@@ -270,7 +270,6 @@ export function OnlineBookingSettings({
   const draft: PreviewDraft = {
     name: businessName,
     phone: contactPhone,
-    headline: value.siteHeadline,
     about: value.siteAbout,
     address: value.siteAddress,
     brandColor: value.siteBrandColor,
@@ -370,16 +369,7 @@ export function OnlineBookingSettings({
             <SettingsSection id="page" title={t("online.looks")}>
               <div className="space-y-4">
                 {banner}
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">{t("online.headline")}</span>
-                  <Input
-                    value={value.siteHeadline}
-                    maxLength={SITE_HEADLINE_MAX}
-                    placeholder={t("online.headlineExample")}
-                    onChange={(e) => set({ siteHeadline: e.target.value })}
-                    className="phone:h-11"
-                  />
-                </label>
+                {profile}
                 <label className="block space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("online.about")}</span>
                   <Textarea
@@ -471,7 +461,6 @@ export function OnlineBookingSettings({
               businessName={businessName}
               brand={brand}
               pageUrl={site}
-              headline={value.siteHeadline}
             />
           </>
         )}

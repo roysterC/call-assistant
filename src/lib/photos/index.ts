@@ -1,5 +1,6 @@
 /**
- * A salon's website photos: its banner (kind "cover"), its work (the
+ * A salon's website photos: its banner (kind "cover"), its profile picture
+ * (kind "profile", the round one from its socials), its work (the
  * gallery, each tagged with a menu group if the owner likes) and its team.
  * Settings › Website & booking and Settings › Team add and arrange them; the salon's pages show them (src/lib/online-booking).
  *
@@ -96,6 +97,7 @@ export async function salonPhotos(organizationId: string) {
   const all = rows.map(shown).filter((p): p is ShownPhoto => p !== null);
   return {
     cover: all.find((p) => p.kind === "cover") ?? null,
+    profile: all.find((p) => p.kind === "profile") ?? null,
     work: all.filter((p) => p.kind === "work"),
     team: Object.fromEntries(all.filter((p) => p.kind === "team" && p.technicianId).map((p) => [p.technicianId!, p])),
   };

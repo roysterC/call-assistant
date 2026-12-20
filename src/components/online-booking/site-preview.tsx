@@ -18,7 +18,6 @@ import {
   DEFAULT_BRAND_COLOR,
   SITE_ABOUT_MAX,
   SITE_ADDRESS_MAX,
-  SITE_HEADLINE_MAX,
   parseBrandColor,
   parseSiteText,
 } from "@/lib/online-booking/catalogue";
@@ -29,7 +28,6 @@ const MESSAGE = "kikai-site-preview";
 export interface PreviewDraft {
   name: string;
   phone: string;
-  headline: string;
   about: string;
   address: string;
   brandColor: string | null;
@@ -86,7 +84,6 @@ export function SitePreview({ salon, takesBookings }: { salon: PublicSalon; take
       ...salon,
       name: draft.name.trim() || salon.name,
       phone: draft.phone.trim() || null,
-      headline: parseSiteText(draft.headline, SITE_HEADLINE_MAX),
       about: parseSiteText(draft.about, SITE_ABOUT_MAX),
       address: parseSiteText(draft.address, SITE_ADDRESS_MAX),
       brandColor: parseBrandColor(draft.brandColor) ?? DEFAULT_BRAND_COLOR,

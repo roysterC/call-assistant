@@ -111,6 +111,7 @@ model Organization {
   serviceCategories     ServiceCategory[]
   services              Service[]
   sitePhotos            SitePhoto[]
+  reviews               Review[]
   usageRecords          UsageRecord[]
   callbacks             Callback[]
   settings              OrganizationSettings?
@@ -699,6 +700,10 @@ model Callback {
   // Callbacks page can open it. Null on messages from before this was kept.
   channel         String?
   conversationId  String?
+  // A website enquiry (channel "enquiry"): the service it was about, by its
+  // name on the page when it was sent. Photos sent with it are ChatPhotos
+  // (channel "enquiry", conversationId this callback's id).
+  enquiryService  String?
   // Rung with no answer: how many times, and the last, so the list says
   // "Tried 2× · no answer" and the callback stays on it.
   attempts        Int          @default(0)
@@ -1343,7 +1348,8 @@ model SitePhoto {
   id             String       @id @default(cuid())
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  /// "cover" (one per salon), "work" (the gallery) or "team" (one per person).
+  /// "cover" (the banner, one per salon), "profile" (its profile picture, one
+  /// per salon), "work" (the gallery) or "team" (one per person).
   kind           String
   /// For "team": whose photo it is.
   technicianId   String?
@@ -1369,6 +1375,45 @@ model SitePhoto {
   @@index([technicianId])
   @@index([categoryId])
   @@map("ca_site_photos")
+}
+
+/// A client's review of the salon, left on its website (src/lib/reviews.ts).
+/// It shows straight away: nobody approves it. The email is required and never
+/// shown; when it matches a past visit the review is marked Visited, with what
+/// they had. The salon can reply and can report it, never edit or hide it;
+/// Kikai decides on reports (hiddenAt). The client changes or deletes it from
+/// the link emailed to them (tokenHash).
+model Review {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// 1 to 5.
+  rating         Int
+  text           String
+  /// As they gave it; the page shows the first name and an initial.
+  name           String
+  /// Lower-cased. Never shown.
+  email          String
+  /// The visit it was matched to, if any: when, what and with whom, as the
+  /// page says it ("Visited · Gel manicure with Linh").
+  visitedAt      DateTime?
+  visitService   String?
+  visitWith      String?
+  reply          String?
+  repliedAt      DateTime?
+  repliedBy      String?
+  /// The salon thinks it breaks the rules, and why. Still shown until Kikai hides it.
+  reportedAt     DateTime?
+  reportReason   String?
+  hiddenAt       DateTime?
+  /// sha256 of the secret in the client's change-or-delete link.
+  tokenHash      String       @unique
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, email])
+  @@map("ca_reviews")
 }
 
 /// A heading on a salon's price list (Hair, Nails, Facials): its name, its

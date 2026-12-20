@@ -11,7 +11,8 @@ const db = vi.hoisted(() => {
   const tx = {
     lead: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     appointment: { count: vi.fn(), updateMany: vi.fn() },
-    callback: { deleteMany: vi.fn() },
+    callback: { deleteMany: vi.fn(), findMany: vi.fn() },
+    chatPhoto: { deleteMany: vi.fn() },
     call: { updateMany: vi.fn() },
     whatsAppConversation: { updateMany: vi.fn() },
     websiteConversation: { updateMany: vi.fn() },
@@ -29,6 +30,7 @@ beforeEach(() => {
   db.tx.appointment.count.mockResolvedValue(0);
   db.tx.appointment.updateMany.mockResolvedValue({ count: 3 });
   db.tx.callback.deleteMany.mockResolvedValue({ count: 1 });
+  db.tx.callback.findMany.mockResolvedValue([]);
 });
 
 describe("deleteClient", () => {
@@ -89,6 +91,14 @@ describe("deleteClient", () => {
     expect(db.tx.lead.updateMany).toHaveBeenCalledWith({
       where: { organizationId: "org", possibleDuplicateOfId: "c1" },
       data: { possibleDuplicateOfId: null },
+    });
+  });
+
+  it("deletes the photos sent with their website enquiries", async () => {
+    db.tx.callback.findMany.mockResolvedValue([{ id: "cb9" }]);
+    await deleteClient("org1", "c1");
+    expect(db.tx.chatPhoto.deleteMany).toHaveBeenCalledWith({
+      where: { organizationId: "org1", channel: "enquiry", conversationId: { in: ["cb9"] } },
     });
   });
 });

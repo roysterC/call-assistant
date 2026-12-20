@@ -1,34 +1,30 @@
 /**
  * A salon's own one-page website (/s/<slug>), built entirely from its CRM
- * settings: name, headline, about, treatments and prices, team, opening
- * hours, address, phone and brand colour. The salon edits those once, in
+ * settings: name, profile picture, about, services and prices, team, opening
+ * hours, address, phone and brand colour, and its clients' reviews. The salon edits those once, in
  * Settings, and the site and the diary can never disagree.
  *
  * The look: the salon's colour as a poster-like ground, big narrow capitals
  * for headings, cream between, and the salon's own photos (Settings ›
- * Website, src/lib/photos): a banner across the top, its team, and its work. Every photo is
- * optional and never stock; without one, the page uses the salon's colour
- * in the same shapes.
+ * Website, src/lib/photos): a banner across the top, its profile picture
+ * by its name, its team, and its work. Every photo is optional and never
+ * stock; without one, the page uses the salon's colour in the same shapes
+ * (the salon's initials in place of its picture).
  *
- * Built for someone on a phone who wants to book: the price list says how
- * long and how much on every row, each with its own Book; open-now, address
- * and hours are one scroll away; Book and Call stay at the bottom of the
- * screen.
+ * Built for someone on a phone who wants to book: under the banner, the
+ * salon's name and rating, Book, and whether it's open and where; the
+ * Services list says how long and how much on every row, each with its own
+ * Book or Enquire; Book and Call stay at the bottom of the screen.
  */
 
 import { ArrowDown, ArrowUpRight, MapPin, MessageCircle, Phone } from "lucide-react";
 import { BookLink } from "./book-link";
 import { CREAM, INK, MUTED, TEXT, displayStyle, salonFontVars } from "./fonts";
-import { formatMoneyShort } from "@/lib/money";
-import type { PublicSalon } from "@/lib/online-booking";
-import {
-  accentFor,
-  lowestPrice,
-  menuGroups,
-  openDaysText,
-  openStatus,
-  weekHours,
-} from "@/lib/online-booking/salon-page";
+import type { PublicPhoto, PublicSalon } from "@/lib/online-booking";
+import { accentFor, menuGroups, openStatus, weekHours } from "@/lib/online-booking/salon-page";
+import { RATING_FROM } from "@/lib/online-booking/catalogue";
+import { Stars, initialsOf } from "./salon-bits";
+import { SalonReviews } from "./salon-reviews";
 import { brandStyle, withQuery } from "./format";
 import { SalonMenu } from "./salon-menu";
 import { SalonGallery } from "./salon-gallery";
@@ -50,14 +46,31 @@ function Sparkle({ size, fill = "currentColor", stroke, className }: { size: num
 }
 
 
-/** How big the hero's heading can be for how long it is. */
-function heroSize(text: string, underBanner: boolean): string {
-  const n = text.length;
-  // Under a banner the heading is second to it, so a size smaller.
-  if (underBanner) return n <= 28 ? "clamp(44px, 6.4vw, 96px)" : n <= 60 ? "clamp(38px, 4.8vw, 72px)" : "clamp(32px, 3.8vw, 56px)";
-  if (n <= 28) return "clamp(52px, 8.2vw, 120px)";
-  if (n <= 60) return "clamp(42px, 5.8vw, 84px)";
-  return "clamp(34px, 4.2vw, 62px)";
+/** How big the salon's name can be beside its picture, for how long it is. */
+function nameSize(name: string): string {
+  const n = name.length;
+  if (n <= 16) return "clamp(32px, 5.4vw, 76px)";
+  if (n <= 28) return "clamp(28px, 4.2vw, 60px)";
+  return "clamp(24px, 3.2vw, 46px)";
+}
+
+/** The salon's profile picture, round, or its initials on cream where it has none. */
+function Avatar({ photo, name, className, initialsClass, sizes }: { photo: PublicPhoto | null; name: string; className: string; initialsClass: string; sizes: string }) {
+  if (photo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={photo.src} srcSet={photo.srcSet} sizes={sizes} width={photo.width} height={photo.height} alt="" className={`${className} block shrink-0 rounded-full object-cover`} />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`${className} ${initialsClass} flex shrink-0 items-center justify-center rounded-full`}
+      style={{ ...displayStyle, background: CREAM, color: "var(--brand)", letterSpacing: "-0.02em" }}
+    >
+      {initialsOf(name)}
+    </span>
+  );
 }
 
 /**
@@ -97,25 +110,18 @@ export function SalonSite({
   const status = openStatus(salon.hours, salon.timeZone);
   const week = weekHours(salon.hours, salon.timeZone);
   const hasHours = week.some((d) => !d.closed);
-  const groups = menuGroups(salon.services);
-  const lowest = lowestPrice(salon.services);
-  const days = openDaysText(salon.hours);
-  const anyPriced = salon.services.some((s) => s.priceMinor !== null);
+  const groups = menuGroups(salon.menu);
+  const anyPriced = salon.menu.some((s) => s.priceMinor !== null);
+  const anyEnquire = salon.menu.some((s) => s.mode === "enquire");
+  const rated = salon.reviews.count >= RATING_FROM && salon.reviews.average !== null;
   const address = salon.address ? salon.address.replace(/\s*\n\s*/g, ", ") : null;
   const addressLines = salon.address ? salon.address.split(/\s*(?:\n|,)\s*/).filter(Boolean) : [];
   const maps = salon.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${salon.name}, ${salon.address}`)}`
     : null;
-  const heading = salon.headline || salon.name;
   const today = week.find((d) => d.today) ?? null;
   // The hero's card: only when there is something to put in it.
   const visit = Boolean(status || address || tel);
-  const facts = [
-    lowest && { title: `From ${formatMoneyShort(lowest.minor)}`, detail: lowest.service },
-    days && { title: days.title, detail: days.detail },
-    salon.stylists.length > 1 && { title: `${salon.stylists.length} ${salon.staff.many}`, detail: "Choose who you see, or anyone" },
-    takesBookings && { title: "Book any time", detail: "Online, day or night" },
-  ].filter((f): f is { title: string; detail: string } => Boolean(f));
   // Clients pick who they see (catalogue.ts): only then does a card book that person.
   const pickable = salon.stylists.length > 0;
   const teamPhotos = salon.team.some((p) => p.photo);
@@ -139,12 +145,17 @@ export function SalonSite({
             >
               {salon.name}
             </span>
-            <Sparkle size={18} fill="none" stroke={INK} className="shrink-0" />
+            {salon.profile ? (
+              <Avatar photo={salon.profile} name={salon.name} sizes="32px" className="order-first h-8 w-8" initialsClass="" />
+            ) : (
+              <Sparkle size={18} fill="none" stroke={INK} className="shrink-0" />
+            )}
           </a>
           <nav aria-label="Sections" className="hidden flex-1 justify-center gap-7 whitespace-nowrap text-[15px] font-medium @[56rem]:flex">
-            {groups.length > 0 && <a href="#treatments">Treatments &amp; prices</a>}
+            {groups.length > 0 && <a href="#services">Services</a>}
             {salon.team.length > 0 && <a href="#team">Team</a>}
             {salon.work.length > 0 && <a href="#work">Our work</a>}
+            <a href="#reviews">Reviews</a>
             <a href="#visit">Find us</a>
           </nav>
           {status && (
@@ -207,28 +218,49 @@ export function SalonSite({
           )}
           <div className={WRAP}>
             <div
-              className={`grid items-center gap-8 md:gap-[clamp(24px,4vw,64px)] ${salon.cover ? "py-10 md:py-16" : "py-10 md:py-24"} ${
-                visit ? "md:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]" : ""
+              className={`grid items-center gap-[18px] pb-6 pt-[22px] md:gap-[clamp(24px,4vw,64px)] ${salon.cover ? "md:py-14" : "md:py-20"} ${
+                visit ? "md:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]" : ""
               }`}
             >
-              <div className="flex min-w-0 flex-col gap-7 md:gap-8">
-                <div className="flex flex-col gap-3">
-                  <h1 className="m-0" style={{ ...displayStyle, fontSize: heroSize(heading, Boolean(salon.cover)) }}>
-                    {heading}
-                  </h1>
-                  <svg viewBox="0 0 400 18" preserveAspectRatio="none" aria-hidden="true" className="h-3.5 w-[min(60%,320px)] overflow-visible">
-                    <path d="M3 12C70 4 150 3 215 8S338 15 397 6" fill="none" stroke="var(--pop)" strokeWidth="6" strokeLinecap="round" />
-                  </svg>
+              <div className="flex min-w-0 flex-col gap-4 md:gap-8">
+                {/* Who: the salon's picture (as on its socials), its name, and what clients say. */}
+                <div className="flex min-w-0 items-center gap-3.5 md:gap-7">
+                  <Avatar
+                    photo={salon.profile}
+                    name={salon.name}
+                    sizes="(min-width: 768px) 132px, 64px"
+                    className="h-16 w-16 border-[3px] md:h-[132px] md:w-[132px]"
+                    initialsClass="text-[24px] md:text-[46px]"
+                  />
+                  <div className="flex min-w-0 flex-col gap-0.5 md:gap-1.5">
+                    <h1 className="m-0 [overflow-wrap:anywhere]" style={{ ...displayStyle, fontSize: nameSize(salon.name), lineHeight: 0.92 }}>
+                      {salon.name}
+                    </h1>
+                    {rated && (
+                      <a
+                        href="#reviews"
+                        className="inline-flex min-h-8 items-center gap-2 self-start text-[15px] font-semibold no-underline md:min-h-11 md:gap-2.5 md:text-[18px]"
+                      >
+                        <Stars rating={salon.reviews.average!} size={17} color="var(--pop)" label={false} />
+                        <span className="tabular-nums">{salon.reviews.average!.toFixed(1)}</span>
+                        <span className="font-medium tabular-nums underline decoration-[1.5px] underline-offset-4 opacity-90">
+                          {salon.reviews.count} reviews
+                        </span>
+                      </a>
+                    )}
+                  </div>
                 </div>
-                {salon.about && <p className="m-0 max-w-[44ch] whitespace-pre-line text-lg leading-relaxed md:text-[20px]">{salon.about}</p>}
                 {takesBookings ? (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-3 md:gap-x-6">
-                    <BookLink href={withQuery(bookPath)} className={BUTTON} style={brandButton}>
+                  <div className="flex flex-nowrap items-center gap-1.5 md:gap-6">
+                    <BookLink href={withQuery(bookPath)} className={`${BUTTON} max-md:min-h-12 max-md:px-[18px] max-md:text-[15px]`} style={brandButton}>
                       Book an appointment
                       <ArrowUpRight className="h-[18px] w-[18px]" aria-hidden="true" />
                     </BookLink>
                     {groups.length > 0 && (
-                      <a href="#treatments" className={`${styles.press} inline-flex min-h-[52px] items-center gap-2 px-1 text-base font-semibold active:opacity-70`}>
+                      <a
+                        href="#services"
+                        className={`${styles.press} inline-flex min-h-12 items-center gap-2 whitespace-nowrap px-1 text-[15px] font-semibold active:opacity-70 md:min-h-[52px] md:text-base`}
+                      >
                         See prices
                         <ArrowDown className="h-[18px] w-[18px]" aria-hidden="true" />
                       </a>
@@ -236,8 +268,8 @@ export function SalonSite({
                   </div>
                 ) : (
                   tel && (
-                    <a href={tel} className={BUTTON} style={{ ...brandButton, alignSelf: "flex-start" }}>
-                      <Phone className="h-[18px] w-[18px]" aria-hidden="true" /> Call {salon.phone} to book
+                    <a href={tel} className={`${BUTTON} max-md:min-h-12 max-md:text-[15px]`} style={{ ...brandButton, alignSelf: "flex-start" }}>
+                      <Phone className="h-[18px] w-[18px]" aria-hidden="true" /> Call {salon.phone}
                     </a>
                   )
                 )}
@@ -246,50 +278,54 @@ export function SalonSite({
               {/* Whether it's open, today's hours, where it is and its number: what someone deciding to come wants first. */}
               {visit && (
                 <div
-                  className="flex min-w-0 flex-col rounded-[20px] border-[1.5px] px-5 py-2 [--ring:#16121A] md:rounded-[24px] md:px-6"
+                  className="flex min-w-0 flex-col rounded-[20px] border-[1.5px] px-4 py-1 [--ring:#16121A] md:rounded-[24px] md:px-6 md:py-2"
                   style={{ background: CREAM, color: INK, borderColor: INK, boxShadow: "0 18px 40px -26px rgba(22,18,26,.6)" }}
                 >
                   {status && (
-                    <div className="flex items-start justify-between gap-4 py-4">
-                      <span className="flex min-w-0 items-center gap-2.5 text-[17px] font-semibold">
+                    <div className="flex min-h-[46px] items-center justify-between gap-3 md:items-start md:gap-4 md:py-4">
+                      <span className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold leading-snug md:text-[17px]">
                         <span
                           aria-hidden="true"
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          className="h-2 w-2 shrink-0 rounded-full md:h-2.5 md:w-2.5"
                           style={{ background: status.open ? "#1F7A4A" : "#9a9196", boxShadow: status.open ? "0 0 0 4px rgba(31,122,74,.16)" : undefined }}
                         />
                         <span className="min-w-0">
-                          {today?.closed && <span className="block text-[15px] font-medium" style={{ color: MUTED }}>Closed today</span>}
+                          {today?.closed && <span className="block text-[15px] font-medium max-md:hidden" style={{ color: MUTED }}>Closed today</span>}
                           {status.text}
                         </span>
                       </span>
                       <a
                         href="#visit"
-                        className="-my-2 inline-flex min-h-11 shrink-0 items-center text-[15px] font-semibold underline decoration-[1.5px] underline-offset-4"
+                        className="-my-1 inline-flex min-h-11 shrink-0 items-center text-[14px] font-semibold underline decoration-[1.5px] underline-offset-4 md:-my-2 md:text-[15px]"
                       >
                         Hours
                       </a>
                     </div>
                   )}
                   {address && (
-                    <div className="flex items-start justify-between gap-4 border-t py-4" style={{ borderColor: "rgb(22 18 26 / 0.2)" }}>
-                      <span className="flex min-w-0 items-start gap-2.5 text-[16px] leading-snug">
-                        <MapPin className="mt-0.5 h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                        <span className="min-w-0">{address}</span>
+                    <div
+                      className={`flex min-h-[46px] items-center justify-between gap-3 md:items-start md:gap-4 md:py-4 ${status ? "border-t" : ""}`}
+                      style={{ borderColor: "rgb(22 18 26 / 0.18)" }}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5 text-[14px] leading-snug md:items-start md:text-[16px]">
+                        <MapPin className="h-4 w-4 shrink-0 md:mt-0.5 md:h-[18px] md:w-[18px]" aria-hidden="true" />
+                        <span className="min-w-0 max-md:truncate">{address}</span>
                       </span>
                       {maps && (
                         <a
                           href={maps}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="-my-2 inline-flex min-h-11 shrink-0 items-center text-[15px] font-semibold underline decoration-[1.5px] underline-offset-4"
+                          className="-my-1 inline-flex min-h-11 shrink-0 items-center text-[14px] font-semibold underline decoration-[1.5px] underline-offset-4 md:-my-2 md:text-[15px]"
                         >
                           Directions
                         </a>
                       )}
                     </div>
                   )}
+                  {/* On a phone the number is in the header and the bar at the bottom: two lines here are enough. */}
                   {tel && (
-                    <div className="flex items-center border-t py-3" style={{ borderColor: "rgb(22 18 26 / 0.2)" }}>
+                    <div className={`items-center py-3 md:flex ${status || address ? "hidden border-t" : "flex"}`} style={{ borderColor: "rgb(22 18 26 / 0.18)" }}>
                       <a href={tel} className="inline-flex min-h-11 items-center gap-2.5 text-[16px] font-semibold tabular-nums">
                         <Phone className="h-[18px] w-[18px]" aria-hidden="true" />
                         {salon.phone}
@@ -302,46 +338,31 @@ export function SalonSite({
           </div>
         </section>
 
-        {facts.length > 0 && (
-          <section aria-label="At a glance" className="border-y-[1.5px]" style={{ borderColor: INK }}>
-            <div className={`${WRAP} grid grid-cols-2 gap-x-4 gap-y-5 py-5 md:grid-cols-4 md:gap-6 md:py-7`}>
-              {facts.map((f) => (
-                <div key={f.title} className="flex min-w-0 flex-col gap-1">
-                  <span className="text-[26px] md:text-[32px]" style={displayStyle}>
-                    {f.title}
-                  </span>
-                  <span className="text-sm" style={{ color: MUTED }}>
-                    {f.detail}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* The price list: every group opens on tap; every row says how long, how much, and books itself */}
+        {/* Services: one group open at a time; every row says how long, how much, and books itself or asks */}
         {groups.length > 0 && (
-          <section id="treatments" className="scroll-mt-20">
+          <section id="services" className="scroll-mt-20">
             <div className={`${WRAP} flex flex-col gap-8 py-16 md:gap-12 md:py-28`}>
               <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
                 <h2 className={SECTION_H2} style={displayStyle}>
-                  The menu
+                  Services
                 </h2>
                 <p className="m-0 max-w-[44ch] text-[17px] leading-relaxed" style={{ color: MUTED }}>
-                  {groups.length > 1 ? "Tap a group to see its treatments, how long each takes and what it costs. " : ""}
                   {takesBookings
-                    ? "Tap Book to see free times. You pay at the salon."
-                    : tel
-                      ? `Ring us on ${salon.phone} to book any of these.`
-                      : "Get in touch to book any of these."}
+                    ? anyEnquire
+                      ? "Book to see free times, or Enquire and we\u2019ll contact you. You pay at the salon."
+                      : "Book to see free times. You pay at the salon."
+                    : `${tel ? `Call us on ${salon.phone} to book.` : "Get in touch to book."}${anyEnquire ? " For anything marked Enquire, send us a message and we\u2019ll contact you." : ""}`}
                 </p>
               </div>
               <SalonMenu
-                services={salon.services}
+                services={salon.menu}
                 takesBookings={takesBookings}
                 bookPath={bookPath}
                 showWho={salon.stylists.length > 1}
                 workByGroup={workByGroup}
+                slug={salon.slug}
+                salonName={salon.name}
+                salonPhone={salon.phone}
               />
               {anyPriced && (
                 <p className="m-0 text-sm" style={{ color: MUTED }}>
@@ -352,19 +373,24 @@ export function SalonSite({
           </section>
         )}
 
-        {salon.team.length > 0 && (
+        {/* The team, opening with the salon's own words about itself. Without a team listed, those words alone, as About us. */}
+        {(salon.team.length > 0 || salon.about) && (
           <section id="team" className="scroll-mt-20 border-t-[1.5px]" style={{ borderColor: INK }}>
             <div className={`${WRAP} flex flex-col gap-10 py-16 md:gap-14 md:py-28`}>
+              <div className="flex flex-col gap-6 md:gap-8">
               <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
                 <h2 className={SECTION_H2} style={displayStyle}>
-                  Who you&rsquo;ll see
+                  {salon.team.length > 0 ? "Team" : "About us"}
                 </h2>
-                {takesBookings && pickable && (
+                {salon.team.length > 0 && takesBookings && pickable && (
                   <p className="m-0 max-w-[38ch] text-[17px] leading-relaxed" style={{ color: MUTED }}>
                     Pick someone you know, or book anyone and we&rsquo;ll show you every free time.
                   </p>
                 )}
               </div>
+              {salon.about && <p className="m-0 max-w-[52ch] whitespace-pre-line text-[20px] leading-[1.45] md:text-[24px]">{salon.about}</p>}
+              </div>
+              {salon.team.length > 0 && (
               <ul className={`m-0 grid list-none p-0 ${teamPhotos ? "grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4" : `grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 ${salon.team.length % 3 === 0 && salon.team.length % 4 !== 0 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}`}>
                 {salon.team.map((p) => {
                   const canBook = takesBookings && pickable && salon.stylists.some((x) => x.name === p.name);
@@ -446,6 +472,7 @@ export function SalonSite({
                   );
                 })}
               </ul>
+              )}
             </div>
           </section>
         )}
@@ -465,6 +492,8 @@ export function SalonSite({
             </div>
           </section>
         )}
+
+        <SalonReviews slug={salon.slug} salonName={salon.name} reviews={salon.reviews} headingClass={SECTION_H2} wrapClass={WRAP} />
 
         {messageUs && (
           <section className={`${ON_BRAND} overflow-hidden`} style={{ background: "var(--brand)", color: "var(--brand-fg)" }}>
@@ -574,7 +603,7 @@ export function SalonSite({
                   {salon.phone}
                 </a>
               )}
-              <span>Online booking by Kikai</span>
+              <span>{takesBookings ? "Online booking by Kikai" : "Website by Kikai"}</span>
             </span>
           </div>
         </div>

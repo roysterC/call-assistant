@@ -14,14 +14,17 @@ import sharp from "sharp";
 /**
  * "cover" is the salon's banner, across the top of its page (stored under
  * its old name, so the covers salons already chose became their banners).
+ * "profile" is its profile picture, the round one it uses on its socials:
+ * saved square, cut from the middle.
  */
-export type PhotoKind = "cover" | "work" | "team";
+export type PhotoKind = "cover" | "work" | "team" | "profile";
 
 /** Widths saved for each kind, largest first: the page picks one with srcset. The banner spans the screen. */
 export const PHOTO_WIDTHS: Record<PhotoKind, readonly number[]> = {
   cover: [2400, 1200, 640],
   work: [1400, 600],
   team: [800, 320],
+  profile: [480, 160],
 };
 
 /**
@@ -33,6 +36,7 @@ const MIN_SIDES: Record<PhotoKind, { short: number; long: number }> = {
   cover: { short: 400, long: 1200 },
   work: { short: 500, long: 500 },
   team: { short: 300, long: 300 },
+  profile: { short: 200, long: 200 },
 };
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -81,16 +85,19 @@ export async function processPhoto(
   }
 
   // Each size, capped at the photo's own width (never enlarged), once each.
-  const widths = [...new Set(PHOTO_WIDTHS[kind].map((x) => Math.min(x, w)))];
+  // A profile picture is square, so its own width is its shorter side.
+  const square = kind === "profile";
+  const own = square ? Math.min(w, h) : w;
+  const widths = [...new Set(PHOTO_WIDTHS[kind].map((x) => Math.min(x, own)))];
   const files: ProcessedPhoto["files"] = [];
   for (const width of widths) {
     const data = await sharp(upload.data)
       .rotate()
-      .resize({ width, withoutEnlargement: true })
+      .resize(square ? { width, height: width, fit: "cover", position: "centre" } : { width, withoutEnlargement: true })
       .webp({ quality: 80 })
       .toBuffer();
     files.push({ name: `${width}.webp`, width, data });
   }
   const largest = files[0];
-  return { width: largest.width, height: Math.round((h / w) * largest.width), files };
+  return { width: largest.width, height: square ? largest.width : Math.round((h / w) * largest.width), files };
 }

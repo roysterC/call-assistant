@@ -47,7 +47,7 @@ interface ChatSite {
 const DEFAULT_GREETING = "Hi! Ask me about prices or times, or tap Book online.";
 const DEFAULT_NUDGE = "Any questions? I can check times for you.";
 /** The preview of the salon's page, as clients see it. */
-const PREVIEW = { salon: "Your salon", headline: "Book in three taps.", book: "Book online" };
+const PREVIEW = { salon: "Your salon", book: "Book online" };
 
 function originList(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((o): o is string => typeof o === "string") : [];
@@ -66,7 +66,6 @@ export function PageChat({
   businessName,
   brand,
   pageUrl,
-  headline,
 }: {
   /** Website chat is on for the salon (Kikai switches it on). */
   chatbotEnabled: boolean;
@@ -78,7 +77,6 @@ export function PageChat({
   brand: string;
   /** The salon's page, for the chat's allowed address and the preview. */
   pageUrl: string;
-  headline: string;
 }) {
   const { t } = useT();
   const [sites, setSites] = useState<ChatSite[] | null>(null);
@@ -438,7 +436,6 @@ export function PageChat({
               >
                 <div className="px-4 py-4 text-white" style={{ background: brand }}>
                   <p className="font-heading text-base font-semibold">{businessName || PREVIEW.salon}</p>
-                  <p className="mt-0.5 truncate text-xs opacity-85">{headline || PREVIEW.headline}</p>
                 </div>
                 <div className="space-y-2 p-4">
                   <div className="h-10 rounded-lg bg-stone-100" />

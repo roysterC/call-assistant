@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
-import { CalendarPlus, Check, Loader2, MessageCircle, Phone, RotateCcw, StickyNote, X } from "lucide-react";
+import { CalendarPlus, Check, Image as ImageIcon, Loader2, Mail, MessageCircle, Phone, RotateCcw, StickyNote, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/components/providers/language-provider";
@@ -34,6 +34,8 @@ export interface CallbackRow {
   handledBy: string | null;
   resultNote: string | null;
   channel: string | null;
+  /** A website enquiry: the service it is about, their email if they gave one, and the photos they sent (by ChatPhoto id). */
+  enquiry?: { service: string | null; email: string | null; photos: string[] } | null;
   chat: { channel: string; id: string } | null;
   lead: {
     id: string;
@@ -142,6 +144,7 @@ function askText(cb: CallbackRow, t: Translate, timeZone: string, lang: Lang, cl
     });
     return cb.message ? `${wanted} ${cb.message}` : wanted;
   }
+  if (cb.enquiry?.service) return cb.message?.trim() ? `${cb.enquiry.service}: ${cb.message.trim()}` : cb.enquiry.service;
   return cb.message?.trim() || t("callbacks.noMessage");
 }
 
@@ -187,6 +190,17 @@ export function CallbackCard({
           <span className="mt-0.5 flex flex-wrap gap-1.5">
             {cb.couldNotBook && !done && (
               <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{t("callbacks.couldntBook")}</span>
+            )}
+            {cb.enquiry && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-tea-green-900 px-2 py-0.5 text-xs font-semibold text-tea-green-200">
+                {t("callbacks.websiteEnquiry")}
+                {cb.enquiry.photos.length > 0 && (
+                  <>
+                    <ImageIcon className="ml-0.5 size-3" aria-hidden="true" />
+                    <span className="tabular-nums">{cb.enquiry.photos.length}</span>
+                  </>
+                )}
+              </span>
             )}
             {done && cb.handledBy && (
               <span className="rounded-full bg-tea-green-900 px-2 py-0.5 text-xs font-semibold text-tea-green-200">
@@ -318,17 +332,49 @@ export function CallbackDetail({
           <div className="flex min-w-0 flex-col gap-4">
             <section aria-labelledby="said-heading">
               <h3 id="said-heading" className="mb-1.5 text-sm font-semibold">
-                {t("callbacks.whatTheySaid")}
+                {cb.enquiry ? t("callbacks.whatTheyAsked") : t("callbacks.whatTheySaid")}
               </h3>
+              {cb.enquiry?.service && (
+                <p className="mb-2 text-[0.95rem]">
+                  <span className="text-muted-foreground">{t("callbacks.enquiryAbout")}</span>{" "}
+                  <span className="font-semibold">{cb.enquiry.service}</span>
+                </p>
+              )}
               <p className="whitespace-pre-line rounded-2xl bg-muted px-4 py-3.5 text-[0.95rem] leading-relaxed">
                 {cb.message?.trim() ? `“${cb.message.trim()}”` : <span className="text-muted-foreground">{t("callbacks.noMessage")}</span>}
               </p>
+              {cb.enquiry && cb.enquiry.photos.length > 0 && (
+                <ul className="mt-2.5 flex flex-wrap gap-2" aria-label={t("callbacks.enquiryPhotos")}>
+                  {cb.enquiry.photos.map((id, i) => (
+                    <li key={id}>
+                      <a
+                        href={withAsOrg(`/api/chat-photos/${id}`)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block size-24 overflow-hidden rounded-xl border bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={withAsOrg(`/api/chat-photos/${id}`)} alt={t("callbacks.enquiryPhoto", { n: i + 1 })} className="h-full w-full object-cover" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <p className="mt-1.5 text-xs text-muted-foreground">
-                {ch === "phone"
+                {cb.enquiry ? t("callbacks.leftOnSite", { when }) : ch === "phone"
                   ? t("callbacks.leftOnCall", { when })
                   : ch
                     ? t("callbacks.leftOnChat", { channel: channelLabel(ch, t), when })
                     : t("callbacks.leftAt", { when })}
+                {cb.enquiry?.email && (
+                  <>
+                    {" · "}
+                    <a href={`mailto:${cb.enquiry.email}`} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+                      <Mail className="size-3" aria-hidden="true" />
+                      {cb.enquiry.email}
+                    </a>
+                  </>
+                )}
                 {fromChat && (
                   <>
                     {" · "}

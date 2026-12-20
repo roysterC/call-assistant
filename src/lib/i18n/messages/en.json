@@ -16,6 +16,7 @@
     "clients": "Clients",
     "sales": "Sales",
     "callbacks": "Callbacks",
+    "reviews": "Reviews",
     "receptionist": "Receptionist lab",
     "settings": "Settings",
     "admin": "Admin",
@@ -860,7 +861,13 @@
     "show": "Show",
     "loading": "Loading callbacks",
     "undoFailed": "Couldn't undo that. Try again from Done.",
-    "undoChanged": "Someone has changed it since, so it was left as it is."
+    "undoChanged": "Someone has changed it since, so it was left as it is.",
+    "websiteEnquiry": "Website enquiry",
+    "whatTheyAsked": "What they asked",
+    "enquiryAbout": "About:",
+    "enquiryPhotos": "Photos they sent",
+    "enquiryPhoto": "Photo {n} they sent",
+    "leftOnSite": "Sent from your website, {when}"
   },
   "outcome": {
     "booked": "Booked",
@@ -1892,8 +1899,6 @@
     "bookingLink": "Booking link",
     "haveSite": "Already have a website?",
     "addService": "Add {service} to a button to open on that service, or {button} to the script for a button in the corner of every page. Works with Wix, Squarespace, WordPress and hand-built sites.",
-    "headline": "Headline",
-    "headlineExample": "e.g. Treatments you'll love, at a time that suits you.",
     "about": "About the salon",
     "aboutExample": "e.g. A sentence or two about you.",
     "address": "Address",
@@ -2073,7 +2078,17 @@
       "add": "Add a banner",
       "remove": "Remove",
       "removeTitle": "Remove your banner?",
-      "removeBody": "Your page starts with your headline on your colour again. You can add another any time.",
+      "removeBody": "Your page starts with your name on your colour again. You can add another any time.",
+      "change": "Change"
+    },
+    "profile": {
+      "title": "Profile picture",
+      "alt": "Your profile picture",
+      "add": "Add your profile picture",
+      "hint": "The same one as on your socials. It sits by your name.",
+      "remove": "Remove",
+      "removeTitle": "Remove your profile picture?",
+      "removeBody": "Your initials show by your name instead. You can add another any time.",
       "change": "Change"
     },
     "work": {
@@ -2260,5 +2275,37 @@
     "works": "Works with Wix, Squarespace, WordPress and hand-built sites.",
     "more": "More: a button for one service, a button in the corner",
     "close": "Close"
+  },
+  "reviews": {
+    "title": "Reviews",
+    "subtitle": "{average} from {n} reviews on your website",
+    "subtitleNone": "What clients say on your website",
+    "all": "All",
+    "noReply": "No reply yet",
+    "loadFailed": "Couldn't load your reviews.",
+    "loading": "Loading reviews",
+    "allAnswered": "You've replied to every review.",
+    "emptyTitle": "No reviews yet",
+    "emptyHint": "Clients leave them on your website. They show here as soon as they're posted, for you to reply to.",
+    "with": "with {name}",
+    "stars": "{n} out of 5 stars",
+    "removed": "Taken down by Kikai",
+    "visited": "Visited",
+    "yourReply": "Your reply",
+    "reportedNote": "Reported. Kikai will look at it; it stays up until then.",
+    "replyLabel": "Your reply, shown under the review",
+    "reportLabel": "What's wrong with it?",
+    "reportHint": "Kikai takes a review down only if it breaks the rules: abuse, someone else's private details, or about another business.",
+    "postReply": "Post reply",
+    "removeReply": "Remove reply",
+    "sendReport": "Report it",
+    "cancel": "Cancel",
+    "reply": "Reply",
+    "editReply": "Edit reply",
+    "report": "Report",
+    "replied": "Reply posted",
+    "replyRemoved": "Reply removed",
+    "reported": "Reported to Kikai",
+    "saveFailed": "Couldn't save. Try again."
   }
 }

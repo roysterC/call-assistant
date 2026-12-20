@@ -27,7 +27,7 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { ChatsTab, type PhoneNumber } from "@/components/settings/chats-tab";
 import { TeamLogins } from "@/components/settings/team-logins";
-import { BannerField, PhotosNotice, photosKeyOf, WithSitePhotos, WorkPhotosSection, type SitePhotosStore } from "@/components/settings/site-photos";
+import { BannerField, PhotosNotice, ProfileField, photosKeyOf, WithSitePhotos, WorkPhotosSection, type SitePhotosStore } from "@/components/settings/site-photos";
 import { pageIsUp } from "@/lib/online-booking/page-up";
 import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/i18n";
@@ -496,6 +496,7 @@ export default function SettingsPage() {
       photosKey={photos?.photos ? photosKeyOf(photos.photos) : ""}
       photosNotice={photos && <PhotosNotice store={photos} />}
       banner={photos && <BannerField store={photos} />}
+      profile={photos && <ProfileField store={photos} />}
       work={
         photos && (
           <WorkPhotosSection

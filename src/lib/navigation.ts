@@ -91,6 +91,8 @@ export const NAV_PAGES: NavPage[] = [
   { href: "/sales", label: "Sales", labelKey: "nav.sales", requires: "diary" },
   // Messages taken by the receptionist or by a booking chat.
   { href: "/callbacks", label: "Callbacks", labelKey: "nav.callbacks", requires: "diary" },
+  // What clients say about the salon on its website, and its replies.
+  { href: "/reviews", label: "Reviews", labelKey: "nav.reviews", requires: "diary" },
   // Where we test the receptionist before a salon hears it. It books into the
   // real diary and spends on the AI and voice accounts, so it is ours.
   { href: "/receptionist", label: "Receptionist lab", labelKey: "nav.receptionist", requires: "voice", superAdminOnly: true },

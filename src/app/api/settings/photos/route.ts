@@ -1,8 +1,8 @@
 /**
  * The salon's website photos (src/lib/photos), for Settings › Website & booking and Settings › Team.
  *
- *   GET                       → { ready, cover, work, team, maxWork }
- *   POST multipart: file, kind ("cover" | "work" | "team"),
+ *   GET                       → { ready, cover, profile, work, team, maxWork }
+ *   POST multipart: file, kind ("cover" | "profile" | "work" | "team"),
  *        technicianId (team), serviceGroup (work, optional)
  *                             → the photo as stored
  *
@@ -17,7 +17,7 @@ import { addPhoto, MAX_UPLOAD_BYTES, MAX_WORK_PHOTOS, PhotoError, photosReady, s
 import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 import { ownTechnicianId } from "@/lib/team-access";
 
-const KINDS: readonly PhotoKind[] = ["cover", "work", "team"];
+const KINDS: readonly PhotoKind[] = ["cover", "work", "team", "profile"];
 
 /** Plenty for an owner adding a gallery; more is a loop or a misuse. */
 const PER_HOUR = 120;

@@ -16,6 +16,7 @@
     "clients": "Khách hàng",
     "sales": "Doanh thu",
     "callbacks": "Gọi lại",
+    "reviews": "Đánh giá",
     "receptionist": "Thử nghiệm lễ tân",
     "settings": "Cài đặt",
     "admin": "Quản trị",
@@ -860,7 +861,13 @@
     "show": "Hiển thị",
     "loading": "Đang tải danh sách gọi lại",
     "undoFailed": "Không hoàn tác được. Hãy thử lại trong mục Đã xong.",
-    "undoChanged": "Đã có người thay đổi mục này, nên giữ nguyên."
+    "undoChanged": "Đã có người thay đổi mục này, nên giữ nguyên.",
+    "websiteEnquiry": "Hỏi qua website",
+    "whatTheyAsked": "Khách hỏi gì",
+    "enquiryAbout": "Về:",
+    "enquiryPhotos": "Ảnh khách gửi",
+    "enquiryPhoto": "Ảnh {n} khách gửi",
+    "leftOnSite": "Gửi từ website của tiệm, {when}"
   },
   "outcome": {
     "booked": "Đã đặt lịch",
@@ -1892,8 +1899,6 @@
     "bookingLink": "Đường dẫn đặt lịch",
     "haveSite": "Đã có trang web?",
     "addService": "Thêm {service} vào một nút để mở đúng dịch vụ đó, hoặc {button} vào đoạn mã để có nút ở góc mọi trang. Dùng được với Wix, Squarespace, WordPress và trang tự làm.",
-    "headline": "Tiêu đề",
-    "headlineExample": "ví dụ dịch vụ bạn sẽ thích, vào giờ hợp với bạn.",
     "about": "Giới thiệu tiệm",
     "aboutExample": "ví dụ một vài câu về tiệm của bạn.",
     "address": "Địa chỉ",
@@ -2073,7 +2078,17 @@
       "add": "Thêm banner",
       "remove": "Xóa",
       "removeTitle": "Xóa banner?",
-      "removeBody": "Trang sẽ lại bắt đầu bằng tiêu đề trên nền màu của tiệm. Bạn có thể thêm banner khác bất cứ lúc nào.",
+      "removeBody": "Trang sẽ lại bắt đầu bằng tên tiệm trên nền màu của tiệm. Bạn có thể thêm banner khác bất cứ lúc nào.",
+      "change": "Đổi"
+    },
+    "profile": {
+      "title": "Ảnh đại diện",
+      "alt": "Ảnh đại diện của tiệm",
+      "add": "Thêm ảnh đại diện",
+      "hint": "Dùng ảnh giống trên mạng xã hội. Ảnh nằm cạnh tên tiệm.",
+      "remove": "Xóa",
+      "removeTitle": "Xóa ảnh đại diện?",
+      "removeBody": "Chữ viết tắt tên tiệm sẽ hiện cạnh tên thay cho ảnh. Bạn có thể thêm ảnh khác bất cứ lúc nào.",
       "change": "Đổi"
     },
     "work": {
@@ -2260,5 +2275,37 @@
     "works": "Dùng được với Wix, Squarespace, WordPress và trang tự làm.",
     "more": "Thêm: nút cho một dịch vụ, nút ở góc trang",
     "close": "Đóng"
+  },
+  "reviews": {
+    "title": "Đánh giá",
+    "subtitle": "{average} từ {n} đánh giá trên website",
+    "subtitleNone": "Khách nói gì về tiệm trên website",
+    "all": "Tất cả",
+    "noReply": "Chưa trả lời",
+    "loadFailed": "Không tải được đánh giá.",
+    "loading": "Đang tải đánh giá",
+    "allAnswered": "Bạn đã trả lời mọi đánh giá.",
+    "emptyTitle": "Chưa có đánh giá",
+    "emptyHint": "Khách để lại đánh giá trên website của tiệm. Đánh giá hiện ở đây ngay khi được đăng để bạn trả lời.",
+    "with": "với {name}",
+    "stars": "{n} trên 5 sao",
+    "removed": "Kikai đã gỡ",
+    "visited": "Đã đến tiệm",
+    "yourReply": "Câu trả lời của bạn",
+    "reportedNote": "Đã báo cáo. Kikai sẽ xem xét; đánh giá vẫn hiện cho đến lúc đó.",
+    "replyLabel": "Câu trả lời, hiện dưới đánh giá",
+    "reportLabel": "Đánh giá này có vấn đề gì?",
+    "reportHint": "Kikai chỉ gỡ đánh giá vi phạm quy định: lăng mạ, thông tin riêng của người khác, hoặc nói về tiệm khác.",
+    "postReply": "Đăng trả lời",
+    "removeReply": "Xóa trả lời",
+    "sendReport": "Báo cáo",
+    "cancel": "Hủy",
+    "reply": "Trả lời",
+    "editReply": "Sửa trả lời",
+    "report": "Báo cáo",
+    "replied": "Đã đăng trả lời",
+    "replyRemoved": "Đã xóa trả lời",
+    "reported": "Đã báo cáo cho Kikai",
+    "saveFailed": "Không lưu được. Hãy thử lại."
   }
 }

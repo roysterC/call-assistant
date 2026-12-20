@@ -16,6 +16,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { salonPhotos } from "@/lib/photos";
+import { publicReviews } from "@/lib/reviews";
 import { PAGE_UP, pageIsUp } from "./page-up";
 import {
   canCreateBooking,
@@ -68,7 +69,7 @@ export function onlineSalonWhere(slug: string) {
 export async function loadOnlineSalon(
   slug: unknown,
   opts: {
-    /** False where nothing is shown (times, a booking, page titles): no photo query. */
+    /** False where nothing is shown (times, a booking, page titles): no photo or review query. */
     photos?: boolean;
     /**
      * For the owner's preview in Settings (src/app/(salon)/site-preview):
@@ -92,7 +93,6 @@ export async function loadOnlineSalon(
           contactPhone: true,
           onlineBookingEnabled: true,
           websiteEnabled: true,
-          siteHeadline: true,
           siteAbout: true,
           siteAddress: true,
           siteBrandColor: true,
@@ -106,7 +106,7 @@ export async function loadOnlineSalon(
   // The same rule as onlineSalonWhere above.
   if (!org || !s || (!opts.preview && (!org.enabled || !pageIsUp(s)))) return null;
 
-  const [cfg, photos] = await Promise.all([
+  const [cfg, photos, reviews] = await Promise.all([
     getSalonConfig(org.id),
     // The page shows without photos rather than not at all.
     opts.photos === false
@@ -115,12 +115,18 @@ export async function loadOnlineSalon(
           console.error("[SALON PAGE] photos unavailable:", e);
           return null;
         }),
+    // And without reviews: the section then reads as none yet.
+    opts.photos === false
+      ? null
+      : publicReviews(org.id).catch((e) => {
+          console.error("[SALON PAGE] reviews unavailable:", e);
+          return null;
+        }),
   ]);
   const provider = selectProvider(cfg);
   const salon = buildPublicSalon({
     slug: org.slug,
     name: s.businessName || org.name,
-    headline: s.siteHeadline,
     about: s.siteAbout,
     address: s.siteAddress,
     phone: s.contactPhone,
@@ -133,6 +139,7 @@ export async function loadOnlineSalon(
     maxDaysAhead: s.onlineMaxDaysAhead,
     staffWord: cfg.staffWord,
     photos,
+    reviews,
   });
   // The website is the base plan: it keeps taking bookings even while the
   // salon's plan is paused (src/lib/plan.ts), so its clients can still book.

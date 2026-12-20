@@ -64,6 +64,7 @@ function visitOf(parts: PublicService[]): Visit | null {
     name: parts.map((p) => p.name).join(" + "),
     durationMinutes: parts.reduce((n, p) => n + p.durationMinutes, 0),
     priceMinor: prices.every((x) => x !== null) ? (prices as number[]).reduce((n, x) => n + x, 0) : null,
+    mode: "book",
     requiresPatchTest: parts.some((p) => p.requiresPatchTest),
     stylists: parts[0].stylists.filter((n) => parts.every((p) => p.stylists.includes(n))),
     doers: parts[0].doers.filter((d) => parts.every((p) => p.doers.includes(d))),

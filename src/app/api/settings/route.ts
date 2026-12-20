@@ -46,7 +46,6 @@ import {
   parseSiteText,
   SITE_ABOUT_MAX,
   SITE_ADDRESS_MAX,
-  SITE_HEADLINE_MAX,
 } from "@/lib/online-booking/catalogue";
 import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
@@ -116,7 +115,6 @@ const WRITABLE_FIELDS = [
   "onlineBookingEnabled",
   // The page itself (page-up.ts): up without online booking, showing Call.
   "websiteEnabled",
-  "siteHeadline",
   "siteAbout",
   "siteAddress",
   "siteBrandColor",
@@ -162,7 +160,6 @@ function sanitiseSettingsPayload(
     if (!out.websiteEnabled) out.onlineBookingEnabled = false;
   }
   if ("onlineStylistChoice" in out) out.onlineStylistChoice = out.onlineStylistChoice !== false;
-  if ("siteHeadline" in out) out.siteHeadline = parseSiteText(out.siteHeadline, SITE_HEADLINE_MAX);
   if ("siteAbout" in out) out.siteAbout = parseSiteText(out.siteAbout, SITE_ABOUT_MAX);
   if ("siteAddress" in out) out.siteAddress = parseSiteText(out.siteAddress, SITE_ADDRESS_MAX);
   if ("siteBrandColor" in out) out.siteBrandColor = parseBrandColor(out.siteBrandColor);
