@@ -4,6 +4,8 @@ import { PlanBilling } from "@/components/settings/plan-billing";
 import { bookingReadiness } from "@/lib/booking/readiness";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { SITE_ADDRESS_MAX } from "@/lib/online-booking/catalogue";
 import type { TextsStatus } from "@/lib/sms-sender";
 import { apiFetch } from "@/lib/api-fetch";
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,7 +13,7 @@ import { SaveBar, useLeaveGuard } from "@/components/ui/unsaved-changes";
 import { LoadError } from "@/components/ui/load-error";
 import { OpeningHoursEditor, hoursProblem, hoursSet } from "@/components/settings/opening-hours-editor";
 import { ServicesEditor } from "@/components/settings/services-editor";
-import { addImported, EMPTY_CATALOGUE, isNewId, servicesOf, type Catalogue } from "@/lib/catalogue";
+import { addImported, EMPTY_CATALOGUE, isNewId, servicesOf, withSiteModes, type Catalogue } from "@/lib/catalogue";
 import { nextGroupColour } from "@/lib/colour";
 import { StylistsEditor } from "@/components/settings/stylists-editor";
 import { ServicesImport } from "@/components/settings/services-import";
@@ -25,7 +27,8 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { ChatsTab, type PhoneNumber } from "@/components/settings/chats-tab";
 import { TeamLogins } from "@/components/settings/team-logins";
-import { BannerSection, PhotosNotice, WithSitePhotos, WorkPhotosSection, type SitePhotosStore } from "@/components/settings/site-photos";
+import { BannerField, PhotosNotice, ProfileField, photosKeyOf, WithSitePhotos, WorkPhotosSection, type SitePhotosStore } from "@/components/settings/site-photos";
+import { pageIsUp } from "@/lib/online-booking/page-up";
 import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/i18n";
 import { settingsTabs, setupSteps, tabFromHash, type SettingsTab, type SetupStep } from "@/lib/settings-tabs";
@@ -482,24 +485,18 @@ export default function SettingsPage() {
       slug={slug}
       bookingOrigin={bookingOrigin}
       salonSite={salonSite}
-      live={Boolean(saved?.online.onlineBookingEnabled)}
+      live={pageIsUp(saved?.online)}
       services={settings.services}
-      onBookableOnline={(id, on) =>
-        setSettings((cur) =>
-          cur ? withCatalogue(cur, { ...cur.catalogue, services: cur.catalogue.services.map((s) => (s.id === id ? { ...s, bookableOnline: on } : s)) }) : cur
-        )
-      }
+      onSiteModes={(modes) => setSettings((cur) => (cur ? withCatalogue(cur, withSiteModes(cur.catalogue, modes)) : cur))}
       notReady={!readiness.ready}
       chatbotEnabled={settings.chatbotEnabled}
       businessName={settings.businessName}
-      banner={
-        photos && (
-          <>
-            <PhotosNotice store={photos} />
-            <BannerSection store={photos} />
-          </>
-        )
-      }
+      contactPhone={settings.contactPhone ?? ""}
+      saved={saved}
+      photosKey={photos?.photos ? photosKeyOf(photos.photos) : ""}
+      photosNotice={photos && <PhotosNotice store={photos} />}
+      banner={photos && <BannerField store={photos} />}
+      profile={photos && <ProfileField store={photos} />}
       work={
         photos && (
           <WorkPhotosSection
@@ -685,6 +682,18 @@ export default function SettingsPage() {
                     <span className="block text-xs text-muted-foreground">
                       {t("settings.details.phoneHint")}
                     </span>
+                  </label>
+                  {/* On the salon's website (Website & booking), saved with its settings. */}
+                  <label className="block space-y-1.5 md:col-span-2">
+                    <span className="text-sm font-medium">{t("online.address")}</span>
+                    <Textarea
+                      value={settings.online.siteAddress}
+                      maxLength={SITE_ADDRESS_MAX}
+                      rows={2}
+                      autoComplete="street-address"
+                      placeholder={t("online.addressExample")}
+                      onChange={(e) => setSettings({ ...settings, online: { ...settings.online, siteAddress: e.target.value } })}
+                    />
                   </label>
                   <label className="block space-y-1.5">
                     <span className="text-sm font-medium">{t("settings.details.staffWord")}</span>

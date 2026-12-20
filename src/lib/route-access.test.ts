@@ -69,6 +69,8 @@ const ACCESS: Record<string, Partial<Record<string, Access>>> = {
   "receptionist/lab": { helper: "owner" },
   "receptionist/voice-token": { POST: "owner" },
   sales: { GET: "members" },
+  // Clients' reviews from the website: staff read them; the owner replies and reports.
+  reviews: { GET: "members", PATCH: "owner" },
   settings: { GET: "members", PUT: "owner" },
   "time-blocks/[id]": { PATCH: "members", DELETE: "members" },
   "time-blocks": { GET: "members", POST: "members" },

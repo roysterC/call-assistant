@@ -28,10 +28,18 @@ describe("securityHeaders", () => {
     expect(strict.test("/embedded-help")).toBe(true);
     expect(strict.test("/embed")).toBe(false);
     expect(strict.test("/embed/x")).toBe(false);
+    expect(strict.test("/site-preview")).toBe(false);
+    expect(strict.test("/site-previews")).toBe(true);
+  });
+
+  it("lets only this site frame the salon page's preview", () => {
+    expect(rules[2].source).toBe("/site-preview/:path*");
+    expect(header(rules, 2, "X-Frame-Options")).toBe("SAMEORIGIN");
+    expect(header(rules, 2, "Content-Security-Policy")).toContain("frame-ancestors 'self'");
   });
 
   it("sends HSTS and nosniff everywhere", () => {
-    for (const i of [0, 1]) {
+    for (const i of [0, 1, 2]) {
       expect(header(rules, i, "Strict-Transport-Security")).toMatch(/max-age=31536000/);
       expect(header(rules, i, "X-Content-Type-Options")).toBe("nosniff");
     }

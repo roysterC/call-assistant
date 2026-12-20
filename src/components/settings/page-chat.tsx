@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, ChevronRight, Copy, MessageCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api-fetch";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { originsFromUrl } from "@/lib/prompt-template";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,7 @@ interface ChatSite {
 const DEFAULT_GREETING = "Hi! Ask me about prices or times, or tap Book online.";
 const DEFAULT_NUDGE = "Any questions? I can check times for you.";
 /** The preview of the salon's page, as clients see it. */
-const PREVIEW = { salon: "Your salon", headline: "Book in three taps.", book: "Book online" };
+const PREVIEW = { salon: "Your salon", book: "Book online" };
 
 function originList(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((o): o is string => typeof o === "string") : [];
@@ -65,7 +66,6 @@ export function PageChat({
   businessName,
   brand,
   pageUrl,
-  headline,
 }: {
   /** Website chat is on for the salon (Kikai switches it on). */
   chatbotEnabled: boolean;
@@ -77,7 +77,6 @@ export function PageChat({
   brand: string;
   /** The salon's page, for the chat's allowed address and the preview. */
   pageUrl: string;
-  headline: string;
 }) {
   const { t } = useT();
   const [sites, setSites] = useState<ChatSite[] | null>(null);
@@ -228,25 +227,12 @@ export function PageChat({
   return (
     <Card
       toggle={
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-label={t("chat.switchLabel")}
+        <Switch
+          checked={on}
+          label={t("chat.switchLabel")}
           disabled={busy || sites === null}
-          onClick={() => (on ? onChange(null) : switchOn())}
-          className={cn(
-            "relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50",
-            on ? "bg-primary" : "bg-tea-green-500"
-          )}
-        >
-          <span
-            className={cn(
-              "absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow transition-[left]",
-              on ? "left-[23px]" : "left-[3px]"
-            )}
-          />
-        </button>
+          onChange={(next) => (next ? switchOn() : onChange(null))}
+        />
       }
     >
       {error && (
@@ -256,16 +242,10 @@ export function PageChat({
         </p>
       )}
 
-      {!on && (
-        <p className="rounded-xl bg-muted/50 px-3.5 py-3 text-xs text-muted-foreground">
-          {busy
-            ? t("chat.settingUp")
-            : t("chat.off")}
-        </p>
-      )}
+      {!on && busy && <p className="text-xs text-muted-foreground">{t("chat.settingUp")}</p>}
 
       {on && chosen && (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 2xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 space-y-4">
             {sites && sites.length > 1 && (
               <label className="block space-y-1.5">
@@ -456,7 +436,6 @@ export function PageChat({
               >
                 <div className="px-4 py-4 text-white" style={{ background: brand }}>
                   <p className="font-heading text-base font-semibold">{businessName || PREVIEW.salon}</p>
-                  <p className="mt-0.5 truncate text-xs opacity-85">{headline || PREVIEW.headline}</p>
                 </div>
                 <div className="space-y-2 p-4">
                   <div className="h-10 rounded-lg bg-stone-100" />
@@ -496,22 +475,22 @@ export function PageChat({
   );
 }
 
+/** Its own card on the tab: a row with the switch, and the chat's settings below once it is on. */
 function Card({ toggle, children }: { toggle?: React.ReactNode; children: React.ReactNode }) {
   const { t } = useT();
   return (
-    <div className="space-y-4 rounded-xl border p-4">
-      <div className="flex items-start gap-3">
+    <section aria-labelledby="page-chat-title" className="space-y-4 rounded-xl bg-card p-4 text-sm shadow-surface ring-1 ring-border md:px-5">
+      <div className="flex items-center gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
           <MessageCircle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         </span>
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="text-sm font-semibold">{t("chat.title")}</h3>
-          <p className="text-xs text-muted-foreground">{t("chat.description")}</p>
-        </div>
+        <h2 id="page-chat-title" className="min-w-0 flex-1 font-heading text-base font-semibold">
+          {t("chat.title")}
+        </h2>
         {toggle}
       </div>
       {children}
-    </div>
+    </section>
   );
 }
 

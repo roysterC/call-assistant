@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { pageIsUp } from "@/lib/online-booking/page-up";
 import { NextRequest, NextResponse, after } from "next/server";
 import { notifyKikai } from "@/lib/notify";
 import { linkOrigin } from "@/lib/app-origin";
@@ -27,7 +28,7 @@ async function readOrg(organizationId: string) {
       slug: true,
       needsOnboarding: true,
       onboardingStep: true,
-      settings: { select: { staffWord: true, onlineBookingEnabled: true } },
+      settings: { select: { staffWord: true, onlineBookingEnabled: true, websiteEnabled: true } },
     },
   });
 }
@@ -89,7 +90,7 @@ export async function PUT(req: NextRequest) {
     // name, so the link the owner shares says what the salon is called. Once
     // live, it stays (links already given out must keep working).
     // Only an address made from the old name moves: one Kikai chose in Admin stays.
-    if (!org.settings?.onlineBookingEnabled && slugMadeFrom(org.slug, org.name) && !slugMadeFrom(org.slug, name)) {
+    if (!pageIsUp(org.settings) && slugMadeFrom(org.slug, org.name) && !slugMadeFrom(org.slug, name)) {
       orgData.slug = await freeSlug(name);
     }
   }

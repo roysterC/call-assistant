@@ -53,3 +53,37 @@
     opacity: 0.7;
   }
 }
+
+/*
+ * The Enquire and review forms (salon-sheet.tsx): the page dims behind;
+ * the sheet rises from the bottom on a phone, the dialog settles in the
+ * middle on anything wider. Without motion, both simply appear.
+ */
+.sheet::backdrop {
+  background: rgb(22 18 26 / 0.45);
+}
+.sheetPanel {
+  animation: sheet-up 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 768px) {
+  .sheetPanel {
+    animation-name: sheet-in;
+    animation-duration: 240ms;
+  }
+}
+@keyframes sheet-up {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    translate: -50% calc(-50% + 12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheetPanel {
+    animation: none;
+  }
+}

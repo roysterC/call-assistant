@@ -168,3 +168,22 @@ describe("settings parsers", () => {
     expect(parseSiteText(5, 10)).toBeNull();
   });
 });
+
+describe("the Services list (menu)", () => {
+  it("lists every service with how it is offered: book, enquire, or listed only", () => {
+    const ASK: SalonService = { name: "Nail art", durationMinutes: 30, requiresPatchTest: false, priceMinor: 500, bookableOnline: false, enquireOnline: true };
+    const s = salon({ services: [CUT, CONSULT, ASK] });
+    expect(s.menu.map((x) => [x.name, x.mode])).toEqual([
+      ["Cut & blow dry", "book"],
+      ["Consultation", "none"],
+      ["Nail art", "enquire"],
+    ]);
+    // Only bookable ones go to the booking flow, and only they say who does them.
+    expect(s.services.map((x) => x.name)).toEqual(["Cut & blow dry"]);
+    expect(s.menu.find((x) => x.name === "Nail art")?.stylists).toEqual([]);
+  });
+
+  it("leaves out a bookable service nobody bookable does", () => {
+    expect(salon({ services: [NAILS], stylists: [JO, OFF] }).menu).toEqual([]);
+  });
+});

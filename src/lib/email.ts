@@ -96,6 +96,11 @@ export function actionEmail(input: {
   copyLine?: string;
   /** The email's language, for the HTML's lang (screen readers, translation offers). */
   lang?: string;
+  /**
+   * For an email to a salon's client: from the salon, under its name, with
+   * its button in ink rather than Kikai's green. Kikai's own otherwise.
+   */
+  salon?: string;
 }): Email {
   const p = (s: string) =>
     `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#2a2e22">${escapeHtml(s)}</p>`;
@@ -105,10 +110,10 @@ export function actionEmail(input: {
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;padding:32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <tr><td>
-<p style="margin:0 0 24px;font-size:18px;font-weight:600;color:#5b6635">Kikai</p>
+<p style="margin:0 0 24px;font-size:18px;font-weight:600;color:${input.salon ? "#16121a" : "#5b6635"}">${escapeHtml(input.salon ?? "Kikai")}</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#2a2e22">${escapeHtml(input.heading)}</h1>
 ${input.lines.map(p).join("\n")}
-<p style="margin:24px 0"><a href="${escapeHtml(input.url)}" style="display:inline-block;background:#5b6635;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">${escapeHtml(input.button)}</a></p>
+<p style="margin:24px 0"><a href="${escapeHtml(input.url)}" style="display:inline-block;background:${input.salon ? "#16121a" : "#5b6635"};color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">${escapeHtml(input.button)}</a></p>
 <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#6b7066">${escapeHtml(copyLine)}<br><span style="word-break:break-all">${escapeHtml(input.url)}</span></p>
 <p style="margin:0;font-size:13px;line-height:1.5;color:#6b7066">${escapeHtml(input.footer)}</p>
 </td></tr></table>

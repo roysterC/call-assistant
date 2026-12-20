@@ -133,6 +133,10 @@ export async function proxy(req: NextRequest) {
     "/api/funnel",
     // The links in rebooking texts (src/lib/rebook.ts), opened by clients.
     "/r/",
+    // A client changing or deleting their own review, from its emailed
+    // link (src/lib/reviews.ts): the link is their proof.
+    "/your-review/",
+    "/api/your-review/",
     "/api/rebook/stop",
     "/robots.txt",
     "/widget.js",

@@ -16,6 +16,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { salonPhotos } from "@/lib/photos";
+import { publicReviews } from "@/lib/reviews";
+import { PAGE_UP, pageIsUp } from "./page-up";
 import {
   canCreateBooking,
   canReadAvailability,
@@ -51,9 +53,9 @@ function isSlug(raw: unknown): raw is string {
 
 /**
  * The salon at /s/<slug>, or null when there is none, it is switched off, or
- * it has not turned online booking on. A salon that has turned it on but
- * whose diary is not set up yet still has a site; it just cannot be booked
- * (`takesBookings` false), and says to ring.
+ * its page is not on. A page with online booking off, or whose diary is not
+ * set up yet, still shows; it just cannot be booked (`takesBookings` false),
+ * and says to ring.
  */
 /**
  * The organisations that have a salon page, as a query: what loadOnlineSalon
@@ -61,13 +63,21 @@ function isSlug(raw: unknown): raw is string {
  * check, src/app/api/salon-tls). Change the two together.
  */
 export function onlineSalonWhere(slug: string) {
-  return { slug, enabled: true, settings: { onlineBookingEnabled: true } } as const;
+  return { slug, enabled: true, settings: PAGE_UP } as const;
 }
 
 export async function loadOnlineSalon(
   slug: unknown,
-  /** False where nothing is shown (times, a booking, page titles): no photo query. */
-  opts: { photos?: boolean } = {},
+  opts: {
+    /** False where nothing is shown (times, a booking, page titles): no photo or review query. */
+    photos?: boolean;
+    /**
+     * For the owner's preview in Settings (src/app/(salon)/site-preview):
+     * the page as it would be with the website and booking on, saved or not.
+     * Never for a client.
+     */
+    preview?: boolean;
+  } = {},
 ): Promise<OnlineSalon | null> {
   if (!isSlug(slug)) return null;
   const org = await prisma.organization.findUnique({
@@ -82,7 +92,7 @@ export async function loadOnlineSalon(
           businessName: true,
           contactPhone: true,
           onlineBookingEnabled: true,
-          siteHeadline: true,
+          websiteEnabled: true,
           siteAbout: true,
           siteAddress: true,
           siteBrandColor: true,
@@ -94,9 +104,9 @@ export async function loadOnlineSalon(
   });
   const s = org?.settings;
   // The same rule as onlineSalonWhere above.
-  if (!org || !org.enabled || !s?.onlineBookingEnabled) return null;
+  if (!org || !s || (!opts.preview && (!org.enabled || !pageIsUp(s)))) return null;
 
-  const [cfg, photos] = await Promise.all([
+  const [cfg, photos, reviews] = await Promise.all([
     getSalonConfig(org.id),
     // The page shows without photos rather than not at all.
     opts.photos === false
@@ -105,12 +115,18 @@ export async function loadOnlineSalon(
           console.error("[SALON PAGE] photos unavailable:", e);
           return null;
         }),
+    // And without reviews: the section then reads as none yet.
+    opts.photos === false
+      ? null
+      : publicReviews(org.id).catch((e) => {
+          console.error("[SALON PAGE] reviews unavailable:", e);
+          return null;
+        }),
   ]);
   const provider = selectProvider(cfg);
   const salon = buildPublicSalon({
     slug: org.slug,
     name: s.businessName || org.name,
-    headline: s.siteHeadline,
     about: s.siteAbout,
     address: s.siteAddress,
     phone: s.contactPhone,
@@ -123,6 +139,7 @@ export async function loadOnlineSalon(
     maxDaysAhead: s.onlineMaxDaysAhead,
     staffWord: cfg.staffWord,
     photos,
+    reviews,
   });
   // The website is the base plan: it keeps taking bookings even while the
   // salon's plan is paused (src/lib/plan.ts), so its clients can still book.
@@ -132,6 +149,7 @@ export async function loadOnlineSalon(
     cfg,
     provider,
     takesBookings:
+      (opts.preview || s.onlineBookingEnabled) &&
       canCreateBooking(provider) &&
       canReadAvailability(provider) &&
       salon.services.length > 0,

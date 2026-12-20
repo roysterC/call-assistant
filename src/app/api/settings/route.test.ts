@@ -221,3 +221,14 @@ describe("PUT /api/settings, the team", () => {
     expect(db.technician).toHaveLength(0);
   });
 });
+
+describe("PUT /api/settings, the website", () => {
+  it("takes online booking down with the page, and leaves it be otherwise", async () => {
+    expect((await put({ websiteEnabled: false, onlineBookingEnabled: true })).status).toBe(200);
+    expect(db.settings[0]).toMatchObject({ websiteEnabled: false, onlineBookingEnabled: false });
+    expect((await put({ websiteEnabled: true, onlineBookingEnabled: false })).status).toBe(200);
+    expect(db.settings[0]).toMatchObject({ websiteEnabled: true, onlineBookingEnabled: false });
+    expect((await put({ websiteEnabled: true, onlineBookingEnabled: true })).status).toBe(200);
+    expect(db.settings[0]).toMatchObject({ websiteEnabled: true, onlineBookingEnabled: true });
+  });
+});

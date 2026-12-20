@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 /** A photo as /api/settings/photos gives it (ShownPhoto, src/lib/photos). */
 export interface SitePhoto {
   id: string;
-  kind: "cover" | "work" | "team";
+  kind: "cover" | "profile" | "work" | "team";
   technicianId: string | null;
   serviceGroup: string | null;
   alt: string | null;
@@ -50,8 +50,15 @@ interface Photos {
   ready: boolean;
   maxWork: number;
   cover: SitePhoto | null;
+  profile: SitePhoto | null;
   work: SitePhoto[];
   team: Record<string, SitePhoto>;
+}
+
+/** Changes whenever a photo the page shows does: one added, removed, moved or tagged. */
+export function photosKeyOf(p: Photos): string {
+  const team = Object.entries(p.team).map(([who, x]) => `${who}:${x.id}`).sort();
+  return [p.cover?.id ?? "", p.profile?.id ?? "", ...p.work.map((w) => `${w.id}:${w.serviceGroup ?? ""}`), ...team].join("|");
 }
 
 /** An upload under way, or one that failed and says why. */
@@ -155,6 +162,7 @@ export function useSitePhotos(): SitePhotosStore {
           setPhotos((p) => {
             if (!p) return p;
             if (kind === "cover") return { ...p, cover: photo };
+            if (kind === "profile") return { ...p, profile: photo };
             if (kind === "team" && technicianId) return { ...p, team: { ...p.team, [technicianId]: photo } };
             return { ...p, work: [...p.work, photo] };
           });
@@ -176,6 +184,7 @@ export function useSitePhotos(): SitePhotosStore {
     setPhotos((p) => {
       if (!p) return p;
       if (photo.kind === "cover") return { ...p, cover: null };
+      if (photo.kind === "profile") return { ...p, profile: null };
       if (photo.kind === "team") {
         const team = { ...p.team };
         if (photo.technicianId) delete team[photo.technicianId];
@@ -203,12 +212,12 @@ export function PhotosNotice({ store }: { store: SitePhotosStore }) {
   return null;
 }
 
-/** The banner across the top of the salon's page. */
-export function BannerSection({ store }: { store: SitePhotosStore }) {
+/** The banner across the top of the salon's page: a field of "How it looks". */
+export function BannerField({ store }: { store: SitePhotosStore }) {
   const { t } = useT();
   const { confirm } = useDialogs();
   return (
-    <CoverSection
+    <CoverField
       photos={store.photos}
       uploads={store.uploads.filter((u) => u.kind === "cover")}
       onUpload={(f) => void store.upload(f, "cover")}
@@ -223,6 +232,80 @@ export function BannerSection({ store }: { store: SitePhotosStore }) {
         if (ok) await store.remove(p);
       }}
     />
+  );
+}
+
+/**
+ * The salon's profile picture: the one on its socials, shown round by its
+ * name at the top of the page. Without one, the salon's initials show.
+ */
+export function ProfileField({ store }: { store: SitePhotosStore }) {
+  const { t } = useT();
+  const { confirm } = useDialogs();
+  const picker = usePicker((files) => void store.upload(files.slice(0, 1), "profile"));
+  const uploads = store.uploads.filter((u) => u.kind === "profile");
+  const profile = store.photos?.profile ?? null;
+  const busy = uploads.find((u) => !u.error);
+  const error = uploads.find((u) => u.error);
+  const canAdd = Boolean(store.photos?.ready) && !busy;
+
+  const onRemove = async (p: SitePhoto) => {
+    const ok = await confirm({
+      title: t("website.profile.removeTitle"),
+      body: t("website.profile.removeBody"),
+      confirmLabel: t("website.profile.remove"),
+      destructive: true,
+    });
+    if (ok) await store.remove(p);
+  };
+
+  return (
+    <div id="profile-picture" className="space-y-1.5">
+      {picker.input}
+      <span className="block text-xs font-medium text-muted-foreground">{t("website.profile.title")}</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border bg-card p-2.5">
+        <div className="relative size-14 shrink-0 overflow-hidden rounded-full bg-muted">
+          {profile ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={profile.src}
+              srcSet={profile.srcSet}
+              sizes="56px"
+              alt={t("website.profile.alt")}
+              className={cn("h-full w-full object-cover", busy && "opacity-50")}
+            />
+          ) : (
+            <ImagePlus className="absolute inset-0 m-auto size-5 text-muted-foreground" aria-hidden="true" />
+          )}
+        </div>
+        {busy ? (
+          <div className="min-w-0 flex-1">
+            <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
+          </div>
+        ) : profile ? (
+          <div className="ml-auto flex gap-1">
+            <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
+              {t("website.profile.change")}
+            </Button>
+            <Button
+              variant="ghost"
+              className="min-h-11 px-3 font-semibold text-destructive hover:text-destructive md:min-h-9"
+              onClick={() => void onRemove(profile)}
+            >
+              {t("website.profile.remove")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="text-sm text-muted-foreground">{t("website.profile.hint")}</span>
+            <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
+              {t("website.profile.add")}
+            </Button>
+          </div>
+        )}
+      </div>
+      {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} className="w-full" />}
+    </div>
   );
 }
 
@@ -318,7 +401,12 @@ function UploadError({ upload, onDismiss, className }: { upload: Upload; onDismi
   );
 }
 
-function CoverSection({
+/**
+ * The banner as a field of "How it looks": a small picture of it with
+ * Change and Remove, or a button to add one. The preview beside shows it at
+ * size.
+ */
+function CoverField({
   photos,
   uploads,
   onUpload,
@@ -339,61 +427,57 @@ function CoverSection({
   const canAdd = Boolean(photos?.ready) && !busy;
 
   return (
-    <SettingsSection id="banner" title={t("website.cover.title")} description={t("website.cover.description")}>
+    <div id="banner" className="space-y-1.5">
       {picker.input}
-      <div className="space-y-3">
-        {/* As the page shows it: across the width, at its own shape. */}
-        <div className="relative overflow-hidden rounded-2xl bg-muted">
-          {cover ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={cover.src}
-              srcSet={cover.srcSet}
-              sizes="(min-width: 1024px) 760px, 100vw"
-              width={cover.width}
-              height={cover.height}
-              alt={t("website.cover.alt")}
-              className={cn("block h-auto max-h-[360px] w-full object-cover", busy && "opacity-50")}
-            />
-          ) : (
-            <button
-              type="button"
-              disabled={!canAdd}
-              onClick={picker.open}
-              className="flex aspect-[3/1] w-full flex-col items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-tea-green-500 bg-background font-medium text-primary transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 phone:aspect-[2/1]"
-            >
-              <ImagePlus className="size-6" aria-hidden="true" />
-              {t("website.cover.add")}
-            </button>
-          )}
-          {busy && (
-            <div className="absolute inset-x-3 bottom-3">
+      <span className="block text-xs font-medium text-muted-foreground">{t("website.cover.title")}</span>
+      {cover || busy ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border bg-card p-2.5">
+          <div className="relative h-14 w-40 shrink-0 overflow-hidden rounded-lg bg-muted phone:h-16 phone:w-full">
+            {cover && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={cover.src}
+                srcSet={cover.srcSet}
+                sizes="(max-width: 767px) 100vw, 160px"
+                alt={t("website.cover.alt")}
+                className={cn("h-full w-full object-cover", busy && "opacity-50")}
+              />
+            )}
+          </div>
+          {busy ? (
+            <div className="min-w-0 flex-1">
               <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
             </div>
+          ) : (
+            cover && (
+              <div className="ml-auto flex gap-1 phone:ml-0">
+                <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
+                  {t("website.cover.change")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="min-h-11 px-3 font-semibold text-destructive hover:text-destructive md:min-h-9"
+                  onClick={() => onRemove(cover)}
+                >
+                  {t("website.cover.remove")}
+                </Button>
+              </div>
+            )
           )}
         </div>
-        {error && <UploadError upload={error} onDismiss={() => onDismiss(error.key)} className="w-full" />}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {cover && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="lg" className="min-h-11 rounded-xl px-3.5 md:min-h-9" disabled={!canAdd} onClick={picker.open}>
-                {t("website.cover.replace")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="lg"
-                className="min-h-11 rounded-xl px-3.5 text-destructive hover:text-destructive md:min-h-9"
-                disabled={Boolean(busy)}
-                onClick={() => onRemove(cover)}
-              >
-                {t("website.cover.remove")}
-              </Button>
-            </div>
-          )}
-          <p className="text-muted-foreground">{t("website.cover.none")}</p>
-        </div>
-      </div>
-    </SettingsSection>
+      ) : (
+        <button
+          type="button"
+          disabled={!canAdd}
+          onClick={picker.open}
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-tea-green-500 bg-background text-sm font-semibold text-primary transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <ImagePlus className="size-5" aria-hidden="true" />
+          {t("website.cover.add")}
+        </button>
+      )}
+      {error && <UploadError upload={error} onDismiss={() => onDismiss(error.key)} className="w-full" />}
+    </div>
   );
 }
 
@@ -494,7 +578,6 @@ function WorkSection({
     <SettingsSection
       id="work"
       title={t("website.work.title")}
-      description={t("website.work.description")}
       actions={
         photos && (
           <span className="text-sm tabular-nums text-muted-foreground">{t("website.work.count", { n: work.length, max })}</span>
@@ -690,7 +773,6 @@ function WorkSection({
           </div>
         )}
 
-        {work.length > 0 && <p className="text-xs text-muted-foreground">{t("website.work.help")}</p>}
       </div>
     </SettingsSection>
   );

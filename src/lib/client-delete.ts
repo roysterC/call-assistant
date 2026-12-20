@@ -10,6 +10,7 @@
  * keeps it out of every list and stops it being opened or edited again.
  *
  * Their callbacks are deleted (a reminder to ring someone nobody can ring),
+ * with the photos sent with a website enquiry,
  * and the call log and message inbox are unlinked from them: those stay as
  * the salon's record of what came in.
  *
@@ -61,6 +62,11 @@ export async function deleteClient(organizationId: string, id: string): Promise<
       where: { organizationId, leadId: id },
       data: { notes: null },
     });
+    // Photos sent with their website enquiries go with the enquiries.
+    const enquiries = await tx.callback.findMany({ where: { organizationId, leadId: id, channel: "enquiry" }, select: { id: true } });
+    if (enquiries.length) {
+      await tx.chatPhoto.deleteMany({ where: { organizationId, channel: "enquiry", conversationId: { in: enquiries.map((e) => e.id) } } });
+    }
     const callbacks = await tx.callback.deleteMany({ where: { organizationId, leadId: id } });
     const unlink = { where: { organizationId, leadId: id }, data: { leadId: null } };
     await tx.call.updateMany(unlink);

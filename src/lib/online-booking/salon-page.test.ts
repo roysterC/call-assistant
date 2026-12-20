@@ -33,6 +33,7 @@ const svc = (name: string, category?: string, priceMinor: number | null = null):
   requiresPatchTest: false,
   stylists: [],
   doers: [],
+  mode: "book",
   ...(category ? { category } : {}),
 });
 

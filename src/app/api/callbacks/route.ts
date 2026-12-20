@@ -20,6 +20,7 @@ import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { summaryJson, visitSummaries } from "@/lib/client-summary";
 import { readCouldNotBook } from "@/lib/callback-notes";
 import { getSalonConfig } from "@/lib/booking";
+import { enquiryPhotoIds } from "@/lib/enquiries";
 
 const DONE_DAYS = 14;
 const CHAT_CHANNELS = new Set(["whatsapp", "instagram", "facebook", "website"]);
@@ -93,8 +94,12 @@ export async function GET(req: NextRequest) {
       if (!had || at > had.at) latestChat.set(c.leadId, { channel: c.channel, id: c.id, at });
     }
 
+    // Website enquiries: the photos sent with them (src/lib/enquiries.ts).
+    const photos = await enquiryPhotoIds(rows.filter((r) => r.channel === "enquiry").map((r) => r.id));
+
     const callbacks = rows.map((cb) => {
-      const couldNotBook = readCouldNotBook(cb.notes);
+      const couldNotBook = cb.channel === "enquiry" ? null : readCouldNotBook(cb.notes);
+      const enquiry = cb.channel === "enquiry" ? readEnquiry(cb.notes, cb.enquiryService, photos[cb.id] ?? []) : null;
       const fromChat = cb.channel && CHAT_CHANNELS.has(cb.channel) && cb.conversationId;
       const chat = fromChat
         ? { channel: cb.channel!, id: cb.conversationId! }
@@ -111,7 +116,8 @@ export async function GET(req: NextRequest) {
         updatedAt: cb.updatedAt,
         completedAt: cb.completedAt,
         assignedTo: cb.assignedTo,
-        message: couldNotBook ? couldNotBook.rest : cb.notes,
+        message: enquiry ? enquiry.message : couldNotBook ? couldNotBook.rest : cb.notes,
+        enquiry: enquiry && { service: enquiry.service, email: cb.lead.anonymisedAt ? null : enquiry.email, photos: enquiry.photos },
         couldNotBook: couldNotBook && {
           reason: couldNotBook.reason,
           service: couldNotBook.service,
@@ -141,6 +147,20 @@ export async function GET(req: NextRequest) {
     console.error("[CALLBACKS API] GET error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
+}
+
+/**
+ * An enquiry's note as enquiries.ts writes it: their message, then "Email: …"
+ * and "Sent N photos." lines, which the page shows as their own parts.
+ */
+function readEnquiry(notes: string | null, service: string | null, photos: string[]) {
+  const lines = (notes ?? "").split("\n");
+  const email = lines.find((l) => l.startsWith("Email: "))?.slice(7).trim() || null;
+  const message = lines
+    .filter((l) => !l.startsWith("Email: ") && !/^Sent \d+ photos?\.$/.test(l) && l !== "No message.")
+    .join("\n")
+    .trim();
+  return { message: message || null, service, email, photos };
 }
 
 /** How a callback can end. The last five are the older page's, still accepted. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addImported, clashingNames, isNewId, newId, parseCatalogue, placeCategory, placeService, servicesOf, type Catalogue } from "./catalogue";
+import { addImported, clashingNames, isNewId, newId, parseCatalogue, placeCategory, placeService, servicesOf, siteModeOf, withSiteModes, type Catalogue } from "./catalogue";
 
 /** The price list as Settings sends it and the screens read it. */
 
@@ -24,6 +24,27 @@ describe("a price list sent to be saved", () => {
       ["s4", "In a category not sent", null],
     ]);
     expect(parsed.catalogue.services[0]).toMatchObject({ priceMinor: 2500, description: "Shape, cuticles and gel.", bookableOnline: true });
+  });
+
+  it("keeps Enquire only on a service that cannot be booked online", () => {
+    const parsed = parseCatalogue({
+      services: [
+        svc("a", "Consultation", { bookableOnline: false, enquireOnline: true }),
+        svc("b", "Nail art", { bookableOnline: false }),
+        svc("c", "Gel", { enquireOnline: true }),
+      ],
+    });
+    expect(parsed.ok && parsed.catalogue.services.map((s) => [s.bookableOnline, s.enquireOnline])).toEqual([
+      [false, true],
+      [false, false],
+      [true, false],
+    ]);
+    if (!parsed.ok) return;
+    expect(servicesOf(parsed.catalogue).map((s) => [s.bookableOnline, s.enquireOnline])).toEqual([
+      [false, true],
+      [false, undefined],
+      [undefined, undefined],
+    ]);
   });
 
   it("refuses two services, or two categories, with one name", () => {
@@ -59,7 +80,7 @@ describe("the price list as everything that books reads it", () => {
       categories: [{ id: "c1", name: "Nails", colour: "#112233" }],
       services: [
         { ...svc("a", "Full set", { categoryId: "c1" }), priceMinor: 3000, requiresPatchTest: false, description: "Tips and gel.", bookableOnline: false, rebookWeeks: 3, rebookServiceId: "b" },
-        { ...svc("b", "Infill"), priceMinor: null, requiresPatchTest: true, description: "", bookableOnline: true, rebookWeeks: null, rebookServiceId: null },
+        { ...svc("b", "Infill"), priceMinor: null, requiresPatchTest: true, description: "", bookableOnline: true, enquireOnline: false, rebookWeeks: null, rebookServiceId: null },
       ] as Catalogue["services"],
     };
     expect(servicesOf(c)).toEqual([
@@ -79,6 +100,29 @@ describe("the price list as everything that books reads it", () => {
       },
       { id: "b", categoryId: null, name: "Infill", durationMinutes: 45, requiresPatchTest: true, priceMinor: null },
     ]);
+  });
+});
+
+describe("how a service shows on the website", () => {
+  it("reads Bookable, Enquire and Not bookable from the two flags", () => {
+    expect(siteModeOf({})).toBe("book");
+    expect(siteModeOf({ bookableOnline: true, enquireOnline: true })).toBe("book");
+    expect(siteModeOf({ bookableOnline: false, enquireOnline: true })).toBe("enquire");
+    expect(siteModeOf({ bookableOnline: false })).toBe("none");
+  });
+
+  it("sets the flags of the services named and leaves the rest", () => {
+    const c = {
+      categories: [],
+      services: [
+        { ...svc("a", "Full set"), bookableOnline: true, enquireOnline: false },
+        { ...svc("b", "Infill"), bookableOnline: true, enquireOnline: false },
+      ],
+    } as unknown as Catalogue;
+    const out = withSiteModes(c, { a: "enquire" }).services;
+    expect(out[0]).toMatchObject({ bookableOnline: false, enquireOnline: true });
+    expect(out[1]).toBe(c.services[1]);
+    expect(withSiteModes(c, { b: "none" }).services[1]).toMatchObject({ bookableOnline: false, enquireOnline: false });
   });
 });
 
@@ -124,10 +168,10 @@ describe("dragging services and categories into a new order", () => {
       { id: "c2", name: "Lashes", colour: null },
     ],
     services: [
-      { ...svc("a", "A", { categoryId: "c1" }), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, rebookWeeks: null, rebookServiceId: null },
-      { ...svc("b", "B", { categoryId: "c1" }), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, rebookWeeks: null, rebookServiceId: null },
-      { ...svc("c", "C", { categoryId: "c2" }), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, rebookWeeks: null, rebookServiceId: null },
-      { ...svc("d", "D"), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, rebookWeeks: null, rebookServiceId: null },
+      { ...svc("a", "A", { categoryId: "c1" }), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, enquireOnline: false, rebookWeeks: null, rebookServiceId: null },
+      { ...svc("b", "B", { categoryId: "c1" }), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, enquireOnline: false, rebookWeeks: null, rebookServiceId: null },
+      { ...svc("c", "C", { categoryId: "c2" }), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, enquireOnline: false, rebookWeeks: null, rebookServiceId: null },
+      { ...svc("d", "D"), priceMinor: null, requiresPatchTest: false, description: "", bookableOnline: true, enquireOnline: false, rebookWeeks: null, rebookServiceId: null },
     ],
   });
   const order = (c: Catalogue) => c.services.map((s) => `${s.id}:${s.categoryId ?? "-"}`);

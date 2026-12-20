@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { salon } = online;
   return {
     title: salon.name,
-    description: salon.headline ?? salon.about ?? `Book online with ${salon.name}.`,
+    description: salon.about ?? `Book online with ${salon.name}.`,
     // One address for search engines, the salon's own or the booking one.
     ...(urls.absoluteHome ? { alternates: { canonical: urls.absoluteHome } } : {}),
   };

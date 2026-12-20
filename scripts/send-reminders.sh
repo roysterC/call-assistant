@@ -36,6 +36,9 @@ post "$base/api/cron/trial-reminders" || echo "Trial reminders run failed (is em
 # Paused salons nobody uses: warned, then wiped, least recently used first,
 # once the database is over PURGE_WHEN_DB_OVER_GB (src/lib/purge.ts).
 post "$base/api/cron/purge-paused" || echo "Paused salons run failed." >&2
+# Photos sent with website enquiries, once the enquiry is dealt with
+# (src/lib/enquiries.ts).
+post "$base/api/cron/enquiry-photos" || echo "Enquiry photos run failed." >&2
 # Billing against Stripe (src/lib/stripe-reconcile.ts): puts right what a lost
 # or failed notice left wrong, and emails Kikai what it found. A no-op where
 # Stripe is not set up.

@@ -37,6 +37,7 @@ import {
   LayoutGrid,
   Mic,
   Check,
+  Star,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -71,6 +72,7 @@ const ICONS: Record<string, typeof LayoutDashboard> = {
   "/clients": Contact,
   "/sales": Receipt,
   "/callbacks": CalendarClock,
+  "/reviews": Star,
   "/receptionist": FlaskConical,
   "/settings": Settings,
 };

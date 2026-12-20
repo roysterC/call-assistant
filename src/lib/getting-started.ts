@@ -15,6 +15,7 @@
  * what is theirs to do. The card goes for good once every step is ticked.
  */
 import { prisma } from "@/lib/prisma";
+import { pageIsUp } from "@/lib/online-booking/page-up";
 import { bookingOrigin, salonDomain, salonOrigin } from "@/lib/booking-host";
 import type { TenantContext } from "@/lib/tenant";
 
@@ -99,7 +100,7 @@ export async function gettingStartedFor(ctx: TenantContext): Promise<GettingStar
         needsOnboarding: true,
         addons: true,
         addonRequests: true,
-        settings: { select: { onlineBookingEnabled: true, voiceEnabled: true } },
+        settings: { select: { onlineBookingEnabled: true, websiteEnabled: true, voiceEnabled: true } },
       },
     }),
   ]);
@@ -109,7 +110,7 @@ export async function gettingStartedFor(ctx: TenantContext): Promise<GettingStar
   if (prefs.goneAt) return null;
   const owner = ctx.role === "admin";
   const teamSize = owner ? await prisma.technician.count({ where: { organizationId: ctx.organizationId, archivedAt: null } }) : 0;
-  const live = Boolean(org.settings?.onlineBookingEnabled);
+  const live = pageIsUp(org.settings);
   const url = pageUrl(org.slug);
   const steps = stepsFor({
     owner,

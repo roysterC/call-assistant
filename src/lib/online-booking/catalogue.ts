@@ -9,6 +9,7 @@
  */
 
 import { staffWordsOf } from "@/lib/staff-word";
+import { siteModeOf, type SiteMode } from "@/lib/catalogue";
 import type { BusinessHours } from "@/lib/business-hours";
 import {
   isBookable,
@@ -22,7 +23,6 @@ const ONLINE_DAYS_AHEAD_MIN = 1;
 const ONLINE_DAYS_AHEAD_MAX = 365;
 const ONLINE_DAYS_AHEAD_DEFAULT = 56;
 
-export const SITE_HEADLINE_MAX = 120;
 export const SITE_ABOUT_MAX = 600;
 export const SITE_ADDRESS_MAX = 200;
 
@@ -48,6 +48,12 @@ export interface PublicService {
    * together in one visit, even where clients don't see who works there.
    */
   doers: number[];
+  /**
+   * How the price list offers it (Settings › Services): "book" online,
+   * "enquire" (a short form that becomes a callback), or "none" (listed
+   * with its price, booked by calling).
+   */
+  mode: SiteMode;
 }
 
 interface PublicStylist {
@@ -76,15 +82,40 @@ export interface PublicTeamMember {
 /** What the page needs of the salon's photos (salonPhotos in src/lib/photos). */
 export interface SalonPhotosInput {
   cover: PublicPhoto | null;
+  profile?: PublicPhoto | null;
   work: Array<PublicPhoto & { serviceGroup: string | null }>;
   /** By technician id. */
   team: Record<string, PublicPhoto>;
 }
 
+/** A review as the page shows it (src/lib/reviews.ts). */
+export interface PublicReview {
+  id: string;
+  rating: number;
+  text: string;
+  /** First name and initial: "Sarah K." */
+  name: string;
+  /** ISO time it was left. */
+  at: string;
+  /** The visit it was matched to, or null. */
+  visit: { service: string | null; with: string | null } | null;
+  reply: string | null;
+}
+
+/** The rating shows by the salon's name from this many reviews. */
+export const RATING_FROM = 3;
+
+export interface PublicReviews {
+  count: number;
+  /** To one decimal; null with no reviews. */
+  average: number | null;
+  /** The newest first. */
+  latest: PublicReview[];
+}
+
 export interface PublicSalon {
   slug: string;
   name: string;
-  headline: string | null;
   about: string | null;
   address: string | null;
   phone: string | null;
@@ -94,13 +125,23 @@ export interface PublicSalon {
   /** Whether a client may pick who they see, or only "anyone". */
   stylistChoice: boolean;
   maxDaysAhead: number;
+  /** What can be booked online: the booking flow's list. */
   services: PublicService[];
+  /**
+   * The whole price list, in the salon's order: what can be booked, what can
+   * be enquired about, and what is only listed (mode on each).
+   */
+  menu: PublicService[];
   /** Empty when clients may not choose. */
   stylists: PublicStylist[];
   /** Everyone clients may see, with their photo and bio, whether or not they can be picked. */
   team: PublicTeamMember[];
-  /** The salon's cover photo, if it has one. */
+  /** The salon's banner, if it has one. */
   cover: PublicPhoto | null;
+  /** Its profile picture (square), if it has one. */
+  profile: PublicPhoto | null;
+  /** Its reviews (src/lib/reviews.ts); none when not loaded. */
+  reviews: PublicReviews;
   /** Its gallery, in order. `group` is a menu group the photo is tagged with, if that group is on the page. */
   work: Array<PublicPhoto & { group: string | null }>;
   /** What the salon calls one of its team, and more than one: "therapist", "therapists". */
@@ -143,7 +184,6 @@ export function onlineServices(
 export function buildPublicSalon(input: {
   slug: string;
   name: string;
-  headline?: string | null;
   about?: string | null;
   address?: string | null;
   phone?: string | null;
@@ -158,6 +198,7 @@ export function buildPublicSalon(input: {
   staffWord?: string | null;
   /** Its website photos; none when it has none or they could not be read. */
   photos?: SalonPhotosInput | null;
+  reviews?: PublicReviews | null;
 }): PublicSalon {
   const bookable = input.stylists.filter(isBookable);
   const services = onlineServices(input.services, bookable);
@@ -165,13 +206,26 @@ export function buildPublicSalon(input: {
   // Only people who do something that can be booked online.
   const onPage = bookable.filter((p) => services.some((s) => stylistsForService(s, [p]).length > 0));
   const photo = (p: PublicPhoto): PublicPhoto => ({ src: p.src, srcSet: p.srcSet, width: p.width, height: p.height, alt: p.alt ?? null });
-  const groups = new Set(services.map((s) => s.category?.trim().toLowerCase()).filter(Boolean));
+  // On the price list: what can be booked, and what is enquired about or only
+  // listed. Bookable online but nobody can be booked for it: left off.
+  const listed = input.services.filter((s) => services.includes(s) || siteModeOf(s) !== "book");
+  const groups = new Set(listed.map((s) => s.category?.trim().toLowerCase()).filter(Boolean));
+  const publicService = (s: SalonService, mode: SiteMode): PublicService => ({
+    name: s.name,
+    durationMinutes: s.durationMinutes,
+    priceMinor: s.priceMinor,
+    requiresPatchTest: s.requiresPatchTest,
+    stylists: choice && mode === "book" ? stylistsForService(s, bookable).map((p) => p.name) : [],
+    ...(s.category ? { category: s.category } : {}),
+    ...(s.description ? { description: s.description } : {}),
+    doers: mode === "book" ? bookable.flatMap((p, i) => (stylistsForService(s, [p]).length > 0 ? [i] : [])) : [],
+    mode,
+  });
 
   return {
     staff: staffWordsOf(input.staffWord),
     slug: input.slug,
     name: input.name,
-    headline: input.headline ?? null,
     about: input.about ?? null,
     address: input.address ?? null,
     phone: input.phone ?? null,
@@ -180,16 +234,8 @@ export function buildPublicSalon(input: {
     hours: input.hours,
     stylistChoice: choice,
     maxDaysAhead: parseDaysAhead(input.maxDaysAhead),
-    services: services.map((s) => ({
-      name: s.name,
-      durationMinutes: s.durationMinutes,
-      priceMinor: s.priceMinor,
-      requiresPatchTest: s.requiresPatchTest,
-      stylists: choice ? stylistsForService(s, bookable).map((p) => p.name) : [],
-      ...(s.category ? { category: s.category } : {}),
-      ...(s.description ? { description: s.description } : {}),
-      doers: bookable.flatMap((p, i) => (stylistsForService(s, [p]).length > 0 ? [i] : [])),
-    })),
+    services: services.map((s) => publicService(s, "book")),
+    menu: listed.map((s) => publicService(s, services.includes(s) ? "book" : siteModeOf(s))),
     stylists: choice ? onPage.map((p) => ({ name: p.name, role: p.role?.trim() || null })) : [],
     // Everyone who can be booked online, and anyone else the owner has
     // given a photo or a bio (an owner who doesn't do treatments herself).
@@ -201,10 +247,12 @@ export function buildPublicSalon(input: {
       })
       .filter((m): m is PublicTeamMember => m !== null),
     cover: input.photos?.cover ? photo(input.photos.cover) : null,
+    profile: input.photos?.profile ? photo(input.photos.profile) : null,
+    reviews: input.reviews ?? { count: 0, average: null, latest: [] },
     work: (input.photos?.work ?? []).map((w) => {
       // A tag naming a group no longer on the page (renamed, hidden) links nowhere.
       const tag = w.serviceGroup?.trim();
-      const group = tag && groups.has(tag.toLowerCase()) ? services.find((s) => s.category?.trim().toLowerCase() === tag.toLowerCase())!.category!.trim() : null;
+      const group = tag && groups.has(tag.toLowerCase()) ? listed.find((s) => s.category?.trim().toLowerCase() === tag.toLowerCase())!.category!.trim() : null;
       return { ...photo(w), group };
     }),
   };
