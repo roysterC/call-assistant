@@ -384,9 +384,15 @@ model OrganizationSettings {
   // salon already has. The salon's own choice, in Settings; off until then.
   // Services, team, hours and prices come from the fields above, so the site
   // can never disagree with the diary; these are only what the site adds.
+  // Clients can book online (the Book buttons). On before websiteEnabled
+  // existed, it also put the page up, so the page is up when either is on.
   onlineBookingEnabled    Boolean      @default(false)
+  // The page is up, booking or not: without online booking it shows Call
+  // instead of Book. Settings turns booking off with it.
+  websiteEnabled          Boolean      @default(false)
   siteHeadline            String?
   siteAbout               String?
+  // The salon's address, set in Settings › Salon (the site shows it).
   siteAddress             String?
   // "#RRGGBB", checked on the way in. Null: the default.
   siteBrandColor          String?
@@ -1412,6 +1418,9 @@ model Service {
   description       String?
   /// Whether clients can book it online. Off for a consultation, say.
   bookableOnline    Boolean          @default(true)
+  /// Not bookable online, but clients can ask about it from the website (an
+  /// enquiry, for a callback). Read only when bookableOnline is false.
+  enquireOnline     Boolean          @default(false)
   /// Weeks after a visit for it that the client is due again (1 to 26), for
   /// the rebooking text. Null: no text.
   rebookWeeks       Int?

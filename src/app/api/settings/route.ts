@@ -114,6 +114,8 @@ const WRITABLE_FIELDS = [
   // Online booking and the salon's own website (src/lib/online-booking):
   // the salon's own choice, like rebooking texts.
   "onlineBookingEnabled",
+  // The page itself (page-up.ts): up without online booking, showing Call.
+  "websiteEnabled",
   "siteHeadline",
   "siteAbout",
   "siteAddress",
@@ -154,6 +156,11 @@ function sanitiseSettingsPayload(
   }
   if ("rebookTextsEnabled" in out) out.rebookTextsEnabled = out.rebookTextsEnabled === true;
   if ("onlineBookingEnabled" in out) out.onlineBookingEnabled = out.onlineBookingEnabled === true;
+  if ("websiteEnabled" in out) {
+    out.websiteEnabled = out.websiteEnabled === true;
+    // No page, no booking from it: off takes both down.
+    if (!out.websiteEnabled) out.onlineBookingEnabled = false;
+  }
   if ("onlineStylistChoice" in out) out.onlineStylistChoice = out.onlineStylistChoice !== false;
   if ("siteHeadline" in out) out.siteHeadline = parseSiteText(out.siteHeadline, SITE_HEADLINE_MAX);
   if ("siteAbout" in out) out.siteAbout = parseSiteText(out.siteAbout, SITE_ABOUT_MAX);

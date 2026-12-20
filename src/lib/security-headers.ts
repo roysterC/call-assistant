@@ -4,7 +4,8 @@
  * The CRM may not be shown inside anyone else's page (clickjacking). The
  * chat widget's page, /embed, is the exception: showing it inside salons'
  * websites is its job, so it may be framed anywhere and is denied the
- * microphone.
+ * microphone. The owner's preview of their salon page in Settings,
+ * /site-preview, may be framed by this site's own pages only.
  *
  * The content security policy keeps scripts, connections and forms to this
  * site, plus the voice server's websocket and the error reporter. Next's
@@ -73,8 +74,8 @@ const COMMON: Header[] = [
 export function securityHeaders(o: HeaderOptions = {}): { source: string; headers: Header[] }[] {
   return [
     {
-      // Everything but the widget's page.
-      source: "/:path((?!embed(?:/|$)).*)",
+      // Everything but the widget's page and the salon page's preview.
+      source: "/:path((?!embed(?:/|$)|site-preview(?:/|$)).*)",
       headers: [
         ...COMMON,
         { key: "X-Frame-Options", value: "DENY" },
@@ -88,6 +89,16 @@ export function securityHeaders(o: HeaderOptions = {}): { source: string; header
       headers: [
         ...COMMON,
         { key: "Content-Security-Policy", value: contentSecurityPolicy("*", o) },
+        { key: "Permissions-Policy", value: "microphone=(), camera=(), geolocation=(), payment=(), usb=()" },
+      ],
+    },
+    {
+      // Settings › Website & booking shows it in a phone frame.
+      source: "/site-preview/:path*",
+      headers: [
+        ...COMMON,
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        { key: "Content-Security-Policy", value: contentSecurityPolicy("'self'", o) },
         { key: "Permissions-Policy", value: "microphone=(), camera=(), geolocation=(), payment=(), usb=()" },
       ],
     },

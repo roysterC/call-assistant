@@ -52,6 +52,8 @@ export interface SalonService {
   category?: string;
   /** False when clients cannot book it online. Missing: they can. */
   bookableOnline?: boolean;
+  /** Not bookable online, but on the website with Enquire (a callback). */
+  enquireOnline?: boolean;
 }
 
 /** The weeks a rebooking text can be set to: a fortnight to six months. */

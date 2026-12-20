@@ -33,8 +33,10 @@ export interface CatalogueService {
   requiresPatchTest: boolean;
   /** What it is and what it includes, for clients (DESCRIPTION_MAX). */
   description: string;
-  /** Whether clients can book it online (Settings › Online booking). */
+  /** Whether clients can book it online (Settings › Website & booking). */
   bookableOnline: boolean;
+  /** Not bookable online, but clients can enquire about it from the website. */
+  enquireOnline: boolean;
   /** Weeks until the client is due again, for rebooking texts; null for none. */
   rebookWeeks: number | null;
   /** The service they are due for instead, by id; null for this one again. */
@@ -138,6 +140,7 @@ export function parseCatalogue(raw: unknown): { ok: true; catalogue: Catalogue }
       requiresPatchTest: x.requiresPatchTest === true,
       description: typeof x.description === "string" ? x.description.trim().replace(/\s+/g, " ").slice(0, DESCRIPTION_MAX) : "",
       bookableOnline: x.bookableOnline !== false,
+      enquireOnline: x.bookableOnline === false && x.enquireOnline === true,
       rebookWeeks,
       rebookServiceId: rebookWeeks && typeof x.rebookServiceId === "string" ? x.rebookServiceId : null,
     });
@@ -186,8 +189,33 @@ export function servicesOf(catalogue: Catalogue): SalonService[] {
         ...(c ? { category: c.name } : {}),
         ...(s.description ? { description: s.description } : {}),
         ...(s.bookableOnline ? {} : { bookableOnline: false }),
+        ...(!s.bookableOnline && s.enquireOnline ? { enquireOnline: true } : {}),
       };
     });
+}
+
+/**
+ * How a service shows on the salon's website: with a Book button, with an
+ * Enquire button (an enquiry, for a callback), or on the price list alone.
+ */
+export type SiteMode = "book" | "enquire" | "none";
+
+export function siteModeOf(s: { bookableOnline?: boolean; enquireOnline?: boolean }): SiteMode {
+  if (s.bookableOnline !== false) return "book";
+  return s.enquireOnline ? "enquire" : "none";
+}
+
+/** The two flags for a mode. */
+export function siteModeFlags(mode: SiteMode): { bookableOnline: boolean; enquireOnline: boolean } {
+  return { bookableOnline: mode === "book", enquireOnline: mode === "enquire" };
+}
+
+/** The price list with these services' website modes changed, by id. */
+export function withSiteModes(catalogue: Catalogue, modes: Record<string, SiteMode>): Catalogue {
+  return {
+    ...catalogue,
+    services: catalogue.services.map((s) => (modes[s.id] ? { ...s, ...siteModeFlags(modes[s.id]) } : s)),
+  };
 }
 
 /** An empty price list. */
@@ -229,6 +257,7 @@ export function addImported(catalogue: Catalogue, imported: SalonService[], next
       requiresPatchTest: s.requiresPatchTest,
       description: "",
       bookableOnline: true,
+      enquireOnline: false,
       rebookWeeks: null,
       rebookServiceId: null,
     });

@@ -91,6 +91,7 @@ export function blankService(
     requiresPatchTest: false,
     description: "",
     bookableOnline: true,
+    enquireOnline: false,
     rebookWeeks: null,
     rebookServiceId: null,
   };

@@ -74,6 +74,7 @@ export async function loadCatalogue(db: Db, organizationId: string): Promise<Cat
         ...(c ? { category: c.name } : {}),
         ...(s.description ? { description: s.description } : {}),
         ...(s.bookableOnline ? {} : { bookableOnline: false }),
+        ...(!s.bookableOnline && s.enquireOnline ? { enquireOnline: true } : {}),
       };
     }),
   };
@@ -174,6 +175,7 @@ export async function catalogueForEditor(db: Db, organizationId: string): Promis
       requiresPatchTest: s.requiresPatchTest,
       description: s.description ?? "",
       bookableOnline: s.bookableOnline,
+      enquireOnline: s.enquireOnline,
       rebookWeeks: s.rebookWeeks,
       rebookServiceId: s.rebookWeeks && s.rebookServiceId && live.has(s.rebookServiceId) ? s.rebookServiceId : null,
     })),
@@ -273,6 +275,7 @@ export async function saveCatalogue(
       requiresPatchTest: s.requiresPatchTest,
       description: s.description || null,
       bookableOnline: s.bookableOnline,
+      enquireOnline: !s.bookableOnline && s.enquireOnline,
       rebookWeeks: s.rebookWeeks,
       sortOrder: i,
       archivedAt: null,

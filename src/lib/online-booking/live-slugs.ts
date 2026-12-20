@@ -18,6 +18,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { PAGE_UP } from "./page-up";
 
 const REFRESH_MS = 30_000;
 /** Older than this, the list is not trusted at all: wait for a fresh one. */
@@ -30,8 +31,8 @@ let loading: Promise<void> | null = null;
 function load(): Promise<void> {
   loading ??= prisma.organization
     .findMany({
-      // The same rule as onlineSalonWhere (./index.ts).
-      where: { enabled: true, settings: { onlineBookingEnabled: true } },
+      // Whose page is up (page-up.ts), as onlineSalonWhere (./index.ts).
+      where: { enabled: true, settings: PAGE_UP },
       select: { slug: true },
     })
     .then((rows) => {

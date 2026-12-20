@@ -1144,9 +1144,30 @@ before real clients.
 
 ### Online booking and the salon's website
 
-Switched on by the salon itself in Settings → **Website & online booking**
-(`OrganizationSettings.onlineBookingEnabled`, off by default), shown only
-where the salon uses the diary. Code: `src/lib/online-booking/`.
+Switched on by the salon itself in Settings → **Website & booking**, shown
+only where the salon uses the diary. Code: `src/lib/online-booking/`. Two
+switches, both off by default: the page (`OrganizationSettings.websiteEnabled`)
+and booking from it (`onlineBookingEnabled`). The page is up when either is
+on (`src/lib/online-booking/page-up.ts`: a salon that turned on booking before
+the page had a switch of its own keeps its page), and a page with booking
+off shows Call instead of Book. Settings turns booking off with the page,
+and the settings API does too.
+
+- **The tab.** Beside the settings, a phone-shaped preview of the page
+  (`src/app/(salon)/site-preview`, behind a Preview button on a narrower
+  screen): the salon's own page as saved, read with its session (shown as
+  with the page and booking on), with what is typed but not saved sent in
+  by message (`src/components/online-booking/site-preview.tsx`). Only this
+  site may frame it (`src/lib/security-headers.ts`). The address the page
+  shows is set in Settings → Salon.
+- **Services on the page.** Each service is Bookable (a Book button),
+  Enquire (an Enquire button: an enquiry the salon rings back, in Callbacks)
+  or Not bookable (on the price list, no button): `Service.bookableOnline`
+  and `Service.enquireOnline`, set together in a popup
+  (`src/components/settings/site-services-picker.tsx`,
+  `siteModeOf`/`withSiteModes` in `src/lib/catalogue.ts`). The page does not
+  show Enquire or Not bookable yet: a service that cannot be booked online is
+  still left off it.
 
 - **Address.** With `BOOKING_URL` set (production:
   `https://book.getkikai.com`), salons' pages are `book.getkikai.com/<slug>`
@@ -1178,8 +1199,8 @@ where the salon uses the diary. Code: `src/lib/online-booking/`.
   any other name, and a salon with an address of its own opened somewhere
   else, goes to `/s/<slug>`, rendered per request.
 - **`/s/<slug>`**: a one-page website built from the salon's settings
-  (services and prices, team, opening hours, phone), plus a headline, about
-  text, address and brand colour set in that section. A "Next free" button
+  (services and prices, team, opening hours, phone, address), plus a banner,
+  headline, about text and brand colour set in that tab. A "Next free" button
   books the soonest time for the first service in one tap.
 - **`/s/<slug>/book`**: the booking flow. Service, then time, then name and
   mobile; the stylist is a filter on the time step ("Anyone" by default), and
