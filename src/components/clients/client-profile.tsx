@@ -5,7 +5,7 @@
  * whole screen on a phone.
  *
  * Book, Call and Message at the top, with what their visits add up to
- * (visits, spend, usual gap, no-shows) in one line under their name; then
+ * (visits, spend, no-shows) in one line under their name; then
  * the notes, what is coming up, what they usually have and when they are
  * due back, their patch test (at a salon that does them, or when one is on
  * record), and a history that runs their bookings, the messages they left
@@ -140,11 +140,6 @@ function todayLocal(): string {
 
 function chatHref(c: { channel: string; id: string }): string {
   return withAsOrg(`/conversations?c=${encodeURIComponent(c.id)}&ch=${encodeURIComponent(c.channel)}`);
-}
-
-function gapText(days: number | null, t: Translate): string {
-  if (days === null) return "–";
-  return days >= 10 ? t("client.weeks", { n: Math.round(days / 7) }) : t("client.days", { n: days });
 }
 
 export function ClientProfile({
@@ -381,7 +376,6 @@ export function ClientProfile({
       ? [
           t("client.stat.visits", { n: summary.visits }),
           summary.spentMinor > 0 ? t("client.stat.spent", { amount: formatMoneyShort(summary.spentMinor) }) : null,
-          summary.gapDays !== null ? t("client.stat.gap", { gap: gapText(summary.gapDays, t) }) : null,
           summary.noShows > 0 ? t("client.stat.noShows", { n: summary.noShows }) : null,
         ].filter(Boolean)
       : [];

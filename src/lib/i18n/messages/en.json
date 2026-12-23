@@ -669,7 +669,7 @@
     },
     "groupHint": {
       "duplicates": "Made from a number or email typed on your website, Instagram or Messenger that another client already has. Typing someone's details never opens their card, so check whether it is them.",
-      "due": "Their usual gap has passed and nothing is booked. If rebooking texts are on, Kikai texts these each morning.",
+      "due": "Time for their next visit, and nothing is booked. If rebooking texts are on, Kikai texts these each morning.",
       "new": "First on your books in the last 60 days.",
       "lapsed": "Not in, or booked in, for three months or more.",
       "patch": "Booked for something that needs a patch test, with none on record."
@@ -700,11 +700,8 @@
     "stat": {
       "visits": "{n, plural, one {# visit} other {# visits}}",
       "spent": "{amount} spent",
-      "gap": "every {gap}",
       "noShows": "{n, plural, one {# no-show} other {# no-shows}}"
     },
-    "weeks": "{n, plural, one {# wk} other {# wks}}",
-    "days": "{n, plural, one {# day} other {# days}}",
     "usually": "Usually",
     "usualWith": "{service} with {stylist}",
     "noUsual": "Nothing yet: no visits so far.",

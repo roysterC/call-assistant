@@ -669,7 +669,7 @@
     },
     "groupHint": {
       "duplicates": "Tạo từ số điện thoại hoặc email nhập trên website, Instagram hoặc Messenger mà một khách khác đã có. Nhập thông tin của ai đó không mở được hồ sơ của họ, nên hãy kiểm tra xem có phải cùng một người không.",
-      "due": "Đã quá khoảng cách quen thuộc và chưa có lịch. Nếu bật tin nhắn mời đặt lại, Kikai sẽ nhắn cho những khách này mỗi sáng.",
+      "due": "Đã đến lúc quay lại và chưa có lịch. Nếu bật tin nhắn mời đặt lại, Kikai sẽ nhắn cho những khách này mỗi sáng.",
       "new": "Mới có trong danh sách trong 60 ngày qua.",
       "lapsed": "Ba tháng trở lên chưa đến và chưa đặt lịch.",
       "patch": "Đã đặt dịch vụ cần thử dị ứng nhưng chưa có lần thử nào được ghi lại."
@@ -700,11 +700,8 @@
     "stat": {
       "visits": "{n} lần đến",
       "spent": "đã chi {amount}",
-      "gap": "mỗi {gap}",
       "noShows": "{n} lần không đến"
     },
-    "weeks": "{n} tuần",
-    "days": "{n} ngày",
     "usually": "Thường làm",
     "usualWith": "{service} với {stylist}",
     "noUsual": "Chưa có: khách chưa đến lần nào.",
