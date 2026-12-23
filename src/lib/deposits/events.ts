@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe-billing";
 import { accountGone, refreshConnect, salonOfAccount, unlinkAccount } from "./connect";
 import { settleSession } from "./payments";
+import { HELD } from "./summary";
 
 const idOf = (v: string | { id: string } | null | undefined): string | null => (typeof v === "string" ? v : (v?.id ?? null));
 
@@ -51,7 +52,7 @@ async function refunded(from: Stripe.Charge, account: string): Promise<void> {
   if (!intent) return;
   const full = charge.amount_refunded >= charge.amount;
   await prisma.payment.updateMany({
-    where: { paymentIntentId: intent, stripeAccountId: account, ...(full ? { status: { in: ["paid", "kept"] } } : {}) },
+    where: { paymentIntentId: intent, stripeAccountId: account, ...(full ? { status: { in: HELD } } : {}) },
     data: { refundedMinor: charge.amount_refunded, ...(full ? { status: "refunded", refundedAt: new Date(), error: null } : {}) },
   });
 }

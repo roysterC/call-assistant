@@ -868,7 +868,7 @@ model Payment {
   /// Kikai's share, taken by Stripe as it is paid. Usually 0.
   commissionMinor   Int          @default(0)
   /// "awaiting", "paid", "refunded", "kept" (late cancel or no-show),
-  /// "waived" (not asked for after all) or "expired" (never paid).
+  /// "credit" (the same, but towards their next visit), "waived" (not asked for after all) or "expired" (never paid).
   status            String       @default("awaiting")
   /// How it was paid: "stripe" or "in_person". Null until it is.
   method            String?
@@ -888,6 +888,14 @@ model Payment {
   refundedMinor     Int          @default(0)
   /// The client's bank is questioning it. Cleared if the salon wins.
   disputedAt        DateTime?
+  /// The client moved the visit when it was too late to cancel it: the
+  /// deposit went with it, but is no longer refundable if they cancel.
+  movedLate         Boolean      @default(false)
+  /// Asked for by the salon on a booking it already knew of, so it is not
+  /// told of a "new booking" when it is paid.
+  byDesk            Boolean      @default(false)
+  /// Why the text with the link did not reach the client, until one does.
+  linkError         String?
   /// When the salon and the client were told the booking stands: once.
   toldAt            DateTime?
   /// Why the last thing tried with Stripe did not work, for staff.

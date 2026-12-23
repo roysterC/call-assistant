@@ -335,7 +335,7 @@ export async function bookOnline(
       ...(visit.requiresPatchTest ? { clientType: newClient ? "new" : "returning" } : {}),
       notes: notes || undefined,
     },
-    { source: "website", deposit: { acceptedMinor: typeof req.acceptDeposit === "number" ? req.acceptDeposit : null } }
+    { source: "website", deposit: { by: "page", acceptedMinor: typeof req.acceptDeposit === "number" ? req.acceptDeposit : null } }
   )) as Record<string, unknown>;
 
   if (result.success === true) {

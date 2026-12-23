@@ -57,7 +57,17 @@ describe("booking only after a read-back the caller has answered", () => {
     // Whatever else the model sends now, the prepared booking is what is made.
     await g.book({ bookingRef, service: "something else" });
     expect(deps.book).toHaveBeenCalledTimes(1);
-    expect(deps.book).toHaveBeenCalledWith({ ...asked, time: "2026-10-15T11:00:00+01:00", stylist: "Chloe" });
+    expect(deps.book).toHaveBeenCalledWith({ ...asked, time: "2026-10-15T11:00:00+01:00", stylist: "Chloe" }, { depositMinor: null });
+  });
+
+  it("reads the deposit and its terms out, and books at the amount they said yes to", async () => {
+    const terms = "To hold it there is a £10 deposit.";
+    const { g, deps, callerSpeaks } = gate({ ...checked, deposit: { amountMinor: 1000, terms } });
+    const r = (await g.prepare({ ...asked, depositMinor: 1 })) as { bookingRef: string; readBack: string };
+    expect(r.readBack).toContain(terms);
+    callerSpeaks();
+    await g.book({ bookingRef: r.bookingRef });
+    expect(deps.book).toHaveBeenCalledWith(expect.anything(), { depositMinor: 1000 });
   });
 
   it("will not book without a read-back, or with a reference it did not give", async () => {

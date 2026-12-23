@@ -18,6 +18,8 @@
  * type into does the same job in a noisy salon.
  */
 
+import type { DepositFate } from "@/lib/deposits/after";
+import { formatMoneyShort } from "@/lib/money";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarCheck,
@@ -84,6 +86,8 @@ interface VoiceDraft {
   phone?: string | null;
   skinTest?: boolean;
   notes?: string | null;
+  /** A deposit that goes back to the client if this is cancelled. */
+  deposit?: DepositFate | null;
   from?: { day: string; time: string; stylist: string } | null;
   textTo?: { number: string; name: string | null } | null;
   // A note, or a text of its own.
@@ -787,6 +791,11 @@ export function Assistant() {
                 )}
                 {draft.phone && <p className="text-xs text-muted-foreground">{draft.phone}</p>}
                 {draft.skinTest && <p className="mt-1 text-xs font-medium text-papaya-whip-100">{t("assistant.skinTestNeeded")}</p>}
+                {draft.deposit && (
+                  <p className="mt-1 text-xs font-medium">
+                    {t(draft.deposit.as === "refund_due" ? "dep.desk.handBack" : "dep.desk.goesBack", { amount: formatMoneyShort(draft.deposit.amountMinor) })}
+                  </p>
+                )}
                 {draft.notes && <p className="mt-1 text-xs text-muted-foreground">{draft.notes}</p>}
                 {draft.textTo && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">

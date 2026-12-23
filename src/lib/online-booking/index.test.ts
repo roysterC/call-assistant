@@ -154,7 +154,7 @@ describe("bookOnline", () => {
     const depositPending = { amountMinor: 1000, expiresAt: "2026-11-11T12:00:00.000Z", token: "t", payUrl: "u", checkoutUrl: "c" };
     handleBookAppointment.mockResolvedValueOnce({ success: true, bookingNumber: 5, service: "Cut", stylist: "Sam", textSent: false, depositPending });
     const res = await bookOnline(online(), { ...request, acceptDeposit: 1000 }, NOW);
-    expect(handleBookAppointment).toHaveBeenLastCalledWith("org1", expect.anything(), { source: "website", deposit: { acceptedMinor: 1000 } });
+    expect(handleBookAppointment).toHaveBeenLastCalledWith("org1", expect.anything(), { source: "website", deposit: { by: "page", acceptedMinor: 1000 } });
     expect(res).toMatchObject({ ok: true, deposit: depositPending });
   });
 
@@ -178,7 +178,7 @@ describe("bookOnline", () => {
         customerName: "Sarah Jones",
         notes: "Fringe only",
       },
-      { source: "website", deposit: { acceptedMinor: null } }
+      { source: "website", deposit: { by: "page", acceptedMinor: null } }
     );
   });
 
@@ -267,7 +267,7 @@ describe("several treatments in one visit", () => {
     expect(handleBookAppointment).toHaveBeenCalledWith(
       "org1",
       expect.objectContaining({ service: "Cut + Root colour", stylist: "Jo", clientType: "new" }),
-      { source: "website", deposit: { acceptedMinor: null } }
+      { source: "website", deposit: { by: "page", acceptedMinor: null } }
     );
   });
 

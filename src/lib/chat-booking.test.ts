@@ -194,7 +194,51 @@ beforeEach(() => {
   actions.handleBookAppointment.mockClear();
 });
 
+/** What the booking is told of a deposit when the read-back had none. */
+const NO_DEPOSIT = { deposit: { by: "chat", acceptedMinor: null } };
+
+const unpaid = vi.hoisted(() => ({ on: vi.fn(async (): Promise<{ url: string } | null> => ({ url: "https://pay/held" })) }));
+vi.mock("@/lib/deposits/payments", () => ({ unpaidOn: unpaid.on }));
+
+describe("a booking still waiting for its deposit", () => {
+  const find = { tool: { name: "find_appointment", input: {} } };
+  const cancel = { tool: { name: "cancel_appointment", input: {} } };
+  const found = { success: true, appointmentId: "a1", depositUnpaid: { amount: "£10", payBy: "today at 5pm" }, message: "Found." };
+
+  it("found again, has its link under the reply", async () => {
+    actions.runAction.mockResolvedValueOnce(found as never);
+    expect(await bookingChatReply(turn("when am I in?", model([find, { text: "Thursday at 3pm." }]).client))).toBe(
+      "Thursday at 3pm.\n\nPay your deposit here: https://pay/held"
+    );
+  });
+
+  it("cancelled in the same reply, does not ask them to pay for it", async () => {
+    actions.runAction.mockResolvedValueOnce(found as never);
+    actions.runAction.mockImplementationOnce(async () => {
+      unpaid.on.mockResolvedValueOnce(null);
+      return { success: true, message: "Cancelled." } as never;
+    });
+    expect(await bookingChatReply(turn("please cancel it", model([find, cancel, { text: "That's cancelled." }]).client))).toBe("That's cancelled.");
+  });
+});
+
 describe("booking by message", () => {
+  it("puts the deposit's link under the reply itself, and never shows it to the receptionist", async () => {
+    const terms = "To hold it there is a £10 deposit.";
+    const plain = await actions.handleBookAppointment();
+    actions.handleBookAppointment.mockResolvedValueOnce({ ...plain, deposit: { amountMinor: 1000, terms } } as never);
+    await bookingChatReply(turn("BIAB Thursday 3, Roy", model([prepare, readBack]).client));
+    actions.runAction.mockResolvedValueOnce({
+      success: true,
+      message: "Held.",
+      depositPending: { payUrl: "https://pay/tok", token: "tok" },
+    } as never);
+    const m = model([book, { text: "That time is held for you." }]);
+    expect(await bookingChatReply(turn("yes", m.client))).toBe("That time is held for you.\n\nPay your deposit here: https://pay/tok");
+    expect(actions.runAction).toHaveBeenCalledWith("book_appointment", "org", expect.anything(), { deposit: { by: "chat", acceptedMinor: 1000 } });
+    expect(JSON.stringify(m.requests)).not.toContain("https://pay/tok");
+  });
+
   it("reads back in one message and books on the yes in the next, with their WhatsApp number", async () => {
     const first = model([prepare, readBack]);
     expect(await bookingChatReply(turn("BIAB infill Thursday 3pm please, I'm Roy", first.client))).toBe(readBack.text);
@@ -212,7 +256,8 @@ describe("booking by message", () => {
         callerNumber: "+447700900123",
         // The diary would otherwise say it was booked by phone.
         notes: "Booked by WhatsApp message.",
-      })
+      }),
+      NO_DEPOSIT
     );
     // A photo they sent goes with the booking.
     expect(photos.attachPhotosToBooking).toHaveBeenCalledWith(
@@ -259,7 +304,8 @@ describe("booking by message", () => {
     expect(actions.runAction).toHaveBeenCalledWith(
       "book_appointment",
       "org",
-      expect.objectContaining({ notes: "Booked by website chat message." })
+      expect.objectContaining({ notes: "Booked by website chat message." }),
+      NO_DEPOSIT
     );
     expect(photos.attachPhotosToBooking).not.toHaveBeenCalled();
   });
@@ -327,14 +373,14 @@ describe("a design the salon quoted in the chat", () => {
     const [, params, opts] = (actions.handleBookAppointment.mock.calls as unknown as Array<[string, Record<string, unknown>, unknown]>)[0];
     expect(params).toMatchObject({ minutes: 120 });
     expect(params).not.toHaveProperty("_quoted");
-    expect(opts).toEqual({ dryRun: true, quote: { priceMinor: 5500 } });
+    expect(opts).toEqual({ dryRun: true, deposit: { by: "chat", acceptedMinor: null }, quote: { priceMinor: 5500 } });
 
     await bookingChatReply(turn("yes", model([book, booked]).client));
     expect(actions.runAction).toHaveBeenLastCalledWith(
       "book_appointment",
       "org",
       expect.not.objectContaining({ _quoted: expect.anything() }),
-      { quote: { priceMinor: 5500 } }
+      { ...NO_DEPOSIT, quote: { priceMinor: 5500 } }
     );
     // Used: a later booking in this chat is at the price list's.
     expect(db.quoteBooked).toEqual(["q1"]);

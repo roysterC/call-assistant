@@ -39,6 +39,8 @@ export interface PreparedBooking {
   patchTestOnRecord?: string;
   /** A design the salon quoted in the chat: its price, as quoted ("£55"). */
   quotedPrice?: string;
+  /** A deposit to pay before the booking stands, and its terms, as said. */
+  deposit?: { amountMinor: number; terms: string };
 }
 
 interface ReadBackDeps {
@@ -47,7 +49,13 @@ interface ReadBackDeps {
   /** The booking's checks, writing nothing. */
   check: (input: Record<string, unknown>) => Promise<unknown>;
   /** The booking itself. */
-  book: (input: Record<string, unknown>) => Promise<unknown>;
+  book: (input: Record<string, unknown>, agreed: Agreed) => Promise<unknown>;
+}
+
+/** What was in the read-back that they said yes to, besides the booking itself. */
+export interface Agreed {
+  /** The deposit, in pence; null when none was mentioned. */
+  depositMinor: number | null;
 }
 
 function isPrepared(r: unknown): r is PreparedBooking {
@@ -68,7 +76,7 @@ export function readBackSentence(p: PreparedBooking): string {
   const length = p.durationMinutes >= LONG_MINUTES ? `, ${spokenLength(p.durationMinutes)},` : "";
   // A quoted design: the price they were quoted, not the price list's.
   const price = p.quotedPrice ? `${length ? "" : ","} at the quoted ${p.quotedPrice},` : "";
-  return `${p.service}${length}${price} with ${p.stylist} on ${p.when}, for ${p.clientName}${textTo}.${skinTest}`;
+  return `${p.service}${length}${price} with ${p.stylist} on ${p.when}, for ${p.clientName}${textTo}.${skinTest}${p.deposit ? ` ${p.deposit.terms}` : ""}`;
 }
 
 /** From an hour and a half, the read-back says how long it takes. */
@@ -90,7 +98,8 @@ export function spokenLength(minutes: number): string {
 
 /** Where a gate stands: what was read back, if anything. Saved between messages in a chat. */
 export interface ReadBackState {
-  prepared: { ref: string; input: Record<string, unknown>; turn: number } | null;
+  /** `depositMinor` is missing on one saved before deposits. */
+  prepared: { ref: string; input: Record<string, unknown>; turn: number; depositMinor?: number | null } | null;
   count: number;
 }
 
@@ -128,6 +137,7 @@ export class ReadBackGate {
       ref,
       input: { ...input, stylist: checked.stylist, time: checked.startsAt },
       turn: this.deps.turn(),
+      depositMinor: checked.deposit?.amountMinor ?? null,
     };
     const sentence = readBackSentence(checked);
     return {
@@ -135,7 +145,9 @@ export class ReadBackGate {
       bookingRef: ref,
       readBack: sentence,
       message:
-        "Nothing is booked yet. Read this back to the caller in one short sentence, keeping every " +
+        "Nothing is booked yet. Read this back to the caller in " +
+        (checked.deposit ? "two or three short sentences" : "one short sentence") +
+        ", keeping every " +
         "detail and adding nothing, and ask if you should book it: " +
         `"${sentence}" ` +
         (checked.usedCallerId ? "Do not read out the digits of the number they are calling from. " : "") +
@@ -167,6 +179,6 @@ export class ReadBackGate {
     }
     // One booking per read-back: anything after this is read back afresh.
     this.prepared = null;
-    return this.deps.book(p.input);
+    return this.deps.book(p.input, { depositMinor: p.depositMinor ?? null });
   }
 }

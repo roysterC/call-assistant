@@ -217,7 +217,8 @@ export function policyLines(t: DepositTerms, startsAt: Date, now: Date): string[
     "It comes off your bill on the day.",
     isLate(startsAt, t.refundHours, now)
       ? `Your visit is less than ${t.refundHours} hours away, so if you cancel or don't come, the deposit is ${after}.`
-      : `Cancel ${t.refundHours} hours or more before and you get it back. Later than that, or if you don't come, it's ${after}.`,
+      : `Cancel ${t.refundHours} hours or more before and you get it back. Later than that, or if you don't come, it's ${after}. ` +
+        "Move your visit later than that and the deposit moves with it, but can't be refunded.",
     "If the salon cancels, you get it back in full.",
   ];
 }
@@ -225,6 +226,17 @@ export function policyLines(t: DepositTerms, startsAt: Date, now: Date): string[
 /** Stripe's own page shows at most 1200 characters under its button. */
 export function policyParagraph(t: DepositTerms, startsAt: Date, now: Date): string {
   return [...policyLines(t, startsAt, now), t.policyText].filter(Boolean).join(" ").slice(0, 1200);
+}
+
+/** The same terms in a breath, for the receptionist to say before a booking is made. */
+export function spokenTerms(amountMinor: number, t: DepositTerms, startsAt: Date, now: Date, by: "text" | "chat"): string {
+  const after = t.lateAction === "credit" ? "goes towards their next visit" : "is not refunded";
+  return (
+    `To hold it there is a ${formatMoneyShort(amountMinor)} deposit, paid by card from a link ${by === "text" ? "we text them" : "sent here"}, and it comes off the bill. ` +
+    (isLate(startsAt, t.refundHours, now)
+      ? `As it is less than ${t.refundHours} hours away, if they cancel or do not come it ${after}.`
+      : `Cancel ${t.refundHours} hours or more before and it is refunded; later than that, or if they do not come, it ${after}.`)
+  );
 }
 
 /** "£10 deposit". */

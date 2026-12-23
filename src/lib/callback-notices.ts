@@ -13,7 +13,7 @@
 import { prisma } from "@/lib/prisma";
 import { pushToUsers, type PushMessage } from "@/lib/push";
 
-type CallbackKind = "message" | "callback" | "not_booked" | "enquiry";
+type CallbackKind = "message" | "callback" | "not_booked" | "enquiry" | "refund_due";
 
 interface NoticeCallback {
   id: string;
@@ -28,6 +28,7 @@ const TITLES: Record<CallbackKind, string> = {
   callback: "Call back",
   not_booked: "Could not book: ring them",
   enquiry: "Website enquiry",
+  refund_due: "Deposit to give back",
 };
 
 /** The push for a new callback, as the lock screen shows it. */

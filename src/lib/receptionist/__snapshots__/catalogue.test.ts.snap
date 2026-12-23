@@ -64,6 +64,75 @@ exports[`the reply catalogue > book: a daughter on her mum's phone 1`] = `
 }
 `;
 
+exports[`the reply catalogue > book: a deposit is due that was never read back 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "depositNeeded": {
+      "amountMinor": 1000,
+      "commissionMinor": 0,
+      "expiresAt": 2026-09-26T10:00:00.000Z,
+      "stripeAccountId": "acct_1",
+      "terms": {
+        "lateAction": "keep",
+        "policyText": null,
+        "refundHours": 48,
+      },
+    },
+    "message": "A £10 deposit is needed to book this, and they have not agreed to it. Call prepare_booking again and read back what it gives you.",
+    "success": false,
+  },
+  "texted": [],
+  "written": [],
+}
+`;
+
+exports[`the reply catalogue > book: a deposit is due, for the read-back 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "clientName": "Nina New",
+    "deposit": {
+      "amountMinor": 1000,
+      "terms": "To hold it there is a £10 deposit, paid by card from a link we text them, and it comes off the bill. Cancel 48 hours or more before and it is refunded; later than that, or if they do not come, it is not refunded.",
+    },
+    "durationMinutes": 45,
+    "patchTestRequired": false,
+    "phone": "+447700900799",
+    "ready": true,
+    "service": "Blow dry",
+    "startsAt": "2026-09-29T10:00:00+01:00",
+    "stylist": "Jo",
+    "success": true,
+    "usedCallerId": true,
+    "when": "Tuesday 29 September at 10am",
+  },
+  "texted": [],
+  "written": [],
+}
+`;
+
+exports[`the reply catalogue > book: a landline cannot be sent a link, so no deposit 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "clientName": "Nina New",
+    "durationMinutes": 45,
+    "patchTestRequired": false,
+    "phone": "+442079460123",
+    "ready": true,
+    "service": "Blow dry",
+    "startsAt": "2026-09-29T10:00:00+01:00",
+    "stylist": "Jo",
+    "success": true,
+    "usedCallerId": true,
+    "when": "Tuesday 29 September at 10am",
+  },
+  "texted": [],
+  "written": [],
+}
+`;
+
 exports[`the reply catalogue > book: a number read out 1`] = `
 {
   "noticed": [
@@ -635,6 +704,225 @@ exports[`the reply catalogue > book: on caller ID, text sent 1`] = `
 }
 `;
 
+exports[`the reply catalogue > book: the deposit agreed in a chat 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "bookingNumber": 1050,
+    "clientName": "Nina New",
+    "confirmed": false,
+    "depositPending": {
+      "amountMinor": 1000,
+      "checkoutUrl": "https://stripe/1",
+      "expiresAt": "2026-09-26T10:00:00.000Z",
+      "payUrl": "https://pay/tok",
+      "token": "tok",
+    },
+    "leadId": "lead-Nina New",
+    "message": "Held, NOT confirmed: Blow dry for Nina New with Jo, until the £10 deposit is paid. Say only that the time is held, that the link to pay the £10 deposit is under your message (it is added for you: do not write a link or an address yourself), that it needs paying by today at 11am or the time is let go, and that a text confirms it once it is paid. Do not say it is booked, and never take card details yourself. Then ask if there is anything else.",
+    "patchTestRequired": false,
+    "payBy": "today at 11am",
+    "service": "Blow dry",
+    "startsAt": "2026-09-29T10:00:00+01:00",
+    "stylist": "Jo",
+    "success": true,
+    "textSent": false,
+    "today": "2026-09-26",
+  },
+  "texted": [],
+  "written": [
+    {
+      "booked": {
+        "record": {
+          "clientType": "unknown",
+          "durationMinutes": 45,
+          "leadId": "lead-Nina New",
+          "notes": null,
+          "organizationId": "org",
+          "patchTestRequired": false,
+          "payments": {
+            "create": {
+              "amountMinor": 1000,
+              "expiresAt": 2026-09-26T10:00:00.000Z,
+              "organizationId": "org",
+              "token": "tok",
+            },
+          },
+          "serviceText": "Blow dry",
+          "source": "voice",
+          "stylistName": "Jo",
+        },
+        "write": {
+          "clientEmail": null,
+          "clientName": "Nina New",
+          "clientPhone": "+447700900799",
+          "durationMinutes": 45,
+          "leadId": "lead-Nina New",
+          "notes": undefined,
+          "organizationId": "org",
+          "serviceName": "Blow dry",
+          "startsAt": "2026-09-29T09:00:00.000Z",
+          "stylistName": "Jo",
+        },
+      },
+    },
+  ],
+}
+`;
+
+exports[`the reply catalogue > book: the deposit agreed, but the text would not go: booked without 1`] = `
+{
+  "noticed": [
+    {
+      "bookingNumber": 1050,
+      "clientName": "Nina New",
+      "id": "appt-new",
+      "serviceText": "Blow dry",
+      "startsAt": 2026-09-29T09:00:00.000Z,
+      "stylistName": "Jo",
+    },
+  ],
+  "reply": {
+    "bookingNumber": 1050,
+    "clientName": "Nina New",
+    "leadId": "lead-Nina New",
+    "message": "Booked: Blow dry for Nina New with Jo on Tuesday at 10am. Say only that it is booked and a text is on its way, then ask if there is anything else: "That's booked, and a text is on its way. Anything else?" Do not repeat the details, and do not read the number out or ask whether it is right.",
+    "patchTestRequired": false,
+    "service": "Blow dry",
+    "startsAt": "2026-09-29T10:00:00+01:00",
+    "stylist": "Jo",
+    "success": true,
+    "textSent": true,
+    "today": "2026-09-26",
+    "usedCallerId": true,
+  },
+  "texted": [
+    [
+      "+447700900799",
+      "Hi Nina New, your blow dry Tuesday at 10am with Jo is held. To confirm it, pay the £10 deposit by today at 11am: https://pay/tok Shogo",
+    ],
+    [
+      "+447700900799",
+      "Hi Nina New, you're booked in Tuesday at 10am for a blow dry with Jo. Booking no. 1050. Call us on 020 7431 7546 if that doesn't suit. Shogo",
+    ],
+  ],
+  "written": [
+    {
+      "booked": {
+        "record": {
+          "clientType": "unknown",
+          "durationMinutes": 45,
+          "leadId": "lead-Nina New",
+          "notes": null,
+          "organizationId": "org",
+          "patchTestRequired": false,
+          "payments": {
+            "create": {
+              "amountMinor": 1000,
+              "expiresAt": 2026-09-26T10:00:00.000Z,
+              "organizationId": "org",
+              "token": "tok",
+            },
+          },
+          "serviceText": "Blow dry",
+          "source": "voice",
+          "stylistName": "Jo",
+        },
+        "write": {
+          "clientEmail": null,
+          "clientName": "Nina New",
+          "clientPhone": "+447700900799",
+          "durationMinutes": 45,
+          "leadId": "lead-Nina New",
+          "notes": undefined,
+          "organizationId": "org",
+          "serviceName": "Blow dry",
+          "startsAt": "2026-09-29T09:00:00.000Z",
+          "stylistName": "Jo",
+        },
+      },
+    },
+  ],
+}
+`;
+
+exports[`the reply catalogue > book: the deposit agreed, its link texted 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "bookingNumber": 1050,
+    "clientName": "Nina New",
+    "confirmed": false,
+    "leadId": "lead-Nina New",
+    "message": "Held, NOT confirmed: Blow dry for Nina New with Jo, until the £10 deposit is paid. Say only that the time is held, that the link to pay the £10 deposit is on its way by text, that it needs paying by today at 11am or the time is let go, and that a text confirms it once it is paid. Do not say it is booked, and never take card details yourself. Then ask if there is anything else.",
+    "patchTestRequired": false,
+    "payBy": "today at 11am",
+    "service": "Blow dry",
+    "startsAt": "2026-09-29T10:00:00+01:00",
+    "stylist": "Jo",
+    "success": true,
+    "textSent": true,
+    "today": "2026-09-26",
+  },
+  "texted": [
+    [
+      "+447700900799",
+      "Hi Nina New, your blow dry Tuesday at 10am with Jo is held. To confirm it, pay the £10 deposit by today at 11am: https://pay/tok Shogo",
+    ],
+  ],
+  "written": [
+    {
+      "booked": {
+        "record": {
+          "clientType": "unknown",
+          "durationMinutes": 45,
+          "leadId": "lead-Nina New",
+          "notes": null,
+          "organizationId": "org",
+          "patchTestRequired": false,
+          "payments": {
+            "create": {
+              "amountMinor": 1000,
+              "expiresAt": 2026-09-26T10:00:00.000Z,
+              "organizationId": "org",
+              "token": "tok",
+            },
+          },
+          "serviceText": "Blow dry",
+          "source": "voice",
+          "stylistName": "Jo",
+        },
+        "write": {
+          "clientEmail": null,
+          "clientName": "Nina New",
+          "clientPhone": "+447700900799",
+          "durationMinutes": 45,
+          "leadId": "lead-Nina New",
+          "notes": undefined,
+          "organizationId": "org",
+          "serviceName": "Blow dry",
+          "startsAt": "2026-09-29T09:00:00.000Z",
+          "stylistName": "Jo",
+        },
+      },
+    },
+  ],
+}
+`;
+
+exports[`the reply catalogue > cancel: far off now, but moved when it was too late to cancel 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "message": "NOT cancelled yet. Tell them it is too late for a refund: they would lose their £30 deposit. Ask if they still want to cancel, or would rather move it. If they still want to cancel, call cancel_appointment again with depositTold true.",
+    "notCancelled": true,
+    "success": false,
+  },
+  "texted": [],
+  "written": [],
+}
+`;
+
 exports[`the reply catalogue > cancel: her own booking 1`] = `
 {
   "noticed": [],
@@ -655,12 +943,85 @@ exports[`the reply catalogue > cancel: her own booking 1`] = `
 }
 `;
 
+exports[`the reply catalogue > cancel: in time, with a deposit paid 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "calendarCleared": true,
+    "cancelled": "Tuesday at 9am",
+    "message": "Cancelled: Sarah Friend's Blow dry with Jo Tuesday at 9am. In two short sentences, say it is cancelled and that their £30 deposit is being refunded, which can take 5 to 10 days and a text is coming, and ask if they want another time.",
+    "success": true,
+    "textSent": true,
+  },
+  "texted": [
+    [
+      "+447700900715",
+      "Hi Sarah Friend, your appointment Tuesday at 9am for a blow dry has been cancelled. Your £30 deposit is being refunded. To rebook, call 020 7431 7546. Shogo",
+    ],
+  ],
+  "written": [],
+}
+`;
+
 exports[`the reply catalogue > cancel: someone else's booking 1`] = `
 {
   "noticed": [],
   "reply": {
     "found": false,
     "message": "Nothing booked as 1043 on the number they are on. Look it up by their number instead; if it is under a different number, it can only be changed from that one: take a message for the salon.",
+    "success": false,
+  },
+  "texted": [],
+  "written": [],
+}
+`;
+
+exports[`the reply catalogue > cancel: too late, told, and still wants to 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "calendarCleared": true,
+    "cancelled": "tomorrow at 9am",
+    "message": "Cancelled: Sarah Friend's Blow dry with Jo tomorrow at 9am. In two short sentences, say it is cancelled and that the £30 deposit is not refunded and a text is coming, and ask if they want another time.",
+    "success": true,
+    "textSent": true,
+  },
+  "texted": [
+    [
+      "+447700900715",
+      "Hi Sarah Friend, your appointment tomorrow at 9am for a blow dry has been cancelled. The £30 deposit isn't refunded. To rebook, call 020 7431 7546. Shogo",
+    ],
+  ],
+  "written": [],
+}
+`;
+
+exports[`the reply catalogue > cancel: too late, told, where the salon gives credit 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "calendarCleared": true,
+    "cancelled": "tomorrow at 9am",
+    "message": "Cancelled: Sarah Friend's Blow dry with Jo tomorrow at 9am. In two short sentences, say it is cancelled and that their £30 deposit is kept as credit towards their next visit and a text is coming, and ask if they want another time.",
+    "success": true,
+    "textSent": true,
+  },
+  "texted": [
+    [
+      "+447700900715",
+      "Hi Sarah Friend, your appointment tomorrow at 9am for a blow dry has been cancelled. Your £30 deposit goes towards your next visit. To rebook, call 020 7431 7546. Shogo",
+    ],
+  ],
+  "written": [],
+}
+`;
+
+exports[`the reply catalogue > cancel: too late, with a deposit paid: told first 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "message": "NOT cancelled yet. Tell them it is too late for a refund: they would lose their £30 deposit. Ask if they still want to cancel, or would rather move it. If they still want to cancel, call cancel_appointment again with depositTold true.",
+    "notCancelled": true,
     "success": false,
   },
   "texted": [],
@@ -1568,6 +1929,72 @@ exports[`the reply catalogue > move: to a time the diary did not offer (moves le
         "durationMinutes": 45,
         "serviceName": "Blow dry",
         "startsAt": 2026-09-29T12:00:00.000Z,
+        "stylistName": "Jo",
+      },
+    },
+  ],
+}
+`;
+
+exports[`the reply catalogue > move: too late to cancel, with a deposit paid 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "message": "Moved Sarah Friend's booking to tomorrow at 2pm with Jo. In one sentence, say it is moved to the new day and time and a text is coming, and in another that their £30 deposit moves with it, but would not be refunded if they cancel now, then ask if there is anything else.",
+    "movedTo": "tomorrow at 2pm",
+    "oldSlotReleased": true,
+    "stylist": "Jo",
+    "success": true,
+    "textSent": true,
+  },
+  "texted": [
+    [
+      "+447700900715",
+      "Hi Sarah Friend, your blow dry has moved from tomorrow at 9am to tomorrow at 2pm with Jo. Booking no. 1043. Call us on 020 7431 7546 if that doesn't suit. Shogo",
+    ],
+  ],
+  "written": [
+    {
+      "moved": {
+        "durationMinutes": 45,
+        "serviceName": "Blow dry",
+        "startsAt": 2026-09-29T13:00:00.000Z,
+        "stylistName": "Jo",
+      },
+    },
+  ],
+}
+`;
+
+exports[`the reply catalogue > move: with the deposit still to pay 1`] = `
+{
+  "noticed": [],
+  "reply": {
+    "appointmentId": "appt-1",
+    "confirmed": false,
+    "depositUnpaid": {
+      "amount": "£30",
+      "payBy": "today at 11am",
+    },
+    "message": "Moved Sarah Friend's booking to Tuesday at 2pm with Jo. In one sentence, say it is moved to the new day and time and a text is coming, and in another that it is only held until the £30 deposit is paid, by today at 11am, with the link in the text, then ask if there is anything else.",
+    "movedTo": "Tuesday at 2pm",
+    "oldSlotReleased": true,
+    "stylist": "Jo",
+    "success": true,
+    "textSent": true,
+  },
+  "texted": [
+    [
+      "+447700900715",
+      "Hi Sarah Friend, your blow dry has moved to Tuesday at 2pm with Jo. To keep it, pay the £30 deposit by today at 11am: https://app.getkikai.com/pay/tok Shogo",
+    ],
+  ],
+  "written": [
+    {
+      "moved": {
+        "durationMinutes": 45,
+        "serviceName": "Blow dry",
+        "startsAt": 2026-09-29T13:00:00.000Z,
         "stylistName": "Jo",
       },
     },

@@ -228,6 +228,15 @@ export function confirmationBody(i: AppointmentMessageInput & { depositPaidMinor
   return oneSegment(say(false), say(true));
 }
 
+/** The time is held, and the deposit makes it a booking: sent in place of the confirmation. */
+export function depositAskBody(i: AppointmentMessageInput & { amountMinor: number; byText: string; url: string }): string {
+  const amount = formatMoneyShort(i.amountMinor);
+  return (
+    `${greeting(i)}${subject(i).whose} ${i.serviceName.toLowerCase()} ${i.whenText} with ${i.stylistName} is held. ` +
+    `To confirm it, pay the ${amount} deposit by ${i.byText}: ${i.url} ${i.businessName}`
+  );
+}
+
 /** The deposit was never paid, so the time is free again. */
 export function depositReleasedBody(i: AppointmentMessageInput): string {
   const say = (short: boolean) =>
@@ -267,10 +276,31 @@ function rebook(i: AppointmentMessageInput, short: boolean): string {
     : `Call us on ${i.contactPhone} to rebook. ${i.businessName}`;
 }
 
-export function cancellationBody(i: AppointmentMessageInput): string {
+/** What becomes of the deposit on a visit that is off (src/lib/deposits/after.ts). */
+export interface DepositNews {
+  as: "refunded" | "refund_due" | "kept" | "credit";
+  amountMinor: number;
+}
+
+function depositNews(d: DepositNews | null | undefined, short: boolean): string {
+  if (!d) return "";
+  const amount = formatMoneyShort(d.amountMinor);
+  switch (d.as) {
+    case "refunded":
+      return short ? `Your ${amount} deposit is being refunded. ` : `Your ${amount} deposit is being refunded, in 5 to 10 days. `;
+    case "refund_due":
+      return short ? `We'll refund your ${amount} deposit. ` : `The salon will give your ${amount} deposit back. `;
+    case "kept":
+      return short ? `The ${amount} deposit isn't refunded. ` : `As agreed when you booked, the ${amount} deposit isn't refunded. `;
+    case "credit":
+      return `Your ${amount} deposit goes towards your next visit. `;
+  }
+}
+
+export function cancellationBody(i: AppointmentMessageInput & { deposit?: DepositNews | null }): string {
   const say = (short: boolean) =>
     `${greeting(i)}${subject(i).whose} appointment ${i.whenText} for ${withArticle(i.serviceName)} ` +
-    `has been cancelled. ${rebook(i, short)}`;
+    `has been cancelled. ${depositNews(i.deposit, short)}${rebook(i, short)}`;
   return oneSegment(say(false), say(true));
 }
 

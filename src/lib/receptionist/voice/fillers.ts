@@ -18,7 +18,8 @@ export const FILLERS: Record<string, readonly string[]> = {
   prepare_booking: ["Okay.", "Right.", "Okay, one sec."],
   book_appointment: ["Okay, booking that in now.", "Right, booking it now."],
   reschedule_appointment: ["Okay, moving that now.", "Right, let me move that."],
-  cancel_appointment: ["Okay, cancelling that now.", "Right, cancelling it now."],
+  // Not "cancelling it now": it may have to tell them about their deposit first.
+  cancel_appointment: ["Okay, one moment.", "Right, let me get that up."],
   take_message: ["Let me note that down.", "Okay, I'll note that."],
   book_callback: ["Let me note that down.", "Okay, I'll note that."],
 };

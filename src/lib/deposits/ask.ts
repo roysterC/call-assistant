@@ -72,7 +72,7 @@ export async function depositDue(
   return { terms: termsOf(settings), amountMinor, commissionMinor: commissionOn(amountMinor, commissionBps), stripeAccountId: accountId, expiresAt };
 }
 
-function termsOf(s: DepositSettings): DepositTerms {
+export function termsOf(s: DepositSettings): DepositTerms {
   return { refundHours: s.depositRefundHours, lateAction: s.depositLateAction, policyText: s.depositPolicyText };
 }
 
@@ -115,7 +115,10 @@ async function isAsked(
 }
 
 /** The deposit as a row, to be made in the same write as its booking. */
-export function paymentRow(organizationId: string, due: DepositDue) {
+export function paymentRow<E extends Date | null>(
+  organizationId: string,
+  due: Omit<DepositDue, "stripeAccountId" | "expiresAt"> & { stripeAccountId: string | null; expiresAt: E }
+) {
   return {
     organizationId,
     token: randomBytes(24).toString("base64url"),

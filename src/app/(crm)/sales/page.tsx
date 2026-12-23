@@ -61,6 +61,9 @@ interface Totals {
   unpricedCount: number;
   bookedCount: number;
   noShowCount: number;
+  /** From late cancellations and no-shows: not in takenMinor. */
+  depositsKeptMinor: number;
+  depositsKeptCount: number;
   byStylist: Array<{ name: string; minor: number; count: number }>;
   byService: Array<{ name: string; minor: number; count: number }>;
 }
@@ -312,7 +315,9 @@ export default function SalesPage() {
                   {t("sales.perFinished")}
                 </Tile>
                 <Tile label={t("sales.noShows")} value={String(totals.noShowCount)}>
-                  {t("sales.neitherTotal")}
+                  {totals.depositsKeptCount > 0
+                    ? t("sales.depositsKept", { amount: formatMoneyShort(totals.depositsKeptMinor), n: totals.depositsKeptCount })
+                    : t("sales.neitherTotal")}
                 </Tile>
               </>
             )}

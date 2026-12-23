@@ -1,4 +1,5 @@
-import { closeUnpaid, movedUnpaid, unpaidOn } from "@/lib/deposits/payments";
+import { depositOnCancel, depositOnClientMove, fateSentence, ifCancelled } from "@/lib/deposits/after";
+import { movedUnpaid, unpaidOn } from "@/lib/deposits/payments";
 import { prisma } from "@/lib/prisma";
 import { formatMoneyShort } from "@/lib/money";
 import { moveAppointment } from "@/lib/booking/diary";
@@ -344,7 +345,7 @@ export async function handleFindAppointment(
   if (!resolved.ok) return resolved.result;
 
   const a = resolved.appointment;
-  const unpaid = await unpaidOn(a.id);
+  const [unpaid, fate] = await Promise.all([unpaidOn(a.id), ifCancelled(a, "client")]);
   const held = unpaid && {
     amount: formatMoneyShort(unpaid.amountMinor),
     payBy: describeAppointmentWhen(unpaid.payBy, cfg.timeZone),
@@ -366,14 +367,20 @@ export async function handleFindAppointment(
       "saying whose it is, and confirm it is the one they mean before changing anything." +
       (held
         ? ` It is only held, NOT confirmed: the ${held.amount} deposit has not been paid, and unless it is paid by ` +
-          `${held.payBy} the booking is let go. Tell them so. They pay on the page they booked on, never over the phone.`
-        : ""),
+          `${held.payBy} the booking is let go. Tell them so. They pay by card from the link they were sent when they booked; ` +
+          "never take card details yourself."
+        : "") +
+      (fate ? ` If they want to cancel, tell them first: ${fateSentence(fate, "will")}.` : ""),
   };
 }
 
 export async function handleCancelAppointment(
   organizationId: string,
-  params: BookingLookup & { reason?: string }
+  params: BookingLookup & {
+    reason?: string;
+    /** They have been told they lose their deposit, and still want to cancel. */
+    depositTold?: boolean | string;
+  }
 ) {
   const cfg = await getSalonConfig(organizationId);
   const resolved = await findBooking(organizationId, params, cfg.timeZone);
@@ -381,6 +388,18 @@ export async function handleCancelAppointment(
 
   const appt = resolved.appointment;
   const whenText = describeAppointmentWhen(appt.startsAt, cfg.timeZone);
+
+  // Money they are about to lose is said before it is lost, not after.
+  const fate = await ifCancelled(appt, "client");
+  if (fate && fate.as !== "refunded" && fate.as !== "refund_due" && String(params.depositTold) !== "true") {
+    return {
+      success: false,
+      notCancelled: true,
+      message:
+        `NOT cancelled yet. Tell them ${fateSentence(fate, "will")}. Ask if they still want to cancel, or would rather ` +
+        "move it. If they still want to cancel, call cancel_appointment again with depositTold true.",
+    };
+  }
 
   // Remove it from the stylist's calendar, not just our record. A cancelled
   // appointment that still blocks the diary is the same as no cancellation —
@@ -416,7 +435,7 @@ export async function handleCancelAppointment(
     },
   });
 
-  await closeUnpaid(appt.id, "expired");
+  const deposit = await depositOnCancel(appt, "client");
 
   const ctx = await orgMessageContext(organizationId);
   const sms = await textClient(organizationId, appt, (to) =>
@@ -425,6 +444,7 @@ export async function handleCancelAppointment(
       serviceName: appt.serviceText,
       stylistName: appt.stylistName,
       whenText,
+      deposit,
       ...ctx,
     })
   );
@@ -438,9 +458,12 @@ export async function handleCancelAppointment(
     calendarCleared,
     message:
       `Cancelled: ${appt.lead.name ? `${appt.lead.name}'s ` : ""}${appt.serviceText} with ${appt.stylistName} ${whenText}. ` +
-      "In one sentence, say it is cancelled" +
+      `In ${deposit ? "two short sentences" : "one sentence"}, say it is cancelled` +
+      (deposit ? ` and that ${fateSentence(deposit, "has")}` : "") +
       (sms.ok ? " and a text is coming" : " (do not promise a text)") +
-      `, and ask if they want another time: "That's cancelled${sms.ok ? ", and a text is on its way" : ""}. Would you like to rebook?"`,
+      (deposit
+        ? ", and ask if they want another time."
+        : `, and ask if they want another time: "That's cancelled${sms.ok ? ", and a text is on its way" : ""}. Would you like to rebook?"`),
   };
 }
 
@@ -599,6 +622,7 @@ async function writeMove(organizationId: string, m: CheckedMove) {
   const whenText = describeAppointmentWhen(updated.startsAt, cfg.timeZone);
   const ctx = await orgMessageContext(organizationId);
   const unpaid = await movedUnpaid(appt.id, updated.startsAt);
+  const paid = await depositOnClientMove(appt, updated.startsAt);
   const payByText = unpaid && describeAppointmentWhen(unpaid.payBy, cfg.timeZone);
   const sms = await textClient(organizationId, appt, (to) =>
     rescheduleBody({
@@ -626,15 +650,18 @@ async function writeMove(organizationId: string, m: CheckedMove) {
     stylist: stylist.name,
     textSent: sms.ok,
     oldSlotReleased: oldCleared,
-    ...(unpaid ? { confirmed: false } : {}),
+    ...(unpaid ? { appointmentId: appt.id, confirmed: false, depositUnpaid: { amount: formatMoneyShort(unpaid.amountMinor), payBy: payByText } } : {}),
     message:
       `Moved${appt.lead.name ? ` ${appt.lead.name}'s booking` : ""} to ${whenText} with ${stylist.name}. In one sentence, ` +
       "say it is moved to the new day and time" +
       (sms.ok ? " and a text is coming" : " (do not promise a text)") +
       (unpaid
         ? `, and in another that it is only held until the ${formatMoneyShort(unpaid.amountMinor)} deposit is paid, by ${payByText}` +
-          (sms.ok ? ", with the link in the text" : ", on the page they booked on")
-        : "") +
+          (sms.ok ? ", with the link in the text" : ", from the link they were sent")
+        : paid
+          ? `, and in another that their ${formatMoneyShort(paid.amountMinor)} deposit moves with it` +
+            (paid.refundable ? "" : ", but would not be refunded if they cancel now")
+          : "") +
       ", then ask if there is anything else.",
   };
 }

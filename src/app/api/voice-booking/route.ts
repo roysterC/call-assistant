@@ -263,6 +263,8 @@ async function view(session: VoiceBookingSession) {
     phone: d.kind === "book" ? d.newClient?.phone ?? null : null,
     skinTest: d.kind === "book" && d.patchTestRequired,
     notes: d.kind === "book" ? d.notes : null,
+    // Cancelled by the salon, a deposit goes back: said before they save.
+    deposit: d.kind === "cancel" && d.deposit ? d.deposit : null,
     from: d.kind === "move" ? { day: day(d.from.startsAt), time: time(d.from.startsAt), stylist: d.from.stylist } : null,
     textTo: d.text ? { number: d.text.to, name: d.text.greet } : null,
   };

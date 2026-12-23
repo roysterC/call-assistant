@@ -30,6 +30,7 @@ import { depositRefundBody, depositReleasedBody } from "@/lib/sms";
 import { stripe } from "@/lib/stripe-billing";
 import { accountGone } from "./connect";
 import { DEPOSIT_MIN_NOTICE_MS, policyLines, policyParagraph, type DepositTerms } from "./rules";
+import { HELD } from "./summary";
 import type { Payment } from "@/generated/prisma/client";
 
 const HOUR = 60 * 60_000;
@@ -174,15 +175,16 @@ async function afterPaid(paymentId: string): Promise<void> {
   const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
   const a = await loadBookingForTexts(p.appointmentId);
   if (!a) return;
-  if (a.status === "cancelled") {
+  // Cancelled, or over without it (marked done or a no-show as they paid).
+  if (a.status !== "booked") {
     const back = await refundPayment(p.id);
     // Stripe sends its notice again, and this is tried again.
     if (!back.ok) throw new Error(`Refund of a late deposit failed: ${back.error}`);
-    await textAboutBooking(a, (i) => depositRefundBody({ ...i, amountMinor: p.amountMinor, late: true }));
+    await textAboutBooking(a, (i) => depositRefundBody({ ...i, amountMinor: p.amountMinor, late: a.status === "cancelled" }));
     return;
   }
   if (p.toldAt) return;
-  await tellBoth(p.id, a, p.amountMinor);
+  await tellBoth(p, a, p.amountMinor);
 }
 
 /**
@@ -190,8 +192,8 @@ async function afterPaid(paymentId: string): Promise<void> {
  * is noted here. The booking's own confirmationSentAt will not do: moving it
  * while it waited sent a text too.
  */
-async function tellBoth(paymentId: string, a: BookingForTexts, paidMinor: number | null): Promise<void> {
-  void tellSalon(a);
+export async function tellBoth({ id: paymentId, byDesk }: Pick<Payment, "id" | "byDesk">, a: BookingForTexts, paidMinor: number | null): Promise<void> {
+  if (!byDesk) void tellSalon(a);
   await textConfirmation(a, paidMinor);
   await prisma.payment.update({ where: { id: paymentId }, data: { toldAt: new Date() } });
 }
@@ -235,7 +237,7 @@ export async function refundPayment(paymentId: string): Promise<RefundResult> {
   const p = await prisma.payment.findUnique({ where: { id: paymentId } });
   if (!p) return { ok: false, error: "No such payment." };
   if (p.status === "refunded") return { ok: true };
-  if (p.status !== "paid" && p.status !== "kept") return { ok: false, error: "This deposit has not been paid." };
+  if (!HELD.includes(p.status)) return { ok: false, error: "This deposit has not been paid." };
   if (p.method === "stripe" && p.paymentIntentId) {
     try {
       await refundIntent(p, p.paymentIntentId);
@@ -246,10 +248,18 @@ export async function refundPayment(paymentId: string): Promise<RefundResult> {
     }
   }
   await prisma.payment.updateMany({
-    where: { id: p.id, status: { in: ["paid", "kept"] } },
+    where: { id: p.id, status: { in: HELD } },
     data: { status: "refunded", refundedAt: new Date(), refundedMinor: p.amountMinor, error: null },
   });
   return { ok: true };
+}
+
+/** Close Stripe's page for a payment, if it has one open. */
+export async function closePage(p: Pick<Payment, "id" | "checkoutSessionId" | "stripeAccountId">): Promise<void> {
+  if (!p.checkoutSessionId) return;
+  await stripe()
+    .checkout.sessions.expire(p.checkoutSessionId, {}, onAccount(p))
+    .catch((e) => console.warn(`[DEPOSITS] Payment page of ${p.id} not closed:`, reasonOf(e)));
 }
 
 /** A deposit still to be paid on a booking: how much, by when, and the client's link. */
@@ -282,11 +292,7 @@ export async function movedUnpaid(appointmentId: string, startsAt: Date, now: Da
     const expiresAt = new Date(Math.max(now.getTime() + DEPOSIT_MIN_NOTICE_MS, Math.min(p.expiresAt.getTime(), startsAt.getTime() - HOUR)));
     const kept = await prisma.payment.updateMany({ where: { id: p.id, status: "awaiting" }, data: { expiresAt } });
     if (kept.count === 0) return null;
-    if (p.checkoutSessionId) {
-      await stripe()
-        .checkout.sessions.expire(p.checkoutSessionId, {}, onAccount(p))
-        .catch((e) => console.warn(`[DEPOSITS] Payment page of ${p.id} not closed:`, reasonOf(e)));
-    }
+    await closePage(p);
     return unpaidFrom({ ...p, expiresAt });
   } catch (e) {
     console.error(`[DEPOSITS] Could not look at the deposit of the moved booking ${appointmentId}:`, e);
@@ -327,11 +333,7 @@ export async function closeUnpaid(appointmentId: string, as: "expired" | "waived
     const open = await prisma.payment.findMany({ where: { appointmentId, status: "awaiting" } });
     for (const p of open) {
       const closed = await prisma.payment.updateMany({ where: { id: p.id, status: "awaiting" }, data: { status: as } });
-      if (closed.count && p.checkoutSessionId) {
-        await stripe()
-          .checkout.sessions.expire(p.checkoutSessionId, {}, onAccount(p))
-          .catch((e) => console.warn(`[DEPOSITS] Payment page of ${p.id} not closed:`, reasonOf(e)));
-      }
+      if (closed.count) await closePage(p);
     }
   } catch (e) {
     console.error(`[DEPOSITS] Could not close the unpaid deposit on ${appointmentId}:`, e);
@@ -339,11 +341,11 @@ export async function closeUnpaid(appointmentId: string, as: "expired" | "waived
 }
 
 /** The deposit is let go and the booking stands without it: both told, as for any booking. */
-export async function waiveAndConfirm(p: Pick<Payment, "id" | "appointmentId">, why: string | null = null): Promise<boolean> {
+export async function waiveAndConfirm(p: Pick<Payment, "id" | "appointmentId" | "byDesk">, why: string | null = null): Promise<boolean> {
   const waived = await prisma.payment.updateMany({ where: { id: p.id, status: "awaiting" }, data: { status: "waived", error: why } });
   if (waived.count === 0) return false;
   const a = await loadBookingForTexts(p.appointmentId);
-  if (a?.status === "booked") await tellBoth(p.id, a, null);
+  if (a?.status === "booked") await tellBoth(p, a, null);
   return true;
 }
 
@@ -440,11 +442,11 @@ export async function clearCalendar(a: {
 }
 
 /** Where a payment stands, as the client's page says it. */
-export type PayState = "awaiting" | "paid" | "booked" | "released" | "refunded" | "kept" | "cancelled";
+export type PayState = "awaiting" | "paid" | "booked" | "released" | "refunded" | "kept" | "credit" | "cancelled";
 
 function stateOf(p: { status: string; expiresAt: Date | null }, appointmentStatus: string, now: Date): PayState {
   if (p.status === "refunded") return "refunded";
-  if (p.status === "kept") return "kept";
+  if (p.status === "kept" || p.status === "credit") return p.status;
   // Put back in the diary by the salon since: it stands without a deposit.
   if (p.status === "expired" && (appointmentStatus === "booked" || appointmentStatus === "completed")) return "booked";
   if (p.status === "expired" || (p.status === "awaiting" && p.expiresAt && p.expiresAt <= now)) return "released";

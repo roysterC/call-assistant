@@ -96,8 +96,8 @@ export async function runAction(
   organizationId: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   parameters: Record<string, any>,
-  /** book_appointment only: a design quoted in the chat, booked at its price. Never from the model. */
-  opts: { quote?: { priceMinor: number } } = {}
+  /** book_appointment only: a design quoted in the chat, booked at its price, and the deposit they agreed to. Never from the model. */
+  opts: Pick<NonNullable<Parameters<typeof handleBookAppointment>[2]>, "quote" | "deposit"> = {}
 ): Promise<unknown> {
   parameters = normaliseParameters(parameters);
   switch (name) {

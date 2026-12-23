@@ -1748,7 +1748,8 @@
     "showMore": "Xem thêm {n}",
     "serverFailedHint": "Hệ thống gặp sự cố. Hãy thử lại sau giây lát.",
     "truncated": "Khoảng này có hơn 5.000 lịch hẹn: chỉ 5.000 lịch đầu được hiện và tính.",
-    "listPrice": "giá niêm yết"
+    "listPrice": "giá niêm yết",
+    "depositsKept": "Giữ {amount} tiền cọc ({n}), không tính vào Đã thu"
   },
   "settings": {
     "title": "Cài đặt",
@@ -2355,7 +2356,7 @@
       "new": "Khách mới",
       "past_no_show": "Khách từng không đến"
     },
-    "whoHint": "Khách đặt lịch trực tuyến. Khi bạn đặt tại quầy thì không bao giờ phải đặt cọc.",
+    "whoHint": "Khách đặt trực tuyến, qua điện thoại hoặc tin nhắn. Với lịch bạn đặt tại quầy, bạn tự quyết định: mở lịch và bấm Yêu cầu đặt cọc.",
     "payWithinLabel": "Thời gian để trả",
     "payWithin": {
       "30": "30 phút",
@@ -2395,7 +2396,38 @@
       "refunded": "Đã hoàn cọc {amount}",
       "kept": "Đã giữ cọc {amount}",
       "disputed": "Ngân hàng của khách đang khiếu nại khoản này. Hãy trả lời trong tài khoản Stripe.",
-      "error": "Stripe báo: {reason}"
+      "error": "Stripe báo: {reason}",
+      "credit": "Cọc {amount} được giữ cho lần đến sau"
+    },
+    "desk": {
+      "goesBack": "Khoản cọc {amount} được hoàn lại cho khách",
+      "handBack": "Bạn tự hoàn lại khoản cọc {amount}",
+      "ask": "Yêu cầu đặt cọc",
+      "askHint": "Hệ thống nhắn đường dẫn cho {name}. Nếu chưa trả trước {time} {date}, lịch hẹn bị hủy.",
+      "amount": "Tiền cọc",
+      "sendLink": "Nhắn đường dẫn",
+      "alreadyPaid": "Khách đã trả",
+      "again": "Nhắn lại đường dẫn",
+      "inPerson": "Đã trả trực tiếp",
+      "waive": "Không cần cọc",
+      "waiveAsk": "Giữ lịch hẹn này mà không cần cọc?",
+      "waiveBody": "Đường dẫn thanh toán ngừng hoạt động, và khách được báo là đã đặt lịch.",
+      "refund": "Hoàn lại",
+      "refundAsk": "Hoàn lại khoản cọc {amount}?",
+      "refundBody": "Tiền về lại thẻ của khách trong 5 đến 10 ngày. Lịch hẹn giữ nguyên.",
+      "refundBodyInPerson": "Khách đã trả trực tiếp, nên bạn tự trả lại. Ở đây chỉ ghi nhận là đã trả.",
+      "sent": "Đã nhắn đường dẫn.",
+      "notSent": "Tin nhắn không gửi được: {reason} Hãy tự gửi đường dẫn này cho khách:",
+      "refunded": "Tiền cọc đang được hoàn lại.",
+      "badAmount": "Nhập số tiền từ £0.30 đến £500.",
+      "failed": "Không thành công. Hãy thử lại.",
+      "onCancel": "Khoản cọc {amount} của khách",
+      "cancelRefund": "Hoàn lại tiền cọc cho khách",
+      "cancelKeep": "Giữ tiền cọc: khách hủy quá muộn",
+      "cancelCredit": "Trừ vào lần đến sau: khách hủy quá muộn",
+      "refundDue": "Hoàn tiền không thành công. Đã ghi vào danh sách gọi lại để bạn tự hoàn.",
+      "cancelHandBack": "Hoàn lại tiền cọc: bạn tự trả cho khách",
+      "linkUnsent": "Tin nhắn có đường dẫn không gửi được: {reason} Khách chưa thể trả khi chưa nhận được."
     }
   }
 }

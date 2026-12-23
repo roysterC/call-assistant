@@ -74,6 +74,10 @@ const WORDS: Record<Exclude<PayState, "awaiting" | "paid" | "booked">, (v: PayVi
     title: "Refunded",
     text: `Your ${formatMoneyShort(v.amountMinor)} deposit is on its way back to you. It can take 5 to 10 days to show on your card.`,
   }),
+  credit: (v) => ({
+    title: "This visit didn't go ahead",
+    text: `Your ${formatMoneyShort(v.amountMinor)} deposit is kept as credit towards your next visit.`,
+  }),
   kept: (v) => ({ title: "This visit didn't go ahead", text: `The ${formatMoneyShort(v.amountMinor)} deposit was kept, under the terms you booked on.` }),
 };
 

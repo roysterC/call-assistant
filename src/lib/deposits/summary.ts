@@ -12,6 +12,8 @@ export const PAYMENT_SUMMARY_SELECT = {
   expiresAt: true,
   disputedAt: true,
   error: true,
+  lateAction: true,
+  linkError: true,
 } as const;
 
 /** As the API sends it. */
@@ -25,7 +27,15 @@ export interface PaymentSummary {
   expiresAt: string | null;
   disputedAt: string | null;
   error: string | null;
+  /** What the terms do with it on a late cancellation: "keep" or "credit". */
+  lateAction: string;
+  /** Why the text with the link did not go; null once one has. */
+  linkError: string | null;
 }
+
+/** The salon has the money: taken, kept, or owed to the client as credit. */
+export const HELD = ["paid", "kept", "credit"];
+export const canRefund = (p: { status: string }): boolean => HELD.includes(p.status);
 
 /** Never paid and no longer asked for: nothing to show. */
 const GONE = ["expired", "waived"];

@@ -1748,7 +1748,8 @@
     "showMore": "Show {n} more",
     "serverFailedHint": "Something went wrong on our side. Try again in a moment.",
     "truncated": "This period has more than 5,000 appointments: only the first 5,000 are shown and counted.",
-    "listPrice": "list price"
+    "listPrice": "list price",
+    "depositsKept": "{amount} in deposits kept ({n}), not in Taken"
   },
   "settings": {
     "title": "Settings",
@@ -2355,7 +2356,7 @@
       "new": "New clients",
       "past_no_show": "Clients who haven't turned up before"
     },
-    "whoHint": "Clients booking online. You are never asked for one when you book at the desk.",
+    "whoHint": "Clients booking online, by phone or by message. For a booking you make at the desk, you choose: open it and press Ask for a deposit.",
     "payWithinLabel": "Time to pay",
     "payWithin": {
       "30": "30 minutes",
@@ -2395,7 +2396,38 @@
       "refunded": "{amount} deposit given back",
       "kept": "{amount} deposit kept",
       "disputed": "The client's bank is questioning it. Answer in your Stripe account.",
-      "error": "Stripe said: {reason}"
+      "error": "Stripe said: {reason}",
+      "credit": "{amount} deposit kept towards their next visit"
+    },
+    "desk": {
+      "goesBack": "The {amount} deposit goes back to the client",
+      "handBack": "Give the {amount} deposit back yourself",
+      "ask": "Ask for a deposit",
+      "askHint": "We text {name} a link. If it isn’t paid by {time} on {date}, the booking is cancelled.",
+      "amount": "Deposit",
+      "sendLink": "Text the link",
+      "alreadyPaid": "They’ve paid it",
+      "again": "Text the link again",
+      "inPerson": "Paid in person",
+      "waive": "Don’t ask for it",
+      "waiveAsk": "Keep this booking without a deposit?",
+      "waiveBody": "The payment link stops working, and the client is told they’re booked in.",
+      "refund": "Give it back",
+      "refundAsk": "Give the {amount} deposit back?",
+      "refundBody": "It goes back to their card, in 5 to 10 days. The booking stays as it is.",
+      "refundBodyInPerson": "It was paid in person, so hand it back yourself. This only notes that you have.",
+      "sent": "The link has been texted.",
+      "notSent": "The text didn’t send: {reason} Send them this link yourself:",
+      "refunded": "The deposit is on its way back.",
+      "badAmount": "Enter an amount from £0.30 to £500.",
+      "failed": "That didn’t work. Try again.",
+      "onCancel": "Their {amount} deposit",
+      "cancelRefund": "Give the deposit back",
+      "cancelKeep": "Keep the deposit: they cancelled too late",
+      "cancelCredit": "Put it towards their next visit: they cancelled too late",
+      "refundDue": "The refund didn’t go through. It’s on your callback list to give back by hand.",
+      "cancelHandBack": "Give the deposit back: hand it to them yourself",
+      "linkUnsent": "The text with the link didn’t send: {reason} Until they have it, they can’t pay."
     }
   }
 }

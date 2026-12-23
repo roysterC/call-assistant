@@ -40,6 +40,8 @@ import { toClaudeTools, withCallerContext } from "@/lib/receptionist/tools";
 import { receptionistApiKey, receptionistModel, receptionistRequestOptions } from "@/lib/receptionist/session";
 import { attachPhotosToBooking } from "@/lib/chat-photos";
 import { bookedByMessageNote } from "@/lib/booked-by";
+import { faqWithDeposits } from "@/lib/deposits/say";
+import { unpaidOn } from "@/lib/deposits/payments";
 import { addonOn } from "@/lib/plan-access";
 
 /** After this long without a message, the conversation starts afresh from its messages. */
@@ -218,7 +220,15 @@ interface ChatTurn {
 }
 
 interface ChatOutcome {
-  booked?: { service: string; stylist: string; startsAt: string; textSent: boolean; timeZone: string };
+  booked?: {
+    service: string;
+    stylist: string;
+    startsAt: string;
+    textSent: boolean;
+    timeZone: string;
+    /** Set: only held, until the deposit at this link is paid. */
+    payUrl?: string;
+  };
 }
 
 /**
@@ -260,7 +270,13 @@ export function bookedText(b: NonNullable<ChatOutcome["booked"]>): string {
     .replace(":00", "")
     .replace(/\s/g, "")
     .toLowerCase();
+  if (b.payUrl) return withPayLink(`We're holding ${b.service} with ${b.stylist} for you, ${day} at ${time}, until the deposit is paid.`, b.payUrl);
   return `You're booked: ${b.service} with ${b.stylist}, ${day} at ${time}.${b.textSent ? " A text is on its way." : ""}`;
+}
+
+/** A reply with the client's link to pay under it. Added here, never by the receptionist, who could get a letter of it wrong. */
+export function withPayLink(text: string, url: string): string {
+  return `${text}\n\nPay your deposit here: ${url}`;
 }
 
 /** Said when no reply could be written: never an error message. */
@@ -337,6 +353,10 @@ async function reply(turn: ChatTurn): Promise<string> {
       );
   const colleague = turn.earlier.some((r) => r.role === "agent");
 
+  // A deposit's link to send with this reply (withPayLink): of one just
+  // booked, or of a booking found or moved, looked up as the reply goes.
+  let payLink: string | null = null;
+  let unpaidBooking: string | null = null;
   const clientTypes = new ClientTypeMemory(state.clientTypes);
   const readBack = new ReadBackGate(
     {
@@ -348,10 +368,10 @@ async function reply(turn: ChatTurn): Promise<string> {
           normaliseParameters(withCallerContext("book_appointment", params, phone, clientId)) as Parameters<
             typeof handleBookAppointment
           >[1],
-          { dryRun: true, ...(quoted ? { quote: { priceMinor: quoted.priceMinor } } : {}) }
+          { dryRun: true, deposit: { by: "chat", acceptedMinor: null }, ...(quoted ? { quote: { priceMinor: quoted.priceMinor } } : {}) }
         );
       },
-      book: async (input) => {
+      book: async (input, agreed) => {
         const { params, quoted } = takeQuoted(input);
         const bookParams = withCallerContext(
           "book_appointment",
@@ -359,9 +379,12 @@ async function reply(turn: ChatTurn): Promise<string> {
           phone,
           clientId
         );
-        const result = quoted
-          ? await runAction("book_appointment", organizationId, bookParams, { quote: { priceMinor: quoted.priceMinor } })
-          : await runAction("book_appointment", organizationId, bookParams);
+        const answer = await runAction("book_appointment", organizationId, bookParams, {
+          deposit: { by: "chat", acceptedMinor: agreed.depositMinor },
+          ...(quoted ? { quote: { priceMinor: quoted.priceMinor } } : {}),
+        });
+        const { depositPending, ...result } = answer as Record<string, unknown> & { depositPending?: { payUrl: string } };
+        if (depositPending) payLink = depositPending.payUrl;
         const n = (result as {
           success?: boolean;
           leadId?: string;
@@ -390,6 +413,7 @@ async function reply(turn: ChatTurn): Promise<string> {
             startsAt: n.startsAt,
             textSent: n.textSent === true,
             timeZone: cfg.timeZone,
+            ...(depositPending ? { payUrl: depositPending.payUrl } : {}),
           };
         }
         // Any photo they sent (the design they want) goes with the booking.
@@ -416,7 +440,7 @@ async function reply(turn: ChatTurn): Promise<string> {
       settings?.voiceSystemPrompt ?? null,
       now,
       phone,
-      settings?.salonFaq ?? null,
+      await faqWithDeposits(organizationId, settings?.salonFaq ?? null),
       {
         canBook,
         contactPhone: settings?.contactPhone ?? null,
@@ -457,6 +481,11 @@ async function reply(turn: ChatTurn): Promise<string> {
       // A message left in a chat says which, so the Callbacks page can open it.
       const where = name === "take_message" ? { channel, conversationId } : {};
       const result = await runAction(name, organizationId, withCallerContext(name, { ...input, ...where }, phone, clientId));
+      // Found or moved while still unpaid: the link again, under the reply.
+      const held = (result as { depositUnpaid?: unknown; appointmentId?: unknown } | null) ?? null;
+      if (held?.depositUnpaid && typeof held.appointmentId === "string") {
+        unpaidBooking = held.appointmentId;
+      }
       // Filed under a client (a message, a callback, their details): the
       // chat goes under them too.
       const filed = (result as { success?: boolean; leadId?: unknown } | null) ?? null;
@@ -474,7 +503,10 @@ async function reply(turn: ChatTurn): Promise<string> {
   engine.turns = state.turns;
 
   const result = await engine.respond(turn.text);
-  const text = result.text.trim() || "Sorry, something went wrong there. Could you send that again?";
+  const said = result.text.trim() || "Sorry, something went wrong there. Could you send that again?";
+  // Now, not when it was found: they may have cancelled it since.
+  payLink ??= unpaidBooking ? ((await unpaidOn(unpaidBooking))?.url ?? null) : null;
+  const text = payLink ? withPayLink(said, payLink) : said;
 
   const keep: SavedState = { readBack: readBack.state(), clientTypes: clientTypes.entries(), turns: engine.turns };
   const data = {

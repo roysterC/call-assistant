@@ -22,12 +22,13 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Banknote, MessageSquareText, MoreHorizontal, Phone, StickyNote, TriangleAlert } from "lucide-react";
+import { MessageSquareText, MoreHorizontal, Phone, StickyNote, TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
 import { bookedByMessage } from "@/lib/booked-by";
 import { shownFailureReason, textFailureKey } from "@/lib/text-failure";
-import { paidAhead, shownDeposit, type PaymentSummary } from "@/lib/deposits/summary";
+import { paidAhead, type PaymentSummary } from "@/lib/deposits/summary";
+import { DepositPanel } from "@/components/calendar/deposit-panel";
 import { formatMoney, minorToInput, parseMoney } from "@/lib/money";
 import { speakablePhone } from "@/lib/phone";
 import { minutesTime } from "@/lib/i18n";
@@ -51,47 +52,17 @@ interface AppointmentSheetProps {
   onEdit: () => void;
   /** A new booking for the same client and services. */
   onBookAgain: () => void;
-}
-
-/** Where the booking's deposit stands. */
-function DepositLine({ deposit: p, timeZone }: { deposit: PaymentSummary; timeZone: string }) {
-  const { t, locale, clock } = useT();
-  const amount = formatMoney(p.amountMinor);
-  const until = p.expiresAt ? new Date(p.expiresAt) : null;
-  const words =
-    p.status === "awaiting"
-      ? until
-        ? t("dep.sheet.dueUntil", {
-            amount,
-            time: minutesTime(minutesOfDay(until, timeZone), clock),
-            date: until.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", timeZone }),
-          })
-        : t("dep.sheet.due", { amount })
-      : p.status === "refunded"
-        ? t("dep.sheet.refunded", { amount })
-        : p.status === "kept"
-          ? t("dep.sheet.kept", { amount })
-          : t(p.method === "in_person" ? "dep.sheet.paidInPerson" : "dep.sheet.paid", { amount });
-  const waiting = p.status === "awaiting" || p.disputedAt || p.error;
-  return (
-    <p
-      role="status"
-      className={cn(
-        "flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] leading-normal",
-        waiting ? "border-papaya-whip-400 bg-papaya-whip-900" : "border-tea-green-700 bg-tea-green-900"
-      )}
-    >
-      <Banknote className={cn("mt-0.5 h-4 w-4 shrink-0", waiting ? "text-light-bronze-300" : "text-tea-green-200")} aria-hidden="true" />
-      <span>
-        <span className="font-semibold">{words}</span>
-        {p.disputedAt && <span className="block">{t("dep.sheet.disputed")}</span>}
-        {p.error && <span className="block">{t("dep.sheet.error", { reason: p.error })}</span>}
-      </span>
-    </p>
-  );
+  /** The salon takes deposits (src/lib/deposits). */
+  deposits?: boolean;
 }
 
 type Phase = "upcoming" | "now" | "done" | "no_show" | "cancelled";
+
+/** What is still to take on the day, for the box: a deposit already paid comes off. */
+function toTake(a: CalendarAppointment, listPriceMinor: number | null | undefined, payments: PaymentSummary[]): string {
+  const total = a.amountMinor ?? listPriceMinor ?? null;
+  return minorToInput(total === null ? null : Math.max(0, total - paidAhead(payments)));
+}
 
 /** Whole days between two instants' salon dates. */
 function daysBetween(from: Date, to: Date, timeZone: string): number {
@@ -107,6 +78,7 @@ export function AppointmentSheet({
   onChanged,
   onEdit,
   onBookAgain,
+  deposits = false,
 }: AppointmentSheetProps) {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +92,10 @@ export function AppointmentSheet({
   // What this card has done to the booking since it opened, so the result
   // (and its Undo) shows at once rather than after the diary reloads.
   const [changed, setChanged] = useState<{ status: string; amountMinor: number | null } | null>(null);
+  // Its deposits, as the diary had them and then as this card changed them.
+  const [payments, setPayments] = useState<PaymentSummary[]>([]);
+  // What happens to a deposit already paid, as the booking is cancelled.
+  const [onCancel, setOnCancel] = useState<"refund" | "keep">("refund");
   const menuRef = useRef<HTMLDivElement>(null);
   const { t, locale, clock } = useT();
   // A design quoted in the chat is at its quoted price, not the price list's
@@ -131,9 +107,9 @@ export function AppointmentSheet({
   // appointment so last client's figure never rides along into this one.
   useEffect(() => {
     if (!appointment) return;
-    // What is still to take on the day: a deposit already paid comes off.
-    const total = appointment.amountMinor ?? listPriceMinor ?? null;
-    setAmount(minorToInput(total === null ? null : Math.max(0, total - paidAhead(appointment.payments))));
+    setPayments(appointment.payments ?? []);
+    setAmount(toTake(appointment, listPriceMinor, appointment.payments ?? []));
+    setOnCancel("refund");
     setError(null);
     setNotice(null);
     setMenu(false);
@@ -186,9 +162,13 @@ export function AppointmentSheet({
         return;
       }
       setChanged({ status: next, amountMinor: data.appointment?.amountMinor ?? amountMinor });
+      if (Array.isArray(data.appointment?.payments)) setPayments(data.appointment.payments);
       setMenu(false);
       setConfirming(false);
-      if (next === "cancelled" && extra.notifyClient) {
+      // Stripe would not refund it: filed as a callback (deposits/after.ts).
+      const stuck = extra.deposit === "refund" && data.appointment?.payments?.some((p: PaymentSummary) => p.status === "paid");
+      if (stuck) setNotice(t("dep.desk.refundDue"));
+      else if (next === "cancelled" && extra.notifyClient) {
         setNotice(
           data.textSent
             ? t("sheet.cancelTexted", { name: firstName })
@@ -251,8 +231,8 @@ export function AppointmentSheet({
   };
 
   // The visit's whole price is what is recorded: the deposit, and what was taken today.
-  const deposit = shownDeposit(a.payments);
-  const ahead = paidAhead(a.payments);
+  const ahead = paidAhead(payments);
+  const paidDeposit = payments.find((p) => p.status === "paid");
   const today = parseMoney(amount);
   const paid = today === null ? null : today + ahead;
   const markLabel = paid !== null ? t("sheet.markDone", { amount: formatMoney(paid) }) : t("sheet.markDoneOnly");
@@ -347,7 +327,20 @@ export function AppointmentSheet({
             </div>
           </div>
 
-          {deposit && <DepositLine deposit={deposit} timeZone={timeZone} />}
+          <DepositPanel
+            key={a.id}
+            appointmentId={a.id}
+            payments={payments}
+            firstName={firstName}
+            timeZone={timeZone}
+            mayAsk={deposits && phase === "upcoming"}
+            open={!finished}
+            onPayments={(next) => {
+              setPayments(next);
+              setAmount(toTake(a, listPriceMinor, next));
+              onChanged();
+            }}
+          />
 
           {/* The confirmation text that did not go, and why (text-failure.ts). */}
           {a.confirmationError && !a.confirmationSentAt && (
@@ -461,6 +454,23 @@ export function AppointmentSheet({
                 {t("sheet.cancelAsk", { name: firstName, time: timeOf(starts), date: dateText })}
               </p>
               <p className="text-[13.5px] text-muted-foreground">{t("sheet.cancelFrees", { stylist: a.stylistName })}</p>
+              {ahead > 0 && (
+                <fieldset className="grid gap-1 text-sm">
+                  <legend className="mb-1 font-semibold">{t("dep.desk.onCancel", { amount: formatMoney(ahead) })}</legend>
+                  {(["refund", "keep"] as const).map((choice) => (
+                    <label key={choice} className="flex min-h-9 items-center gap-2.5 phone:min-h-11">
+                      <input
+                        type="radio"
+                        name="deposit-on-cancel"
+                        checked={onCancel === choice}
+                        onChange={() => setOnCancel(choice)}
+                        className="h-[18px] w-[18px] shrink-0 accent-primary"
+                      />
+                      {t(choice === "refund" ? (paidDeposit?.method === "in_person" ? "dep.desk.cancelHandBack" : "dep.desk.cancelRefund") : paidDeposit?.lateAction === "credit" ? "dep.desk.cancelCredit" : "dep.desk.cancelKeep")}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
               {phone && (
                 <label className="flex min-h-11 items-center gap-2.5 text-sm">
                   <input
@@ -483,7 +493,7 @@ export function AppointmentSheet({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStatus("cancelled", { notifyClient: Boolean(phone) && textOnCancel })}
+                  onClick={() => setStatus("cancelled", { notifyClient: Boolean(phone) && textOnCancel, ...(ahead > 0 ? { deposit: onCancel } : {}) })}
                   disabled={busy}
                   className="h-[52px] rounded-[14px] bg-red-700 text-[15px] font-bold text-white hover:bg-red-800 disabled:opacity-60 phone:h-[54px]"
                 >

@@ -566,6 +566,21 @@ Settings › Deposits (`src/lib/deposits`, rules in `rules.ts`).
   Stripe says it is paid. Unpaid in time, it is cancelled, the time is free
   again and the client is texted. A payment that arrives after that is
   refunded.
+- **By phone and message**: the receptionist reads the amount and terms out
+  with the booking and books only at the amount agreed. On a call the pay link
+  is texted (a number that can't be texted is not asked); in a chat it goes
+  under the reply. Card details are never taken in conversation.
+- **When the visit is off** (`after.ts`): the salon cancels, or the client does
+  in time, and it is refunded. Late, or a no-show, and it is kept (or marked
+  as credit, where the salon chose that). The receptionist says so before
+  cancelling; the desk can choose otherwise on the booking's card. A client who
+  moves a visit when it is already too late to cancel keeps the deposit on it
+  but can't have it refunded. A refund Stripe refuses goes on the callback list.
+- **At the desk** (`desk.ts`): a booking's card can ask for a deposit (the
+  client has a day to pay, or until an hour before the visit), text the link
+  again, note one paid in person, drop it or refund it.
+- **Sales**: a deposit counts in Taken once its visit is done. One kept from a
+  visit that didn't happen is shown apart, not in Taken.
 - **Terms**: copied onto the payment as the client saw them, so a later
   change in Settings never reaches a booking already made.
 

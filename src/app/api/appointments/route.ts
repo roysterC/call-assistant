@@ -21,6 +21,7 @@ import { normalisePhone } from "@/lib/phone";
 import { textRecipient } from "@/lib/client-link";
 import { cancellationBody, sendSms } from "@/lib/sms";
 import { describeAppointmentWhen } from "@/lib/business-hours";
+import { depositOnCancel, depositOnNoShow, depositRestored, type DepositFate } from "@/lib/deposits/after";
 import { closeUnpaid } from "@/lib/deposits/payments";
 import { PAYMENT_SUMMARY_SELECT } from "@/lib/deposits/summary";
 import { refuseIfRestricted } from "@/lib/plan-access";
@@ -137,6 +138,12 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    // What the desk chose for a deposit already paid, as it cancels
+    // (src/lib/deposits/after.ts). Left out, the client gets it back.
+    if (body.deposit !== undefined && !["refund", "keep"].includes(body.deposit)) {
+      return NextResponse.json({ error: 'deposit must be "refund" or "keep"' }, { status: 400 });
+    }
+
     // Verify ownership before touching anything.
     const existing = await prisma.appointment.findUnique({
       where: { id },
@@ -212,8 +219,18 @@ export async function PATCH(req: NextRequest) {
     }
 
     const appointment = await prisma.appointment.update({ where: { id }, data });
-    // A deposit still unpaid is not asked for once the visit is over or off.
-    if (status !== undefined && status !== "booked") await closeUnpaid(id, status === "completed" ? "waived" : "expired");
+    // Its deposit follows: given back or kept, no longer asked for if it is
+    // still unpaid, or back towards the visit when a cancellation or no-show
+    // is undone.
+    let deposit: DepositFate | null = null;
+    if (status !== undefined && status !== existing.status) {
+      if (status === "cancelled") deposit = await depositOnCancel({ id, startsAt: existing.startsAt }, "salon", body.deposit ?? null);
+      else if (status === "no_show") await depositOnNoShow(id);
+      else {
+        await depositRestored(id);
+        if (status === "completed") await closeUnpaid(id, "waived");
+      }
+    }
 
     // The client told it is cancelled, on their own number or the one they
     // are reached through.
@@ -240,6 +257,7 @@ export async function PATCH(req: NextRequest) {
             serviceName: existing.serviceText,
             stylistName: existing.stylistName,
             whenText: describeAppointmentWhen(existing.startsAt, cfg.timeZone),
+            deposit,
             businessName: settings?.businessName ?? "the salon",
             contactPhone: settings?.contactPhone ?? null,
           })
@@ -254,7 +272,12 @@ export async function PATCH(req: NextRequest) {
     // change silently deleting an event out from under them would be worse
     // than the two records disagreeing. Cancelling in Google is the real
     // cancellation — this flag is our record of it.
-    return NextResponse.json({ appointment, textSent, textError });
+    const payments = await prisma.payment.findMany({
+      where: { appointmentId: id },
+      select: PAYMENT_SUMMARY_SELECT,
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json({ appointment: { ...appointment, payments }, textSent, textError });
   } catch (error) {
     console.error("[APPOINTMENTS API] PATCH error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
