@@ -53,14 +53,14 @@ import { BioField, teamPhotoOf, usePersonPhoto, type SitePhotosStore } from "@/c
  */
 function Avatar({ person, colourKey, photos, size }: { person: Stylist; colourKey: string; photos?: SitePhotosStore | null; size: "row" | "big" }) {
   const photo = teamPhotoOf(photos, person.id);
-  const box = size === "row" ? "h-10 w-10 text-sm" : "size-20 text-2xl";
+  const box = size === "row" ? "h-10 w-10 text-sm" : "size-24 text-3xl";
   if (photo) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={photo.src}
         srcSet={photo.srcSet}
-        sizes={size === "row" ? "40px" : "80px"}
+        sizes={size === "row" ? "40px" : "96px"}
         alt=""
         aria-hidden="true"
         className={cn("shrink-0 rounded-full bg-muted object-cover", FACE_POSITION, box)}

@@ -2078,18 +2078,15 @@
       "add": "Add a banner",
       "remove": "Remove",
       "removeTitle": "Remove your banner?",
-      "removeBody": "Your page starts with your name on your colour again. You can add another any time.",
-      "change": "Change"
+      "removeBody": "Your page starts with your name on your colour again. You can add another any time."
     },
     "profile": {
       "title": "Profile picture",
       "alt": "Your profile picture",
-      "add": "Add your profile picture",
       "hint": "The same one as on your socials. It sits by your name.",
       "remove": "Remove",
       "removeTitle": "Remove your profile picture?",
-      "removeBody": "Your initials show by your name instead. You can add another any time.",
-      "change": "Change"
+      "removeBody": "Your initials show by your name instead. You can add another any time."
     },
     "work": {
       "title": "Photos of your work",
@@ -2119,16 +2116,13 @@
       "description": "Shown on your website, and as {name}'s picture here in Kikai.",
       "about": "About {name}",
       "placeholder": "A line about {name} for your clients.",
-      "addPhoto": "Add photo",
       "changePhoto": "Change photo",
       "removePhoto": "Remove photo",
       "unsaved": "Save first to add a photo",
       "photoOf": "{name}'s photo",
       "removeTitle": "Remove this photo?",
       "removeBody": "It comes off your website straight away.",
-      "savesNow": "Saves as it uploads.",
-      "change": "Change",
-      "remove": "Remove"
+      "savesNow": "Saves as it uploads."
     },
     "chars": "{n} / {max}",
     "adjust": "Adjust",
@@ -2153,7 +2147,30 @@
       "use": "Use photo",
       "saving": "Saving…"
     },
-    "spec": "Recommended: {w} × {h} pixels. JPEG, PNG or WebP, up to {mb} MB."
+    "spec": {
+      "size": "Recommended: {w} × {h} pixels.",
+      "formats": "JPEG, PNG or WebP, up to {mb} MB."
+    },
+    "camera": {
+      "cover": {
+        "add": "Add a banner",
+        "change": "Change banner",
+        "adjust": "Adjust banner",
+        "remove": "Remove banner"
+      },
+      "profile": {
+        "add": "Add your profile picture",
+        "change": "Change picture",
+        "adjust": "Adjust picture",
+        "remove": "Remove picture"
+      },
+      "team": {
+        "add": "Add photo",
+        "change": "Change photo",
+        "adjust": "Adjust photo",
+        "remove": "Remove photo"
+      }
+    }
   },
   "gs": {
     "title": "Getting started",
