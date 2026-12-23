@@ -415,7 +415,9 @@
     "timePassed": "Đã qua giờ hẹn",
     "cancelTexted": "Đã hủy và đã nhắn tin cho {name}.",
     "cancelTextFailed": "Đã hủy, nhưng tin nhắn không gửi được: {reason}",
-    "bookingNote": "Ghi chú lịch hẹn"
+    "bookingNote": "Ghi chú lịch hẹn",
+    "toTake": "Cần thu",
+    "lessDeposit": "sau khi trừ cọc {amount}"
   },
   "photo": {
     "previous": "Ảnh trước",
@@ -1755,6 +1757,7 @@
       "services": "Dịch vụ",
       "team": "Nhân viên",
       "online": "Website & đặt lịch",
+      "deposits": "Tiền cọc",
       "chats": "Tin nhắn & SMS",
       "plan": "Gói và thanh toán"
     },
@@ -2307,5 +2310,92 @@
     "replyRemoved": "Đã xóa trả lời",
     "reported": "Đã báo cáo cho Kikai",
     "saveFailed": "Không lưu được. Hãy thử lại."
+  },
+  "dep": {
+    "title": "Tiền cọc",
+    "about": "Yêu cầu khách trả trước một phần giá khi đặt lịch, để bớt khách không đến.",
+    "off": "Đang tắt. Không khách nào phải đặt cọc.",
+    "offNeedsStripe": "Đang tắt. Kết nối tài khoản Stripe ở trên để bật tiền cọc.",
+    "waiting": "Chưa thu tiền cọc: tài khoản Stripe của bạn chưa nhận được thanh toán. Hãy hoàn tất ở trên.",
+    "stripe": "Tài khoản Stripe của bạn",
+    "stripeAbout": "Khách trả cọc bằng thẻ thẳng vào tài khoản Stripe của bạn, và Stripe chuyển tiền vào ngân hàng của bạn. Stripe trừ phí thẻ trên mỗi khoản.",
+    "none": "Bạn cần thông tin ngân hàng và giấy tờ tùy thân có ảnh. Mất khoảng mười phút.",
+    "pending": "Chưa xong: Stripe còn cần thêm thông tin của bạn.",
+    "restricted": "Stripe đã tạm dừng thanh toán trên tài khoản của bạn cho đến khi bạn bổ sung thông tin.",
+    "connected": "Đã kết nối, sẵn sàng nhận tiền cọc",
+    "dashboard": "Mở Stripe",
+    "connect": "Kết nối Stripe",
+    "finish": "Tiếp tục với Stripe",
+    "stripeFailed": "Không kết nối được với Stripe. Thử lại sau giây lát.",
+    "tryAgain": "Thử lại",
+    "howMuch": "Bao nhiêu",
+    "mode": {
+      "percent": "Phần trăm của giá",
+      "fixed": "Cùng một số tiền mỗi lần đến"
+    },
+    "ofPrice": "của giá dịch vụ",
+    "aVisit": "mỗi lần đến, dù đặt dịch vụ gì",
+    "percentHint": "Dịch vụ không có giá sẽ dùng {amount}.",
+    "fixedHint": "{amount}, hoặc bằng giá lần đến nếu thấp hơn.",
+    "whichLabel": "Dịch vụ nào",
+    "which": {
+      "chosen": "Chỉ những dịch vụ tôi chọn",
+      "all": "Tất cả dịch vụ",
+      "over_price": "Lần đến trên một mức giá"
+    },
+    "overPrice": "Mức giá lần đến phải đạt",
+    "orMore": "trở lên",
+    "noneChosen": "Đánh dấu ít nhất một dịch vụ, nếu không sẽ không ai phải đặt cọc.",
+    "forThis": "cọc {amount}",
+    "chosenHint": "Số tiền khác cho một dịch vụ được đặt trong dịch vụ đó, ở mục Dịch vụ.",
+    "exceptHint": "Mỗi dịch vụ có thể có số tiền riêng, hoặc không cần cọc: mở nó trong mục Dịch vụ.",
+    "whoLabel": "Ai phải đặt cọc",
+    "who": {
+      "everyone": "Tất cả khách",
+      "new": "Khách mới",
+      "past_no_show": "Khách từng không đến"
+    },
+    "whoHint": "Khách đặt lịch trực tuyến. Khi bạn đặt tại quầy thì không bao giờ phải đặt cọc.",
+    "payWithinLabel": "Thời gian để trả",
+    "payWithin": {
+      "30": "30 phút",
+      "60": "1 giờ",
+      "1440": "24 giờ"
+    },
+    "payWithinHint": "Quá hạn chưa trả, giờ hẹn được trả lại lịch và khách nhận tin nhắn.",
+    "refundLabel": "Hoàn lại nếu khách hủy",
+    "refundHours": "trước {n} giờ trở lên",
+    "refundHint": "Nếu tiệm hủy, khách luôn được hoàn lại.",
+    "lateLabel": "Hủy muộn hơn, hoặc không đến",
+    "late": {
+      "keep": "Giữ tiền cọc",
+      "credit": "Trừ vào lần đến sau"
+    },
+    "words": "Ghi thêm (không bắt buộc)",
+    "wordsExample": "Đến muộn? Hãy gọi cho tiệm, chúng tôi sẽ cố gắng.",
+    "shown": "Nội dung khách đọc trước khi trả",
+    "legal": "Theo luật Anh, bạn chỉ được giữ số tiền tương ứng với thiệt hại do lần hẹn bị bỏ, không hơn. Khoản cọc nhỏ dễ giải thích hơn khoản lớn.",
+    "serviceLabel": "Đặt cọc",
+    "service": {
+      "salon": "Theo quy định của tiệm",
+      "always": "Luôn yêu cầu",
+      "fixed": "Số tiền riêng",
+      "none": "Không yêu cầu"
+    },
+    "badge": {
+      "due": "Chờ cọc",
+      "paid": "đã cọc {amount}",
+      "disputed": "Cọc bị khiếu nại"
+    },
+    "sheet": {
+      "due": "Chưa trả cọc {amount}",
+      "dueUntil": "Chưa trả cọc {amount}. Giờ hẹn được giữ đến {time}, {date}.",
+      "paid": "Đã trả cọc {amount}",
+      "paidInPerson": "Đã trả cọc {amount} trực tiếp",
+      "refunded": "Đã hoàn cọc {amount}",
+      "kept": "Đã giữ cọc {amount}",
+      "disputed": "Ngân hàng của khách đang khiếu nại khoản này. Hãy trả lời trong tài khoản Stripe.",
+      "error": "Stripe báo: {reason}"
+    }
   }
 }

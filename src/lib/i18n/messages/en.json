@@ -415,7 +415,9 @@
     "timePassed": "Its time has passed",
     "cancelTexted": "Cancelled, and {name} has been texted.",
     "cancelTextFailed": "Cancelled, but the text didn’t send: {reason}",
-    "bookingNote": "Booking note"
+    "bookingNote": "Booking note",
+    "toTake": "To take now",
+    "lessDeposit": "after the {amount} deposit"
   },
   "photo": {
     "previous": "Previous photo",
@@ -1755,6 +1757,7 @@
       "services": "Services",
       "team": "Team",
       "online": "Website & booking",
+      "deposits": "Deposits",
       "chats": "Chats & texts",
       "plan": "Plan & billing"
     },
@@ -2307,5 +2310,92 @@
     "replyRemoved": "Reply removed",
     "reported": "Reported to Kikai",
     "saveFailed": "Couldn't save. Try again."
+  },
+  "dep": {
+    "title": "Deposits",
+    "about": "Ask clients to pay part of the price when they book, so fewer don't turn up.",
+    "off": "Off. No one is asked for a deposit.",
+    "offNeedsStripe": "Off. Connect your Stripe account above to switch deposits on.",
+    "waiting": "Not asking for deposits yet: your Stripe account can't take payments. Finish it above.",
+    "stripe": "Your Stripe account",
+    "stripeAbout": "Deposits are paid by card straight into your own Stripe account, and Stripe pays them into your bank. Stripe takes its card fee from each one.",
+    "none": "You'll need your bank details and photo ID. It takes about ten minutes.",
+    "pending": "Not finished: Stripe still needs some details from you.",
+    "restricted": "Stripe has paused payments on your account until you give it some more details.",
+    "connected": "Connected, and ready to take deposits",
+    "dashboard": "Open Stripe",
+    "connect": "Connect Stripe",
+    "finish": "Carry on with Stripe",
+    "stripeFailed": "Couldn't reach Stripe. Try again in a moment.",
+    "tryAgain": "Try again",
+    "howMuch": "How much",
+    "mode": {
+      "percent": "A percentage of the price",
+      "fixed": "The same amount each visit"
+    },
+    "ofPrice": "of the price",
+    "aVisit": "a visit, whatever they book",
+    "percentHint": "A service with no price uses {amount} instead.",
+    "fixedHint": "{amount}, or the visit's price if that's less.",
+    "whichLabel": "Which services",
+    "which": {
+      "chosen": "Only the ones I choose",
+      "all": "All services",
+      "over_price": "Visits over a price"
+    },
+    "overPrice": "The price a visit has to reach",
+    "orMore": "or more",
+    "noneChosen": "Tick at least one service, or no one is asked.",
+    "forThis": "{amount} deposit",
+    "chosenHint": "A different amount for one service is set on that service, in Services.",
+    "exceptHint": "A service can have its own amount, or none: open it in Services.",
+    "whoLabel": "Who pays one",
+    "who": {
+      "everyone": "Everyone",
+      "new": "New clients",
+      "past_no_show": "Clients who haven't turned up before"
+    },
+    "whoHint": "Clients booking online. You are never asked for one when you book at the desk.",
+    "payWithinLabel": "Time to pay",
+    "payWithin": {
+      "30": "30 minutes",
+      "60": "1 hour",
+      "1440": "24 hours"
+    },
+    "payWithinHint": "Not paid by then, the time goes back in your diary and the client gets a text.",
+    "refundLabel": "Give it back if they cancel",
+    "refundHours": "{n} hours before or earlier",
+    "refundHint": "If you cancel, they always get it back.",
+    "lateLabel": "Later than that, or a no-show",
+    "late": {
+      "keep": "Keep the deposit",
+      "credit": "Put it towards their next visit"
+    },
+    "words": "Anything to add (optional)",
+    "wordsExample": "Running late? Ring us and we'll do our best.",
+    "shown": "What clients read before they pay",
+    "legal": "In UK law you can keep what a missed visit cost you, not more. A small deposit is easier to stand behind than a large one.",
+    "serviceLabel": "Deposit",
+    "service": {
+      "salon": "As the salon's rule",
+      "always": "Always ask",
+      "fixed": "Its own amount",
+      "none": "Never ask"
+    },
+    "badge": {
+      "due": "Deposit due",
+      "paid": "{amount} paid",
+      "disputed": "Deposit disputed"
+    },
+    "sheet": {
+      "due": "{amount} deposit not paid yet",
+      "dueUntil": "{amount} deposit not paid yet. The time is held until {time}, {date}.",
+      "paid": "{amount} deposit paid",
+      "paidInPerson": "{amount} deposit paid in person",
+      "refunded": "{amount} deposit given back",
+      "kept": "{amount} deposit kept",
+      "disputed": "The client's bank is questioning it. Answer in your Stripe account.",
+      "error": "Stripe said: {reason}"
+    }
   }
 }

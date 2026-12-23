@@ -36,6 +36,7 @@ import {
   PHONE_SHEET,
 } from "@/components/ui/dialog";
 import { SwitchRow } from "@/components/ui/switch";
+import { SERVICE_DEPOSIT_RULES, serviceDepositRule } from "@/lib/deposits/rules";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/components/providers/language-provider";
 import { formatMoneyShort, minorToInput, parseMoney } from "@/lib/money";
@@ -94,6 +95,8 @@ export function blankService(
     enquireOnline: false,
     rebookWeeks: null,
     rebookServiceId: null,
+    depositRule: "salon",
+    depositFixedMinor: null,
   };
 }
 
@@ -138,6 +141,7 @@ export function ServicesEditor({
   onChange,
   update,
   rebook = false,
+  deposits = false,
   importer,
   readOnly = false,
 }: {
@@ -150,6 +154,8 @@ export function ServicesEditor({
   update?: (change: (now: Catalogue) => Catalogue) => void;
   /** Show when each is due again, for rebooking texts (src/lib/rebook.ts). */
   rebook?: boolean;
+  /** Show each one's deposit: the salon takes them (src/lib/deposits). */
+  deposits?: boolean;
   /** "Fill from a photo" (services-import.tsx), beside Add service. */
   importer?: ReactNode;
   readOnly?: boolean;
@@ -709,6 +715,7 @@ export function ServicesEditor({
               service={openService}
               catalogue={value}
               rebook={rebook}
+              deposits={deposits}
               readOnly={readOnly}
               onChange={setService}
               onDelete={() => deleteService(openService)}
@@ -744,7 +751,7 @@ export function ServicesEditor({
 }
 
 /** A price typed as the person types it, read into pence as they type. */
-function MoneyBox({
+export function MoneyBox({
   minor,
   onChange,
   label: aria,
@@ -855,6 +862,7 @@ function ServiceFields({
   service: s,
   catalogue,
   rebook,
+  deposits,
   readOnly,
   onChange,
   onDelete,
@@ -864,6 +872,7 @@ function ServiceFields({
   service: CatalogueService;
   catalogue: Catalogue;
   rebook: boolean;
+  deposits: boolean;
   readOnly: boolean;
   onChange: (next: CatalogueService) => void;
   onDelete: () => void;
@@ -972,6 +981,32 @@ function ServiceFields({
         label={t("catalogue.patchTest")}
         hint={t("catalogue.patchTestHint")}
       />
+
+      {deposits && (
+        <div className="flex flex-col gap-1.5">
+          <label className="flex flex-col gap-1.5">
+            <span className={label}>{t("dep.serviceLabel")}</span>
+            <select
+              value={s.depositRule ?? "salon"}
+              onChange={(e) => set({ depositRule: serviceDepositRule(e.target.value) })}
+              className={box}
+            >
+              {SERVICE_DEPOSIT_RULES.map((r) => (
+                <option key={r} value={r}>
+                  {t(`dep.service.${r}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {s.depositRule === "fixed" && (
+            <MoneyBox
+              minor={s.depositFixedMinor ?? null}
+              onChange={(depositFixedMinor) => set({ depositFixedMinor })}
+              label={`${name}: ${t("dep.serviceLabel")}`}
+            />
+          )}
+        </div>
+      )}
 
       {rebook && (
         <div className="flex flex-col gap-2 rounded-[14px] bg-tea-green-900 px-3.5 py-3">

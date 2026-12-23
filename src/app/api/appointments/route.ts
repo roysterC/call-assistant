@@ -21,6 +21,8 @@ import { normalisePhone } from "@/lib/phone";
 import { textRecipient } from "@/lib/client-link";
 import { cancellationBody, sendSms } from "@/lib/sms";
 import { describeAppointmentWhen } from "@/lib/business-hours";
+import { closeUnpaid } from "@/lib/deposits/payments";
+import { PAYMENT_SUMMARY_SELECT } from "@/lib/deposits/summary";
 import { refuseIfRestricted } from "@/lib/plan-access";
 
 const VALID_STATUSES = ["booked", "cancelled", "completed", "no_show"];
@@ -97,6 +99,8 @@ export async function GET(req: NextRequest) {
         lead: { include: { contactLead: { select: { id: true, name: true, phone: true } } } },
         // Photos the client sent when booking by message (chat-photos.ts): ids only.
         photos: { select: { id: true }, orderBy: { createdAt: "asc" } },
+        // Any deposit asked for (src/lib/deposits/summary.ts).
+        payments: { select: PAYMENT_SUMMARY_SELECT, orderBy: { createdAt: "desc" } },
       },
       orderBy: { startsAt: scope === "past" ? "desc" : "asc" },
       take: 200,
@@ -208,6 +212,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     const appointment = await prisma.appointment.update({ where: { id }, data });
+    // A deposit still unpaid is not asked for once the visit is over or off.
+    if (status !== undefined && status !== "booked") await closeUnpaid(id, status === "completed" ? "waived" : "expired");
 
     // The client told it is cancelled, on their own number or the one they
     // are reached through.

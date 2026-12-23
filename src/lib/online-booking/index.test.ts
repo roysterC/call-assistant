@@ -138,6 +138,26 @@ describe("onlineAvailability", () => {
 });
 
 describe("bookOnline", () => {
+  it("says what deposit is needed, and on what terms, before booking anything", async () => {
+    handleBookAppointment.mockResolvedValueOnce({
+      success: false,
+      depositNeeded: { amountMinor: 1000, terms: { refundHours: 24, lateAction: "keep", policyText: "Ring us if you're late." } },
+    });
+    const res = await bookOnline(online(), request, NOW);
+    expect(res).toMatchObject({ ok: false, status: 402, code: "deposit", deposit: { amountMinor: 1000 } });
+    if (res.ok || !res.deposit) throw new Error("no deposit");
+    expect(res.deposit.policy).toHaveLength(4);
+    expect(res.deposit.policy.at(-1)).toBe("Ring us if you're late.");
+  });
+
+  it("books with the deposit they agreed to, held until it is paid", async () => {
+    const depositPending = { amountMinor: 1000, expiresAt: "2026-11-11T12:00:00.000Z", token: "t", payUrl: "u", checkoutUrl: "c" };
+    handleBookAppointment.mockResolvedValueOnce({ success: true, bookingNumber: 5, service: "Cut", stylist: "Sam", textSent: false, depositPending });
+    const res = await bookOnline(online(), { ...request, acceptDeposit: 1000 }, NOW);
+    expect(handleBookAppointment).toHaveBeenLastCalledWith("org1", expect.anything(), { source: "website", deposit: { acceptedMinor: 1000 } });
+    expect(res).toMatchObject({ ok: true, deposit: depositPending });
+  });
+
   it("books through the receptionist's own path, as a website booking", async () => {
     handleBookAppointment.mockResolvedValue({
       success: true,
@@ -158,7 +178,7 @@ describe("bookOnline", () => {
         customerName: "Sarah Jones",
         notes: "Fringe only",
       },
-      { source: "website" }
+      { source: "website", deposit: { acceptedMinor: null } }
     );
   });
 
@@ -247,7 +267,7 @@ describe("several treatments in one visit", () => {
     expect(handleBookAppointment).toHaveBeenCalledWith(
       "org1",
       expect.objectContaining({ service: "Cut + Root colour", stylist: "Jo", clientType: "new" }),
-      { source: "website" }
+      { source: "website", deposit: { acceptedMinor: null } }
     );
   });
 

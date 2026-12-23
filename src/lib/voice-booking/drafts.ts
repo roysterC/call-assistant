@@ -18,6 +18,7 @@
  * skin test has been done.
  */
 
+import { closeUnpaid, movedUnpaid } from "@/lib/deposits/payments";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import {
@@ -940,9 +941,11 @@ export async function commitDraft(asker: Asker, draft: Draft): Promise<Committed
     });
     if (!moved.ok) return { ok: false, message: `Not moved: ${moved.reason}` };
     const cfg = await getSalonConfig(asker.organizationId);
+    const unpaid = await movedUnpaid(appt.id, new Date(draft.startsAt));
     const texted = await textAbout(asker, draft, (i) =>
       rescheduleBody({
         ...i,
+        deposit: unpaid && { amountMinor: unpaid.amountMinor, byText: describeAppointmentWhen(unpaid.payBy, cfg.timeZone), url: unpaid.url },
         bookingNumber: appt.bookingNumber,
         previousWhenText: describeAppointmentWhen(new Date(draft.from.startsAt), cfg.timeZone),
       })
@@ -960,6 +963,7 @@ export async function commitDraft(asker: Asker, draft: Draft): Promise<Committed
     }
   }
   await prisma.appointment.update({ where: { id: appt.id }, data: { status: "cancelled" } });
+  await closeUnpaid(appt.id, "expired");
   const texted = await textAbout(asker, draft, (i) => cancellationBody(i));
   return { ok: true, kind: "cancel", appointmentId: appt.id, startsAt: draft.startsAt, stylist: draft.stylist, texted };
 }

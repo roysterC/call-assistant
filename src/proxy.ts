@@ -93,6 +93,8 @@ export async function proxy(req: NextRequest) {
     // Stripe's billing events; each proves itself with a signature
     // (src/app/api/stripe/webhook).
     "/api/stripe/webhook",
+    // And its notices about salons' own accounts (src/app/api/stripe/connect-webhook).
+    "/api/stripe/connect-webhook",
     // The server's own timer, which has no session; each job checks
     // CRON_SECRET itself.
     "/api/cron",
@@ -136,6 +138,10 @@ export async function proxy(req: NextRequest) {
     // A client changing or deleting their own review, from its emailed
     // link (src/lib/reviews.ts): the link is their proof.
     "/your-review/",
+    // A client paying a booking's deposit (src/lib/deposits): the link is
+    // long and random, and shows that booking alone.
+    "/pay/",
+    "/api/pay/",
     "/api/your-review/",
     "/api/rebook/stop",
     "/robots.txt",

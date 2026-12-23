@@ -17,7 +17,7 @@ import {
   matchStylist,
   resolveBookedService,
   withQuotedMinutes,
-  type SalonService,
+  type CombinedService,
   type Stylist,
 } from "@/lib/salon-config";
 import { speakablePhone } from "@/lib/phone";
@@ -38,6 +38,8 @@ import { noticeNewBooking } from "@/lib/booking-notices";
 import { clientForBooking, clientForMessage, type NumberProof } from "@/lib/client-link";
 import { fillGaps, newClientFromTyped } from "@/lib/client-identity";
 import { spokenPatchTest } from "@/lib/patch-test";
+import { depositDue, paymentRow, type DepositDue } from "@/lib/deposits/ask";
+import { openCheckout, payUrl } from "@/lib/deposits/payments";
 import {
   blankToUndefined,
   normaliseClientType,
@@ -206,7 +208,7 @@ type BookingParams = {
 interface CheckedBooking {
   provider: WritableProvider;
   cfg: SalonConfig;
-  service: SalonService;
+  service: CombinedService;
   stylist: Stylist;
   startsAt: Date;
   clientName: string;
@@ -224,6 +226,8 @@ interface CheckedBooking {
   today: string;
   /** A design quoted in the chat: its price, in pence. */
   quotedPriceMinor: number | null;
+  /** The deposit this client is asked for (src/lib/deposits), if any. */
+  deposit: DepositDue | null;
 }
 
 export async function handleBookAppointment(
@@ -248,11 +252,32 @@ export async function handleBookAppointment(
      * Its length comes as params.minutes, checked like any quoted length.
      */
     quote?: { priceMinor: number };
+    /**
+     * Ask for the salon's deposit, where one is due. `acceptedMinor` is the
+     * amount the client was shown and agreed to pay: when a different one is
+     * due (or they have been shown none), nothing is booked and the answer
+     * says what is (depositNeeded).
+     */
+    deposit?: { acceptedMinor: number | null };
   } = {}
 ) {
   const checked = await checkBooking(organizationId, params);
   if (checked.ok !== true) return checked;
-  checked.booking.quotedPriceMinor = opts.quote?.priceMinor ?? null;
+  const b = checked.booking;
+  b.quotedPriceMinor = opts.quote?.priceMinor ?? null;
+  if (opts.deposit) {
+    b.deposit = await depositDue(organizationId, {
+      services: b.service.parts,
+      quotedPriceMinor: b.quotedPriceMinor,
+      startsAt: b.startsAt,
+      phone: b.phone,
+      clientName: b.clientName,
+      clientId: params.clientId,
+    });
+    if (b.deposit && b.deposit.amountMinor !== opts.deposit.acceptedMinor) {
+      return { success: false, depositNeeded: b.deposit, message: "A deposit is needed to book this." };
+    }
+  }
   return opts.dryRun
     ? readBackDetails(checked.booking)
     : writeBooking(organizationId, checked.booking, opts.source ?? "voice");
@@ -523,8 +548,9 @@ async function checkBooking(organizationId: string, params: BookingParams) {
       onFile,
       notes,
       today,
-      quotedPriceMinor: null as number | null,
-    } satisfies CheckedBooking,
+      quotedPriceMinor: null,
+      deposit: null,
+    } as CheckedBooking,
   };
 }
 
@@ -562,7 +588,7 @@ function readBackDetails(b: CheckedBooking) {
  */
 async function writeBooking(organizationId: string, b: CheckedBooking, source: BookingSource) {
   const { provider, cfg, service, stylist, startsAt, clientName, phone, clientType, needsSkinTest, onFile, notes, today, usedCallerId } = b;
-
+  const payment = b.deposit ? paymentRow(organizationId, b.deposit) : null;
 
   // One number, one client record, but not always one person: a mum books
   // herself and her daughter on her own phone. The daughter goes on a record
@@ -600,6 +626,8 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
       patchTestRequired: needsSkinTest,
       notes: bookingNotes ?? null,
       ...(b.quotedPriceMinor !== null ? { quotedPriceMinor: b.quotedPriceMinor } : {}),
+      // With the booking, in one write: never one without the other.
+      ...(payment ? { payments: { create: payment } } : {}),
       source,
     }
   );
@@ -656,6 +684,40 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
   }
 
   const { appointment } = written;
+
+  // A deposit first: the time is held, and nobody is told it is booked until
+  // it is paid (src/lib/deposits/payments.ts). If Stripe cannot open its
+  // page, the booking stands without one rather than being lost.
+  if (payment) {
+    const row = await prisma.payment.findUniqueOrThrow({ where: { token: payment.token }, select: { id: true } });
+    const page = await openCheckout(row.id);
+    if (page.ok) {
+      await prisma.lead.update({ where: { id: lead.id }, data: { status: "resolved" } });
+      return {
+        success: true,
+        today,
+        startsAt: zonedIsoString(appointment.startsAt, cfg.timeZone),
+        bookingNumber: appointment.bookingNumber,
+        stylist: stylist.name,
+        service: service.name,
+        clientName,
+        leadId: lead.id,
+        textSent: false,
+        patchTestRequired: needsSkinTest,
+        depositPending: {
+          amountMinor: payment.amountMinor,
+          expiresAt: payment.expiresAt.toISOString(),
+          token: payment.token,
+          payUrl: payUrl(payment.token),
+          checkoutUrl: page.url,
+        },
+      };
+    }
+    await prisma.payment.updateMany({
+      where: { id: row.id, status: "awaiting" },
+      data: { status: "waived", error: page.error ?? "Stripe's payment page could not be opened." },
+    });
+  }
 
   // Tell the salon: a pop-up on their screens, the diary's "new" colour, and
   // a push to the phones that asked for one. Not awaited: the caller is on

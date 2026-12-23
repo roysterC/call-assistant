@@ -19,6 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { normalisePhone } from "@/lib/phone";
 import { smsSize, toGsm } from "@/lib/sms-encoding";
 import { textsStatus, type TextsStatus } from "@/lib/sms-sender";
+import { formatMoneyShort } from "@/lib/money";
 
 const TWILIO_API = "https://api.twilio.com/2010-04-01";
 
@@ -219,10 +220,34 @@ function signOff(i: AppointmentMessageInput, short = false): string {
     : `Call us on ${i.contactPhone} if that doesn't suit. ${i.businessName}`;
 }
 
-export function confirmationBody(i: AppointmentMessageInput): string {
+export function confirmationBody(i: AppointmentMessageInput & { depositPaidMinor?: number | null }): string {
+  const paid = i.depositPaidMinor ? `${formatMoneyShort(i.depositPaidMinor)} deposit paid. ` : "";
   const say = (short: boolean) =>
     `${greeting(i)}${subject(i).is} booked in ${i.whenText} for ${withArticle(i.serviceName)} ` +
-    `with ${i.stylistName}. ${bookingRef(i.bookingNumber, short)}${signOff(i, short)}`;
+    `with ${i.stylistName}. ${paid}${bookingRef(i.bookingNumber, short)}${signOff(i, short)}`;
+  return oneSegment(say(false), say(true));
+}
+
+/** The deposit was never paid, so the time is free again. */
+export function depositReleasedBody(i: AppointmentMessageInput): string {
+  const say = (short: boolean) =>
+    `${greeting(i)}the deposit for ${i.forName ? `${i.forName}'s` : "your"} ${i.serviceName.toLowerCase()} ${i.whenText} ` +
+    `wasn't paid in time, so ${short ? "it's not booked" : "the booking has not gone ahead"}. ${rebook(i, short)}`;
+  return oneSegment(say(false), say(true));
+}
+
+/**
+ * A deposit is on its way back. `late`: it was paid after its booking had
+ * been let go, so the client also needs telling they are not booked in.
+ */
+export function depositRefundBody(i: AppointmentMessageInput & { amountMinor: number; late?: boolean }): string {
+  const amount = formatMoneyShort(i.amountMinor);
+  const say = (short: boolean) =>
+    i.late
+      ? `${greeting(i)}your ${amount} deposit came after your time ${i.whenText} was let go, so you're not booked in. ` +
+        `It's being refunded${short ? "" : ", in 5 to 10 days"}. ${rebook(i, short)}`
+      : `${greeting(i)}your ${amount} deposit for ${i.whenText} is being refunded` +
+        `${short ? "" : ". It can take 5 to 10 days to reach you"}. ${i.businessName}`;
   return oneSegment(say(false), say(true));
 }
 
@@ -234,22 +259,35 @@ export function reminderBody(i: AppointmentMessageInput): string {
   return oneSegment(say(false), say(true));
 }
 
+/** How to book again, then who it is from. */
+function rebook(i: AppointmentMessageInput, short: boolean): string {
+  if (!i.contactPhone) return i.businessName;
+  return short
+    ? `To rebook, call ${i.contactPhone}. ${i.businessName}`
+    : `Call us on ${i.contactPhone} to rebook. ${i.businessName}`;
+}
+
 export function cancellationBody(i: AppointmentMessageInput): string {
-  const rebook = (short: boolean) =>
-    !i.contactPhone
-      ? i.businessName
-      : short
-        ? `To rebook, call ${i.contactPhone}. ${i.businessName}`
-        : `Call us on ${i.contactPhone} to rebook. ${i.businessName}`;
   const say = (short: boolean) =>
     `${greeting(i)}${subject(i).whose} appointment ${i.whenText} for ${withArticle(i.serviceName)} ` +
-    `has been cancelled. ${rebook(short)}`;
+    `has been cancelled. ${rebook(i, short)}`;
   return oneSegment(say(false), say(true));
 }
 
 export function rescheduleBody(
-  i: AppointmentMessageInput & { previousWhenText: string }
+  i: AppointmentMessageInput & {
+    previousWhenText: string;
+    /** Still to be paid: the booking is only held, so the text says how to keep it. */
+    deposit?: { amountMinor: number; byText: string; url: string } | null;
+  }
 ): string {
+  if (i.deposit) {
+    const { amountMinor, byText, url } = i.deposit;
+    return (
+      `${greeting(i)}${subject(i).whose} ${i.serviceName.toLowerCase()} has moved to ${i.whenText} with ${i.stylistName}. ` +
+      `To keep it, pay the ${formatMoneyShort(amountMinor)} deposit by ${byText}: ${url} ${i.businessName}`
+    );
+  }
   const say = (short: boolean) =>
     `${greeting(i)}${subject(i).whose} ${i.serviceName.toLowerCase()} has moved from ` +
     `${i.previousWhenText} to ${i.whenText} with ${i.stylistName}. ` +

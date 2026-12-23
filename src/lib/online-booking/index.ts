@@ -31,6 +31,8 @@ import { resolveBookedService, serviceIsStaffedOn, stylistWorksOn } from "@/lib/
 import { addCalendarDays, zonedDateString } from "@/lib/business-hours";
 import { normaliseCallerName } from "@/lib/caller-name";
 import { handleBookAppointment } from "@/lib/receptionist/booking";
+import type { DepositDue } from "@/lib/deposits/ask";
+import { depositLabel, policyLines } from "@/lib/deposits/rules";
 import { buildPublicSalon, pickPublicServices, type PublicSalon } from "./catalogue";
 import { groupSlotsByDay, nearestSlots, slotWindow, type DaySlots, type PublicSlot } from "./slots";
 
@@ -247,6 +249,19 @@ interface OnlineBookingRequest {
   /** For colour: a new client to the salon. */
   newClient?: unknown;
   notes?: unknown;
+  /** The deposit, in pence, they were shown and agreed to pay. */
+  acceptDeposit?: unknown;
+}
+
+/** A deposit to pay before the booking stands (src/lib/deposits). */
+export interface DepositToPay {
+  amountMinor: number;
+  /** The time is held until then. */
+  expiresAt: string;
+  token: string;
+  /** Our page for it, which always works, and Stripe's own. */
+  payUrl: string;
+  checkoutUrl: string;
 }
 
 type OnlineBookingResult =
@@ -259,13 +274,17 @@ type OnlineBookingResult =
       name: string;
       textSent: boolean;
       skinTest: boolean;
+      /** Set: held, not booked, until this is paid. */
+      deposit?: DepositToPay;
     }
   | {
       ok: false;
       status: number;
       /** What went wrong, for the page to choose what to show. */
-      code: "closed" | "service" | "name" | "phone" | "time" | "taken" | "too_soon" | "failed";
+      code: "closed" | "service" | "name" | "phone" | "time" | "taken" | "too_soon" | "deposit" | "failed";
       error: string;
+      /** For "deposit": what is asked for, and on what terms. Sent again with acceptDeposit, it is booked. */
+      deposit?: { amountMinor: number; policy: string[] };
       /** For "taken" and "too_soon": the nearest times still free. */
       alternatives?: PublicSlot[];
     };
@@ -316,7 +335,7 @@ export async function bookOnline(
       ...(visit.requiresPatchTest ? { clientType: newClient ? "new" : "returning" } : {}),
       notes: notes || undefined,
     },
-    { source: "website" }
+    { source: "website", deposit: { acceptedMinor: typeof req.acceptDeposit === "number" ? req.acceptDeposit : null } }
   )) as Record<string, unknown>;
 
   if (result.success === true) {
@@ -329,6 +348,18 @@ export async function bookOnline(
       name: name.name,
       textSent: result.textSent === true,
       skinTest: result.patchTestRequired === true,
+      ...(result.depositPending ? { deposit: result.depositPending as DepositToPay } : {}),
+    };
+  }
+  if (result.depositNeeded) {
+    const { amountMinor, terms } = result.depositNeeded as DepositDue;
+    return {
+      ok: false,
+      status: 402,
+      code: "deposit",
+      // Only ever read on a page open since before the salon took deposits.
+      error: `This booking needs a ${depositLabel(amountMinor)}. Please refresh the page and choose your time again.`,
+      deposit: { amountMinor, policy: [...policyLines(terms, start, now), ...(terms.policyText ? [terms.policyText] : [])] },
     };
   }
 

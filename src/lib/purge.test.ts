@@ -58,6 +58,10 @@ vi.mock("@/lib/stripe-billing", () => ({ cancelSubscriptionNow: stripe.cancel, s
 const photos = vi.hoisted(() => ({ remove: vi.fn<(id: string) => Promise<{ removed: number; error: string | null }>>(async () => ({ removed: 3, error: null })) }));
 vi.mock("@/lib/photos", () => ({ deleteSalonPhotos: photos.remove }));
 
+// Deposit pages still open when a salon goes (src/lib/deposits/payments.ts, tested there).
+const deposits = vi.hoisted(() => ({ close: vi.fn<(id: string) => Promise<void>>(async () => {}) }));
+vi.mock("@/lib/deposits/payments", () => ({ closeSalonPages: deposits.close }));
+
 import { purgeLimitBytes, purgePaused } from "@/lib/purge";
 
 const NOW = new Date("2027-06-01T02:00:00Z");
@@ -151,6 +155,16 @@ describe("wiping paused salons", () => {
     expect(db.orgs[0].billingStatus).toBe("restricted");
     expect((await purgePaused("https://app", NOW)).deleted).toEqual(["unpaid"]);
     expect(stripe.cancel).toHaveBeenCalledWith("sub_1");
+  });
+
+  it("closes its clients' deposit pages before deleting, and keeps the salon if one will not close", async () => {
+    db.orgs = [salon("quiet", 200, { purgeWarnedAt: daysAgo(20) })];
+    deposits.close.mockRejectedValueOnce(new Error("a client's payment page would not close"));
+    const r = await purgePaused("https://app", NOW);
+    expect(r.deleted).toEqual([]);
+    expect(r.errors[0]).toContain("would not close");
+    expect((await purgePaused("https://app", NOW)).deleted).toEqual(["quiet"]);
+    expect(deposits.close).toHaveBeenCalledWith("quiet");
   });
 
   it("on a dry run, names the candidates and what it would do, and changes nothing", async () => {

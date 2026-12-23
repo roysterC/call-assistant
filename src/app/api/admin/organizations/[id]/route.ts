@@ -1,3 +1,4 @@
+import { closeSalonPages } from "@/lib/deposits/payments";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, isErrorResponse } from "@/lib/tenant";
@@ -122,6 +123,15 @@ export async function DELETE(
           { status: 502 }
         );
       }
+    }
+    // And no client is left on a page paying a deposit to it.
+    try {
+      await closeSalonPages(id);
+    } catch (e) {
+      return NextResponse.json(
+        { error: `A client's deposit is still open, so the salon was not deleted: ${e instanceof Error ? e.message : String(e)}` },
+        { status: 502 }
+      );
     }
     // Its logins go with it (their sign-ins and devices with them): kept, they
     // belonged to no salon and their addresses could never be invited again.

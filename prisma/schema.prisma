@@ -92,6 +92,18 @@ model Organization {
   // changes never run at once (src/lib/stripe-billing.ts): a short lease on
   // the row, not a held database connection. Null, or past, when free.
   billingLockUntil        DateTime?
+  // ── Deposits (src/lib/deposits) ──
+  // The salon's own Stripe account, linked under Kikai's (Stripe Connect):
+  // clients' deposits are charged on it and paid out to the salon by Stripe,
+  // never through Kikai. "acct_..."; null until the owner starts setting up.
+  stripeConnectAccountId  String?   @unique
+  // "pending" (form not finished), "active" (can take payments) or
+  // "restricted" (Stripe has paused it, or is still checking it). Kept in
+  // step by Stripe's notices (src/lib/deposits/connect.ts).
+  stripeConnectStatus     String?
+  // Kikai's share of each deposit, in hundredths of a percent (150 is 1.5%).
+  // 0 unless set in Admin.
+  paymentCommissionBps    Int       @default(0)
   // Withdrawn: "premium chat" (the better model, no "Powered by Kikai").
   // Every chat is on Haiku 5.5 and shows the line (src/lib/claude.ts,
   // src/lib/branding.ts). No longer read; drop the column by hand.
@@ -124,6 +136,7 @@ model Organization {
   timeBlocks            TimeBlock[]
   invitations           Invitation[]
   billingInvoices       BillingInvoice[]
+  payments              Payment[]
 
   @@map("ca_organizations")
 }
@@ -408,6 +421,27 @@ model OrganizationSettings {
   // page and booking page, with its button opening online booking. Only
   // while website chat is on for the salon (chatbotEnabled); null for none.
   siteChatSiteId          String?
+  // Deposits (src/lib/deposits/rules.ts, which checks every one of these on
+  // the way in and out): the salon's own choice, off until switched on, and
+  // asked for only while its Stripe account can take payments.
+  depositsEnabled         Boolean      @default(false)
+  // "percent" of the price, or "fixed".
+  depositMode             String       @default("percent")
+  depositPercent          Int          @default(25)
+  depositFixedMinor       Int          @default(500)
+  // "all" services, the "chosen" ones (Service.depositRule), or "over_price".
+  depositAppliesTo        String       @default("chosen")
+  depositOverPriceMinor   Int?
+  // Who pays: "everyone", "new" clients, or those with a "past_no_show".
+  depositWho              String       @default("new")
+  // How long an unpaid booking is held: 30, 60 or 1440 minutes.
+  depositPayWithinMinutes Int          @default(60)
+  // Cancelled at least this many hours before: refunded.
+  depositRefundHours      Int          @default(48)
+  // Cancelled later than that, or a no-show: "keep" it or "credit" it.
+  depositLateAction       String       @default("keep")
+  // The salon's own words, shown under the policy before a client pays.
+  depositPolicyText       String?
   updatedAt               DateTime     @updatedAt
 
   @@map("ca_organization_settings")
@@ -800,6 +834,9 @@ model Appointment {
   notices BookingNotice[]
   /// The services booked, one line each, by id (src/lib/services-backfill.ts).
   serviceLines AppointmentService[]
+  /// Its deposit, if one was asked for (src/lib/deposits). While one is
+  /// "awaiting", the booking holds its time but is not confirmed.
+  payments     Payment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -813,6 +850,55 @@ model Appointment {
   @@index([leadId])
   @@index([organizationId, technicianId, startsAt])
   @@map("ca_appointments")
+}
+
+/// Money asked of a client ahead of a visit (src/lib/deposits). The booking's
+/// own status stays "booked" while a deposit is unpaid, so the time is held
+/// like any other; what is owed or paid is here.
+model Payment {
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appointmentId     String
+  appointment       Appointment  @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  /// The client's link, /pay/<token>: long and random, so it is the proof.
+  token             String       @unique
+  kind              String       @default("deposit")
+  amountMinor       Int
+  /// Kikai's share, taken by Stripe as it is paid. Usually 0.
+  commissionMinor   Int          @default(0)
+  /// "awaiting", "paid", "refunded", "kept" (late cancel or no-show),
+  /// "waived" (not asked for after all) or "expired" (never paid).
+  status            String       @default("awaiting")
+  /// How it was paid: "stripe" or "in_person". Null until it is.
+  method            String?
+  /// The account it is charged on: the salon's when the booking was made.
+  stripeAccountId   String?
+  checkoutSessionId String?      @unique
+  paymentIntentId   String?      @unique
+  /// Unpaid by then, the booking is released. Null: held until staff act.
+  expiresAt         DateTime?
+  /// The terms as the client was shown them: a later change in Settings is
+  /// never applied to a booking already made.
+  refundHours       Int
+  lateAction        String
+  policyText        String?
+  paidAt            DateTime?
+  refundedAt        DateTime?
+  refundedMinor     Int          @default(0)
+  /// The client's bank is questioning it. Cleared if the salon wins.
+  disputedAt        DateTime?
+  /// When the salon and the client were told the booking stands: once.
+  toldAt            DateTime?
+  /// Why the last thing tried with Stripe did not work, for staff.
+  error             String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([appointmentId])
+  @@index([organizationId, status])
+  @@index([status, expiresAt])
+  @@map("ca_payments")
 }
 
 // A booking the receptionist took, for one person at the salon: a pop-up on
@@ -1473,6 +1559,11 @@ model Service {
   rebookServiceId   String?
   rebookService     Service?         @relation("RebookAs", fields: [rebookServiceId], references: [id], onDelete: SetNull)
   rebookedFrom      Service[]        @relation("RebookAs")
+  /// Its deposit, when the salon takes them (src/lib/deposits/rules.ts):
+  /// "salon" follows the salon's rule, "always" asks for the salon's usual
+  /// amount, "fixed" for depositFixedMinor, "none" never asks.
+  depositRule       String               @default("salon")
+  depositFixedMinor Int?
   sortOrder         Int              @default(0)
   /// Set when it is deleted. Null while it is on the price list.
   archivedAt        DateTime?

@@ -349,6 +349,18 @@ jobs:
               *) echo "WARNING: Twilio is not configured; reminders cannot be texted" >&2 ;;
             esac
 
+            # Deposits nobody paid: every five minutes, the bookings waiting for
+            # one are let go (deploy/call-assistant-deposits.*). Does nothing
+            # until Stripe is set up. Never fails the deploy.
+            echo "==> Installing the deposits timer"
+            if cp "$APP_DIR/deploy/call-assistant-deposits.service" "$APP_DIR/deploy/call-assistant-deposits.timer" /etc/systemd/system/ \
+              && systemctl daemon-reload \
+              && systemctl enable --now call-assistant-deposits.timer; then
+              echo "    next run: $(systemctl show -p NextElapseUSecRealtime --value call-assistant-deposits.timer)"
+            else
+              echo "WARNING: the deposits timer could not be installed; unpaid bookings will not be let go" >&2
+            fi
+
             # Nightly encrypted database backup, sent off-site
             # (deploy/call-assistant-backup.*, scripts/backup-db.sh). Installed
             # the same way, and never fails the deploy; it says what is

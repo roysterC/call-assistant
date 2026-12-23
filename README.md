@@ -551,6 +551,45 @@ Locally, `VOICE_FAKES=1 npx tsx src/voice-server/index.ts` runs it with a
 stand-in model, recogniser and voice, so the audio path can be tried with no
 provider accounts.
 
+### Deposits
+
+A salon can ask for a deposit when a client books, so fewer don't turn up.
+It is part of the base plan and off until the owner turns it on in
+Settings › Deposits (`src/lib/deposits`, rules in `rules.ts`).
+
+- **Whose money**: each salon has its own Stripe account, linked to Kikai's
+  through Stripe Connect. Deposits are charged on the salon's account
+  (direct charges), so the money, Stripe's card fee, refunds and disputes
+  are the salon's. Kikai's share is 0% unless set for a salon in Admin.
+- **How a booking waits**: it goes in the diary at once and holds its time.
+  Its `Payment` is `awaiting`, and nobody is told the booking stands until
+  Stripe says it is paid. Unpaid in time, it is cancelled, the time is free
+  again and the client is texted. A payment that arrives after that is
+  refunded.
+- **Terms**: copied onto the payment as the client saw them, so a later
+  change in Settings never reaches a booking already made.
+
+To switch it on (once, in Kikai's Stripe dashboard, in test mode first):
+
+1. **Connect**: turn on Stripe Connect and fill in the platform profile and
+   the branding salons see while they sign up.
+2. **Webhook**: Developers → Webhooks → add a second endpoint,
+   `https://app.getkikai.com/api/stripe/connect-webhook`, listening to
+   **events on connected accounts**: `checkout.session.completed`,
+   `account.updated`, `account.application.deauthorized`, `charge.refunded`,
+   `charge.dispute.created` and `charge.dispute.closed`. Put its signing
+   secret in `.env` as `STRIPE_CONNECT_WEBHOOK_SECRET=whsec_…` and restart.
+   Until it is there, no salon sees the Deposits tab.
+
+`call-assistant-deposits.timer` lets go of unpaid bookings every five
+minutes (`scripts/release-deposits.sh`, `/api/cron/deposit-expiry`, with the
+same `CRON_SECRET` as the reminders). The deploy installs it.
+
+```bash
+systemctl list-timers call-assistant-deposits.timer   # when it runs next
+journalctl -u call-assistant-deposits -n 20           # what the last runs did
+```
+
 ### Day-before reminders
 
 Clients booked for tomorrow get a reminder text at 10am UK time, with a

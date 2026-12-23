@@ -1,4 +1,6 @@
+import { closeUnpaid, movedUnpaid, unpaidOn } from "@/lib/deposits/payments";
 import { prisma } from "@/lib/prisma";
+import { formatMoneyShort } from "@/lib/money";
 import { moveAppointment } from "@/lib/booking/diary";
 import {
   canCreateBooking,
@@ -342,8 +344,14 @@ export async function handleFindAppointment(
   if (!resolved.ok) return resolved.result;
 
   const a = resolved.appointment;
+  const unpaid = await unpaidOn(a.id);
+  const held = unpaid && {
+    amount: formatMoneyShort(unpaid.amountMinor),
+    payBy: describeAppointmentWhen(unpaid.payBy, cfg.timeZone),
+  };
   return {
     found: true,
+    ...(held ? { confirmed: false, depositUnpaid: held } : {}),
     appointmentId: a.id,
     bookingNumber: a.bookingNumber,
     when: describeAppointmentWhen(a.startsAt, cfg.timeZone),
@@ -355,7 +363,11 @@ export async function handleFindAppointment(
     message:
       `${a.lead.name ?? "The client"} has ${a.serviceText.toLowerCase()} with ${a.stylistName} ` +
       `${describeAppointmentWhen(a.startsAt, cfg.timeZone)}. Read that back, ` +
-      "saying whose it is, and confirm it is the one they mean before changing anything.",
+      "saying whose it is, and confirm it is the one they mean before changing anything." +
+      (held
+        ? ` It is only held, NOT confirmed: the ${held.amount} deposit has not been paid, and unless it is paid by ` +
+          `${held.payBy} the booking is let go. Tell them so. They pay on the page they booked on, never over the phone.`
+        : ""),
   };
 }
 
@@ -403,6 +415,8 @@ export async function handleCancelAppointment(
         .join("\n"),
     },
   });
+
+  await closeUnpaid(appt.id, "expired");
 
   const ctx = await orgMessageContext(organizationId);
   const sms = await textClient(organizationId, appt, (to) =>
@@ -584,8 +598,11 @@ async function writeMove(organizationId: string, m: CheckedMove) {
 
   const whenText = describeAppointmentWhen(updated.startsAt, cfg.timeZone);
   const ctx = await orgMessageContext(organizationId);
+  const unpaid = await movedUnpaid(appt.id, updated.startsAt);
+  const payByText = unpaid && describeAppointmentWhen(unpaid.payBy, cfg.timeZone);
   const sms = await textClient(organizationId, appt, (to) =>
     rescheduleBody({
+      deposit: unpaid && payByText ? { amountMinor: unpaid.amountMinor, byText: payByText, url: unpaid.url } : null,
       ...to,
       serviceName: service.name,
       stylistName: stylist.name,
@@ -609,10 +626,15 @@ async function writeMove(organizationId: string, m: CheckedMove) {
     stylist: stylist.name,
     textSent: sms.ok,
     oldSlotReleased: oldCleared,
+    ...(unpaid ? { confirmed: false } : {}),
     message:
       `Moved${appt.lead.name ? ` ${appt.lead.name}'s booking` : ""} to ${whenText} with ${stylist.name}. In one sentence, ` +
       "say it is moved to the new day and time" +
       (sms.ok ? " and a text is coming" : " (do not promise a text)") +
+      (unpaid
+        ? `, and in another that it is only held until the ${formatMoneyShort(unpaid.amountMinor)} deposit is paid, by ${payByText}` +
+          (sms.ok ? ", with the link in the text" : ", on the page they booked on")
+        : "") +
       ", then ask if there is anything else.",
   };
 }

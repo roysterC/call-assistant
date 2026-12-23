@@ -10,6 +10,7 @@
 
 import { useEffect, useRef } from "react";
 import { Plus } from "lucide-react";
+import { DepositBadge } from "@/components/calendar/deposit-badge";
 import { useT } from "@/components/providers/language-provider";
 import { INTL_LOCALE, clockTime } from "@/lib/i18n";
 import { minutesOfDay, salonDate } from "@/lib/calendar-layout";
@@ -180,6 +181,7 @@ export function AgendaView({
                           <span className="truncate">{a.serviceText}</span>
                         </span>
                       </span>
+                      {a.status === "booked" && <DepositBadge payments={a.payments} className="px-2 py-0.5 text-[11px]" />}
                       {(a.status === "completed" || a.status === "no_show") && (
                         <span
                           className={cn(

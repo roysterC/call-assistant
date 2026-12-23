@@ -22,11 +22,12 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { MessageSquareText, MoreHorizontal, Phone, StickyNote, TriangleAlert } from "lucide-react";
+import { Banknote, MessageSquareText, MoreHorizontal, Phone, StickyNote, TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
 import { bookedByMessage } from "@/lib/booked-by";
 import { shownFailureReason, textFailureKey } from "@/lib/text-failure";
+import { paidAhead, shownDeposit, type PaymentSummary } from "@/lib/deposits/summary";
 import { formatMoney, minorToInput, parseMoney } from "@/lib/money";
 import { speakablePhone } from "@/lib/phone";
 import { minutesTime } from "@/lib/i18n";
@@ -50,6 +51,44 @@ interface AppointmentSheetProps {
   onEdit: () => void;
   /** A new booking for the same client and services. */
   onBookAgain: () => void;
+}
+
+/** Where the booking's deposit stands. */
+function DepositLine({ deposit: p, timeZone }: { deposit: PaymentSummary; timeZone: string }) {
+  const { t, locale, clock } = useT();
+  const amount = formatMoney(p.amountMinor);
+  const until = p.expiresAt ? new Date(p.expiresAt) : null;
+  const words =
+    p.status === "awaiting"
+      ? until
+        ? t("dep.sheet.dueUntil", {
+            amount,
+            time: minutesTime(minutesOfDay(until, timeZone), clock),
+            date: until.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", timeZone }),
+          })
+        : t("dep.sheet.due", { amount })
+      : p.status === "refunded"
+        ? t("dep.sheet.refunded", { amount })
+        : p.status === "kept"
+          ? t("dep.sheet.kept", { amount })
+          : t(p.method === "in_person" ? "dep.sheet.paidInPerson" : "dep.sheet.paid", { amount });
+  const waiting = p.status === "awaiting" || p.disputedAt || p.error;
+  return (
+    <p
+      role="status"
+      className={cn(
+        "flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] leading-normal",
+        waiting ? "border-papaya-whip-400 bg-papaya-whip-900" : "border-tea-green-700 bg-tea-green-900"
+      )}
+    >
+      <Banknote className={cn("mt-0.5 h-4 w-4 shrink-0", waiting ? "text-light-bronze-300" : "text-tea-green-200")} aria-hidden="true" />
+      <span>
+        <span className="font-semibold">{words}</span>
+        {p.disputedAt && <span className="block">{t("dep.sheet.disputed")}</span>}
+        {p.error && <span className="block">{t("dep.sheet.error", { reason: p.error })}</span>}
+      </span>
+    </p>
+  );
 }
 
 type Phase = "upcoming" | "now" | "done" | "no_show" | "cancelled";
@@ -92,7 +131,9 @@ export function AppointmentSheet({
   // appointment so last client's figure never rides along into this one.
   useEffect(() => {
     if (!appointment) return;
-    setAmount(minorToInput(appointment.amountMinor ?? listPriceMinor ?? null));
+    // What is still to take on the day: a deposit already paid comes off.
+    const total = appointment.amountMinor ?? listPriceMinor ?? null;
+    setAmount(minorToInput(total === null ? null : Math.max(0, total - paidAhead(appointment.payments))));
     setError(null);
     setNotice(null);
     setMenu(false);
@@ -209,7 +250,11 @@ export function AppointmentSheet({
     cancelled: { label: t("status.cancelled"), className: "bg-muted text-muted-foreground", dot: "bg-tea-green-400" },
   };
 
-  const paid = parseMoney(amount);
+  // The visit's whole price is what is recorded: the deposit, and what was taken today.
+  const deposit = shownDeposit(a.payments);
+  const ahead = paidAhead(a.payments);
+  const today = parseMoney(amount);
+  const paid = today === null ? null : today + ahead;
   const markLabel = paid !== null ? t("sheet.markDone", { amount: formatMoney(paid) }) : t("sheet.markDoneOnly");
   const finished = phase === "done" || phase === "no_show" || phase === "cancelled";
   const busy = Boolean(saving);
@@ -302,6 +347,8 @@ export function AppointmentSheet({
             </div>
           </div>
 
+          {deposit && <DepositLine deposit={deposit} timeZone={timeZone} />}
+
           {/* The confirmation text that did not go, and why (text-failure.ts). */}
           {a.confirmationError && !a.confirmationSentAt && (
             <p
@@ -376,7 +423,7 @@ export function AppointmentSheet({
         {phase === "now" && !confirming && (
           <div className="mx-6 mt-3.5 flex items-center gap-2.5 phone:mx-4">
             <label htmlFor="appointment-amount" className="text-sm font-semibold phone:flex-1 phone:text-[15px]">
-              {t("sheet.theyPaid")}
+              {t(ahead > 0 ? "sheet.toTake" : "sheet.theyPaid")}
             </label>
             <span className="flex h-[42px] items-center gap-1 rounded-xl border-[1.5px] border-tea-green-500 bg-card px-2.5 focus-within:border-tea-green-300 focus-within:ring-3 focus-within:ring-tea-green-800 phone:h-[46px]">
               <span className="text-muted-foreground">£</span>
@@ -389,10 +436,14 @@ export function AppointmentSheet({
                 className="w-[72px] bg-transparent text-base font-bold tabular-nums focus:outline-none"
               />
             </span>
-            {listPriceMinor != null && (
-              <span className="text-[12.5px] text-muted-foreground phone:hidden">
-                {t(quoted ? "sheet.quotedPrice" : "sheet.listPrice", { price: formatMoney(listPriceMinor) })}
-              </span>
+            {ahead > 0 ? (
+              <span className="text-[12.5px] text-muted-foreground">{t("sheet.lessDeposit", { amount: formatMoney(ahead) })}</span>
+            ) : (
+              listPriceMinor != null && (
+                <span className="text-[12.5px] text-muted-foreground phone:hidden">
+                  {t(quoted ? "sheet.quotedPrice" : "sheet.listPrice", { price: formatMoney(listPriceMinor) })}
+                </span>
+              )
             )}
           </div>
         )}
@@ -448,7 +499,7 @@ export function AppointmentSheet({
             <div className="flex gap-2.5 phone:flex-col phone:gap-2">
               <button
                 type="button"
-                onClick={phase === "now" ? () => setStatus("completed", { amountMinor: parseMoney(amount) }) : onEdit}
+                onClick={phase === "now" ? () => setStatus("completed", { amountMinor: paid }) : onEdit}
                 disabled={busy}
                 className="h-[52px] flex-1 rounded-[14px] bg-primary phone:flex-none px-5 text-base font-bold text-primary-foreground hover:bg-tea-green-100 disabled:opacity-60 phone:h-14 phone:text-[17px]"
               >

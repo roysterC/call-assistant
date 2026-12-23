@@ -19,6 +19,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { applySubscription, checkoutDone, invoiceFailed, invoicePaid, stripe } from "@/lib/stripe-billing";
 import { isOverdue, recordInvoice } from "@/lib/stripe-invoices";
+import { handleConnectEvent } from "@/lib/deposits/events";
 
 const STUCK_MS = 5 * 60 * 1000;
 
@@ -30,6 +31,16 @@ function objectIdOf(event: Stripe.Event): string | null {
   return typeof obj.id === "string" ? obj.id : null;
 }
 
+/**
+ * What is kept of a notice. One about a salon's own Stripe account carries
+ * its client's name, email and card details: only which it was is kept, and
+ * a replay asks Stripe for the rest.
+ */
+function keptOf(event: Stripe.Event): unknown {
+  if (!event.account) return event;
+  return { id: event.id, type: event.type, account: event.account, created: event.created, data: { object: { id: objectIdOf(event) } } };
+}
+
 /** Take the notice for handling: false when it was handled, or is being handled now. */
 async function claim(event: Stripe.Event, force = false): Promise<"new" | "again" | "duplicate" | "busy"> {
   try {
@@ -39,7 +50,7 @@ async function claim(event: Stripe.Event, force = false): Promise<"new" | "again
         type: event.type,
         objectId: objectIdOf(event),
         status: "processing",
-        payload: event as unknown as Prisma.InputJsonValue,
+        payload: keptOf(event) as Prisma.InputJsonValue,
       },
     });
     return "new";
@@ -65,6 +76,8 @@ async function claim(event: Stripe.Event, force = false): Promise<"new" | "again
 /** Act on one notice. Returns the salon it was for, if any. */
 async function handleEvent(event: Stripe.Event): Promise<string | null> {
   const type = event.type as string;
+  // From a salon's own account: its deposits, never Kikai's billing.
+  if (event.account) return handleConnectEvent(event);
   if (type === "checkout.session.completed") {
     return checkoutDone(event.data.object as Stripe.Checkout.Session);
   }
@@ -125,7 +138,10 @@ export async function replayEvent(id: string): Promise<{ ok: true; outcome: Outc
   if (!row) return { ok: false, error: "No such notice." };
   let event: Stripe.Event;
   try {
-    event = await stripe().events.retrieve(id);
+    const account = (row.payload as { account?: unknown } | null)?.account;
+    event = await stripe().events.retrieve(id, {}, typeof account === "string" ? { stripeAccount: account } : {});
+    // Stripe leaves the account off when asked as the account itself.
+    if (typeof account === "string") event = { ...event, account };
   } catch {
     event = row.payload as unknown as Stripe.Event;
   }

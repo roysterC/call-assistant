@@ -13,6 +13,7 @@
  */
 
 import { parseColour } from "./colour";
+import { depositAmount, serviceDepositRule, type ServiceDepositRule } from "./deposits/rules";
 import { REBOOK_WEEKS_MAX, REBOOK_WEEKS_MIN, type SalonService } from "./salon-config";
 
 export interface CatalogueCategory {
@@ -41,6 +42,13 @@ export interface CatalogueService {
   rebookWeeks: number | null;
   /** The service they are due for instead, by id; null for this one again. */
   rebookServiceId: string | null;
+  /**
+   * Its deposit (src/lib/deposits/rules.ts): "salon" for the salon's rule.
+   * Missing on a list from a page older than deposits: what is saved stays.
+   */
+  depositRule?: ServiceDepositRule;
+  /** Its own deposit in pence, for "fixed". */
+  depositFixedMinor?: number | null;
 }
 
 export interface Catalogue {
@@ -86,6 +94,13 @@ const penceOf = (v: unknown): number | null => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
+
+/** A service's deposit as it is saved: "fixed" only with an amount to ask for. */
+function cleanDeposit(rule: unknown, fixed: unknown): { depositRule: ServiceDepositRule; depositFixedMinor: number | null } {
+  const depositRule = serviceDepositRule(rule);
+  const amount = depositRule === "fixed" ? depositAmount(fixed) : null;
+  return { depositRule: depositRule === "fixed" && amount === null ? "always" : depositRule, depositFixedMinor: amount };
+}
 
 /** Why a price list cannot be saved, for the editor and the API to say. */
 export type CatalogueProblem =
@@ -143,6 +158,7 @@ export function parseCatalogue(raw: unknown): { ok: true; catalogue: Catalogue }
       enquireOnline: x.bookableOnline === false && x.enquireOnline === true,
       rebookWeeks,
       rebookServiceId: rebookWeeks && typeof x.rebookServiceId === "string" ? x.rebookServiceId : null,
+      ...("depositRule" in x ? cleanDeposit(x.depositRule, x.depositFixedMinor) : {}),
     });
   }
   // A rebooking target must be on the list, and not the service itself.
@@ -190,6 +206,8 @@ export function servicesOf(catalogue: Catalogue): SalonService[] {
         ...(s.description ? { description: s.description } : {}),
         ...(s.bookableOnline ? {} : { bookableOnline: false }),
         ...(!s.bookableOnline && s.enquireOnline ? { enquireOnline: true } : {}),
+        ...(s.depositRule && s.depositRule !== "salon" ? { depositRule: s.depositRule } : {}),
+        ...(s.depositRule === "fixed" && s.depositFixedMinor ? { depositFixedMinor: s.depositFixedMinor } : {}),
       };
     });
 }

@@ -23,6 +23,7 @@
  * Kikai is emailed what was warned and deleted.
  */
 
+import { closeSalonPages } from "@/lib/deposits/payments";
 import { prisma } from "@/lib/prisma";
 import { actionEmail, emailConfigured, sendEmail } from "@/lib/email";
 import { DEFAULT_LANG, INTL_LOCALE, isLang, type Lang } from "@/lib/i18n";
@@ -151,6 +152,8 @@ export async function purgePaused(origin: string, now: Date = new Date(), opts: 
         if (!stripeConfigured()) throw new Error("it has a Stripe subscription and Stripe is not set up here; left alone");
         await cancelSubscriptionNow(still.stripeSubscriptionId);
       }
+      // Nor is any client left on a page paying a deposit to it.
+      await closeSalonPages(org.id);
       await prisma.$transaction([
         prisma.user.deleteMany({ where: { organizationId: org.id, role: { not: "superAdmin" } } }),
         prisma.organization.delete({ where: { id: org.id } }),

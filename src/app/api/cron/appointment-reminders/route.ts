@@ -75,6 +75,8 @@ export async function POST(req: NextRequest) {
         organizationId: org.organizationId,
         status: "booked",
         reminderSentAt: null,
+        // Not confirmed until its deposit is paid (src/lib/deposits).
+        payments: { none: { status: "awaiting" } },
         startsAt: { gte: from, lt: to },
         // Booked or moved in the last day: the confirmation is still fresh,
         // and a second text about the same booking is paid for twice.

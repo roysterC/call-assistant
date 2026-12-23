@@ -31,6 +31,8 @@ import {
   type PlacedBlock,
 } from "@/lib/calendar-layout";
 import { NEW_BOOKING, toneFor, type ServiceTone } from "@/lib/service-colours";
+import { DepositBadge, depositWords } from "@/components/calendar/deposit-badge";
+import type { PaymentSummary } from "@/lib/deposits/summary";
 import { FORMER_STYLIST_COLOUR, stylistInitials } from "@/lib/stylist-colours";
 import { useT } from "@/components/providers/language-provider";
 import { useDialogs } from "@/components/providers/dialogs-provider";
@@ -62,6 +64,8 @@ export interface CalendarAppointment {
   confirmationError?: string | null;
   /** A design quoted in the chat: its price, in pence, instead of the price list's. */
   quotedPriceMinor?: number | null;
+  /** Deposits asked of the client, newest first (src/lib/deposits). */
+  payments?: PaymentSummary[];
   lead: {
     id: string;
     name: string | null;
@@ -1118,6 +1122,7 @@ function StylistColumn({
               stylist.name,
               a.unseen ? t("grid.new") : null,
               statusWord,
+              depositWords(a.payments, t)?.text,
             ]
               .filter(Boolean)
               .join(", ")}
@@ -1193,6 +1198,7 @@ function StylistColumn({
             </span>
             {length > 15 && <span className="block truncate text-foreground/80">{a.serviceText}</span>}
             {statusChip}
+            {a.status === "booked" && <DepositBadge payments={a.payments} className="mt-0.5" />}
             {a.patchTestRequired && (
               <span className="block truncate font-medium text-papaya-whip-100">{t("grid.patchTest")}</span>
             )}

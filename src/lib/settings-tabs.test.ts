@@ -10,6 +10,11 @@ describe("the Settings tabs", () => {
     expect(settingsTabs({ hasDiary: true, canEdit: false })).toEqual(["salon", "services", "team", "online", "chats"]);
   });
 
+  it("deposits are the owner's, where this server can take them", () => {
+    expect(settingsTabs({ hasDiary: true, canEdit: true, deposits: true })).toEqual(["salon", "services", "team", "online", "deposits", "chats", "plan"]);
+    expect(settingsTabs({ hasDiary: true, canEdit: false, deposits: true })).not.toContain("deposits");
+  });
+
   it("old links to the Website tab open where its parts went", () => {
     const all = settingsTabs({ hasDiary: true, canEdit: true });
     expect(tabFromHash("#website", all)).toBe("online");

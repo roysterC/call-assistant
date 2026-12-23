@@ -16,8 +16,9 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const ip = clientIpFromHeaders(req.headers);
   // A handful of tries a minute: enough for "that time has gone, try the
-  // next", not enough to fill a diary.
-  if (!rateLimit("book-write", ip, { tokens: 6, refillPerSecond: 1 / 20 }).allowed) {
+  // next", not enough to fill a diary. A booking with a deposit takes two:
+  // told what it is, then agreeing to it.
+  if (!rateLimit("book-write", ip, { tokens: 10, refillPerSecond: 1 / 20 }).allowed) {
     return NextResponse.json({ error: "Too many bookings from here. Please wait a few minutes." }, { status: 429 });
   }
 
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   }
 
   const phone = normalisePhone(typeof body.phone === "string" ? body.phone : "");
-  if (phone.ok && !rateLimit("book-write-phone", phone.e164, { tokens: 4, refillPerSecond: 1 / 300 }).allowed) {
+  if (phone.ok && !rateLimit("book-write-phone", phone.e164, { tokens: 7, refillPerSecond: 1 / 300 }).allowed) {
     return NextResponse.json({ error: "Too many bookings on this number. Please ring the salon." }, { status: 429 });
   }
 
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       phone: body.phone,
       newClient: body.newClient,
       notes: body.notes,
+      acceptDeposit: body.acceptDeposit,
     });
     if (!result.ok) {
       const { status, ...rest } = result;

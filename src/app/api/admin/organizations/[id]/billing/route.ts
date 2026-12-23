@@ -2,14 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, isErrorResponse } from "@/lib/tenant";
 import { billingSummary } from "@/lib/billing";
+import { COMMISSION_MAX_BPS } from "@/lib/deposits/rules";
 import { cleanAddons, loadPrices } from "@/lib/plan-access";
 import { trialEnd } from "@/lib/plan";
 import { stopBillingForFree, syncLinesNow, withBillingLock } from "@/lib/stripe-billing";
 import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
-/** Its invoices (our copy of Stripe's) and the Stripe notices about it. */
+/** What only Kikai sees: its invoices (our copy of Stripe's), the Stripe notices about it, and Kikai's share of its deposits. */
 async function history(organizationId: string) {
-  const [invoices, events] = await Promise.all([
+  const [invoices, events, deposits] = await Promise.all([
     prisma.billingInvoice.findMany({
       where: { organizationId },
       orderBy: { issuedAt: "desc" },
@@ -34,8 +35,20 @@ async function history(organizationId: string) {
       take: 10,
       select: { id: true, type: true, status: true, error: true, attempts: true, receivedAt: true },
     }),
+    prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { paymentCommissionBps: true, stripeConnectStatus: true, settings: { select: { depositsEnabled: true } } },
+    }),
   ]);
-  return { invoices, events };
+  return {
+    invoices,
+    events,
+    deposits: {
+      commissionBps: deposits?.paymentCommissionBps ?? 0,
+      connectStatus: deposits?.stripeConnectStatus ?? null,
+      on: deposits?.settings?.depositsEnabled ?? false,
+    },
+  };
 }
 
 /** A salon's plan, as Admin shows it (src/lib/billing.ts), with its invoices and Stripe notices. */
@@ -58,6 +71,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
  *    Stripe subscription, which owns the state otherwise;
  *  - trialEndsAt: move the trial's end (extend it, say), only while it has
  *    no card: a card's trial is Stripe's;
+ *  - commissionBps: Kikai's share of each deposit paid from now on, in
+ *    hundredths of a percent (src/lib/deposits/rules.ts);
  *  - dismissRequest: an add-on it asked for that Kikai will not set up.
  */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -126,6 +141,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if ("billingStatus" in data || "trialEndsAt" in data) {
     data.paymentFailedAt = null;
     data.purgeWarnedAt = null;
+  }
+  if ("commissionBps" in body) {
+    const bps = body.commissionBps;
+    if (typeof bps !== "number" || !Number.isInteger(bps) || bps < 0 || bps > COMMISSION_MAX_BPS) {
+      return NextResponse.json({ error: `The share is 0% to ${COMMISSION_MAX_BPS / 100}%.` }, { status: 400 });
+    }
+    data.paymentCommissionBps = bps;
   }
   if (typeof body.dismissRequest === "string") {
     const requests = (data.addonRequests as string[] | undefined) ?? org.addonRequests;

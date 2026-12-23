@@ -15,6 +15,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { movedUnpaid } from "@/lib/deposits/payments";
 import { textRecipient } from "@/lib/client-link";
 import type { Prisma } from "@/generated/prisma/client";
 import {
@@ -209,6 +210,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       });
     }
 
+    // Still waiting for its deposit: the time to pay follows the visit.
+    const unpaid = timeChanged || stylistChanged ? await movedUnpaid(id, updatedStartsAt) : null;
+
     // --- Tell the client ---------------------------------------------------
     let textSent = false;
     let textError: string | null = null;
@@ -233,6 +237,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         recipient.to,
         rescheduleBody({
           clientName: recipient.greet,
+          deposit: unpaid && { amountMinor: unpaid.amountMinor, byText: describeAppointmentWhen(unpaid.payBy, cfg.timeZone), url: unpaid.url },
           forName: recipient.forName,
           serviceName: serviceText,
           stylistName,
