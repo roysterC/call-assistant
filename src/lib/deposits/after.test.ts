@@ -27,7 +27,8 @@ vi.mock("@/lib/prisma", () => ({
 }));
 vi.mock("@/lib/callback-notices", () => ({ noticeNewCallback: vi.fn() }));
 vi.mock("@/lib/technicians", () => ({ technicianFields: async () => ({}) }));
-const stripe = vi.hoisted(() => ({ refund: vi.fn(), close: vi.fn() }));
+const stripe = vi.hoisted(() => ({ refund: vi.fn(), close: vi.fn(), removeCard: vi.fn() }));
+vi.mock("./cards", () => ({ removeCard: stripe.removeCard }));
 vi.mock("./payments", () => ({ refundPayment: stripe.refund, closeUnpaid: stripe.close }));
 
 import { depositOnCancel, depositOnClientMove, depositOnNoShow, depositRestored, ifCancelled } from "./after";
@@ -39,6 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.callbacks.length = 0;
   stripe.refund.mockResolvedValue({ ok: true });
+  stripe.removeCard.mockResolvedValue(true);
   db.p = { id: "p1", appointmentId: "a1", organizationId: "o1", status: "paid", method: "stripe", amountMinor: 3000, refundedMinor: 0, refundHours: 48, lateAction: "keep", movedLate: false };
 });
 
@@ -86,9 +88,35 @@ describe("a cancelled booking's deposit", () => {
   });
 });
 
+describe("a saved card", () => {
+  beforeEach(() => Object.assign(db.p, { kind: "card", status: "saved" }));
+
+  it("is let go when they cancel in time, or the salon cancels", async () => {
+    expect((await depositOnCancel(inHours(48), "client", null, NOW))?.as).toBe("card_removed");
+    expect((await depositOnCancel(inHours(1), "salon", null, NOW))?.as).toBe("card_removed");
+    expect(stripe.removeCard).toHaveBeenCalledTimes(2);
+  });
+
+  it("is left for the salon to charge when they cancel late or don't come: never by itself", async () => {
+    expect(await depositOnCancel(inHours(47), "client", null, NOW)).toEqual({ as: "fee_due", amountMinor: 3000 });
+    // The salon hears of it: nobody there saw it happen.
+    expect(db.callbacks).toHaveLength(1);
+    expect(String(db.callbacks[0].notes)).toMatch(/charge their saved card £30/);
+    await depositOnNoShow("a1");
+    expect(db.p.status).toBe("saved");
+    expect(stripe.removeCard).not.toHaveBeenCalled();
+    expect(stripe.refund).not.toHaveBeenCalled();
+  });
+
+  it("can still be charged after a late move", async () => {
+    expect(await depositOnClientMove(inHours(24), inHours(700).startsAt, NOW)).toEqual({ kind: "card", amountMinor: 3000, refundable: false });
+    expect((await depositOnCancel(inHours(700), "client", null, NOW))?.as).toBe("fee_due");
+  });
+});
+
 describe("moving a paid booking", () => {
   it("when it was too late to cancel does not win the refund back", async () => {
-    expect(await depositOnClientMove(inHours(24), inHours(700).startsAt, NOW)).toEqual({ amountMinor: 3000, refundable: false });
+    expect(await depositOnClientMove(inHours(24), inHours(700).startsAt, NOW)).toEqual({ kind: "deposit", amountMinor: 3000, refundable: false });
     expect((await depositOnCancel(inHours(700), "client", null, NOW))?.as).toBe("kept");
   });
 

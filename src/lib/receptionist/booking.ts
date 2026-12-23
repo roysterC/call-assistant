@@ -40,7 +40,8 @@ import { fillGaps, newClientFromTyped } from "@/lib/client-identity";
 import { spokenPatchTest } from "@/lib/patch-test";
 import { depositDue, paymentRow, type DepositDue } from "@/lib/deposits/ask";
 import { closeUnpaid, openCheckout, payUrl } from "@/lib/deposits/payments";
-import { spokenTerms } from "@/lib/deposits/rules";
+import { spendCredit } from "@/lib/deposits/credit";
+import { askWords, spokenTerms } from "@/lib/deposits/rules";
 import {
   blankToUndefined,
   normaliseClientType,
@@ -287,7 +288,7 @@ export async function handleBookAppointment(
         success: false,
         depositNeeded: b.deposit,
         message:
-          `A ${formatMoneyShort(b.deposit.amountMinor)} deposit is needed to book this, and they have not agreed to it. ` +
+          `A ${b.deposit.terms.kind === "card" ? "saved card" : `${formatMoneyShort(b.deposit.amountMinor)} deposit`} is needed to book this, and they have not agreed to it. ` +
           "Call prepare_booking again and read back what it gives you.",
       };
     }
@@ -745,7 +746,7 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
   // page, the booking stands without one rather than being lost.
   if (payment) {
     const byText = describeAppointmentWhen(payment.expiresAt, cfg.timeZone);
-    const amount = formatMoneyShort(payment.amountMinor);
+    const say = askWords(payment.kind, payment.amountMinor);
     const row = await prisma.payment.findUniqueOrThrow({ where: { token: payment.token }, select: { id: true } });
     const page = await openCheckout(row.id);
     const texted =
@@ -753,7 +754,7 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
         ? await sendSms(
             organizationId,
             phone,
-            depositAskBody({ ...(await about()), amountMinor: payment.amountMinor, byText, url: payUrl(payment.token) })
+            depositAskBody({ ...(await about()), kind: payment.kind, amountMinor: payment.amountMinor, byText, url: payUrl(payment.token) })
           )
         : null;
     if (page.ok && (!texted || texted.ok)) {
@@ -776,10 +777,10 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
               confirmed: false,
               payBy: byText,
               message:
-                `Held, NOT confirmed: ${service.name} for ${clientName} with ${stylist.name}, until the ${amount} deposit is paid. Say only ` +
-                `that the time is held, that the link to pay the ${amount} deposit is ` +
+                `Held, NOT confirmed: ${service.name} for ${clientName} with ${stylist.name}, until ${say.until}. Say only ` +
+                `that the time is held, that ${say.link} is ` +
                 (texted ? "on its way by text" : "under your message (it is added for you: do not write a link or an address yourself)") +
-                `, that it needs paying by ${byText} or the time is let go, and that a text confirms it once it is paid. ` +
+                `, that it needs ${say.doing} by ${byText} or the time is let go, and that a text confirms it once it is ${say.done}. ` +
                 "Do not say it is booked, and never take card details yourself. Then ask if there is anything else.",
             }),
         // The link, for whoever shows it. On the phone it has been texted.
@@ -787,6 +788,7 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
           ? {}
           : {
               depositPending: {
+                kind: payment.kind,
                 amountMinor: payment.amountMinor,
                 expiresAt: payment.expiresAt.toISOString(),
                 token: payment.token,
@@ -828,7 +830,9 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
   // real whether or not the text lands, and the agent has already been told
   // it can confirm. A failure is recorded so staff can see it on the
   // appointment rather than discovering it from an unhappy client.
-  const sms = await sendSms(organizationId, phone, confirmationBody(await about()));
+  // A deposit kept as credit from their last visit goes on this one.
+  const credit = await spendCredit(appointment.id);
+  const sms = await sendSms(organizationId, phone, confirmationBody({ ...(await about()), depositPaidMinor: credit }));
 
   await prisma.appointment.update({
     where: { id: appointment.id },

@@ -400,7 +400,7 @@ export function BookingFlow({
               booked={booked}
               deposit={booked.deposit}
               newTab={mode !== "page"}
-              onPaid={(heard) => finish({ ...booked, textSent: heard.textSent, deposit: heard.state === "paid" ? booked.deposit : undefined })}
+              onPaid={(heard) => finish({ ...booked, textSent: heard.textSent, deposit: heard.state === "paid" || heard.state === "saved" ? booked.deposit : undefined })}
               onAgain={again}
             />
           ) : step === "done" && booked ? (
@@ -1196,7 +1196,7 @@ function DetailsStep({
   const [problem, setProblem] = useState<{ code: string; error: string; alternatives?: PublicSlot[] } | null>(null);
   // The salon asks for a deposit: how much, and the terms, before they agree.
   // Asked of the server, which knows the client: who pays is the salon's choice.
-  const [deposit, setDeposit] = useState<{ amountMinor: number; policy: string[] } | null>(null);
+  const [deposit, setDeposit] = useState<{ kind: string; amountMinor: number; policy: string[] } | null>(null);
   const terms = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (deposit) terms.current?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -1317,7 +1317,7 @@ function DetailsStep({
               </span>
               <span className="text-sm text-[#5A4F63]">
                 {durationText(service.durationMinutes)}
-                {service.priceMinor !== null ? ` · ${formatMoneyShort(service.priceMinor)}, ${deposit ? `less the ${formatMoneyShort(deposit.amountMinor)} deposit, ` : ""}paid at the salon` : ""}
+                {service.priceMinor !== null ? ` · ${formatMoneyShort(service.priceMinor)}, ${deposit && deposit.kind !== "card" ? `less the ${formatMoneyShort(deposit.amountMinor)} deposit, ` : ""}paid at the salon` : ""}
               </span>
             </span>
             <button type="button" onClick={onChangeService} className={`${TEXT_BUTTON} text-[var(--brand-ink)]`}>
@@ -1384,7 +1384,7 @@ function DetailsStep({
       {deposit && (
         <div ref={terms} role="status" className="flex flex-col gap-3 rounded-2xl border-[1.5px] border-[#16121A] bg-white p-4">
           <p className="m-0 text-lg font-bold">
-            {salon.name} asks for a {formatMoneyShort(deposit.amountMinor)} deposit
+            {salon.name} asks {deposit.kind === "card" ? "you to save a card" : `for a ${formatMoneyShort(deposit.amountMinor)} deposit`}
           </p>
           <PolicyList lines={deposit.policy} />
         </div>
@@ -1407,11 +1407,13 @@ function DetailsStep({
           style={{ background: INK, color: CREAM }}
         >
           {sending && <LoaderCircle className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />}
-          {sending ? "Booking…" : deposit ? `Pay ${formatMoneyShort(deposit.amountMinor)} and book` : "Confirm booking"}
+          {sending ? "Booking…" : deposit ? (deposit.kind === "card" ? "Save a card and book" : `Pay ${formatMoneyShort(deposit.amountMinor)} and book`) : "Confirm booking"}
         </button>
         <p className="text-center text-xs text-[#5A4F63]">
           {deposit
-            ? "Card, Apple Pay or Google Pay, on Stripe\u2019s secure page."
+            ? deposit.kind === "card"
+              ? "Nothing is taken now. On Stripe\u2019s secure page."
+              : "Card, Apple Pay or Google Pay, on Stripe\u2019s secure page."
             : "No account needed. You\u2019ll get a text to confirm."}
         </p>
       </div>
@@ -1454,7 +1456,8 @@ function PayStep({
   onAgain: () => void;
 }) {
   const heard = usePayState(deposit.token, true);
-  const paid = heard?.state === "paid" || heard?.state === "booked" ? heard : null;
+  const card = deposit.kind === "card";
+  const paid = heard?.state === "paid" || heard?.state === "saved" || heard?.state === "booked" ? heard : null;
   const over = heard !== null && heard.state !== "awaiting" && !paid;
   const done = useRef(onPaid);
   useEffect(() => {
@@ -1467,7 +1470,11 @@ function PayStep({
     return (
       <div className="flex flex-col gap-4 pt-6">
         <h1 className="m-0 text-[40px]" style={displayStyle}>That time has gone</h1>
-        <p className="m-0 text-[#3D3447]">The deposit wasn&rsquo;t paid in time, so nothing is booked. If you paid after that, you get it back in full.</p>
+        <p className="m-0 text-[#3D3447]">
+          {card
+            ? "A card wasn\u2019t saved in time, so nothing is booked and nothing has been taken."
+            : "The deposit wasn\u2019t paid in time, so nothing is booked. If you paid after that, you get it back in full."}
+        </p>
         <button
           type="button"
           onClick={onAgain}
@@ -1482,7 +1489,7 @@ function PayStep({
   return (
     <div className="flex flex-col gap-6 pt-6">
       <div className="flex flex-col gap-2">
-        <h1 className="m-0 text-[40px]" style={displayStyle}>Pay {formatMoneyShort(deposit.amountMinor)} to book</h1>
+        <h1 className="m-0 text-[40px]" style={displayStyle}>{card ? "Save a card to book" : `Pay ${formatMoneyShort(deposit.amountMinor)} to book`}</h1>
         <p className="m-0 text-[#3D3447]">
           We&rsquo;re holding {timeText(booked.start, salon.timeZone)} on{" "}
           {longDay(dateIn(booked.start, salon.timeZone), salon.timeZone, false)} for you until{" "}
@@ -1495,13 +1502,13 @@ function PayStep({
         className={`${PRESS} flex h-14 items-center justify-center gap-2.5 rounded-full text-[1.05rem] font-semibold`}
         style={{ background: INK, color: CREAM }}
       >
-        Pay the deposit
+        {card ? "Save my card" : "Pay the deposit"}
         {newTab && <ExternalLink className="h-5 w-5" aria-label="(opens in a new tab)" />}
       </a>
       {newTab && (
         <p className="m-0 flex items-center justify-center gap-2 text-sm text-[#5A4F63]" aria-live="polite">
           <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-          Come back here once you&rsquo;ve paid: this page will say you&rsquo;re booked.
+          Come back here once you&rsquo;ve {card ? "saved it" : "paid"}: this page will say you&rsquo;re booked.
         </p>
       )}
     </div>
@@ -1540,7 +1547,7 @@ function DoneStep({
           You&rsquo;re booked{first ? `, ${first}` : ""}
         </h1>
         <p className="text-[#5A4F63]">
-          {booked.deposit ? `Your ${formatMoneyShort(booked.deposit.amountMinor)} deposit is paid. ` : ""}
+          {booked.deposit ? (booked.deposit.kind === "card" ? "Your card is saved, and nothing has been taken. " : `Your ${formatMoneyShort(booked.deposit.amountMinor)} deposit is paid. `) : ""}
           {booked.textSent ? "We've texted you the details." : "Keep a note of the details below."}
         </p>
       </div>

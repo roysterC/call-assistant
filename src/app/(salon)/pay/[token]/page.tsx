@@ -12,7 +12,7 @@ import { DEFAULT_BRAND_COLOR } from "@/lib/online-booking/catalogue";
  * there, that they are booked. Never indexed.
  */
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Your deposit", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Your booking", robots: { index: false, follow: false } };
 export const viewport: Viewport = { themeColor: CREAM };
 
 export default async function PayDepositPage({

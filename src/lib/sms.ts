@@ -228,20 +228,30 @@ export function confirmationBody(i: AppointmentMessageInput & { depositPaidMinor
   return oneSegment(say(false), say(true));
 }
 
+/** What a client still has to do, by when and where. */
+export interface DepositAsk {
+  /** "deposit" to pay, or "card" to save. */
+  kind: string;
+  amountMinor: number;
+  byText: string;
+  url: string;
+}
+const toDo = (d: DepositAsk) => (d.kind === "card" ? "save a card (nothing is taken now)" : `pay the ${formatMoneyShort(d.amountMinor)} deposit`);
+
 /** The time is held, and the deposit makes it a booking: sent in place of the confirmation. */
-export function depositAskBody(i: AppointmentMessageInput & { amountMinor: number; byText: string; url: string }): string {
-  const amount = formatMoneyShort(i.amountMinor);
+export function depositAskBody(i: AppointmentMessageInput & DepositAsk): string {
   return (
     `${greeting(i)}${subject(i).whose} ${i.serviceName.toLowerCase()} ${i.whenText} with ${i.stylistName} is held. ` +
-    `To confirm it, pay the ${amount} deposit by ${i.byText}: ${i.url} ${i.businessName}`
+    `To confirm it, ${toDo(i)} by ${i.byText}: ${i.url} ${i.businessName}`
   );
 }
 
 /** The deposit was never paid, so the time is free again. */
-export function depositReleasedBody(i: AppointmentMessageInput): string {
+export function depositReleasedBody(i: AppointmentMessageInput & { kind?: string }): string {
+  const card = i.kind === "card";
   const say = (short: boolean) =>
-    `${greeting(i)}the deposit for ${i.forName ? `${i.forName}'s` : "your"} ${i.serviceName.toLowerCase()} ${i.whenText} ` +
-    `wasn't paid in time, so ${short ? "it's not booked" : "the booking has not gone ahead"}. ${rebook(i, short)}`;
+    `${greeting(i)}${card ? "a card" : "the deposit"} for ${i.forName ? `${i.forName}'s` : "your"} ${i.serviceName.toLowerCase()} ${i.whenText} ` +
+    `wasn't ${card ? "saved" : "paid"} in time, so ${short ? "it's not booked" : "the booking has not gone ahead"}. ${rebook(i, short)}`;
   return oneSegment(say(false), say(true));
 }
 
@@ -249,14 +259,31 @@ export function depositReleasedBody(i: AppointmentMessageInput): string {
  * A deposit is on its way back. `late`: it was paid after its booking had
  * been let go, so the client also needs telling they are not booked in.
  */
-export function depositRefundBody(i: AppointmentMessageInput & { amountMinor: number; late?: boolean }): string {
+export function depositRefundBody(i: AppointmentMessageInput & { amountMinor: number; late?: boolean; /** What a saved card was charged, not a deposit. */ fee?: boolean }): string {
   const amount = formatMoneyShort(i.amountMinor);
   const say = (short: boolean) =>
     i.late
       ? `${greeting(i)}your ${amount} deposit came after your time ${i.whenText} was let go, so you're not booked in. ` +
         `It's being refunded${short ? "" : ", in 5 to 10 days"}. ${rebook(i, short)}`
-      : `${greeting(i)}your ${amount} deposit for ${i.whenText} is being refunded` +
+      : `${greeting(i)}your ${amount} ${i.fee ? "charge" : "deposit"} for ${i.whenText} is being refunded` +
         `${short ? "" : ". It can take 5 to 10 days to reach you"}. ${i.businessName}`;
+  return oneSegment(say(false), say(true));
+}
+
+/** A card saved after its booking had been let go: nothing was taken, and they are not booked in. */
+export function cardRemovedBody(i: AppointmentMessageInput): string {
+  const say = (short: boolean) =>
+    `${greeting(i)}your card came after your time ${i.whenText} was let go, so you're not booked in. ` +
+    `Nothing was taken${short ? "" : ", and your card has been removed"}. ${rebook(i, short)}`;
+  return oneSegment(say(false), say(true));
+}
+
+/** Their saved card has been charged for a late cancellation or a missed visit. */
+export function feeChargedBody(i: AppointmentMessageInput & { amountMinor: number }): string {
+  const say = (short: boolean) =>
+    `${greeting(i)}${formatMoneyShort(i.amountMinor)} has been charged to your card for your visit ${i.whenText}, ` +
+    `${short ? "as agreed" : "under the terms you agreed when you booked"}. ` +
+    `${i.contactPhone ? `Any questions, call ${i.contactPhone}. ` : ""}${i.businessName}`;
   return oneSegment(say(false), say(true));
 }
 
@@ -278,7 +305,7 @@ function rebook(i: AppointmentMessageInput, short: boolean): string {
 
 /** What becomes of the deposit on a visit that is off (src/lib/deposits/after.ts). */
 export interface DepositNews {
-  as: "refunded" | "refund_due" | "kept" | "credit";
+  as: "refunded" | "refund_due" | "kept" | "credit" | "fee_due" | "card_removed";
   amountMinor: number;
 }
 
@@ -292,6 +319,10 @@ function depositNews(d: DepositNews | null | undefined, short: boolean): string 
       return short ? `We'll refund your ${amount} deposit. ` : `The salon will give your ${amount} deposit back. `;
     case "kept":
       return short ? `The ${amount} deposit isn't refunded. ` : `As agreed when you booked, the ${amount} deposit isn't refunded. `;
+    case "fee_due":
+      return short ? `The salon can charge your card ${amount}. ` : `As agreed when you booked, the salon can charge your card ${amount}. `;
+    case "card_removed":
+      return short ? "" : "Nothing has been charged, and your card has been removed. ";
     case "credit":
       return `Your ${amount} deposit goes towards your next visit. `;
   }
@@ -308,14 +339,13 @@ export function rescheduleBody(
   i: AppointmentMessageInput & {
     previousWhenText: string;
     /** Still to be paid: the booking is only held, so the text says how to keep it. */
-    deposit?: { amountMinor: number; byText: string; url: string } | null;
+    deposit?: DepositAsk | null;
   }
 ): string {
   if (i.deposit) {
-    const { amountMinor, byText, url } = i.deposit;
     return (
       `${greeting(i)}${subject(i).whose} ${i.serviceName.toLowerCase()} has moved to ${i.whenText} with ${i.stylistName}. ` +
-      `To keep it, pay the ${formatMoneyShort(amountMinor)} deposit by ${byText}: ${url} ${i.businessName}`
+      `To keep it, ${toDo(i.deposit)} by ${i.deposit.byText}: ${i.deposit.url} ${i.businessName}`
     );
   }
   const say = (short: boolean) =>

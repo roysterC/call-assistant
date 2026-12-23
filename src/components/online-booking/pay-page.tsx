@@ -64,21 +64,21 @@ function Heading({ children }: { children: React.ReactNode }) {
   );
 }
 
-const WORDS: Record<Exclude<PayState, "awaiting" | "paid" | "booked">, (v: PayView) => { title: string; text: string }> = {
-  released: () => ({
+const WORDS: Record<Exclude<PayState, "awaiting" | "paid" | "saved" | "booked">, (v: PayView) => { title: string; text: string }> = {
+  released: (v) => ({
     title: "That time has gone",
-    text: "The deposit wasn't paid in time, so the booking didn't go ahead and nothing has been taken. If you paid just as it ran out, you'll be refunded in full.",
+    text: v.kind === "card" ? "A card wasn't saved in time, so the booking didn't go ahead. Nothing has been taken." : "The deposit wasn't paid in time, so the booking didn't go ahead and nothing has been taken. If you paid just as it ran out, you'll be refunded in full.",
   }),
-  cancelled: () => ({ title: "This booking is cancelled", text: "There is nothing to pay." }),
+  cancelled: () => ({ title: "This booking is cancelled", text: "There is nothing to do here." }),
   refunded: (v) => ({
     title: "Refunded",
-    text: `Your ${formatMoneyShort(v.amountMinor)} deposit is on its way back to you. It can take 5 to 10 days to show on your card.`,
+    text: `Your ${formatMoneyShort(v.amountMinor)}${v.kind === "card" ? "" : " deposit"} is on its way back to you. It can take 5 to 10 days to show on your card.`,
   }),
   credit: (v) => ({
     title: "This visit didn't go ahead",
     text: `Your ${formatMoneyShort(v.amountMinor)} deposit is kept as credit towards your next visit.`,
   }),
-  kept: (v) => ({ title: "This visit didn't go ahead", text: `The ${formatMoneyShort(v.amountMinor)} deposit was kept, under the terms you booked on.` }),
+  kept: (v) => ({ title: "This visit didn't go ahead", text: `${v.kind === "card" ? `Your card was charged ${formatMoneyShort(v.amountMinor)}` : `The ${formatMoneyShort(v.amountMinor)} deposit was kept`}, under the terms you booked on.` }),
 };
 
 function Shown({ token, view: v, state, checking, bookUrl }: { token: string; view: PayView; state: PayState; checking: boolean; bookUrl: string | null }) {
@@ -86,13 +86,13 @@ function Shown({ token, view: v, state, checking, bookUrl }: { token: string; vi
     return (
       <div className="flex flex-col gap-4" aria-live="polite">
         <LoaderCircle className="h-8 w-8 motion-safe:animate-spin" aria-hidden="true" />
-        <Heading>Checking your payment</Heading>
+        <Heading>{v.kind === "card" ? "Checking your card" : "Checking your payment"}</Heading>
         <p className="m-0 text-[17px] leading-relaxed">This takes a few seconds. You can leave this page: we&rsquo;ll text you once you&rsquo;re booked in.</p>
       </div>
     );
   }
   if (state === "awaiting") return <ToPay token={token} view={v} />;
-  if (state === "paid" || state === "booked") return <Booked view={v} paid={state === "paid"} />;
+  if (state === "paid" || state === "saved" || state === "booked") return <Booked view={v} state={state} />;
   const words = WORDS[state](v);
   return (
     <>
@@ -151,7 +151,7 @@ function ToPay({ token, view: v }: { token: string; view: PayView }) {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Heading>Pay {formatMoneyShort(v.amountMinor)} to book</Heading>
+        <Heading>{v.kind === "card" ? "Save a card to book" : `Pay ${formatMoneyShort(v.amountMinor)} to book`}</Heading>
         <p className="m-0 text-[17px] leading-relaxed">
           {v.expiresAt ? <>We&rsquo;re holding this time for you until <HeldUntil at={v.expiresAt} timeZone={v.salon.timeZone} />.</> : <>We&rsquo;re holding this time for you.</>}
         </p>
@@ -168,10 +168,10 @@ function ToPay({ token, view: v }: { token: string; view: PayView }) {
         )}
         <button type="button" onClick={pay} disabled={busy} aria-busy={busy} className={BUTTON} style={{ background: INK, color: CREAM }}>
           {busy && <LoaderCircle className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />}
-          Pay {formatMoneyShort(v.amountMinor)} deposit
+          {v.kind === "card" ? "Save my card" : `Pay ${formatMoneyShort(v.amountMinor)} deposit`}
         </button>
         <p className="m-0 text-center text-xs" style={{ color: MUTED }}>
-          Card, Apple Pay or Google Pay, on Stripe&rsquo;s secure page.
+          {v.kind === "card" ? "Nothing is taken now. On Stripe\u2019s secure page." : "Card, Apple Pay or Google Pay, on Stripe\u2019s secure page."}
         </p>
       </div>
     </>
@@ -204,7 +204,7 @@ export function PolicyList({ lines }: { lines: string[] }) {
   );
 }
 
-function Booked({ view: v, paid }: { view: PayView; paid: boolean }) {
+function Booked({ view: v, state }: { view: PayView; state: "paid" | "saved" | "booked" }) {
   const ics = icsFor({
     start: v.start,
     durationMinutes: v.durationMinutes,
@@ -220,7 +220,11 @@ function Booked({ view: v, paid }: { view: PayView; paid: boolean }) {
       <div className="flex flex-col gap-2">
         <Heading>You&rsquo;re booked</Heading>
         <p className="m-0 text-[17px] leading-relaxed">
-          {paid ? `Your ${formatMoneyShort(v.amountMinor)} deposit is paid. It comes off your bill on the day.` : "There is no deposit to pay."}
+          {state === "paid"
+            ? `Your ${formatMoneyShort(v.amountMinor)} deposit is paid. It comes off your bill on the day.`
+            : state === "saved"
+              ? "Your card is saved and nothing has been taken."
+              : "There is nothing to pay now."}
         </p>
       </div>
       <div className="flex flex-col gap-4 rounded-[22px] border-[1.5px] border-[#16121A] bg-white p-5">

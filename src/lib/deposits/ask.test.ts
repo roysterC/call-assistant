@@ -8,11 +8,13 @@ const db = vi.hoisted(() => ({
   leads: [] as { id: string; name: string | null }[],
   visits: 0,
   counted: [] as unknown[],
+  credit: null as unknown,
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     organization: { findUnique: async () => db.org },
     lead: { findMany: async () => db.leads },
+    payment: { findMany: async () => (db.credit ? [db.credit] : []) },
     appointment: {
       count: async (q: unknown) => {
         db.counted.push(q);
@@ -50,7 +52,7 @@ describe("depositDue", () => {
       commissionMinor: 20,
       stripeAccountId: "acct_1",
       expiresAt: new Date("2026-11-10T11:00:00Z"),
-      terms: { refundHours: 48, lateAction: "keep", policyText: null },
+      terms: { kind: "deposit", refundHours: 48, lateAction: "keep", policyText: null },
     });
   });
 
@@ -87,6 +89,21 @@ describe("depositDue", () => {
     db.visits = 1;
     expect(await depositDue("o1", { ...booking, clientName: "Marco Bianchi" }, NOW)).not.toBeNull();
     expect(db.counted.at(-1)).toEqual({ where: { leadId: { in: ["l1"] }, status: "no_show" } });
+  });
+
+  it("is nothing for someone the salon owes credit", async () => {
+    db.leads = [{ id: "l1", name: "Ana Lopez" }];
+    db.credit = { id: "p9" };
+    expect(await depositDue("o1", booking, NOW)).toBeNull();
+    db.credit = null;
+    expect(await depositDue("o1", booking, NOW)).not.toBeNull();
+  });
+
+  it("is a card to save where the salon asks for that", async () => {
+    settings({ depositType: "card" });
+    const due = (await depositDue("o1", booking, NOW))!;
+    expect(due).toMatchObject({ amountMinor: 1000, terms: { kind: "card" } });
+    expect(paymentRow("o1", due).kind).toBe("card");
   });
 
   it("makes a link nobody can guess", async () => {

@@ -233,6 +233,8 @@ export function AppointmentSheet({
   // The visit's whole price is what is recorded: the deposit, and what was taken today.
   const ahead = paidAhead(payments);
   const paidDeposit = payments.find((p) => p.status === "paid");
+  const savedCard = payments.find((p) => p.status === "saved");
+  const settles = ahead > 0 || Boolean(savedCard);
   const today = parseMoney(amount);
   const paid = today === null ? null : today + ahead;
   const markLabel = paid !== null ? t("sheet.markDone", { amount: formatMoney(paid) }) : t("sheet.markDoneOnly");
@@ -335,6 +337,7 @@ export function AppointmentSheet({
             timeZone={timeZone}
             mayAsk={deposits && phase === "upcoming"}
             open={!finished}
+            missed={phase === "no_show" || phase === "cancelled"}
             onPayments={(next) => {
               setPayments(next);
               setAmount(toTake(a, listPriceMinor, next));
@@ -454,9 +457,9 @@ export function AppointmentSheet({
                 {t("sheet.cancelAsk", { name: firstName, time: timeOf(starts), date: dateText })}
               </p>
               <p className="text-[13.5px] text-muted-foreground">{t("sheet.cancelFrees", { stylist: a.stylistName })}</p>
-              {ahead > 0 && (
+              {settles && (
                 <fieldset className="grid gap-1 text-sm">
-                  <legend className="mb-1 font-semibold">{t("dep.desk.onCancel", { amount: formatMoney(ahead) })}</legend>
+                  <legend className="mb-1 font-semibold">{savedCard ? t("dep.desk.onCancelCard") : t("dep.desk.onCancel", { amount: formatMoney(ahead) })}</legend>
                   {(["refund", "keep"] as const).map((choice) => (
                     <label key={choice} className="flex min-h-9 items-center gap-2.5 phone:min-h-11">
                       <input
@@ -466,7 +469,9 @@ export function AppointmentSheet({
                         onChange={() => setOnCancel(choice)}
                         className="h-[18px] w-[18px] shrink-0 accent-primary"
                       />
-                      {t(choice === "refund" ? (paidDeposit?.method === "in_person" ? "dep.desk.cancelHandBack" : "dep.desk.cancelRefund") : paidDeposit?.lateAction === "credit" ? "dep.desk.cancelCredit" : "dep.desk.cancelKeep")}
+                      {savedCard
+                        ? t(choice === "refund" ? "dep.desk.cancelCardGoes" : "dep.desk.cancelCardStays", { amount: formatMoney(savedCard.amountMinor) })
+                        : t(choice === "refund" ? (paidDeposit?.method === "in_person" ? "dep.desk.cancelHandBack" : "dep.desk.cancelRefund") : paidDeposit?.lateAction === "credit" ? "dep.desk.cancelCredit" : "dep.desk.cancelKeep")}
                     </label>
                   ))}
                 </fieldset>
@@ -493,7 +498,7 @@ export function AppointmentSheet({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStatus("cancelled", { notifyClient: Boolean(phone) && textOnCancel, ...(ahead > 0 ? { deposit: onCancel } : {}) })}
+                  onClick={() => setStatus("cancelled", { notifyClient: Boolean(phone) && textOnCancel, ...(settles ? { deposit: onCancel } : {}) })}
                   disabled={busy}
                   className="h-[52px] rounded-[14px] bg-red-700 text-[15px] font-bold text-white hover:bg-red-800 disabled:opacity-60 phone:h-[54px]"
                 >

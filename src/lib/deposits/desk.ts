@@ -1,7 +1,7 @@
 /**
  * What the desk can do about a booking's deposit, from the booking's card in
  * the diary: ask for one and text the link, text it again, note one paid in
- * person, let it go, or give it back. Used by
+ * person, let it go, give it back, or charge a saved card. Used by
  * src/app/api/appointments/[id]/deposit.
  */
 
@@ -10,8 +10,9 @@ import { getSalonConfig } from "@/lib/booking";
 import { loadBookingForTexts, textAboutBooking } from "@/lib/booking/confirm";
 import { describeAppointmentWhen, parseTimezone } from "@/lib/business-hours";
 import { resolveBookedService } from "@/lib/salon-config";
-import { depositAskBody, depositRefundBody } from "@/lib/sms";
+import { depositAskBody, depositRefundBody, feeChargedBody } from "@/lib/sms";
 import type { Payment, Prisma } from "@/generated/prisma/client";
+import { chargeFee, removeCard } from "./cards";
 import { liveDeposits, paymentRow, termsOf } from "./ask";
 import { closePage, openCheckout, payUrl, refundPayment, tellBoth, waiveAndConfirm } from "./payments";
 import { commissionOn, depositAmount, depositFor, DEPOSIT_MIN_MINOR, DEPOSIT_SELECT, parseDepositSettings, payBy, type DepositSettings } from "./rules";
@@ -36,7 +37,7 @@ async function bookingOf(organizationId: string, appointmentId: string) {
   if (!a) return null;
   const payments = await prisma.payment.findMany({ where: { appointmentId, organizationId }, orderBy: { createdAt: "desc" } });
   const awaiting = payments.find((p) => p.status === "awaiting") ?? null;
-  return { a, awaiting, held: payments.find((p) => HELD.includes(p.status)) ?? null };
+  return { a, awaiting, saved: payments.find((p) => p.status === "saved") ?? null, held: payments.find((p) => HELD.includes(p.status)) ?? null };
 }
 
 /** What the salon's settings would ask for this booking, whoever the client is; null when no price says. */
@@ -57,8 +58,8 @@ export async function deskView(organizationId: string, appointmentId: string) {
   const b = await bookingOf(organizationId, appointmentId);
   if (!b) return null;
   const live = await liveDeposits(organizationId);
-  const canAsk = Boolean(live) && !b.awaiting && !b.held && b.a.status === "booked" && deskPayBy(b.a.startsAt, live!.settings, new Date()) !== null;
-  return { canAsk, payBy: live ? deskPayBy(b.a.startsAt, live.settings, new Date()) : null, suggestedMinor: live ? await suggestedDeposit(organizationId, b.a, live.settings) : null };
+  const canAsk = Boolean(live) && !b.awaiting && !b.saved && !b.held && b.a.status === "booked" && deskPayBy(b.a.startsAt, live!.settings, new Date()) !== null;
+  return { canAsk, kind: live?.settings.depositType ?? "deposit", payBy: live ? deskPayBy(b.a.startsAt, live.settings, new Date()) : null, suggestedMinor: live ? await suggestedDeposit(organizationId, b.a, live.settings) : null };
 }
 
 /** Ask for a deposit on a booking already in the diary, and text the client the link. */
@@ -66,7 +67,7 @@ export async function askForDeposit(organizationId: string, appointmentId: strin
   const b = await bookingOf(organizationId, appointmentId);
   if (!b) return no(404, "That booking was not found.");
   if (b.a.status !== "booked") return no(409, "This booking isn't in the diary any more.");
-  if (b.awaiting || b.held) return no(409, "This booking already has a deposit.");
+  if (b.awaiting || b.saved || b.held) return no(409, "This booking already has a deposit.");
   const live = await liveDeposits(organizationId);
   if (!live) return no(409, "Deposits are off, or your Stripe account can't take payments. See Settings, Deposits.");
   const expiresAt = deskPayBy(b.a.startsAt, live.settings, now);
@@ -103,7 +104,7 @@ async function textLink(p: Payment): Promise<DeskResult> {
   const a = await loadBookingForTexts(p.appointmentId);
   if (!a || !p.expiresAt) return no(404, "That booking was not found.");
   const byText = describeAppointmentWhen(p.expiresAt, parseTimezone(a.organization.settings?.timezone));
-  const sms = await textAboutBooking(a, (i) => depositAskBody({ ...i, amountMinor: p.amountMinor, byText, url }));
+  const sms = await textAboutBooking(a, (i) => depositAskBody({ ...i, kind: p.kind, amountMinor: p.amountMinor, byText, url }));
   // Kept on the card until a text goes: a client who never heard of it would
   // lose the booking when the time to pay runs out.
   await prisma.payment.updateMany({ where: { id: p.id }, data: { linkError: sms.ok ? null : sms.reason } });
@@ -119,11 +120,12 @@ export async function paidInPerson(organizationId: string, appointmentId: string
   if (!b) return no(404, "That booking was not found.");
   if (b.held) return no(409, "This booking's deposit is already paid.");
   if (b.a.status !== "booked") return no(409, "This booking isn't in the diary any more.");
+  if (b.saved) return no(409, "This booking has a card saved instead.");
   if (b.awaiting) {
     const p = b.awaiting;
     const paid = await prisma.payment.updateMany({
       where: { id: p.id, status: "awaiting" },
-      data: { status: "paid", method: "in_person", paidAt: new Date(), linkError: null, error: null },
+      data: { kind: "deposit", status: "paid", method: "in_person", paidAt: new Date(), linkError: null, error: null },
     });
     if (paid.count === 0) return no(409, "This deposit has just been paid or cancelled. Open the booking again.");
     // Its share stays noted: if the page was paid this very moment, that
@@ -142,7 +144,7 @@ export async function paidInPerson(organizationId: string, appointmentId: string
     commissionMinor: 0,
     stripeAccountId: null,
     expiresAt: null,
-    terms: termsOf(parseDepositSettings(settings)),
+    terms: { ...termsOf(parseDepositSettings(settings)), kind: "deposit" },
   });
   const p = await addPayment(appointmentId, { ...row, status: "paid", method: "in_person", paidAt: now, toldAt: now, byDesk: true });
   return p ? { ok: true } : no(409, "This booking already has a deposit.");
@@ -172,15 +174,38 @@ export async function refundDeposit(organizationId: string, appointmentId: strin
   // Handed back in person, they know.
   if (p.method !== "stripe") return { ok: true };
   const a = await loadBookingForTexts(appointmentId);
-  const sms = a ? await textAboutBooking(a, (i) => depositRefundBody({ ...i, amountMinor: givenBack })) : null;
+  const sms = a ? await textAboutBooking(a, (i) => depositRefundBody({ ...i, amountMinor: givenBack, fee: p.kind === "card" })) : null;
   return { ok: true, textSent: sms?.ok ?? false, textError: sms && !sms.ok ? sms.reason : null };
+}
+
+/**
+ * Charge the card they saved, for a visit they missed or cancelled too late.
+ * Only then: while the booking stands, nothing is owed.
+ */
+export async function chargeCard(organizationId: string, appointmentId: string): Promise<DeskResult> {
+  const b = await bookingOf(organizationId, appointmentId);
+  if (!b?.saved) return no(409, "There is no saved card to charge.");
+  if (b.a.status !== "no_show" && b.a.status !== "cancelled") return no(409, "Mark the visit as a no-show, or cancel it, first.");
+  const p = b.saved;
+  const charged = await chargeFee(p.id);
+  if (!charged.ok) return no(502, `The card wasn't charged: ${charged.error}`);
+  const a = await loadBookingForTexts(appointmentId);
+  const sms = a ? await textAboutBooking(a, (i) => feeChargedBody({ ...i, amountMinor: p.amountMinor })) : null;
+  return { ok: true, textSent: sms?.ok ?? false, textError: sms && !sms.ok ? sms.reason : null };
+}
+
+/** Let them off: their card is removed, and nothing can be charged. */
+export async function dropCard(organizationId: string, appointmentId: string): Promise<DeskResult> {
+  const b = await bookingOf(organizationId, appointmentId);
+  if (!b?.saved) return no(409, "There is no saved card on this booking.");
+  return (await removeCard(b.saved)) ? { ok: true } : no(409, "This has just changed. Open the booking again.");
 }
 
 /** Add it, unless someone else at the desk just has: one at a time per booking. */
 async function addPayment(appointmentId: string, data: Omit<Prisma.PaymentUncheckedCreateInput, "appointmentId">): Promise<Payment | null> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT 1 FROM "ca_appointments" WHERE id = ${appointmentId} FOR UPDATE`;
-    const live = await tx.payment.count({ where: { appointmentId, status: { in: ["awaiting", ...HELD] } } });
+    const live = await tx.payment.count({ where: { appointmentId, status: { in: ["awaiting", "saved", ...HELD] } } });
     return live ? null : tx.payment.create({ data: { ...data, appointmentId } });
   });
 }

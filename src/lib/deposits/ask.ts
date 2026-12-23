@@ -7,6 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { namesMatch } from "@/lib/client-name";
+import { creditFor } from "./credit";
 import {
   commissionOn,
   DEPOSIT_SELECT,
@@ -69,11 +70,13 @@ export async function depositDue(
   const expiresAt = payBy(b.startsAt, settings.depositPayWithinMinutes, now);
   if (!expiresAt) return null;
   if (!(await isAsked(organizationId, settings, b, now))) return null;
+  // What the salon owes them from last time goes on this visit instead.
+  if (await creditFor(organizationId, b)) return null;
   return { terms: termsOf(settings), amountMinor, commissionMinor: commissionOn(amountMinor, commissionBps), stripeAccountId: accountId, expiresAt };
 }
 
 export function termsOf(s: DepositSettings): DepositTerms {
-  return { refundHours: s.depositRefundHours, lateAction: s.depositLateAction, policyText: s.depositPolicyText };
+  return { kind: s.depositType, refundHours: s.depositRefundHours, lateAction: s.depositLateAction, policyText: s.depositPolicyText };
 }
 
 /**
@@ -122,6 +125,7 @@ export function paymentRow<E extends Date | null>(
   return {
     organizationId,
     token: randomBytes(24).toString("base64url"),
+    kind: due.terms.kind,
     amountMinor: due.amountMinor,
     commissionMinor: due.commissionMinor,
     stripeAccountId: due.stripeAccountId,

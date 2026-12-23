@@ -427,6 +427,9 @@ model OrganizationSettings {
   depositsEnabled         Boolean      @default(false)
   // "percent" of the price, or "fixed".
   depositMode             String       @default("percent")
+  // "deposit" taken when they book, or a "card" saved and charged only for a
+  // late cancellation or no-show.
+  depositType             String       @default("deposit")
   depositPercent          Int          @default(25)
   depositFixedMinor       Int          @default(500)
   // "all" services, the "chosen" ones (Service.depositRule), or "over_price".
@@ -863,12 +866,16 @@ model Payment {
   appointment       Appointment  @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
   /// The client's link, /pay/<token>: long and random, so it is the proof.
   token             String       @unique
+  /// "deposit", or "card": nothing taken, a card saved to charge amountMinor
+  /// to if they cancel late or don't come (src/lib/deposits/cards.ts).
   kind              String       @default("deposit")
   amountMinor       Int
   /// Kikai's share, taken by Stripe as it is paid. Usually 0.
   commissionMinor   Int          @default(0)
   /// "awaiting", "paid", "refunded", "kept" (late cancel or no-show),
-  /// "credit" (the same, but towards their next visit), "waived" (not asked for after all) or "expired" (never paid).
+  /// "credit" (the same, but towards their next visit), "waived" (not asked
+  /// for after all) or "expired" (never paid). A card: "saved", then "kept"
+  /// once it is charged or "card_removed".
   status            String       @default("awaiting")
   /// How it was paid: "stripe" or "in_person". Null until it is.
   method            String?
@@ -876,6 +883,15 @@ model Payment {
   stripeAccountId   String?
   checkoutSessionId String?      @unique
   paymentIntentId   String?      @unique
+  /// A card's customer on that account, made for this booking alone, and the
+  /// card. Null once deleted at Stripe.
+  stripeCustomerId  String?
+  paymentMethodId   String?
+  /// How many times the card was refused: part of the key Stripe tells a
+  /// repeat of the same charge by.
+  chargeTries       Int          @default(0)
+  /// Credit from an earlier visit: the booking it was first paid on.
+  creditFrom        String?
   /// Unpaid by then, the booking is released. Null: held until staff act.
   expiresAt         DateTime?
   /// The terms as the client was shown them: a later change in Settings is

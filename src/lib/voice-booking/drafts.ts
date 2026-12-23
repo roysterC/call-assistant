@@ -19,6 +19,7 @@
  */
 
 import { depositOnCancel, ifCancelled, type DepositFate } from "@/lib/deposits/after";
+import { spendCredit } from "@/lib/deposits/credit";
 import { movedUnpaid } from "@/lib/deposits/payments";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
@@ -927,7 +928,9 @@ export async function commitDraft(asker: Asker, draft: Draft): Promise<Committed
       }
     );
     if (!booked.ok) return { ok: false, message: `Not booked: ${booked.reason}` };
-    const texted = await textAbout(asker, draft, (i) => confirmationBody({ ...i, bookingNumber: booked.appointment.bookingNumber }));
+    // A deposit kept as credit from their last visit goes on this one.
+    const credit = await spendCredit(booked.appointment.id);
+    const texted = await textAbout(asker, draft, (i) => confirmationBody({ ...i, bookingNumber: booked.appointment.bookingNumber, depositPaidMinor: credit }));
     return { ok: true, kind: "book", appointmentId: booked.appointment.id, startsAt: draft.startsAt, stylist: draft.stylist, texted };
   }
 
@@ -949,7 +952,7 @@ export async function commitDraft(asker: Asker, draft: Draft): Promise<Committed
     const texted = await textAbout(asker, draft, (i) =>
       rescheduleBody({
         ...i,
-        deposit: unpaid && { amountMinor: unpaid.amountMinor, byText: describeAppointmentWhen(unpaid.payBy, cfg.timeZone), url: unpaid.url },
+        deposit: unpaid && { kind: unpaid.kind, amountMinor: unpaid.amountMinor, byText: describeAppointmentWhen(unpaid.payBy, cfg.timeZone), url: unpaid.url },
         bookingNumber: appt.bookingNumber,
         previousWhenText: describeAppointmentWhen(new Date(draft.from.startsAt), cfg.timeZone),
       })

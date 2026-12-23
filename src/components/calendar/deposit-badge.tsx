@@ -13,7 +13,8 @@ export function depositWords(payments: PaymentSummary[] | undefined, t: Translat
   const p = shownDeposit(payments);
   if (!p) return null;
   if (p.disputedAt) return { text: t("dep.badge.disputed"), tone: "bad" };
-  if (p.status === "awaiting") return { text: t("dep.badge.due"), tone: "due" };
+  if (p.status === "awaiting") return { text: t(p.kind === "card" ? "dep.badge.cardDue" : "dep.badge.due"), tone: "due" };
+  if (p.status === "saved") return { text: t("dep.badge.card"), tone: "paid" };
   if (p.status === "paid") return { text: t("dep.badge.paid", { amount: formatMoneyShort(p.amountMinor) }), tone: "paid" };
   return null;
 }

@@ -22,6 +22,7 @@ import { textRecipient } from "@/lib/client-link";
 import { cancellationBody, sendSms } from "@/lib/sms";
 import { describeAppointmentWhen } from "@/lib/business-hours";
 import { depositOnCancel, depositOnNoShow, depositRestored, type DepositFate } from "@/lib/deposits/after";
+import { spendCredit } from "@/lib/deposits/credit";
 import { closeUnpaid } from "@/lib/deposits/payments";
 import { PAYMENT_SUMMARY_SELECT } from "@/lib/deposits/summary";
 import { refuseIfRestricted } from "@/lib/plan-access";
@@ -474,6 +475,8 @@ export async function POST(req: NextRequest) {
       );
     }
     const { appointment } = booked;
+    // A deposit kept as credit from their last visit goes on this one.
+    await spendCredit(appointment.id);
 
     return NextResponse.json({ appointment }, { status: 201 });
   } catch (error) {

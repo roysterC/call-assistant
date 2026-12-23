@@ -228,6 +228,8 @@ interface ChatOutcome {
     timeZone: string;
     /** Set: only held, until the deposit at this link is paid. */
     payUrl?: string;
+    /** ...or a card is saved there. */
+    card?: boolean;
   };
 }
 
@@ -270,13 +272,13 @@ export function bookedText(b: NonNullable<ChatOutcome["booked"]>): string {
     .replace(":00", "")
     .replace(/\s/g, "")
     .toLowerCase();
-  if (b.payUrl) return withPayLink(`We're holding ${b.service} with ${b.stylist} for you, ${day} at ${time}, until the deposit is paid.`, b.payUrl);
+  if (b.payUrl) return withPayLink(`We're holding ${b.service} with ${b.stylist} for you, ${day} at ${time}, until ${b.card ? "your card is saved" : "the deposit is paid"}.`, b.payUrl, b.card);
   return `You're booked: ${b.service} with ${b.stylist}, ${day} at ${time}.${b.textSent ? " A text is on its way." : ""}`;
 }
 
 /** A reply with the client's link to pay under it. Added here, never by the receptionist, who could get a letter of it wrong. */
-export function withPayLink(text: string, url: string): string {
-  return `${text}\n\nPay your deposit here: ${url}`;
+export function withPayLink(text: string, url: string, card = false): string {
+  return `${text}\n\n${card ? "Save your card" : "Pay your deposit"} here: ${url}`;
 }
 
 /** Said when no reply could be written: never an error message. */
@@ -355,7 +357,7 @@ async function reply(turn: ChatTurn): Promise<string> {
 
   // A deposit's link to send with this reply (withPayLink): of one just
   // booked, or of a booking found or moved, looked up as the reply goes.
-  let payLink: string | null = null;
+  let payLink: { url: string; card: boolean } | null = null;
   let unpaidBooking: string | null = null;
   const clientTypes = new ClientTypeMemory(state.clientTypes);
   const readBack = new ReadBackGate(
@@ -383,8 +385,8 @@ async function reply(turn: ChatTurn): Promise<string> {
           deposit: { by: "chat", acceptedMinor: agreed.depositMinor },
           ...(quoted ? { quote: { priceMinor: quoted.priceMinor } } : {}),
         });
-        const { depositPending, ...result } = answer as Record<string, unknown> & { depositPending?: { payUrl: string } };
-        if (depositPending) payLink = depositPending.payUrl;
+        const { depositPending, ...result } = answer as Record<string, unknown> & { depositPending?: { kind: string; payUrl: string } };
+        if (depositPending) payLink = { url: depositPending.payUrl, card: depositPending.kind === "card" };
         const n = (result as {
           success?: boolean;
           leadId?: string;
@@ -413,7 +415,7 @@ async function reply(turn: ChatTurn): Promise<string> {
             startsAt: n.startsAt,
             textSent: n.textSent === true,
             timeZone: cfg.timeZone,
-            ...(depositPending ? { payUrl: depositPending.payUrl } : {}),
+            ...(depositPending ? { payUrl: depositPending.payUrl, card: depositPending.kind === "card" } : {}),
           };
         }
         // Any photo they sent (the design they want) goes with the booking.
@@ -505,8 +507,11 @@ async function reply(turn: ChatTurn): Promise<string> {
   const result = await engine.respond(turn.text);
   const said = result.text.trim() || "Sorry, something went wrong there. Could you send that again?";
   // Now, not when it was found: they may have cancelled it since.
-  payLink ??= unpaidBooking ? ((await unpaidOn(unpaidBooking))?.url ?? null) : null;
-  const text = payLink ? withPayLink(said, payLink) : said;
+  const still = unpaidBooking && !payLink ? await unpaidOn(unpaidBooking) : null;
+  if (still) payLink = { url: still.url, card: still.kind === "card" };
+  // (Set inside the booking's own callback, which TypeScript cannot see.)
+  const link = payLink as { url: string; card: boolean } | null;
+  const text = link ? withPayLink(said, link.url, link.card) : said;
 
   const keep: SavedState = { readBack: readBack.state(), clientTypes: clientTypes.entries(), turns: engine.turns };
   const data = {

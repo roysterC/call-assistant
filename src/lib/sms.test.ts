@@ -81,7 +81,7 @@ describe("message bodies", () => {
     expect(confirmationBody(parent)).toMatch(/^Hi Claire, Amy is booked in Thursday at 2pm for a cut and finish/);
     expect(reminderBody(parent)).toContain("a reminder Amy is booked in");
     expect(cancellationBody(parent)).toContain("Amy's appointment Thursday at 2pm");
-    const held = rescheduleBody({ ...base, previousWhenText: "Wednesday at 2pm", deposit: { amountMinor: 3000, byText: "Tuesday at 5pm", url: "https://x/pay/t" } });
+    const held = rescheduleBody({ ...base, previousWhenText: "Wednesday at 2pm", deposit: { kind: "deposit", amountMinor: 3000, byText: "Tuesday at 5pm", url: "https://x/pay/t" } });
     expect(held).toContain("To keep it, pay the £30 deposit by Tuesday at 5pm: https://x/pay/t ");
     expect(rescheduleBody({ ...parent, previousWhenText: "Wednesday at 2pm" })).toContain("Amy's cut and finish has moved");
     expect(confirmationBody({ ...parent, bookingNumber: 1044 }).length).toBeLessThanOrEqual(160);

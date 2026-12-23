@@ -58,7 +58,10 @@ vi.mock("./payments", () => ({
   payUrl: (t: string) => `https://pay/${t}`,
 }));
 
-import { askForDeposit, deskView, paidInPerson, refundDeposit, resendLink, waiveDeposit } from "./desk";
+const card = vi.hoisted(() => ({ charge: vi.fn(), remove: vi.fn() }));
+vi.mock("./cards", () => ({ chargeFee: card.charge, removeCard: card.remove }));
+
+import { askForDeposit, chargeCard, deskView, dropCard, paidInPerson, refundDeposit, resendLink, waiveDeposit } from "./desk";
 import * as rules from "./rules";
 
 const HOUR = 3_600_000;
@@ -72,6 +75,8 @@ beforeEach(() => {
   texts.result = { ok: true };
   pay.open.mockResolvedValue({ ok: true, url: "https://stripe/1" });
   pay.refund.mockResolvedValue({ ok: true });
+  card.charge.mockResolvedValue({ ok: true });
+  card.remove.mockResolvedValue(true);
   pay.waive.mockResolvedValue(true);
 });
 
@@ -157,6 +162,39 @@ it("notes a deposit paid at the desk, with no Stripe account needed", async () =
   expect(await paidInPerson("o1", "a1", 2000)).toEqual({ ok: true });
   expect(db.payments[0]).toMatchObject({ status: "paid", method: "in_person", amountMinor: 2000, stripeAccountId: null });
   expect(texts.sent).toHaveLength(0);
+});
+
+describe("a saved card", () => {
+  beforeEach(() => {
+    db.payments = [{ id: "p1", appointmentId: "a1", organizationId: "o1", kind: "card", status: "saved", method: "stripe", amountMinor: 2500, refundedMinor: 0 }];
+  });
+
+  it("is charged only once the visit was missed or cancelled, and they are told", async () => {
+    for (const status of ["booked", "completed"]) {
+      db.a!.status = status;
+      expect(await chargeCard("o1", "a1")).toMatchObject({ ok: false, status: 409 });
+    }
+    expect(card.charge).not.toHaveBeenCalled();
+    db.a!.status = "no_show";
+    expect(await chargeCard("o1", "a1")).toMatchObject({ ok: true, textSent: true });
+    expect(card.charge).toHaveBeenCalledWith("p1");
+    expect(texts.sent[0]).toContain("£25 has been charged to your card");
+  });
+
+  it("says why when the bank refuses, and texts nobody", async () => {
+    db.a!.status = "no_show";
+    card.charge.mockResolvedValue({ ok: false, error: "Your card was declined." });
+    expect(await chargeCard("o1", "a1")).toMatchObject({ ok: false, status: 502, error: expect.stringContaining("Your card was declined.") });
+    expect(texts.sent).toHaveLength(0);
+  });
+
+  it("can be let go, stands in for a deposit, and is not another salon's to charge", async () => {
+    expect((await deskView("o1", "a1"))?.canAsk).toBe(false);
+    expect(await askForDeposit("o1", "a1", 1500)).toMatchObject({ ok: false, status: 409 });
+    expect(await dropCard("o1", "a1")).toEqual({ ok: true });
+    db.a!.status = "no_show";
+    expect(await chargeCard("o2", "a1")).toMatchObject({ ok: false });
+  });
 });
 
 describe("giving one back", () => {

@@ -26,8 +26,9 @@ import { prisma } from "@/lib/prisma";
 import { bookingOrigin } from "@/lib/booking-host";
 import { getBookingProvider } from "@/lib/booking";
 import { loadBookingForTexts, tellSalon, textAboutBooking, textConfirmation, type BookingForTexts } from "@/lib/booking/confirm";
-import { depositRefundBody, depositReleasedBody } from "@/lib/sms";
+import { cardRemovedBody, depositRefundBody, depositReleasedBody } from "@/lib/sms";
 import { stripe } from "@/lib/stripe-billing";
+import { deleteCustomer, idOf, missing, onAccount, reasonOf, removeCard, removeCardsOf } from "./cards";
 import { accountGone } from "./connect";
 import { DEPOSIT_MIN_NOTICE_MS, policyLines, policyParagraph, type DepositTerms } from "./rules";
 import { HELD } from "./summary";
@@ -51,16 +52,11 @@ export function payUrl(token: string): string {
   return `${origin}/pay/${token}`;
 }
 
-export function termsOfPayment(p: Pick<Payment, "refundHours" | "lateAction" | "policyText">): DepositTerms {
-  return { refundHours: p.refundHours, lateAction: p.lateAction === "credit" ? "credit" : "keep", policyText: p.policyText };
+export function termsOfPayment(p: Pick<Payment, "kind" | "refundHours" | "lateAction" | "policyText">): DepositTerms {
+  return { kind: p.kind === "card" ? "card" : "deposit", refundHours: p.refundHours, lateAction: p.lateAction === "credit" ? "credit" : "keep", policyText: p.policyText };
 }
 
-const onAccount = (p: Pick<Payment, "stripeAccountId">) => ({ stripeAccount: p.stripeAccountId ?? undefined });
-
-/** Stripe has never heard of it: made in test mode, say, before the live key went in. */
-const missing = (e: unknown) => e instanceof Stripe.errors.StripeError && e.code === "resource_missing";
 const intentOf = (s: Stripe.Checkout.Session) => (typeof s.payment_intent === "string" ? s.payment_intent : (s.payment_intent?.id ?? null));
-const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
 
 type CheckoutResult =
   | { ok: true; url: string }
@@ -90,23 +86,12 @@ export async function openCheckout(paymentId: string, now: Date = new Date()): P
     const back = payUrl(p.token);
     const made = await stripe().checkout.sessions.create(
       {
-        mode: "payment",
+        ...(p.kind === "card" ? saveCardPage(p) : payPage(p)),
         // Cards, and Apple Pay and Google Pay with them. Nothing that takes
         // days to clear: the time is only held while the page is open.
         allowed_payment_method_types: ["card"],
-        line_items: [
-          {
-            quantity: 1,
-            price_data: { currency: "gbp", unit_amount: p.amountMinor, product_data: { name: `Deposit: ${p.appointment.serviceText}`.slice(0, 250) } },
-          },
-        ],
-        payment_intent_data: {
-          description: `Deposit: ${p.appointment.serviceText}`.slice(0, 500),
-          metadata: { paymentId: p.id },
-          ...(p.commissionMinor > 0 ? { application_fee_amount: p.commissionMinor } : {}),
-        },
         metadata: { paymentId: p.id },
-        custom_text: { submit: { message: policyParagraph(termsOfPayment(p), p.appointment.startsAt, now) } },
+        custom_text: { submit: { message: policyParagraph(termsOfPayment(p), p.appointment.startsAt, now, p.amountMinor) } },
         expires_at: Math.floor(until / 1000),
         success_url: `${back}?paid=1`,
         cancel_url: back,
@@ -129,6 +114,35 @@ export async function openCheckout(paymentId: string, now: Date = new Date()): P
   }
 }
 
+type ForPage = Payment & { appointment: { serviceText: string } };
+
+/** Stripe's page takes the deposit. */
+function payPage(p: ForPage) {
+  return {
+    mode: "payment",
+    line_items: [
+      {
+        quantity: 1,
+        price_data: { currency: "gbp", unit_amount: p.amountMinor, product_data: { name: `Deposit: ${p.appointment.serviceText}`.slice(0, 250) } },
+      },
+    ],
+    payment_intent_data: {
+      description: `Deposit: ${p.appointment.serviceText}`.slice(0, 500),
+      metadata: { paymentId: p.id },
+      ...(p.commissionMinor > 0 ? { application_fee_amount: p.commissionMinor } : {}),
+    },
+  } satisfies Partial<Stripe.Checkout.SessionCreateParams>;
+}
+
+/** Stripe's page saves a card, under a customer of its own, and takes nothing (./cards.ts). */
+function saveCardPage(p: ForPage) {
+  return {
+    mode: "setup",
+    customer_creation: "always",
+    setup_intent_data: { description: `Card for: ${p.appointment.serviceText}`.slice(0, 500), metadata: { paymentId: p.id } },
+  } satisfies Partial<Stripe.Checkout.SessionCreateParams>;
+}
+
 async function sessionOf(p: Pick<Payment, "checkoutSessionId" | "stripeAccountId">): Promise<Stripe.Checkout.Session | null> {
   if (!p.checkoutSessionId) return null;
   try {
@@ -145,6 +159,7 @@ async function sessionOf(p: Pick<Payment, "checkoutSessionId" | "stripeAccountId
  * comes back to, and by releaseUnpaid, in any order and any number of times.
  */
 export async function settleSession(session: Stripe.Checkout.Session, accountId: string | null): Promise<boolean> {
+  if (session.mode === "setup") return settleCard(session, accountId);
   const intent = intentOf(session);
   if (session.payment_status !== "paid" || !intent) return false;
   const p = await prisma.payment.findUnique({ where: { id: session.metadata?.paymentId ?? "" } });
@@ -177,6 +192,11 @@ async function afterPaid(paymentId: string): Promise<void> {
   if (!a) return;
   // Cancelled, or over without it (marked done or a no-show as they paid).
   if (a.status !== "booked") {
+    if (p.kind === "card") {
+      const mine = await removeCard(p);
+      if (mine && a.status === "cancelled") await textAboutBooking(a, cardRemovedBody);
+      return;
+    }
     const back = await refundPayment(p.id);
     // Stripe sends its notice again, and this is tried again.
     if (!back.ok) throw new Error(`Refund of a late deposit failed: ${back.error}`);
@@ -184,7 +204,7 @@ async function afterPaid(paymentId: string): Promise<void> {
     return;
   }
   if (p.toldAt) return;
-  await tellBoth(p, a, p.amountMinor);
+  await tellBoth(p, a, p.kind === "card" ? null : p.amountMinor);
 }
 
 /**
@@ -196,6 +216,34 @@ export async function tellBoth({ id: paymentId, byDesk }: Pick<Payment, "id" | "
   if (!byDesk) void tellSalon(a);
   await textConfirmation(a, paidMinor);
   await prisma.payment.update({ where: { id: paymentId }, data: { toldAt: new Date() } });
+}
+
+/** The same for a page that saved a card. */
+async function settleCard(session: Stripe.Checkout.Session, accountId: string | null): Promise<boolean> {
+  const customer = idOf(session.customer);
+  const setup = idOf(session.setup_intent);
+  if (session.status !== "complete" || !customer || !setup) return false;
+  const p = await prisma.payment.findUnique({ where: { id: session.metadata?.paymentId ?? "" } });
+  if (!p || p.stripeAccountId !== accountId || p.kind !== "card") return false;
+
+  if (["awaiting", "expired", "waived"].includes(p.status)) {
+    const card = idOf((await stripe().setupIntents.retrieve(setup, {}, onAccount(p))).payment_method);
+    if (!card) return false;
+    const saved = await prisma.payment.updateMany({
+      where: { id: p.id, status: { in: ["awaiting", "expired", "waived"] } },
+      data: { status: "saved", method: "stripe", stripeCustomerId: customer, paymentMethodId: card, paidAt: new Date(), error: null },
+    });
+    if (saved.count === 1) {
+      await afterPaid(p.id);
+      return true;
+    }
+  }
+  const again = await prisma.payment.findUniqueOrThrow({ where: { id: p.id } });
+  // Saved twice, on two pages, or no longer wanted: this one is not kept.
+  if (again.stripeCustomerId !== customer) await deleteCustomer(customer, p);
+  // Seen before. If telling everyone was cut short (a restart), finish it.
+  else if (again.status === "saved" && again.paidAt && Date.now() - again.paidAt.getTime() >= 60_000) await afterPaid(p.id);
+  return true;
 }
 
 /** What Stripe says of a payment still awaited, asked for by the page the client comes back to. */
@@ -264,13 +312,15 @@ export async function closePage(p: Pick<Payment, "id" | "checkoutSessionId" | "s
 
 /** A deposit still to be paid on a booking: how much, by when, and the client's link. */
 export interface UnpaidDeposit {
+  /** "deposit" to pay, or "card" to save. */
+  kind: string;
   amountMinor: number;
   payBy: Date;
   url: string;
 }
 
 const unpaidFrom = (p: Payment): UnpaidDeposit | null =>
-  p.expiresAt && { amountMinor: p.amountMinor, payBy: p.expiresAt, url: payUrl(p.token) };
+  p.expiresAt && { kind: p.kind, amountMinor: p.amountMinor, payBy: p.expiresAt, url: payUrl(p.token) };
 
 /** What is still to be paid on a booking, or null when it stands as it is. */
 export async function unpaidOn(appointmentId: string): Promise<UnpaidDeposit | null> {
@@ -302,8 +352,9 @@ export async function movedUnpaid(appointmentId: string, startsAt: Date, now: Da
 
 /**
  * The salon is about to be deleted: every payment page still open is closed
- * first, or a client could pay one with nothing left here to book or refund.
- * Throws when Stripe will not close one, so the salon is kept.
+ * first, or a client could pay one with nothing left here to book or refund,
+ * and saved cards are removed. Throws when Stripe will not, so the salon is
+ * kept.
  */
 export async function closeSalonPages(organizationId: string): Promise<void> {
   const open = await prisma.payment.findMany({ where: { organizationId, status: "awaiting" } });
@@ -320,6 +371,8 @@ export async function closeSalonPages(organizationId: string): Promise<void> {
     if (s && (await settleSession(s, p.stripeAccountId))) throw new Error("a client has just paid a deposit; look at that booking first");
     if (s?.status === "open") throw new Error("a client's payment page would not close");
   }
+  // Once its rows are gone, nothing knows of a card left at Stripe.
+  if ((await removeCardsOf({ organizationId })) > 0) throw new Error("a client's saved card could not be removed from Stripe");
 }
 
 /**
@@ -413,13 +466,13 @@ async function releaseOne(
     // Already begun, or changed at the desk: the salon has it in hand.
     const cancelled = await tx.appointment.updateMany({
       where: { id: p.appointmentId, status: "booked", startsAt: { gt: now } },
-      data: { status: "cancelled", notes: [a?.notes, "Let go: the deposit was not paid in time"].filter(Boolean).join("\n") },
+      data: { status: "cancelled", notes: [a?.notes, p.kind === "card" ? "Let go: no card was saved in time" : "Let go: the deposit was not paid in time"].filter(Boolean).join("\n") },
     });
     return cancelled.count === 1;
   });
   if (!freed || !a) return "released";
   await clearCalendar(a);
-  await textAboutBooking(a, depositReleasedBody);
+  await textAboutBooking(a, (i) => depositReleasedBody({ ...i, kind: p.kind }));
   return "released";
 }
 
@@ -442,7 +495,7 @@ export async function clearCalendar(a: {
 }
 
 /** Where a payment stands, as the client's page says it. */
-export type PayState = "awaiting" | "paid" | "booked" | "released" | "refunded" | "kept" | "credit" | "cancelled";
+export type PayState = "awaiting" | "saved" | "paid" | "booked" | "released" | "refunded" | "kept" | "credit" | "cancelled";
 
 function stateOf(p: { status: string; expiresAt: Date | null }, appointmentStatus: string, now: Date): PayState {
   if (p.status === "refunded") return "refunded";
@@ -451,8 +504,8 @@ function stateOf(p: { status: string; expiresAt: Date | null }, appointmentStatu
   if (p.status === "expired" && (appointmentStatus === "booked" || appointmentStatus === "completed")) return "booked";
   if (p.status === "expired" || (p.status === "awaiting" && p.expiresAt && p.expiresAt <= now)) return "released";
   if (appointmentStatus === "cancelled") return "cancelled";
-  if (p.status === "awaiting") return "awaiting";
-  return p.status === "waived" ? "booked" : "paid";
+  if (p.status === "awaiting" || p.status === "saved") return p.status;
+  return p.status === "waived" || p.status === "card_removed" ? "booked" : "paid";
 }
 
 /** Links are 32 characters of base64url. */
@@ -480,9 +533,10 @@ export async function payView(token: string, now: Date = new Date()) {
     payment: p,
     view: {
       state: stateOf(p, a.status, now),
+      kind: p.kind,
       amountMinor: p.amountMinor,
       expiresAt: p.expiresAt?.toISOString() ?? null,
-      policy: [...policyLines(termsOfPayment(p), a.startsAt, now), ...(p.policyText ? [p.policyText] : [])],
+      policy: [...policyLines(termsOfPayment(p), a.startsAt, now, p.amountMinor), ...(p.policyText ? [p.policyText] : [])],
       /** Gone or on its way, unless we know it failed. */
       textSent: !a.confirmationError,
       service: a.serviceText,

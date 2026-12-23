@@ -36,6 +36,7 @@ vi.mock("@/lib/prisma", () => {
       findUnique: async ({ where }: { where: Row }) => full(find(where)),
       findUniqueOrThrow: async ({ where }: { where: Row }) => full(find(where)),
       findMany: async ({ where }: { where: Row }) => db.payments.filter((p) => matches(p, where)).map(full),
+      count: async ({ where }: { where: Row }) => db.payments.filter((p) => matches(p, where)).length,
       update: async ({ where, data }: { where: Row; data: Row }) => Object.assign(find(where)!, data),
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
         const hit = db.payments.filter((p) => matches(p, where));
@@ -79,11 +80,15 @@ const api = vi.hoisted(() => ({
   retrieve: vi.fn(),
   expire: vi.fn(),
   refund: vi.fn(),
+  setup: vi.fn(),
+  forget: vi.fn(),
 }));
 vi.mock("@/lib/stripe-billing", () => ({
   stripe: () => ({
     checkout: { sessions: { create: api.create, retrieve: api.retrieve, expire: api.expire } },
     refunds: { create: api.refund },
+    setupIntents: { retrieve: api.setup },
+    customers: { del: api.forget },
   }),
 }));
 
@@ -108,6 +113,8 @@ beforeEach(() => {
   api.retrieve.mockImplementation(async (id: string) => api.sessions.get(id));
   api.expire.mockImplementation(async (id: string) => Object.assign(api.sessions.get(id) ?? {}, { status: "expired", url: null }));
   api.refund.mockResolvedValue({ id: "re_1" });
+  api.setup.mockResolvedValue({ id: "seti_1", payment_method: "pm_1" });
+  api.forget.mockResolvedValue({});
   db.org = { stripeConnectAccountId: "acct_1", stripeConnectStatus: "active" };
   db.appointment = { id: "a1", organizationId: "o1", status: "booked", serviceText: "Cut", startsAt: new Date(NOW.getTime() + 72 * HOUR), notes: null, confirmationSentAt: null, confirmationError: null, googleEventId: null };
   db.payments = [
@@ -197,6 +204,62 @@ describe("once paid", () => {
     api.sessions.set("cs_1", session() as unknown as Row);
     await checkPaid(payment() as never);
     expect(payment().status).toBe("paid");
+  });
+});
+
+describe("a card saved instead", () => {
+  const cardPage = (over: Row = {}) =>
+    session({ mode: "setup", payment_status: "no_payment_required", payment_intent: null, setup_intent: "seti_1", customer: "cus_1", ...over });
+  beforeEach(() => {
+    Object.assign(payment(), { kind: "card", stripeCustomerId: null, paymentMethodId: null });
+  });
+
+  it("is asked for on a page that takes nothing", async () => {
+    await openCheckout("p1", NOW);
+    const [params, on] = api.create.mock.calls[0];
+    expect(params).toMatchObject({ mode: "setup", customer_creation: "always" });
+    expect(params).not.toHaveProperty("line_items");
+    expect(params).not.toHaveProperty("payment_intent_data");
+    expect(params.custom_text.submit.message).toContain("Nothing is taken now");
+    expect(on).toEqual({ stripeAccount: "acct_1" });
+  });
+
+  it("books them in once, with no word of a deposit paid", async () => {
+    expect(await settleSession(cardPage({ status: "open" }), "acct_1")).toBe(false);
+    expect(await settleSession(cardPage(), "acct_other")).toBe(false);
+    expect(payment().status).toBe("awaiting");
+    expect(await settleSession(cardPage(), "acct_1")).toBe(true);
+    expect(await settleSession(cardPage(), "acct_1")).toBe(true);
+    expect(payment()).toMatchObject({ status: "saved", stripeCustomerId: "cus_1", paymentMethodId: "pm_1" });
+    expect(told.confirmed).toHaveBeenCalledTimes(1);
+    expect(told.confirmed).toHaveBeenCalledWith(null);
+    expect(api.forget).not.toHaveBeenCalled();
+  });
+
+  it("a second one for the same booking is not kept", async () => {
+    await settleSession(cardPage(), "acct_1");
+    await settleSession(cardPage({ id: "cs_2", customer: "cus_2" }), "acct_1");
+    expect(api.forget.mock.calls.map((c) => c[0])).toEqual(["cus_2"]);
+    expect(payment().stripeCustomerId).toBe("cus_1");
+  });
+
+  it("after the booking was let go, is deleted, and they are told they are not booked in", async () => {
+    payment().status = "expired";
+    db.appointment.status = "cancelled";
+    await settleSession(cardPage(), "acct_1");
+    expect(payment().status).toBe("card_removed");
+    expect(api.forget.mock.calls[0][0]).toBe("cus_1");
+    expect(told.texts[0]).toMatch(/not booked in.*Nothing was taken/);
+    expect(told.confirmed).not.toHaveBeenCalled();
+  });
+
+  it("never saved: the time is let go, in its own words", async () => {
+    payment().expiresAt = new Date(NOW.getTime() - 1);
+    expect((await releaseUnpaid(NOW)).released).toBe(1);
+    expect(told.texts[0]).toContain("a card for your cut");
+    expect(told.texts[0]).toContain("wasn't saved in time");
+    expect(told.texts[0]).not.toContain("deposit");
+    expect(db.appointment.notes).toContain("no card was saved in time");
   });
 });
 
@@ -295,6 +358,14 @@ describe("no longer asked for", () => {
     expect(api.sessions.get("cs_new1")!.status).toBe("expired");
     Object.assign(api.sessions.get("cs_new1")!, session() as unknown as Row);
     await expect(closeSalonPages("o1")).rejects.toThrow("just paid");
+  });
+
+  it("a salon being deleted has its clients' cards removed first, and is kept if one can't be", async () => {
+    Object.assign(payment(), { kind: "card", status: "saved", stripeCustomerId: "cus_1", paymentMethodId: "pm_1" });
+    api.forget.mockRejectedValueOnce(new Error("timed out"));
+    await expect(closeSalonPages("o1")).rejects.toThrow(/card could not be removed/);
+    await closeSalonPages("o1");
+    expect(payment()).toMatchObject({ status: "card_removed", stripeCustomerId: null });
   });
 
   it("one moved while unpaid is to be paid before the new time, on a new page, and is let go only after that", async () => {

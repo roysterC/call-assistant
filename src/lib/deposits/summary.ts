@@ -5,6 +5,7 @@
 
 export const PAYMENT_SUMMARY_SELECT = {
   id: true,
+  kind: true,
   status: true,
   method: true,
   amountMinor: true,
@@ -29,6 +30,8 @@ export interface PaymentSummary {
   error: string | null;
   /** What the terms do with it on a late cancellation: "keep" or "credit". */
   lateAction: string;
+  /** "deposit", or "card": saved, to be charged amountMinor. */
+  kind: string;
   /** Why the text with the link did not go; null once one has. */
   linkError: string | null;
 }
@@ -38,7 +41,7 @@ export const HELD = ["paid", "kept", "credit"];
 export const canRefund = (p: { status: string }): boolean => HELD.includes(p.status);
 
 /** Never paid and no longer asked for: nothing to show. */
-const GONE = ["expired", "waived"];
+const GONE = ["expired", "waived", "card_removed"];
 
 /** The deposit to show, of a booking's payments with the newest first; null when none was asked for or paid. */
 export function shownDeposit<T extends { status: string }>(payments: T[] | undefined | null): T | null {

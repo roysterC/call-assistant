@@ -12,6 +12,8 @@
 import { formatMoneyShort } from "@/lib/money";
 
 export const DEPOSIT_MODES = ["percent", "fixed"] as const;
+/** Money when they book, or a card saved and charged only if they let the salon down. */
+export const DEPOSIT_TYPES = ["deposit", "card"] as const;
 export const DEPOSIT_APPLIES = ["all", "chosen", "over_price"] as const;
 export const DEPOSIT_WHO = ["everyone", "new", "past_no_show"] as const;
 export const DEPOSIT_LATE = ["keep", "credit"] as const;
@@ -21,6 +23,7 @@ export const REFUND_HOURS_CHOICES = [24, 48, 72] as const;
 /** What a service says about its own deposit (Service.depositRule). */
 export const SERVICE_DEPOSIT_RULES = ["salon", "always", "fixed", "none"] as const;
 
+export type DepositType = (typeof DEPOSIT_TYPES)[number];
 export type DepositMode = (typeof DEPOSIT_MODES)[number];
 export type DepositApplies = (typeof DEPOSIT_APPLIES)[number];
 export type DepositWho = (typeof DEPOSIT_WHO)[number];
@@ -37,6 +40,7 @@ export const COMMISSION_MAX_BPS = 2000;
 
 export interface DepositSettings {
   depositsEnabled: boolean;
+  depositType: DepositType;
   depositMode: DepositMode;
   depositPercent: number;
   depositFixedMinor: number;
@@ -51,6 +55,7 @@ export interface DepositSettings {
 
 export const DEPOSIT_DEFAULTS: DepositSettings = {
   depositsEnabled: false,
+  depositType: "deposit",
   depositMode: "percent",
   depositPercent: 25,
   depositFixedMinor: 500,
@@ -89,6 +94,7 @@ export function parseDepositSettings(raw: unknown): DepositSettings {
   const text = typeof r.depositPolicyText === "string" ? r.depositPolicyText.trim().slice(0, POLICY_TEXT_MAX) : "";
   return {
     depositsEnabled: r.depositsEnabled === true,
+    depositType: oneOf(r.depositType, DEPOSIT_TYPES, d.depositType),
     depositMode: oneOf(r.depositMode, DEPOSIT_MODES, d.depositMode),
     depositPercent: whole(r.depositPercent, 1, 100) ?? d.depositPercent,
     depositFixedMinor: depositAmount(r.depositFixedMinor) ?? d.depositFixedMinor,
@@ -201,6 +207,7 @@ export function isLate(startsAt: Date, refundHours: number, now: Date): boolean 
 
 /** The terms a client agrees to by paying: copied onto the Payment. */
 export interface DepositTerms {
+  kind: DepositType;
   refundHours: number;
   lateAction: DepositLate;
   policyText: string | null;
@@ -211,7 +218,19 @@ export interface DepositTerms {
  * page, the payment page, Stripe's page). A visit already inside the
  * cancelling time says so, rather than promising a refund it cannot have.
  */
-export function policyLines(t: DepositTerms, startsAt: Date, now: Date): string[] {
+export function policyLines(t: DepositTerms, startsAt: Date, now: Date, amountMinor: number): string[] {
+  if (t.kind === "card") {
+    const fee = formatMoneyShort(amountMinor);
+    return [
+      "Nothing is taken now. Your card is saved by Stripe, and the salon never sees its number.",
+      isLate(startsAt, t.refundHours, now)
+        ? `Your visit is less than ${t.refundHours} hours away, so if you cancel or don't come, the salon can charge your card ${fee}.`
+        : `Cancel ${t.refundHours} hours or more before and you pay nothing. Later than that, or if you don't come, the salon can charge your card ${fee}. ` +
+          "Moving your visit later than that doesn't change this.",
+      "If the salon cancels, you pay nothing.",
+      "Your card is removed within a week of your visit.",
+    ];
+  }
   const after = t.lateAction === "credit" ? "kept as credit towards your next visit" : "not refunded";
   return [
     "It comes off your bill on the day.",
@@ -224,12 +243,21 @@ export function policyLines(t: DepositTerms, startsAt: Date, now: Date): string[
 }
 
 /** Stripe's own page shows at most 1200 characters under its button. */
-export function policyParagraph(t: DepositTerms, startsAt: Date, now: Date): string {
-  return [...policyLines(t, startsAt, now), t.policyText].filter(Boolean).join(" ").slice(0, 1200);
+export function policyParagraph(t: DepositTerms, startsAt: Date, now: Date, amountMinor: number): string {
+  return [...policyLines(t, startsAt, now, amountMinor), t.policyText].filter(Boolean).join(" ").slice(0, 1200);
 }
 
 /** The same terms in a breath, for the receptionist to say before a booking is made. */
 export function spokenTerms(amountMinor: number, t: DepositTerms, startsAt: Date, now: Date, by: "text" | "chat"): string {
+  if (t.kind === "card") {
+    const fee = formatMoneyShort(amountMinor);
+    return (
+      `To hold it they save a card on a link ${by === "text" ? "we text them" : "sent here"}, and nothing is taken now. ` +
+      (isLate(startsAt, t.refundHours, now)
+        ? `As it is less than ${t.refundHours} hours away, if they cancel or do not come the salon can charge it ${fee}.`
+        : `Cancel ${t.refundHours} hours or more before and it is free; later than that, or if they do not come, the salon can charge it ${fee}.`)
+    );
+  }
   const after = t.lateAction === "credit" ? "goes towards their next visit" : "is not refunded";
   return (
     `To hold it there is a ${formatMoneyShort(amountMinor)} deposit, paid by card from a link ${by === "text" ? "we text them" : "sent here"}, and it comes off the bill. ` +
@@ -237,6 +265,14 @@ export function spokenTerms(amountMinor: number, t: DepositTerms, startsAt: Date
       ? `As it is less than ${t.refundHours} hours away, if they cancel or do not come it ${after}.`
       : `Cancel ${t.refundHours} hours or more before and it is refunded; later than that, or if they do not come, it ${after}.`)
   );
+}
+
+/** What is asked for, in the receptionist's words: a deposit to pay, or a card to save. */
+export function askWords(kind: string, amountMinor: number) {
+  const amount = `${formatMoneyShort(amountMinor)} deposit`;
+  return kind === "card"
+    ? { until: "their card is saved", link: "the link to save their card", pending: "their card has not been saved", doing: "saving", done: "saved" }
+    : { until: `the ${amount} is paid`, link: `the link to pay the ${amount}`, pending: `the ${amount} has not been paid`, doing: "paying", done: "paid" };
 }
 
 /** "£10 deposit". */

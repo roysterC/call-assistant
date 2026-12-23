@@ -469,7 +469,7 @@ const CANCEL_APPOINTMENT: ToolDefinition = {
         depositTold: {
           type: "boolean",
           description:
-            "Only when this tool said they would lose a deposit: true once you " +
+            "Only when this tool said cancelling costs them something: true once you " +
             "have told them and they still want to cancel.",
         },
       },

@@ -112,16 +112,26 @@ describe("the time to pay", () => {
 
 describe("the terms", () => {
   const now = new Date("2026-11-11T10:00:00Z");
-  const terms = { refundHours: 48, lateAction: "keep" as const, policyText: null };
+  const terms = { kind: "deposit" as const, refundHours: 48, lateAction: "keep" as const, policyText: null };
   it("count a cancellation exactly on the line as in time", () => {
     expect(isLate(new Date("2026-11-13T10:00:00Z"), 48, now)).toBe(false);
     expect(isLate(new Date("2026-11-13T09:59:00Z"), 48, now)).toBe(true);
   });
   it("promise no refund to a visit already too close for one", () => {
-    expect(policyLines(terms, new Date("2026-11-20T10:00:00Z"), now).join(" ")).toContain("Cancel 48 hours or more before and you get it back");
-    const soon = policyLines({ ...terms, lateAction: "credit" }, new Date("2026-11-12T10:00:00Z"), now).join(" ");
+    expect(policyLines(terms, new Date("2026-11-20T10:00:00Z"), now, 1000).join(" ")).toContain("Cancel 48 hours or more before and you get it back");
+    const soon = policyLines({ ...terms, lateAction: "credit" }, new Date("2026-11-12T10:00:00Z"), now, 1000).join(" ");
     expect(soon).not.toContain("hours or more before");
     expect(soon).toContain("credit towards your next visit");
+  });
+  it("say of a card that nothing is taken now, and the most it can be charged", () => {
+    const card = { ...terms, kind: "card" as const };
+    const far = policyLines(card, new Date("2026-11-20T10:00:00Z"), now, 2500).join(" ");
+    expect(far).toContain("Nothing is taken now");
+    expect(far).toContain("Cancel 48 hours or more before and you pay nothing");
+    expect(far).toContain("charge your card £25");
+    const soon = policyLines(card, new Date("2026-11-12T10:00:00Z"), now, 2500).join(" ");
+    expect(soon).not.toContain("hours or more before");
+    expect(soon).toContain("less than 48 hours away");
   });
 });
 

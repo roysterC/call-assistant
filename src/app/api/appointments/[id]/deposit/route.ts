@@ -2,15 +2,15 @@
  * A booking's deposit, from its card in the diary (src/lib/deposits/desk.ts).
  *
  * GET: whether one can be asked for, and how much the salon's settings make it.
- * POST { action, amountMinor? }: "ask", "resend", "paid_in_person", "waive"
- * or "refund". Answers with the booking's payments as they now stand.
+ * POST { action, amountMinor? }: "ask", "resend", "paid_in_person", "waive",
+ * "refund", "charge" (a saved card) or "remove_card". Answers with the booking's payments as they now stand.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isErrorResponse, requireTenant } from "@/lib/tenant";
 import { refuseIfRestricted } from "@/lib/plan-access";
-import { askForDeposit, deskView, paidInPerson, refundDeposit, resendLink, waiveDeposit, type DeskResult } from "@/lib/deposits/desk";
+import { askForDeposit, chargeCard, deskView, dropCard, paidInPerson, refundDeposit, resendLink, waiveDeposit, type DeskResult } from "@/lib/deposits/desk";
 import { PAYMENT_SUMMARY_SELECT } from "@/lib/deposits/summary";
 
 type Params = { params: Promise<{ id: string }> };
@@ -45,6 +45,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       paid_in_person: () => paidInPerson(org, id, body.amountMinor),
       waive: () => waiveDeposit(org, id),
       refund: () => refundDeposit(org, id),
+      charge: () => chargeCard(org, id),
+      remove_card: () => dropCard(org, id),
     };
     const act = typeof body.action === "string" && Object.hasOwn(actions, body.action) ? actions[body.action] : null;
     if (!act) return NextResponse.json({ error: `action must be one of: ${Object.keys(actions).join(", ")}` }, { status: 400 });

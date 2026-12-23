@@ -24,6 +24,7 @@ import { summariseVisits, summaryJson } from "@/lib/client-summary";
 import { readCouldNotBook } from "@/lib/callback-notes";
 import { joinName } from "@/lib/client-name";
 import { checkClientEmail, checkClientPhone } from "@/lib/client-details";
+import { removeCardsOf } from "@/lib/deposits/cards";
 import { deleteClient } from "@/lib/client-delete";
 
 /** A trimmed string, "" as nothing; undefined when the field was not sent. */
@@ -275,6 +276,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const result = await deleteClient(ctx.organizationId, id);
+    // Stripe may still hold a card of theirs for a missed visit's fee.
+    if (result.ok) await removeCardsOf({ organizationId: ctx.organizationId, leadId: id }).catch((e) => console.error("[CLIENTS API] Saved cards not removed:", e));
     if (!result.ok) return NextResponse.json({ error: result.message }, { status: result.status });
     return NextResponse.json({ deleted: true, bookingsKept: result.bookingsKept, callbacks: result.callbacks });
   } catch (error) {

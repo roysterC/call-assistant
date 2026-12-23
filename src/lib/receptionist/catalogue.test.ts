@@ -14,7 +14,7 @@ const db = vi.hoisted(() => ({
   lead: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), upsert: vi.fn(), update: vi.fn() },
   /** The client a number reaches, as a test sets it: what a look-up by number finds. */
   holder: vi.fn(),
-  appointment: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), count: vi.fn() },
+  appointment: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
   organizationSettings: { findUnique: vi.fn() },
   /** Deposits (src/lib/deposits): none unless a case says so. */
   payment: { findMany: vi.fn(), updateMany: vi.fn(async () => ({ count: 1 })), findUniqueOrThrow: vi.fn(async () => ({ id: "pay-1" })) },
@@ -91,7 +91,7 @@ const deposit = vi.hoisted(() => ({ due: null as unknown }));
 vi.mock("@/lib/deposits/ask", async (original) => ({
   ...(await original<typeof import("@/lib/deposits/ask")>()),
   depositDue: async () => deposit.due,
-  paymentRow: (organizationId: string, due: { amountMinor: number; expiresAt: Date }) => ({ organizationId, token: "tok", amountMinor: due.amountMinor, expiresAt: due.expiresAt }),
+  paymentRow: (organizationId: string, due: { amountMinor: number; expiresAt: Date; terms: { kind: string } }) => ({ organizationId, token: "tok", kind: due.terms.kind, amountMinor: due.amountMinor, expiresAt: due.expiresAt }),
 }));
 vi.mock("@/lib/deposits/payments", async (original) => ({
   ...(await original<typeof import("@/lib/deposits/payments")>()),
@@ -206,12 +206,12 @@ function paid(over: Record<string, unknown> = {}) {
     id: "pay-1", appointmentId: "appt-1", organizationId: "org", token: "tok", status: "paid", method: "stripe", amountMinor: 3000, refundedMinor: 0,
     refundHours: 48, lateAction: "keep", movedLate: false, checkoutSessionId: null, expiresAt: new Date("2026-09-26T11:00:00+01:00"), ...over,
   };
-  db.payment.findMany.mockImplementation(async ({ where }) => (where.status === p.status ? [p] : []));
+  db.payment.findMany.mockImplementation(async ({ where }) => ((where.status.in ?? [where.status]).includes(p.status) ? [p] : []));
 }
-const due = () =>
+const due = (kind = "deposit") =>
   (deposit.due = {
     amountMinor: 1000, commissionMinor: 0, stripeAccountId: "acct_1", expiresAt: new Date("2026-09-26T11:00:00+01:00"),
-    terms: { refundHours: 48, lateAction: "keep", policyText: null },
+    terms: { kind, refundHours: 48, lateAction: "keep", policyText: null },
   });
 
 const cases: Array<[string, () => Promise<unknown>, (() => void)?]> = [
@@ -283,6 +283,13 @@ const cases: Array<[string, () => Promise<unknown>, (() => void)?]> = [
   ["cancel: too late, told, and still wants to", () => cancel({ callerNumber: SARAH, depositTold: true }), () => (paid(), monday())],
   ["cancel: too late, told, where the salon gives credit", () => cancel({ callerNumber: SARAH, depositTold: true }), () => (paid({ lateAction: "credit" }), monday())],
   ["cancel: far off now, but moved when it was too late to cancel", () => cancel({ callerNumber: SARAH }), () => paid({ movedLate: true })],
+  ["cancel: in time, with a card saved", () => cancel({ callerNumber: SARAH }), () => paid({ kind: "card", status: "saved" })],
+  ["cancel: too late, with a card saved: told first", () => cancel({ callerNumber: SARAH }), () => (paid({ kind: "card", status: "saved" }), monday())],
+  ["cancel: too late, told the card can be charged", () => cancel({ callerNumber: SARAH, depositTold: true }), () => (paid({ kind: "card", status: "saved" }), monday())],
+  ["move: too late to cancel, with a card saved", () => move({ date: "Tuesday", time: "2026-09-29T14:00:00+01:00", callerNumber: SARAH }), () => (paid({ kind: "card", status: "saved" }), monday())],
+  ["move: with the card still to save", () => move({ date: "Tuesday", time: "2026-09-29T14:00:00+01:00", callerNumber: SARAH }), () => paid({ kind: "card", status: "awaiting" })],
+  ["book: a card is needed, for the read-back", () => book(NINA, { dryRun: true, deposit: { by: "text", acceptedMinor: null } }), () => due("card")],
+  ["book: the card agreed, its link texted", () => book(NINA, { deposit: { by: "text", acceptedMinor: 1000 } }), () => due("card")],
   ["move: too late to cancel, with a deposit paid", () => move({ date: "Tuesday", time: "2026-09-29T14:00:00+01:00", callerNumber: SARAH }), () => (paid(), monday())],
   ["move: with the deposit still to pay", () => move({ date: "Tuesday", time: "2026-09-29T14:00:00+01:00", callerNumber: SARAH }), () => paid({ status: "awaiting" })],
   ["book: a deposit is due, for the read-back", () => book(NINA, { dryRun: true, deposit: { by: "text", acceptedMinor: null } }), () => due()],

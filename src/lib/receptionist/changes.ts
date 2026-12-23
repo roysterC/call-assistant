@@ -1,5 +1,6 @@
-import { depositOnCancel, depositOnClientMove, fateSentence, ifCancelled } from "@/lib/deposits/after";
+import { costsThem, depositOnCancel, depositOnClientMove, fateSentence, ifCancelled } from "@/lib/deposits/after";
 import { movedUnpaid, unpaidOn } from "@/lib/deposits/payments";
+import { askWords } from "@/lib/deposits/rules";
 import { prisma } from "@/lib/prisma";
 import { formatMoneyShort } from "@/lib/money";
 import { moveAppointment } from "@/lib/booking/diary";
@@ -347,6 +348,7 @@ export async function handleFindAppointment(
   const a = resolved.appointment;
   const [unpaid, fate] = await Promise.all([unpaidOn(a.id), ifCancelled(a, "client")]);
   const held = unpaid && {
+    ...(unpaid.kind === "card" ? { kind: "card to save" } : {}),
     amount: formatMoneyShort(unpaid.amountMinor),
     payBy: describeAppointmentWhen(unpaid.payBy, cfg.timeZone),
   };
@@ -366,8 +368,8 @@ export async function handleFindAppointment(
       `${describeAppointmentWhen(a.startsAt, cfg.timeZone)}. Read that back, ` +
       "saying whose it is, and confirm it is the one they mean before changing anything." +
       (held
-        ? ` It is only held, NOT confirmed: the ${held.amount} deposit has not been paid, and unless it is paid by ` +
-          `${held.payBy} the booking is let go. Tell them so. They pay by card from the link they were sent when they booked; ` +
+        ? ` It is only held, NOT confirmed: ${askWords(unpaid.kind, unpaid.amountMinor).pending}, and unless it is ${askWords(unpaid.kind, unpaid.amountMinor).done} by ` +
+          `${held.payBy} the booking is let go. Tell them so. They ${unpaid.kind === "card" ? "save it" : "pay by card"} from the link they were sent when they booked; ` +
           "never take card details yourself."
         : "") +
       (fate ? ` If they want to cancel, tell them first: ${fateSentence(fate, "will")}.` : ""),
@@ -391,7 +393,7 @@ export async function handleCancelAppointment(
 
   // Money they are about to lose is said before it is lost, not after.
   const fate = await ifCancelled(appt, "client");
-  if (fate && fate.as !== "refunded" && fate.as !== "refund_due" && String(params.depositTold) !== "true") {
+  if (fate && costsThem(fate) && String(params.depositTold) !== "true") {
     return {
       success: false,
       notCancelled: true,
@@ -626,7 +628,7 @@ async function writeMove(organizationId: string, m: CheckedMove) {
   const payByText = unpaid && describeAppointmentWhen(unpaid.payBy, cfg.timeZone);
   const sms = await textClient(organizationId, appt, (to) =>
     rescheduleBody({
-      deposit: unpaid && payByText ? { amountMinor: unpaid.amountMinor, byText: payByText, url: unpaid.url } : null,
+      deposit: unpaid && payByText ? { kind: unpaid.kind, amountMinor: unpaid.amountMinor, byText: payByText, url: unpaid.url } : null,
       ...to,
       serviceName: service.name,
       stylistName: stylist.name,
@@ -656,11 +658,15 @@ async function writeMove(organizationId: string, m: CheckedMove) {
       "say it is moved to the new day and time" +
       (sms.ok ? " and a text is coming" : " (do not promise a text)") +
       (unpaid
-        ? `, and in another that it is only held until the ${formatMoneyShort(unpaid.amountMinor)} deposit is paid, by ${payByText}` +
+        ? `, and in another that it is only held until ${askWords(unpaid.kind, unpaid.amountMinor).until}, by ${payByText}` +
           (sms.ok ? ", with the link in the text" : ", from the link they were sent")
         : paid
-          ? `, and in another that their ${formatMoneyShort(paid.amountMinor)} deposit moves with it` +
-            (paid.refundable ? "" : ", but would not be refunded if they cancel now")
+          ? paid.kind === "card"
+            ? paid.refundable
+              ? ""
+              : `, and in another that if they cancel now, or do not come, the salon can still charge their saved card ${formatMoneyShort(paid.amountMinor)}`
+            : `, and in another that their ${formatMoneyShort(paid.amountMinor)} deposit moves with it` +
+              (paid.refundable ? "" : ", but would not be refunded if they cancel now")
           : "") +
       ", then ask if there is anything else.",
   };

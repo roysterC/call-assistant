@@ -32,7 +32,7 @@ import { addCalendarDays, zonedDateString } from "@/lib/business-hours";
 import { normaliseCallerName } from "@/lib/caller-name";
 import { handleBookAppointment } from "@/lib/receptionist/booking";
 import type { DepositDue } from "@/lib/deposits/ask";
-import { depositLabel, policyLines } from "@/lib/deposits/rules";
+import { depositLabel, policyLines, type DepositType } from "@/lib/deposits/rules";
 import { buildPublicSalon, pickPublicServices, type PublicSalon } from "./catalogue";
 import { groupSlotsByDay, nearestSlots, slotWindow, type DaySlots, type PublicSlot } from "./slots";
 
@@ -255,6 +255,8 @@ interface OnlineBookingRequest {
 
 /** A deposit to pay before the booking stands (src/lib/deposits). */
 export interface DepositToPay {
+  /** "deposit" to pay, or "card" to save. */
+  kind: string;
   amountMinor: number;
   /** The time is held until then. */
   expiresAt: string;
@@ -284,7 +286,7 @@ type OnlineBookingResult =
       code: "closed" | "service" | "name" | "phone" | "time" | "taken" | "too_soon" | "deposit" | "failed";
       error: string;
       /** For "deposit": what is asked for, and on what terms. Sent again with acceptDeposit, it is booked. */
-      deposit?: { amountMinor: number; policy: string[] };
+      deposit?: { kind: DepositType; amountMinor: number; policy: string[] };
       /** For "taken" and "too_soon": the nearest times still free. */
       alternatives?: PublicSlot[];
     };
@@ -358,8 +360,8 @@ export async function bookOnline(
       status: 402,
       code: "deposit",
       // Only ever read on a page open since before the salon took deposits.
-      error: `This booking needs a ${depositLabel(amountMinor)}. Please refresh the page and choose your time again.`,
-      deposit: { amountMinor, policy: [...policyLines(terms, start, now), ...(terms.policyText ? [terms.policyText] : [])] },
+      error: `This booking needs a ${terms.kind === "card" ? "card saved" : depositLabel(amountMinor)}. Please refresh the page and choose your time again.`,
+      deposit: { kind: terms.kind, amountMinor, policy: [...policyLines(terms, start, now, amountMinor), ...(terms.policyText ? [terms.policyText] : [])] },
     };
   }
 

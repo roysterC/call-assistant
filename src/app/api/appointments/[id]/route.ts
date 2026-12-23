@@ -237,7 +237,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         recipient.to,
         rescheduleBody({
           clientName: recipient.greet,
-          deposit: unpaid && { amountMinor: unpaid.amountMinor, byText: describeAppointmentWhen(unpaid.payBy, cfg.timeZone), url: unpaid.url },
+          deposit: unpaid && { kind: unpaid.kind, amountMinor: unpaid.amountMinor, byText: describeAppointmentWhen(unpaid.payBy, cfg.timeZone), url: unpaid.url },
           forName: recipient.forName,
           serviceName: serviceText,
           stylistName,

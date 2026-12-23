@@ -24,6 +24,7 @@ import type { Catalogue, CatalogueService } from "@/lib/catalogue";
 import {
   DEPOSIT_APPLIES,
   DEPOSIT_LATE,
+  DEPOSIT_TYPES,
   DEPOSIT_WHO,
   depositFor,
   PAY_WITHIN_CHOICES,
@@ -96,10 +97,17 @@ export function DepositsSettings({
                 {t("dep.waiting")}
               </p>
             )}
+            <Choice
+              label={t("dep.typeLabel")}
+              value={value.depositType}
+              options={DEPOSIT_TYPES.map((k) => [k, t(`dep.type.${k}`)])}
+              onChange={(depositType) => set({ depositType })}
+              hint={t(`dep.typeHint.${value.depositType}`)}
+            />
             <Amount value={value} set={set} />
             <WhichServices value={value} set={set} catalogue={catalogue} onServiceRule={onServiceRule} />
             <Choice
-              label={t("dep.whoLabel")}
+              label={t(value.depositType === "card" ? "dep.whoLabelCard" : "dep.whoLabel")}
               value={value.depositWho}
               options={DEPOSIT_WHO.map((w) => [w, t(`dep.who.${w}`)])}
               onChange={(depositWho) => set({ depositWho })}
@@ -218,7 +226,7 @@ function Amount({ value, set }: Part) {
   );
   return (
     <fieldset className="space-y-2.5">
-      <legend className="mb-1.5 font-medium">{t("dep.howMuch")}</legend>
+      <legend className="mb-1.5 font-medium">{t(value.depositType === "card" ? "dep.howMuchCard" : "dep.howMuch")}</legend>
       <div className="flex min-h-9 items-center gap-2.5">
         {radio("percent")}
         <PercentBox value={value.depositPercent} onChange={(depositPercent) => set({ depositPercent, depositMode: "percent" })} />
@@ -328,7 +336,7 @@ function WhichServices({
                     />
                     <span className="min-w-0 flex-1 truncate">{s.name}</span>
                     <span className={cn("tabular-nums", asks(s) ? "font-semibold" : "text-muted-foreground")}>
-                      {asks(s) ? t("dep.forThis", { amount: formatMoneyShort(depositFor(value, [s])) }) : s.priceMinor === null ? "" : formatMoneyShort(s.priceMinor)}
+                      {asks(s) ? t(value.depositType === "card" ? "dep.forThisCard" : "dep.forThis", { amount: formatMoneyShort(depositFor(value, [s])) }) : s.priceMinor === null ? "" : formatMoneyShort(s.priceMinor)}
                     </span>
                   </label>
                 ))}
@@ -346,28 +354,31 @@ function WhichServices({
 
 function Cancelling({ value, set }: Part) {
   const { t } = useT();
+  const card = value.depositType === "card";
   return (
     <div className="grid gap-5 md:grid-cols-2">
       <Choice
-        label={t("dep.payWithinLabel")}
+        label={t(card ? "dep.payWithinLabelCard" : "dep.payWithinLabel")}
         value={value.depositPayWithinMinutes}
         options={PAY_WITHIN_CHOICES.map((m) => [m, t(`dep.payWithin.${m}`)])}
         onChange={(depositPayWithinMinutes) => set({ depositPayWithinMinutes })}
-        hint={t("dep.payWithinHint")}
+        hint={t(card ? "dep.payWithinHintCard" : "dep.payWithinHint")}
       />
       <Choice
-        label={t("dep.refundLabel")}
+        label={t(card ? "dep.refundLabelCard" : "dep.refundLabel")}
         value={value.depositRefundHours}
         options={REFUND_HOURS_CHOICES.map((h) => [h, t("dep.refundHours", { n: h })])}
         onChange={(depositRefundHours) => set({ depositRefundHours })}
-        hint={t("dep.refundHint")}
+        hint={t(card ? "dep.refundHintCard" : "dep.refundHint")}
       />
-      <Choice
-        label={t("dep.lateLabel")}
-        value={value.depositLateAction}
-        options={DEPOSIT_LATE.map((a) => [a, t(`dep.late.${a}`)])}
-        onChange={(depositLateAction) => set({ depositLateAction })}
-      />
+      {!card && (
+        <Choice
+          label={t("dep.lateLabel")}
+          value={value.depositLateAction}
+          options={DEPOSIT_LATE.map((a) => [a, t(`dep.late.${a}`)])}
+          onChange={(depositLateAction) => set({ depositLateAction })}
+        />
+      )}
       <label className="flex flex-col gap-1.5 md:col-span-2">
         <span className="font-medium">{t("dep.words")}</span>
         <Textarea
@@ -389,13 +400,15 @@ function Shown({ value }: { value: DepositSettings }) {
   const [now] = useState(() => new Date());
   const visit = new Date(now.getTime() + 14 * 24 * 60 * 60_000);
   const lines = policyLines(
-    { refundHours: value.depositRefundHours, lateAction: value.depositLateAction, policyText: null },
+    { kind: value.depositType, refundHours: value.depositRefundHours, lateAction: value.depositLateAction, policyText: null },
     visit,
-    now
+    now,
+    // As for a £100 visit, where it is a share of the price.
+    depositFor({ ...value, depositAppliesTo: "all" }, [{ priceMinor: 10_000 }])
   );
   return (
     <div className="space-y-1.5">
-      <p className="font-medium">{t("dep.shown")}</p>
+      <p className="font-medium">{t(value.depositType === "card" && value.depositMode === "percent" ? "dep.shownCard" : "dep.shown")}</p>
       <ul className="space-y-1 rounded-[14px] bg-muted px-4 py-3 text-muted-foreground" lang="en">
         {[...lines, ...(value.depositPolicyText?.trim() ? [value.depositPolicyText.trim()] : [])].map((l) => (
           <li key={l} className="whitespace-pre-line">
@@ -403,7 +416,7 @@ function Shown({ value }: { value: DepositSettings }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{t("dep.legal")}</p>
+      <p className="text-xs text-muted-foreground">{t(value.depositType === "card" ? "dep.legalCard" : "dep.legal")}</p>
     </div>
   );
 }

@@ -9,6 +9,9 @@
  *    next visit, by the terms they paid under (never today's settings).
  *  - The desk may choose otherwise as it cancels.
  *
+ * A saved card (./cards.ts) follows the same rule: removed, or left for the
+ * salon to charge, which only a person does.
+ *
  * Nothing here throws: the booking has already changed when it is called. A
  * refund Stripe will not make is noted on the payment and filed as a
  * callback, so someone at the salon gives it back by hand.
@@ -19,11 +22,19 @@ import { noticeNewCallback } from "@/lib/callback-notices";
 import { formatMoneyShort } from "@/lib/money";
 import { technicianFields } from "@/lib/technicians";
 import type { Payment } from "@/generated/prisma/client";
+import { removeCard } from "./cards";
 import { closeUnpaid, refundPayment } from "./payments";
 import { isLate } from "./rules";
 
-/** "refund_due": the salon hands it back itself, as it was paid at the desk or Stripe would not. */
-export type DepositFate = { as: "refunded" | "refund_due" | "kept" | "credit"; amountMinor: number };
+/**
+ * "refund_due": the salon hands it back itself, as it was paid at the desk or
+ * Stripe would not. "fee_due": their saved card can be charged.
+ * "card_removed": it can't, and is gone.
+ */
+export type DepositFate = { as: "refunded" | "refund_due" | "kept" | "credit" | "fee_due" | "card_removed"; amountMinor: number };
+
+/** Whether it costs the client something. */
+export const costsThem = (f: DepositFate): boolean => ["kept", "credit", "fee_due"].includes(f.as);
 
 /** Who is calling it off, which decides the rule. */
 type By = "client" | "salon";
@@ -35,11 +46,13 @@ const forfeited = (p: Pick<Payment, "lateAction">): "kept" | "credit" => (p.late
 
 function fateOf(p: Payment, startsAt: Date, by: By, choice: DepositChoice | null, now: Date): DepositFate {
   const refund = choice ? choice === "refund" : by === "salon" || !(p.movedLate || isLate(startsAt, p.refundHours, now));
+  if (p.kind === "card" && p.status === "saved") return { as: refund ? "card_removed" : "fee_due", amountMinor: p.amountMinor };
   return { as: refund ? (p.method === "in_person" ? "refund_due" : "refunded") : forfeited(p), amountMinor: left(p) };
 }
 
+/** What holds the booking: a deposit paid, or a card saved. */
 async function paidOn(appointmentId: string): Promise<Payment | null> {
-  const [p] = await prisma.payment.findMany({ where: { appointmentId, status: "paid" } });
+  const [p] = await prisma.payment.findMany({ where: { appointmentId, status: { in: ["paid", "saved"] } } });
   return p ?? null;
 }
 
@@ -61,13 +74,27 @@ export async function depositOnCancel(
     const p = await paidOn(appointment.id);
     if (!p) return null;
     const fate = fateOf(p, appointment.startsAt, by, choice, now);
+    if (fate.as === "fee_due") {
+      // The desk knows, as it chose to keep the card. A client who rang does
+      // it with nobody there to see.
+      if (by === "client") {
+        await fileForSalon(p, "fee_due", [
+          `CANCELLED TOO LATE: you can charge their saved card ${formatMoneyShort(p.amountMinor)}, for up to a week. Open the cancelled booking in the diary and press Charge.`,
+        ]);
+      }
+      return fate;
+    }
+    if (fate.as === "card_removed") return (await removeCard(p)) ? fate : null;
     if (fate.as === "kept" || fate.as === "credit") {
       const kept = await prisma.payment.updateMany({ where: { id: p.id, status: "paid" }, data: { status: fate.as } });
       return kept.count ? fate : null;
     }
     const back = await refundPayment(p.id);
     if (back.ok) return fate;
-    await fileRefundDue(p, back.error);
+    await fileForSalon(p, "refund_due", [
+      `DEPOSIT TO GIVE BACK: ${formatMoneyShort(left(p))}. The refund did not go through, so please make it in your Stripe account.`,
+      `Stripe said: ${back.error}`,
+    ]);
     return { ...fate, as: "refund_due" };
   } catch (e) {
     console.error(`[DEPOSITS] Could not settle the deposit of the cancelled booking ${appointment.id}:`, e);
@@ -75,7 +102,7 @@ export async function depositOnCancel(
   }
 }
 
-/** The client did not come: kept or credited, as agreed. */
+/** The client did not come: kept or credited, as agreed. A saved card waits for someone to charge it. */
 export async function depositOnNoShow(appointmentId: string): Promise<void> {
   await closeUnpaid(appointmentId, "expired");
   try {
@@ -105,30 +132,30 @@ export async function depositOnClientMove(
   appointment: { id: string; startsAt: Date },
   newStartsAt: Date,
   now: Date = new Date()
-): Promise<{ amountMinor: number; refundable: boolean } | null> {
+): Promise<{ kind: string; amountMinor: number; refundable: boolean } | null> {
   try {
     const p = await paidOn(appointment.id);
     if (!p) return null;
     const late = p.movedLate || isLate(appointment.startsAt, p.refundHours, now);
     if (late && !p.movedLate) await prisma.payment.updateMany({ where: { id: p.id }, data: { movedLate: true } });
-    return { amountMinor: left(p), refundable: !late && !isLate(newStartsAt, p.refundHours, now) };
+    return { kind: p.status === "saved" ? "card" : "deposit", amountMinor: left(p), refundable: !late && !isLate(newStartsAt, p.refundHours, now) };
   } catch (e) {
     console.error(`[DEPOSITS] Could not look at the deposit of the moved booking ${appointment.id}:`, e);
     return null;
   }
 }
 
-/** Stripe would not refund it: on the salon's callback list, to be given back by hand. */
-async function fileRefundDue(p: Payment, reason: string): Promise<void> {
+/** Something about the money for a person to do: on the salon's callback list, first line first. */
+async function fileForSalon(p: Payment, kind: "refund_due" | "fee_due", [first, ...rest]: string[]): Promise<void> {
   const a = await prisma.appointment.findUnique({
     where: { id: p.appointmentId },
     select: { leadId: true, stylistName: true, serviceText: true, bookingNumber: true, lead: { select: { name: true } } },
   });
   if (!a) return;
   const notes = [
-    `DEPOSIT TO GIVE BACK: ${formatMoneyShort(left(p))}. The refund did not go through, so please make it in your Stripe account.`,
+    first,
     `For the cancelled booking${a.bookingNumber ? ` ${a.bookingNumber}` : ""}: ${a.serviceText}`,
-    `Stripe said: ${reason}`,
+    ...rest,
   ].join("\n");
   const callback = await prisma.callback.create({
     data: {
@@ -140,7 +167,7 @@ async function fileRefundDue(p: Payment, reason: string): Promise<void> {
       notes,
     },
   });
-  void noticeNewCallback(p.organizationId, { id: callback.id, kind: "refund_due", clientName: a.lead.name, notes });
+  void noticeNewCallback(p.organizationId, { id: callback.id, kind, clientName: a.lead.name, notes });
 }
 
 /** What happened to it, for the receptionist to say: "Their £30 deposit is being refunded...". */
@@ -155,8 +182,14 @@ export function fateSentence(f: DepositFate, tense: "will" | "has"): string {
       return `the salon will give their ${amount} deposit back`;
     case "credit":
       return tense === "will"
-        ? `it is too late for a refund: their ${amount} deposit would be kept as credit towards their next visit`
+        ? `it cannot be refunded now: their ${amount} deposit would be kept as credit towards their next visit`
         : `their ${amount} deposit is kept as credit towards their next visit`;
+    case "fee_due":
+      return tense === "will"
+        ? `it is too late to cancel for nothing: the salon could charge the card they saved ${amount}`
+        : `the salon can charge the card they saved ${amount}, as they agreed`;
+    case "card_removed":
+      return tense === "will" ? "it costs them nothing" : "nothing is charged to their card";
     case "kept":
       return tense === "will"
         ? `it is too late for a refund: they would lose their ${amount} deposit`

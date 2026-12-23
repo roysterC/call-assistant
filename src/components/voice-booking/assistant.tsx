@@ -793,7 +793,7 @@ export function Assistant() {
                 {draft.skinTest && <p className="mt-1 text-xs font-medium text-papaya-whip-100">{t("assistant.skinTestNeeded")}</p>}
                 {draft.deposit && (
                   <p className="mt-1 text-xs font-medium">
-                    {t(draft.deposit.as === "refund_due" ? "dep.desk.handBack" : "dep.desk.goesBack", { amount: formatMoneyShort(draft.deposit.amountMinor) })}
+                    {t(draft.deposit.as === "card_removed" ? "dep.desk.cardGoes" : draft.deposit.as === "refund_due" ? "dep.desk.handBack" : "dep.desk.goesBack", { amount: formatMoneyShort(draft.deposit.amountMinor) })}
                   </p>
                 )}
                 {draft.notes && <p className="mt-1 text-xs text-muted-foreground">{draft.notes}</p>}
