@@ -9,7 +9,7 @@ const { MAX_UPCOMING_PER_NUMBER, newNumberLimits, onlineLimit } = await import("
 
 const NOW = new Date("2026-11-11T10:00:00Z");
 const ME = "+447700900123";
-const booker = { organizationId: "org1", phone: ME, network: "203.0.113.7", team: 2 };
+const booker = { organizationId: "org1", phone: ME, leadId: "me", network: "203.0.113.7", team: 2 };
 
 /** The salon as the limits read it: this number's bookings to come, the last day's, and who it knows. */
 function salon(s: { upcoming?: number; recent?: { phone: string; minutesAgo: number }[]; known?: string[] }) {
@@ -61,6 +61,24 @@ describe("onlineLimit", () => {
     const recent = strangers(hour, 30);
     expect(await onlineLimit(salon({ recent, known: [ME] }), booker, NOW)).toBeNull();
     expect(await onlineLimit(salon({ recent, known: [recent[0].phone] }), booker, NOW)).toBeNull();
+  });
+
+  it("counts the website chat's bookings, and those on the same card under another number", async () => {
+    const tx = salon({});
+    await onlineLimit(tx, booker, NOW);
+    const chat = { source: "voice", notes: { contains: "Booked by website chat message." } };
+    const asked = vi.mocked(tx.appointment.count).mock.calls[0][0]!.where;
+    expect(asked).toMatchObject({ OR: [{ source: "website" }, chat], lead: { OR: [{ phone: ME }, { id: "me" }] } });
+    expect(vi.mocked(tx.appointment.findMany).mock.calls[0][0]!.where).toMatchObject({ OR: [{ source: "website" }, chat] });
+  });
+
+  it("knows a number typed online only once a visit is marked done, not when its time has passed", async () => {
+    const tx = salon({});
+    await onlineLimit(tx, booker, NOW);
+    expect(vi.mocked(tx.lead.findMany).mock.calls[0][0]!.where!.OR).toEqual([
+      { source: { not: "website" } },
+      { appointments: { some: { status: "completed" } } },
+    ]);
   });
 
   it("limits what one connection books, without using up a place on a refusal", async () => {

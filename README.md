@@ -1269,8 +1269,9 @@ form carries a hidden field that only bots fill in. No client account, no
 cookies on the salon's site.
 
 **How many online bookings a salon takes** (`src/lib/online-booking/limits.ts`),
-so nobody can fill a diary with made-up names. Past any of these the page
-asks them to ring the salon:
+so nobody can fill a diary with made-up names. Bookings made by the chat on
+the salon's website count towards them too, being just as open to anyone. Past
+any of these they are asked to ring the salon:
 
 - one number: 4 bookings still to come;
 - one connection: 4 for a salon, then one every half hour (an IPv6 home
@@ -1281,7 +1282,9 @@ asks them to ring the salon:
   an email (`NOTIFY_EMAIL`), once a day at most.
 
 A number is known when it is on a client who rang, messaged, was added at the
-desk, or has been in; those clients are held only to the first limit.
+desk, or has had a visit marked as done; those clients are held only to the
+first limit. One only typed on the website stays unknown until then, even once
+its booking's time has passed.
 
 **Confirming twice.** The page sends a key of its own with each checkout
 (`Appointment.onlineKey`, unique per salon). If the answer is lost and they

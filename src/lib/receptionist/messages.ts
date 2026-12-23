@@ -7,6 +7,7 @@ import { normalisePhone, speakablePhone } from "@/lib/phone";
 import { nameRequiredMessage, normaliseCallerName } from "@/lib/caller-name";
 import { blankToUndefined, numberProof, resolveCallerPhone } from "./action-helpers";
 import { clientForMessage } from "@/lib/client-link";
+import type { CardSource } from "./booking";
 
 /**
  * Messages and call-backs: take_message for the stylist or the manager, and
@@ -25,7 +26,8 @@ export async function handleBookCallback(
     /** Caller ID, and the client the chat is filed under: filled in, never said. */
     callerNumber?: string;
     clientId?: string;
-  }
+  },
+  cardSource: CardSource = "phone"
 ) {
   const { date, time, assignedTo, notes, customerPhone, customerName } = params;
 
@@ -48,7 +50,7 @@ export async function handleBookCallback(
   }
   const callbackPhone = parsedCallbackPhone.e164;
 
-  const lead = await clientForMessage(organizationId, callbackPhone, callbackName, "phone", numberProof(callbackPhone, params));
+  const lead = await clientForMessage(organizationId, callbackPhone, callbackName, cardSource, numberProof(callbackPhone, params));
 
   const scheduledAt = time ? new Date(`${date}T${time}`) : new Date(date);
 
@@ -178,7 +180,8 @@ export async function handleTakeMessage(
     /** Set by the chat it was left in; a call leaves none. */
     channel?: string;
     conversationId?: string;
-  }
+  },
+  cardSource: CardSource = "phone"
 ) {
   const parsedName = normaliseCallerName(params.customerName);
   if (!parsedName.ok) {
@@ -199,7 +202,7 @@ export async function handleTakeMessage(
     };
   }
 
-  const lead = await clientForMessage(organizationId, phone.e164, parsedName.name, "phone", numberProof(phone.e164, params));
+  const lead = await clientForMessage(organizationId, phone.e164, parsedName.name, cardSource, numberProof(phone.e164, params));
 
   const cfg = await getSalonConfig(organizationId);
   const stylist = matchStylist(blankToUndefined(params.forStylist), cfg.stylists);

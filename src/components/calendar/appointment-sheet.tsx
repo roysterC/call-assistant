@@ -72,8 +72,8 @@ export function AppointmentSheet({
 }: AppointmentSheetProps) {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** The booking's old time has gone to something else: offer to put it back all the same. */
-  const [overlap, setOverlap] = useState(false);
+  /** It could not simply be put back (its time has gone to something else, say): offer to do it all the same. */
+  const [canOverride, setCanOverride] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [menu, setMenu] = useState(false);
@@ -97,7 +97,7 @@ export function AppointmentSheet({
     if (!appointment) return;
     setAmount(minorToInput(appointment.amountMinor ?? listPriceMinor ?? null));
     setError(null);
-    setOverlap(false);
+    setCanOverride(false);
     setNotice(null);
     setMenu(false);
     setConfirming(false);
@@ -135,7 +135,7 @@ export function AppointmentSheet({
     if (!a) return;
     setSaving(next);
     setError(null);
-    setOverlap(false);
+    setCanOverride(false);
     setNotice(null);
     try {
       const body: Record<string, unknown> = { id: a.id, status: next, ...extra };
@@ -147,7 +147,7 @@ export function AppointmentSheet({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || t("sheet.couldNotUpdate"));
-        setOverlap(next === "booked" && data.overlap === true);
+        setCanOverride(next === "booked" && data.canOverride === true);
         return;
       }
       setChanged({ status: next, amountMinor: data.appointment?.amountMinor ?? amountMinor });
@@ -160,6 +160,7 @@ export function AppointmentSheet({
             : t("sheet.cancelTextFailed", { reason: data.textError ?? t("common.noServer") })
         );
       }
+      if (data.warning) setNotice(data.warning);
       onChanged();
     } catch {
       setError(t("common.noServer"));
@@ -410,7 +411,7 @@ export function AppointmentSheet({
             {error ?? notice}
           </p>
         )}
-        {overlap && (
+        {canOverride && (
           <div className="mx-6 mt-2 phone:mx-4">
             <button
               type="button"

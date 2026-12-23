@@ -1,5 +1,6 @@
 import { handleBookCallback, handleTakeMessage } from "./messages";
 import { handleBookAppointment, handleSaveCustomerDetails } from "./booking";
+import type { CardSource, WebsiteLimit } from "./booking";
 import { handleCancelAppointment, handleFindAppointment, handleRescheduleAppointment } from "./changes";
 import { handleCheckAvailability } from "./availability";
 import { handleWhoIsWorking } from "./who-is-working";
@@ -96,15 +97,22 @@ export async function runAction(
   organizationId: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   parameters: Record<string, any>,
-  /** book_appointment only: a design quoted in the chat, booked at its price. Never from the model. */
-  opts: { quote?: { priceMinor: number } } = {}
+  /** What the chat knows, never the model. */
+  opts: {
+    /** book_appointment only: a design quoted in the chat, booked at its price. */
+    quote?: { priceMinor: number };
+    /** book_appointment only: how many the salon's website may make. */
+    limit?: WebsiteLimit;
+    /** Lead.source for a client card made by this. */
+    cardSource?: CardSource;
+  } = {}
 ): Promise<unknown> {
   parameters = normaliseParameters(parameters);
   switch (name) {
     case "save_customer_details":
-      return handleSaveCustomerDetails(organizationId, parameters as Parameters<typeof handleSaveCustomerDetails>[1]);
+      return handleSaveCustomerDetails(organizationId, parameters as Parameters<typeof handleSaveCustomerDetails>[1], opts.cardSource);
     case "book_callback":
-      return handleBookCallback(organizationId, parameters as Parameters<typeof handleBookCallback>[1]);
+      return handleBookCallback(organizationId, parameters as Parameters<typeof handleBookCallback>[1], opts.cardSource);
     case "check_availability":
       return handleCheckAvailability(organizationId, parameters as Parameters<typeof handleCheckAvailability>[1]);
     case "book_appointment":
@@ -118,7 +126,7 @@ export async function runAction(
     case "reschedule_appointment":
       return handleRescheduleAppointment(organizationId, parameters as Parameters<typeof handleRescheduleAppointment>[1]);
     case "take_message":
-      return handleTakeMessage(organizationId, parameters as Parameters<typeof handleTakeMessage>[1]);
+      return handleTakeMessage(organizationId, parameters as Parameters<typeof handleTakeMessage>[1], opts.cardSource);
     case "who_is_working":
       return handleWhoIsWorking(organizationId, parameters as Parameters<typeof handleWhoIsWorking>[1]);
     default:

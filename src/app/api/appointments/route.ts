@@ -184,6 +184,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     let appointment;
+    let warning: string | undefined;
     let cancelledNow = false;
     if (status === undefined) {
       appointment = await prisma.appointment.update({ where: { id }, data });
@@ -195,13 +196,14 @@ export async function PATCH(req: NextRequest) {
         { organizationId: ctx.organizationId, id },
         status,
         data,
-        // "Put it back anyway": the desk has seen what has its time now, and may overbook.
-        { allowOverlap: body.anyway === true }
+        // "Put it back anyway": the desk has been told what is in the way, and may overbook.
+        { anyway: body.anyway === true }
       );
       if (!changed.ok) {
-        return NextResponse.json({ error: changed.reason, overlap: changed.overlap === true }, { status: 409 });
+        return NextResponse.json({ error: changed.reason, canOverride: changed.canOverride === true }, { status: 409 });
       }
       appointment = changed.appointment;
+      warning = changed.warning;
       cancelledNow = status === "cancelled" && changed.from !== "cancelled";
     }
 
@@ -244,7 +246,7 @@ export async function PATCH(req: NextRequest) {
     // change silently deleting an event out from under them would be worse
     // than the two records disagreeing. Cancelling in Google is the real
     // cancellation — this flag is our record of it.
-    return NextResponse.json({ appointment, textSent, textError });
+    return NextResponse.json({ appointment, textSent, textError, warning });
   } catch (error) {
     console.error("[APPOINTMENTS API] PATCH error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

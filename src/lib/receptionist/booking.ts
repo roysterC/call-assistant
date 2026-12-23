@@ -71,7 +71,8 @@ export async function handleSaveCustomerDetails(
     company?: string;
     businessType?: string;
     issue?: string;
-  }
+  },
+  cardSource: CardSource = "phone"
 ) {
   const { name, email, phone, company, businessType, issue } = params;
 
@@ -120,7 +121,7 @@ export async function handleSaveCustomerDetails(
           name: cleanName,
           company: cleanCompany,
           issue: noteIssue,
-          source: "phone",
+          source: cardSource,
         });
 
     return {
@@ -145,7 +146,7 @@ export async function handleSaveCustomerDetails(
     organizationId,
     normalisedPhone,
     cleanName ?? null,
-    "phone",
+    cardSource,
     numberProof(normalisedPhone, params)
   );
   const someoneElse = Boolean(lead0.name) && Boolean(cleanName) && !namesMatch(lead0.name, cleanName);
@@ -249,6 +250,10 @@ export async function handleBookAppointment(
      * Its length comes as params.minutes, checked like any quoted length.
      */
     quote?: { priceMinor: number };
+    /** Lead.source for a client card made by this (CardSource). */
+    cardSource?: CardSource;
+    /** Whether there have been too many made on the salon's website, asked as the booking is written. */
+    limit?: WebsiteLimit;
     /** What only the online booking page asks for (src/lib/online-booking). */
     online?: OnlineBookingOptions;
   } = {}
@@ -258,14 +263,15 @@ export async function handleBookAppointment(
   checked.booking.quotedPriceMinor = opts.quote?.priceMinor ?? null;
   return opts.dryRun
     ? readBackDetails(checked.booking)
-    : writeBooking(organizationId, checked.booking, opts.source ?? "voice", opts.online);
+    : writeBooking(organizationId, checked.booking, opts);
 }
+
+/** What a booking from the salon's website is asked before it is written (online-booking/limits.ts). */
+export type WebsiteLimit = (tx: Tx, who: { phone: string; leadId: string }) => Promise<LimitReached | null>;
 
 interface OnlineBookingOptions {
   /** This checkout's own key: confirming again with it books nothing more. */
   key: string | null;
-  /** Whether there have been too many, asked as the booking is written (online-booking/limits.ts). */
-  limit: (tx: Tx) => Promise<LimitReached | null>;
   /**
    * Runs work once the page has its answer. Nobody is on the line to be told
    * whether the text went, and waiting for it could lose the answer that the
@@ -276,6 +282,13 @@ interface OnlineBookingOptions {
 
 /** Appointment.source for a booking made through handleBookAppointment. */
 type BookingSource = "voice" | "website";
+
+/**
+ * Lead.source for a card the receptionist makes. "website" for its chat on
+ * the salon's site as for the booking page: a number typed there says nothing
+ * of whether the salon knows its owner (online-booking/limits.ts).
+ */
+export type CardSource = "phone" | "website";
 
 /**
  * Every rule a phone booking is held to, in order: a number, a name, a diary
@@ -579,9 +592,9 @@ function readBackDetails(b: CheckedBooking) {
 async function writeBooking(
   organizationId: string,
   b: CheckedBooking,
-  source: BookingSource,
-  online?: OnlineBookingOptions
+  opts: { source?: BookingSource; cardSource?: CardSource; limit?: WebsiteLimit; online?: OnlineBookingOptions }
 ) {
+  const { source = "voice", cardSource = "phone", limit, online } = opts;
   const { provider, cfg, service, stylist, startsAt, clientName, phone, clientType, needsSkinTest, onFile, notes, today, usedCallerId } = b;
 
   // One number, one client record, but not always one person: a mum books
@@ -591,7 +604,7 @@ async function writeBooking(
     organizationId,
     phone,
     clientName,
-    source === "website" ? "website" : "phone",
+    cardSource,
     b.how
   );
   const bookingNotes = blankToUndefined(notes);
@@ -623,20 +636,30 @@ async function writeBooking(
       source,
       ...(online?.key ? { onlineKey: online.key } : {}),
     },
-    { limit: online?.limit }
+    { limit: limit && ((tx) => limit(tx, { phone, leadId: lead.id })) }
   );
 
   // Booked by this same checkout a moment ago, or not booked but the client is
   // simply shown another time or asked to ring: the card just made for them
-  // (a typed number always makes one) has nothing on it and would only
-  // clutter the salon's list.
-  if (online && b.how.proof === "typed" && (written.ok ? written.repeat : written.conflict || written.limited)) {
+  // (a typed number makes one, unless it is the chat's own client) has
+  // nothing on it and would only clutter the salon's list.
+  const madeForThis = cardSource === "website" && b.how.proof === "typed" && lead.id !== b.how.clientId;
+  if (madeForThis && (written.ok ? written.repeat : written.conflict || written.limited)) {
     await dropUnusedClient(organizationId, lead.id);
   }
   if (written.ok && written.repeat) return { success: false, today, repeat: true, message: "Already booked." };
 
   if (!written.ok) {
-    if (written.limited) return { success: false, today, limited: written.limited, message: written.reason };
+    if (written.limited) {
+      return {
+        success: false,
+        today,
+        limited: written.limited,
+        // For the chat; the page says it its own way.
+        message:
+          "No more bookings can be taken here just now. Do not try again. Say sorry, and ask them to ring the salon to book.",
+      };
+    }
 
     // No lying-true: the caller must not be told they are booked in.
     //
@@ -806,8 +829,8 @@ async function textConfirmation(
 }
 
 /**
- * Take away the client card an online booking made for itself and then did
- * not use. Only one from the website with nothing on it. Never throws.
+ * Take away the client card a booking on the website made for itself and then
+ * did not use. Only one from the website with nothing on it. Never throws.
  */
 async function dropUnusedClient(organizationId: string, leadId: string): Promise<void> {
   await prisma.lead

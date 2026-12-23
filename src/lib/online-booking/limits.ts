@@ -1,11 +1,11 @@
 /**
- * How many online bookings a salon takes before it has to be rung instead.
+ * How many bookings a salon's website makes before it has to be rung instead.
  *
- * The booking page is open to anyone, and asks for no code or account, so
- * without a limit one person could fill a salon's diary in seconds with names
- * and numbers they made up. Three limits, asked in the same step that writes
- * the booking (bookAppointment's `limit`), so any number sent at once are
- * counted one after another:
+ * The booking page, and the chat on the salon's site, are open to anyone and
+ * ask for no code or account, so without a limit one person could fill a
+ * salon's diary in seconds with names and numbers they made up. Three limits,
+ * asked in the same step that writes the booking (bookAppointment's `limit`),
+ * so any number sent at once are counted one after another:
  *
  * - A number may have only so many bookings still to come.
  * - One connection may make only so many for a salon, then one now and again.
@@ -13,11 +13,14 @@
  *   seen. More for a bigger team. This is the one that holds when the others
  *   are got round with new numbers and addresses.
  *
- * A client the salon knows (she has rung, been in, or been added at the desk)
- * is held only to the first, so a salon under attack still takes its regulars.
+ * A client the salon knows (one who has rung, been added at the desk, or had
+ * a visit marked as done) is held only to the first, so a salon under attack
+ * still takes its regulars.
  */
 
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma/client";
+import { bookedByMessageNote } from "@/lib/booked-by";
 import type { Tx } from "@/lib/booking-number";
 import type { LimitReached } from "@/lib/booking/diary";
 import { notifyKikai } from "@/lib/notify";
@@ -33,6 +36,14 @@ const PER_NETWORK = { tokens: 4, refillPerSecond: 1 / (30 * 60) };
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
+/**
+ * A booking made on the website: on the booking page, or by its chat, which
+ * is the receptionist's ("voice", as Insights counts it) and says so in the notes.
+ */
+const ON_THE_WEBSITE: Prisma.AppointmentWhereInput = {
+  OR: [{ source: "website" }, { source: "voice", notes: { contains: bookedByMessageNote("website") } }],
+};
+
 /** Online bookings a salon takes from numbers it does not know, by the size of its team. */
 export function newNumberLimits(team: number): { hour: number; day: number } {
   return { hour: Math.max(10, team * 5), day: Math.max(25, team * 12) };
@@ -42,6 +53,8 @@ interface OnlineBooker {
   organizationId: string;
   /** E.164. */
   phone: string;
+  /** The client card it goes on: in a chat, not always one with that number. */
+  leadId: string;
   /** Where the request came from (rate-limit.ts), or null when it cannot be told. */
   network: string | null;
   /** How many people the salon takes bookings for. */
@@ -54,23 +67,29 @@ interface OnlineBooker {
  * limit is used up only by a booking about to be written.
  */
 export async function onlineLimit(tx: Tx, b: OnlineBooker, now: Date = new Date()): Promise<LimitReached | null> {
-  const { organizationId, phone } = b;
+  const { organizationId, phone, leadId } = b;
   // One at a time per salon, or several sent together would each count the
   // same bookings and all get in.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('online-limit'), hashtext(${organizationId}))`;
 
   const upcoming = await tx.appointment.count({
-    where: { organizationId, source: "website", status: "booked", startsAt: { gt: now }, lead: { phone } },
+    where: {
+      organizationId,
+      ...ON_THE_WEBSITE,
+      status: "booked",
+      startsAt: { gt: now },
+      lead: { OR: [{ phone }, { id: leadId }] },
+    },
   });
   if (upcoming >= MAX_UPCOMING_PER_NUMBER) return "number";
 
   // Counted whatever has become of them since: cancelling a made-up booking
   // must not make room for the next one.
   const recent = await tx.appointment.findMany({
-    where: { organizationId, source: "website", createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
+    where: { organizationId, ...ON_THE_WEBSITE, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
     select: { createdAt: true, lead: { select: { phone: true } } },
   });
-  const known = await knownNumbers(tx, organizationId, [phone, ...recent.map((r) => r.lead.phone)], now);
+  const known = await knownNumbers(tx, organizationId, [phone, ...recent.map((r) => r.lead.phone)]);
   if (known.has(phone)) return null;
 
   const fresh = recent.filter((r) => !r.lead.phone || !known.has(r.lead.phone));
@@ -84,14 +103,14 @@ export async function onlineLimit(tx: Tx, b: OnlineBooker, now: Date = new Date(
 
 /**
  * Which of these numbers the salon knows: one on a client who did not come
- * from the website, or who has been in. A number typed on the page makes a
- * card of its own there, which on its own says nothing.
+ * from the website, or who has had a visit marked as done. A number typed on
+ * the website makes a card of its own, which says nothing, and neither does a
+ * booking whose time has passed: a made-up one nobody noticed looks the same.
  */
 async function knownNumbers(
   tx: Tx,
   organizationId: string,
-  phones: (string | null)[],
-  now: Date
+  phones: (string | null)[]
 ): Promise<Set<string>> {
   const asked = [...new Set(phones.filter((p): p is string => Boolean(p)))];
   const rows = await tx.lead.findMany({
@@ -101,7 +120,7 @@ async function knownNumbers(
       anonymisedAt: null,
       OR: [
         { source: { not: "website" } },
-        { appointments: { some: { OR: [{ status: "completed" }, { status: "booked", startsAt: { lt: now } }] } } },
+        { appointments: { some: { status: "completed" } } },
       ],
     },
     select: { phone: true },

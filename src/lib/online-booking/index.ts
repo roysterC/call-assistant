@@ -329,7 +329,8 @@ export async function alreadyBooked(
   const same =
     start === a.startsAt.getTime() &&
     visit.ok &&
-    visit.name === a.serviceText &&
+    // As it was written: the diary puts several treatments in its own order.
+    visit.diary.name === a.serviceText &&
     phone.ok &&
     phone.e164 === a.lead.phone;
   return {
@@ -400,17 +401,10 @@ export async function bookOnline(
     },
     {
       source: "website",
-      online: {
-        key: checkoutKey(req.key),
-        limit: (tx) =>
-          onlineLimit(tx, {
-            organizationId: online.organizationId,
-            phone: phone.e164,
-            network: from.network ?? null,
-            team,
-          }),
-        later,
-      },
+      cardSource: "website",
+      limit: (tx, who) =>
+        onlineLimit(tx, { organizationId: online.organizationId, ...who, network: from.network ?? null, team }),
+      online: { key: checkoutKey(req.key), later },
     }
   )) as Record<string, unknown>;
 

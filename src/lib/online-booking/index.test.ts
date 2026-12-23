@@ -162,7 +162,12 @@ describe("bookOnline", () => {
         customerName: "Sarah Jones",
         notes: "Fringe only",
       },
-      { source: "website", online: { key: null, limit: expect.any(Function), later: expect.any(Function) } }
+      {
+        source: "website",
+        cardSource: "website",
+        limit: expect.any(Function),
+        online: { key: null, later: expect.any(Function) },
+      }
     );
   });
 
@@ -315,6 +320,26 @@ describe("several treatments in one visit", () => {
     );
     await onlineAvailability(rota(), { service: ["Cut", "Root colour"], stylist: "Jo" }, NOW);
     expect(getAvailability).toHaveBeenLastCalledWith(expect.objectContaining({ stylistName: "Jo" }));
+  });
+
+  it("knows its own booking when Confirm is pressed again, in whatever order they were picked", async () => {
+    findBooking.mockResolvedValue({
+      bookingNumber: 7,
+      startsAt: new Date(request.start),
+      // As the diary wrote it.
+      serviceText: "Root colour + Cut",
+      stylistName: "Jo",
+      status: "booked",
+      patchTestRequired: false,
+      confirmationSentAt: null,
+      confirmationError: null,
+      lead: { name: "Sarah Jones", phone: "+447700900123" },
+    });
+    for (const service of [["Cut", "Root colour"], ["Root colour", "Cut"]]) {
+      const res = await alreadyBooked(rota(), { ...request, service, key: "a1b2c3d4e5f60718293a4b5c6d7e8f90" });
+      expect(res).toMatchObject({ ok: true, bookingNumber: 7 });
+      expect(res).not.toHaveProperty("earlier");
+    }
   });
 
   it("books them as one appointment", async () => {

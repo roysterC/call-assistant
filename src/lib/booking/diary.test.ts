@@ -32,7 +32,7 @@ const db = {
 };
 
 const tx = {
-  $executeRaw: vi.fn(async () => 1),
+  $executeRaw: vi.fn<(...sql: unknown[]) => Promise<number>>(async () => 1),
   technician: { findFirst: vi.fn(async () => ({ id: "t1" })) },
   organizationSettings: { findUnique: vi.fn(async () => ({ timezone: "Europe/London" })) },
   timeBlock: {
@@ -45,8 +45,9 @@ const tx = {
     update: (...args: unknown[]) => db.update(...args),
   },
 };
+const transaction = vi.fn((fn: (t: typeof tx) => unknown) => fn(tx));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { ...tx, $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) },
+  prisma: { ...tx, $transaction: (fn: (t: typeof tx) => unknown) => transaction(fn) },
 }));
 vi.mock("@/lib/booking-number", () => ({ insertNumberedAppointment: (...args: unknown[]) => db.insert(...args) }));
 
@@ -111,17 +112,17 @@ describe("changeAppointmentStatus", () => {
     db.clash = { serviceText: "Colour", lead: { name: "Priya" } };
     for (const status of ["no_show", "cancelled"]) {
       db.appt.status = status;
-      expect(await undo()).toMatchObject({ ok: false, overlap: true, reason: expect.stringContaining("Priya, Colour") });
+      expect(await undo()).toMatchObject({ ok: false, canOverride: true, reason: expect.stringContaining("Priya, Colour") });
     }
     expect(db.update).not.toHaveBeenCalled();
     // Unless the desk, told so, says to.
-    expect(await undo({ allowOverlap: true })).toMatchObject({ ok: true });
+    expect(await undo({ anyway: true })).toMatchObject({ ok: true });
   });
 
   it("does not put one back into blocked time", async () => {
     db.appt.status = "no_show";
     db.block = { stylistName: null };
-    expect(await undo()).toMatchObject({ ok: false, overlap: true });
+    expect(await undo()).toMatchObject({ ok: false, canOverride: true });
     expect(db.update).not.toHaveBeenCalled();
   });
 
@@ -143,14 +144,64 @@ describe("changeAppointmentStatus", () => {
     expect(await undo({}, google)).toMatchObject({ ok: true, appointment: { googleEventId: "ev1" } });
 
     createBooking.mockResolvedValue({ ok: false, conflict: true, reason: "busy" });
-    expect(await undo({}, google)).toMatchObject({ ok: false, overlap: true });
+    expect(await undo({}, google)).toMatchObject({ ok: false, canOverride: true });
+  });
 
+  it("can still put one back when its calendar cannot be reached or written to, and says so", async () => {
+    Object.assign(db.appt, { status: "no_show", googleEventId: "old", googleCalendarId: "cal1" });
     hasBooking.mockRejectedValue(new Error("no answer"));
-    expect(await undo({}, google)).toMatchObject({ ok: false, reason: expect.stringContaining("could not be reached") });
+    expect(await undo({}, google)).toMatchObject({ ok: false, canOverride: true, reason: expect.stringContaining("could not be reached") });
+    expect(await undo({ anyway: true }, google)).toMatchObject({
+      ok: true,
+      appointment: { status: "booked", googleEventId: "old" },
+      warning: expect.stringContaining("could not be reached"),
+    });
+
+    hasBooking.mockResolvedValue(false);
+    createBooking.mockResolvedValue({ ok: false, reason: "No calendar configured" });
+    expect(await undo({}, google)).toMatchObject({ ok: false, canOverride: true });
+    expect(await undo({ anyway: true }, google)).toMatchObject({
+      ok: true,
+      appointment: { status: "booked", googleEventId: null, googleCalendarId: null },
+      warning: expect.stringContaining("by hand"),
+    });
+  });
+
+  it("waits for the stylist only when putting a booking back", async () => {
+    // Her lock may be held for as long as Google takes over somebody else's booking.
+    const locks = () => tx.$executeRaw.mock.calls.filter(([sql]) => String(sql).includes("advisory")).length;
+    tx.$executeRaw.mockClear();
+    for (const done of ["completed", "cancelled", "no_show"] as const) {
+      expect(await changeAppointmentStatus(null, where, done)).toMatchObject({ ok: true });
+    }
+    expect(locks()).toBe(0);
+    db.appt.status = "no_show";
+    await undo();
+    expect(locks()).toBe(1);
+  });
+
+  it("does not put back one cancelled by somebody else a moment ago without her lock", async () => {
+    // Looked up as done, but cancelled by the time its row is held.
+    tx.appointment.findFirst.mockResolvedValueOnce({ ...row, status: "completed" } as never);
+    db.appt.status = "cancelled";
+    expect(await undo()).toMatchObject({ ok: false, reason: expect.stringContaining("just been changed") });
+    expect(db.update).not.toHaveBeenCalled();
   });
 });
 
 describe("on a Google diary", () => {
+  it("opens one transaction at a time for a salon, however many are booking", async () => {
+    let answer = () => {};
+    createBooking.mockImplementationOnce(() => new Promise((r) => (answer = () => r(event))));
+    transaction.mockClear();
+    const all = [1, 2, 3].map(() => bookAppointment(google, write, record));
+    await vi.waitFor(() => expect(createBooking).toHaveBeenCalledTimes(1));
+    expect(transaction).toHaveBeenCalledTimes(1);
+    answer();
+    expect((await Promise.all(all)).every((r) => r.ok)).toBe(true);
+    expect(transaction).toHaveBeenCalledTimes(3);
+  });
+
   it("takes the event off again when our own record is not written", async () => {
     db.insert.mockRejectedValue(new Error("db down"));
     await expect(bookAppointment(google, write, record)).rejects.toThrow("db down");

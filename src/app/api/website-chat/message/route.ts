@@ -15,7 +15,7 @@ import {
   dailyReplyCap,
   OVER_CAP_REPLY,
 } from "@/lib/website-chat";
-import { rateLimit, clientIpFromHeaders } from "@/lib/rate-limit";
+import { rateLimit, clientIpFromHeaders, UNKNOWN_CLIENT } from "@/lib/rate-limit";
 import { requestHostname } from "@/lib/booking-host";
 import { upsertWebsiteLead } from "@/lib/website-lead";
 import { chatReply, splitPending } from "@/lib/chat-booking";
@@ -101,7 +101,8 @@ export async function POST(req: NextRequest) {
     // never be limited. About one message every ten seconds from one
     // address, after a burst of fifteen; a person typing never gets near it.
     const bySession = rateLimit("website-chat-message", sessionId);
-    const byAddress = rateLimit("website-chat-message-ip", clientIpFromHeaders(req.headers), {
+    const address = clientIpFromHeaders(req.headers);
+    const byAddress = rateLimit("website-chat-message-ip", address, {
       tokens: 15,
       refillPerSecond: 0.1,
     });
@@ -223,6 +224,7 @@ export async function POST(req: NextRequest) {
       earlier,
       text: pending.map((m) => m.content).join("\n"),
       phone: null,
+      network: address === UNKNOWN_CLIENT ? null : address,
       clientId: conversation.leadId,
       resetAt: conversation.personaResetAt,
       onContact: (c) => {

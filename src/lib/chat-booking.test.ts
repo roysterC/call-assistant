@@ -212,7 +212,9 @@ describe("booking by message", () => {
         callerNumber: "+447700900123",
         // The diary would otherwise say it was booked by phone.
         notes: "Booked by WhatsApp message.",
-      })
+      }),
+      // Their own number: none of the website's limits.
+      {}
     );
     // A photo they sent goes with the booking.
     expect(photos.attachPhotosToBooking).toHaveBeenCalledWith(
@@ -259,7 +261,9 @@ describe("booking by message", () => {
     expect(actions.runAction).toHaveBeenCalledWith(
       "book_appointment",
       "org",
-      expect.objectContaining({ notes: "Booked by website chat message." })
+      expect.objectContaining({ notes: "Booked by website chat message." }),
+      // Held to the booking page's limits, and its client's number not taken for one the salon knows.
+      { cardSource: "website", limit: expect.any(Function) }
     );
     expect(photos.attachPhotosToBooking).not.toHaveBeenCalled();
   });
@@ -322,7 +326,8 @@ describe("a design the salon quoted in the chat", () => {
     expect(actions.runAction).toHaveBeenCalledWith(
       "check_availability",
       "org",
-      expect.objectContaining({ minutes: 120, _quoted: { quoteId: "q1", priceMinor: 5500 } })
+      expect.objectContaining({ minutes: 120, _quoted: { quoteId: "q1", priceMinor: 5500 } }),
+      {}
     );
     const [, params, opts] = (actions.handleBookAppointment.mock.calls as unknown as Array<[string, Record<string, unknown>, unknown]>)[0];
     expect(params).toMatchObject({ minutes: 120 });

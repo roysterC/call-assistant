@@ -45,6 +45,6 @@ describe("who may double-book", () => {
     const diary = readFileSync(join(ROOT, "lib/booking/diary.ts"), "utf8");
     expect(diary).toMatch(/if \(!write\.allowOverlap\) \{\s*await refuseIfBusy\(/);
     expect(diary).toMatch(/if \(!move\.allowOverlap\) \{\s*await refuseIfBusy\(/);
-    expect(diary).toMatch(/if \(!allowOverlap\) \{\s*const taken = await findClash\(/);
+    expect(diary).toMatch(/anyway = opts\.anyway \?\? false;[\s\S]*problem = anyway \? null : await whyNotBack\(/);
   });
 });
