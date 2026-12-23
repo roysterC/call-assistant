@@ -13,13 +13,14 @@
 
 export type PhotoKind = "cover" | "work" | "team" | "profile";
 
-export const PHOTO_SHAPES: Record<PhotoKind, { w: number; h: number; minWidth: number }> = {
+export const PHOTO_SHAPES: Record<PhotoKind, { w: number; h: number; minWidth: number; idealWidth: number }> = {
   // minWidth: the fewest of the photo's own pixels across the frame that
-  // still look sharp where it shows biggest.
-  cover: { w: 3, h: 1, minWidth: 1200 },
-  profile: { w: 1, h: 1, minWidth: 200 },
-  work: { w: 1, h: 1, minWidth: 500 },
-  team: { w: 4, h: 5, minWidth: 240 },
+  // still look sharp where it shows biggest. idealWidth: what Settings
+  // recommends, about the largest size saved (PHOTO_WIDTHS in process.ts).
+  cover: { w: 3, h: 1, minWidth: 1200, idealWidth: 2400 },
+  profile: { w: 1, h: 1, minWidth: 200, idealWidth: 500 },
+  work: { w: 1, h: 1, minWidth: 500, idealWidth: 1400 },
+  team: { w: 4, h: 5, minWidth: 240, idealWidth: 800 },
 };
 
 /** The uncut copy kept for framing again: its longer side, at most. */

@@ -2079,8 +2079,7 @@
       "remove": "Xóa",
       "removeTitle": "Xóa banner?",
       "removeBody": "Trang sẽ lại bắt đầu bằng tên tiệm trên nền màu của tiệm. Bạn có thể thêm banner khác bất cứ lúc nào.",
-      "change": "Đổi",
-      "hint": "Ảnh ngang, tỉ lệ 3:1. Đẹp nhất là 2400 × 800 pixel."
+      "change": "Đổi"
     },
     "profile": {
       "title": "Ảnh đại diện",
@@ -2141,7 +2140,7 @@
         "team": "Căn ảnh"
       },
       "hint": {
-        "cover": "Kéo và phóng to đến khi vừa ý. Banner có chiều rộng gấp ba chiều cao: đẹp nhất là 2400 × 800 pixel.",
+        "cover": "Kéo và phóng to đến khi vừa ý. Banner có chiều rộng gấp ba chiều cao.",
         "profile": "Kéo và phóng to đến khi vừa ý. Ảnh hiện trong hình tròn cạnh tên tiệm.",
         "work": "Kéo và phóng to đến khi vừa ý. Ảnh tác phẩm là hình vuông.",
         "team": "Kéo và phóng to đến khi vừa ý. Website hiện cả khung; Kikai hiện phần trong vòng tròn."
@@ -2153,7 +2152,8 @@
       "centreAll": "Căn giữa cả {n} ảnh",
       "use": "Dùng ảnh",
       "saving": "Đang lưu…"
-    }
+    },
+    "spec": "Nên dùng: {w} × {h} pixel. JPEG, PNG hoặc WebP, tối đa {mb} MB."
   },
   "gs": {
     "title": "Các bước đầu tiên",

@@ -36,7 +36,7 @@ import { apiFetch, toLogin, withAsOrg } from "@/lib/api-fetch";
 import { BIO_MAX, type Stylist } from "@/lib/salon-config";
 import { ME_CHANGED } from "@/components/providers/me-provider";
 import { PhotoFramer } from "@/components/settings/photo-framer";
-import { FACE_POSITION, type Crop } from "@/lib/photos/shape";
+import { FACE_POSITION, PHOTO_SHAPES, type Crop } from "@/lib/photos/shape";
 import { cn } from "@/lib/utils";
 
 /** A photo as /api/settings/photos gives it (ShownPhoto, src/lib/photos). */
@@ -90,7 +90,8 @@ interface Upload {
   error?: string;
 }
 
-const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_MB = 20;
+const MAX_BYTES = MAX_MB * 1024 * 1024;
 /** What a phone's photo picker offers: iPhones send their HEIC photos as JPEG for this. */
 const ACCEPT = "image/jpeg,image/png,image/webp";
 
@@ -429,6 +430,7 @@ export function ProfileField({ store }: { store: SitePhotosStore }) {
           </div>
         )}
       </div>
+      <PhotoSpec kind="profile" />
       {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} className="w-full" />}
     </div>
   );
@@ -465,6 +467,18 @@ export function WorkPhotosSection({
         return ok ? store.remove(p) : false;
       }}
     />
+  );
+}
+
+/** The size to use for this kind of photo, and the formats it can be (ACCEPT). */
+function PhotoSpec({ kind }: { kind: SitePhoto["kind"] }) {
+  const { t } = useT();
+  const { w, h, idealWidth } = PHOTO_SHAPES[kind];
+  // As text: a pixel size is written without a thousands separator.
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t("website.spec", { w: String(idealWidth), h: String((idealWidth * h) / w), mb: MAX_MB })}
+    </p>
   );
 }
 
@@ -611,7 +625,7 @@ function CoverField({
           {t("website.cover.add")}
         </button>
       )}
-      {!cover && !busy && <p className="text-xs text-muted-foreground">{t("website.cover.hint")}</p>}
+      <PhotoSpec kind="cover" />
       {error && <UploadError upload={error} onDismiss={() => onDismiss(error.key)} className="w-full" />}
     </div>
   );
@@ -841,6 +855,7 @@ function WorkSection({
         </ul>
 
         {photos && work.length === 0 && uploads.length === 0 && <p className="text-muted-foreground">{t("website.work.empty")}</p>}
+        <PhotoSpec kind="work" />
         {photos?.ready && room <= 0 && <p className="text-muted-foreground">{t("website.work.full")}</p>}
 
         {/* The photo tapped: its group, its place, and removing it. */}
@@ -1021,6 +1036,7 @@ export function usePersonPhoto(store: SitePhotosStore, person: Stylist, fallback
   const notes = (
     <>
       <PhotosNotice store={store} />
+      <PhotoSpec kind="team" />
       {!id && store.photos?.ready && <p className="text-xs text-muted-foreground">{t("website.team.unsaved")}</p>}
       {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} />}
     </>
