@@ -1029,11 +1029,10 @@
     "days": "Working days",
     "closedDay": "The salon is closed this day",
     "anyDay": "None selected: available any day the salon is open.",
-    "services": "Services they do",
+    "services": "Services",
     "struck": "Struck-through days are ones the salon is closed. Change them under Opening hours.",
     "add": "Add {staff}",
     "takesBookings": "Takes bookings",
-    "takesBookingsOn": "In the diary, and bookable by phone, chat and online.",
     "takesBookingsOff": "On the team, but never booked: no column in the diary, and Kikai will not offer them.",
     "anyOpenDay": "Any open day",
     "notBooked": "On the team, not booked",
@@ -1052,7 +1051,6 @@
       "noLoginShort": "No login",
       "owner": "Signs in as {email} · owner",
       "signedIn": "Signs in as {email}",
-      "addEmail": "No login yet. Add their email and save to send them one.",
       "newHelp": "When you save, we'll email them a link to make their login.",
       "newAddress": "Save to send their invite to this address instead.",
       "invited": "Invite sent {date}. Waiting for them to join.",
@@ -1075,7 +1073,6 @@
       "ownerWord": "Owner",
       "staffWord": "Staff",
       "ownerMeans": "Everything, including Settings, the plan and billing.",
-      "staffMeans": "The diary, clients and conversations, and their own details. No Settings or billing.",
       "ownerSets": "Only an owner can change this.",
       "ownEmail": "You sign in with this. Ask an owner to change it."
     },
@@ -1120,7 +1117,6 @@
     },
     "mobile": "Mobile",
     "optional": "Optional",
-    "mobileHelp": "Only your team sees this.",
     "takesBookingsOffShort": "Off: {name} isn't in the diary and can't be booked.",
     "web": {
       "notShown": "Not shown. Only people who take bookings are on your website.",
@@ -2078,18 +2074,15 @@
       "add": "Add a banner",
       "remove": "Remove",
       "removeTitle": "Remove your banner?",
-      "removeBody": "Your page starts with your name on your colour again. You can add another any time.",
-      "change": "Change"
+      "removeBody": "Your page starts with your name on your colour again. You can add another any time."
     },
     "profile": {
       "title": "Profile picture",
       "alt": "Your profile picture",
-      "add": "Add your profile picture",
       "hint": "The same one as on your socials. It sits by your name.",
       "remove": "Remove",
       "removeTitle": "Remove your profile picture?",
-      "removeBody": "Your initials show by your name instead. You can add another any time.",
-      "change": "Change"
+      "removeBody": "Your initials show by your name instead. You can add another any time."
     },
     "work": {
       "title": "Photos of your work",
@@ -2119,16 +2112,13 @@
       "description": "Shown on your website, and as {name}'s picture here in Kikai.",
       "about": "About {name}",
       "placeholder": "A line about {name} for your clients.",
-      "addPhoto": "Add photo",
       "changePhoto": "Change photo",
       "removePhoto": "Remove photo",
       "unsaved": "Save first to add a photo",
       "photoOf": "{name}'s photo",
       "removeTitle": "Remove this photo?",
       "removeBody": "It comes off your website straight away.",
-      "savesNow": "Saves as it uploads.",
-      "change": "Change",
-      "remove": "Remove"
+      "savesNow": "Saves as it uploads."
     },
     "chars": "{n} / {max}",
     "adjust": "Adjust",
@@ -2153,7 +2143,30 @@
       "use": "Use photo",
       "saving": "Saving…"
     },
-    "spec": "Recommended: {w} × {h} pixels. JPEG, PNG or WebP, up to {mb} MB."
+    "spec": {
+      "size": "Recommended: {w} × {h} pixels.",
+      "formats": "JPEG, PNG or WebP, up to {mb} MB."
+    },
+    "camera": {
+      "cover": {
+        "add": "Add a banner",
+        "change": "Change banner",
+        "adjust": "Adjust banner",
+        "remove": "Remove banner"
+      },
+      "profile": {
+        "add": "Add your profile picture",
+        "change": "Change picture",
+        "adjust": "Adjust picture",
+        "remove": "Remove picture"
+      },
+      "team": {
+        "add": "Add photo",
+        "change": "Change photo",
+        "adjust": "Adjust photo",
+        "remove": "Remove photo"
+      }
+    }
   },
   "gs": {
     "title": "Getting started",

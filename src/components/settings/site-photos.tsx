@@ -26,7 +26,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Crop as CropIcon, GripVertical, ImagePlus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Crop as CropIcon, GripVertical, ImagePlus, Store, Trash2, TriangleAlert } from "lucide-react";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,6 +35,7 @@ import { useT } from "@/components/providers/language-provider";
 import { apiFetch, toLogin, withAsOrg } from "@/lib/api-fetch";
 import { BIO_MAX, type Stylist } from "@/lib/salon-config";
 import { ME_CHANGED } from "@/components/providers/me-provider";
+import { PhotoCamera } from "@/components/settings/photo-camera";
 import { PhotoFramer } from "@/components/settings/photo-framer";
 import { FACE_POSITION, PHOTO_SHAPES, type Crop } from "@/lib/photos/shape";
 import { cn } from "@/lib/utils";
@@ -386,51 +387,44 @@ export function ProfileField({ store }: { store: SitePhotosStore }) {
       {picker.input}
       <Framer store={store} kind="profile" />
       <span className="block text-xs font-medium text-muted-foreground">{t("website.profile.title")}</span>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border bg-card p-2.5">
-        <div className="relative size-14 shrink-0 overflow-hidden rounded-full bg-muted">
-          {profile ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={profile.src}
-              srcSet={profile.srcSet}
-              sizes="56px"
-              alt={t("website.profile.alt")}
-              className={cn("h-full w-full object-cover", busy && "opacity-50")}
+      <div className="flex items-center gap-5">
+        <div className="relative size-24 shrink-0">
+          <div className="relative size-full overflow-hidden rounded-full bg-muted">
+            {profile ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={profile.src}
+                srcSet={profile.srcSet}
+                sizes="96px"
+                alt={t("website.profile.alt")}
+                className={cn("h-full w-full object-cover", busy && "opacity-50")}
+              />
+            ) : (
+              <Store className="absolute inset-0 m-auto size-6 text-muted-foreground" aria-hidden="true" />
+            )}
+            {busy && <PictureProgress upload={busy} />}
+          </div>
+          {!busy && (
+            <PhotoCamera
+              kind="profile"
+              title={t("website.profile.alt")}
+              thumb={profile && <Thumb photo={profile} />}
+              spec={<PhotoSpec kind="profile" />}
+              disabled={!canAdd}
+              onPick={picker.open}
+              onAdjust={() => profile && store.adjust(profile)}
+              onRemove={() => profile && void onRemove(profile)}
+              className="-right-2 -bottom-2"
             />
-          ) : (
-            <ImagePlus className="absolute inset-0 m-auto size-5 text-muted-foreground" aria-hidden="true" />
           )}
         </div>
-        {busy ? (
-          <div className="min-w-0 flex-1">
-            <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
-          </div>
-        ) : profile ? (
-          <div className="ml-auto flex flex-wrap gap-1">
-            <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={() => store.adjust(profile)}>
-              {t("website.adjust")}
-            </Button>
-            <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
-              {t("website.profile.change")}
-            </Button>
-            <Button
-              variant="ghost"
-              className="min-h-11 px-3 font-semibold text-destructive hover:text-destructive md:min-h-9"
-              onClick={() => void onRemove(profile)}
-            >
-              {t("website.profile.remove")}
-            </Button>
-          </div>
-        ) : (
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <span className="text-sm text-muted-foreground">{t("website.profile.hint")}</span>
-            <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
-              {t("website.profile.add")}
-            </Button>
+        {!profile && !busy && (
+          <div className="min-w-0 space-y-1">
+            <p className="text-sm text-muted-foreground">{t("website.profile.hint")}</p>
+            <PhotoSpec kind="profile" />
           </div>
         )}
       </div>
-      <PhotoSpec kind="profile" />
       {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} className="w-full" />}
     </div>
   );
@@ -476,8 +470,9 @@ function PhotoSpec({ kind }: { kind: SitePhoto["kind"] }) {
   const { w, h, idealWidth } = PHOTO_SHAPES[kind];
   // As text: a pixel size is written without a thousands separator.
   return (
-    <p className="text-xs text-muted-foreground">
-      {t("website.spec", { w: String(idealWidth), h: String((idealWidth * h) / w), mb: MAX_MB })}
+    <p className="text-xs leading-normal text-muted-foreground">
+      <span className="inline-block">{t("website.spec.size", { w: String(idealWidth), h: String((idealWidth * h) / w) })}</span>{" "}
+      <span className="inline-block">{t("website.spec.formats", { mb: MAX_MB })}</span>
     </p>
   );
 }
@@ -528,6 +523,30 @@ function Progress({ value, label }: { value: number; label: string }) {
   );
 }
 
+/** An upload's progress, across the foot of the picture it is for. */
+function PictureProgress({ upload }: { upload: Upload }) {
+  const { t } = useT();
+  return (
+    <span className="absolute inset-x-4 bottom-4">
+      <Progress value={upload.progress} label={t("website.work.uploading", { name: upload.name })} />
+    </span>
+  );
+}
+
+/** The picture there now, small, at the top of the phone's options. */
+function Thumb({ photo }: { photo: SitePhoto }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={photo.src}
+      srcSet={photo.srcSet}
+      sizes="96px"
+      alt=""
+      className={cn("shrink-0 bg-muted object-cover", photo.kind === "cover" ? "h-10 w-[120px] rounded-lg" : cn("size-13 rounded-full", FACE_POSITION))}
+    />
+  );
+}
+
 /** What went wrong with an upload, where the photo would have been. */
 function UploadError({ upload, onDismiss, className }: { upload: Upload; onDismiss: () => void; className?: string }) {
   const { t } = useT();
@@ -543,9 +562,8 @@ function UploadError({ upload, onDismiss, className }: { upload: Upload; onDismi
 }
 
 /**
- * The banner as a field of "How it looks": a small picture of it with
- * Change and Remove, or a button to add one. The preview beside shows it at
- * size.
+ * The banner as a field of "How it looks": the banner itself, with a camera
+ * on its corner (photo-camera.tsx) to change it, or a button to add one.
  */
 function CoverField({
   framer,
@@ -577,41 +595,32 @@ function CoverField({
       {framer}
       <span className="block text-xs font-medium text-muted-foreground">{t("website.cover.title")}</span>
       {cover || busy ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border bg-card p-2.5">
-          <div className="relative aspect-[3/1] w-40 shrink-0 overflow-hidden rounded-lg bg-muted phone:w-full">
+        <div className="relative">
+          <div className="relative aspect-[3/1] w-full overflow-hidden rounded-xl bg-muted">
             {cover && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={cover.src}
                 srcSet={cover.srcSet}
-                sizes="(max-width: 767px) 100vw, 160px"
+                sizes="(max-width: 767px) 100vw, 640px"
                 alt={t("website.cover.alt")}
                 className={cn("h-full w-full object-cover", busy && "opacity-50")}
               />
             )}
+            {busy && <PictureProgress upload={busy} />}
           </div>
-          {busy ? (
-            <div className="min-w-0 flex-1">
-              <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
-            </div>
-          ) : (
-            cover && (
-              <div className="ml-auto flex flex-wrap gap-1 phone:ml-0">
-                <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={() => onAdjust(cover)}>
-                  {t("website.adjust")}
-                </Button>
-                <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
-                  {t("website.cover.change")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="min-h-11 px-3 font-semibold text-destructive hover:text-destructive md:min-h-9"
-                  onClick={() => onRemove(cover)}
-                >
-                  {t("website.cover.remove")}
-                </Button>
-              </div>
-            )
+          {cover && !busy && (
+            <PhotoCamera
+              kind="cover"
+              title={t("website.cover.alt")}
+              thumb={<Thumb photo={cover} />}
+              spec={<PhotoSpec kind="cover" />}
+              disabled={!canAdd}
+              onPick={picker.open}
+              onAdjust={() => onAdjust(cover)}
+              onRemove={() => onRemove(cover)}
+              className="right-1.5 bottom-1.5"
+            />
           )}
         </div>
       ) : (
@@ -625,7 +634,7 @@ function CoverField({
           {t("website.cover.add")}
         </button>
       )}
-      <PhotoSpec kind="cover" />
+      {!cover && !busy && <PhotoSpec kind="cover" />}
       {error && <UploadError upload={error} onDismiss={() => onDismiss(error.key)} className="w-full" />}
     </div>
   );
@@ -954,7 +963,7 @@ export function teamPhotoOf(store: SitePhotosStore | null | undefined, technicia
 
 /**
  * Settings › Team, at the top of someone's edit: their photo in a circle,
- * with Add photo, or Change and Remove, under it. It is their picture across
+ * with a camera on its corner to add or change it (photo-camera.tsx). It is their picture across
  * Kikai (the team list, the edit's header) and on the salon's website. It
  * saves as it uploads. `fallback` is what shows without one (their initials).
  * `notes` goes under the header, full width: an upload's error, or why photos
@@ -970,73 +979,55 @@ export function usePersonPhoto(store: SitePhotosStore, person: Stylist, fallback
   const error = store.uploads.find((u) => u.kind === "team" && u.technicianId === id && u.error);
   const canPhoto = Boolean(id && store.photos?.ready && !busy);
   const first = person.name.trim().split(/\s+/)[0] || t("sty.newPerson");
-  const link =
-    "min-h-11 rounded-md px-1 text-[13px] font-semibold text-tea-green-200 underline underline-offset-4 hover:text-foreground disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 md:min-h-7";
+  const askRemove = async (p: SitePhoto) => {
+    const ok = await confirm({
+      title: t("website.team.removeTitle"),
+      body: t("website.team.removeBody"),
+      confirmLabel: t("website.team.removePhoto"),
+      destructive: true,
+    });
+    if (ok) await store.remove(p);
+  };
 
   const picture = (
-    <div className="flex w-24 shrink-0 flex-col items-center gap-0.5">
+    <div className="relative size-24 shrink-0">
       {picker.input}
       {id && <Framer store={store} kind="team" technicianId={id} />}
-      <div className="relative size-20 overflow-hidden rounded-full bg-muted">
+      <div className="relative size-full overflow-hidden rounded-full bg-muted">
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={photo.src}
             srcSet={photo.srcSet}
-            sizes="80px"
+            sizes="96px"
             alt={t("website.team.photoOf", { name: first })}
             className={cn("size-full object-cover", FACE_POSITION, busy && "opacity-50")}
           />
         ) : (
           fallback
         )}
-        {busy && (
-          <span className="absolute inset-x-3 bottom-3">
-            <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
-          </span>
-        )}
+        {busy && <PictureProgress upload={busy} />}
       </div>
-      <span className="flex flex-wrap justify-center gap-x-2">
-        <button
-          type="button"
-          className={link}
+      {!busy && (
+        <PhotoCamera
+          kind="team"
+          title={t("website.team.photoOf", { name: first })}
+          thumb={photo && <Thumb photo={photo} />}
+          spec={<PhotoSpec kind="team" />}
           disabled={!canPhoto}
-          title={!id ? t("website.team.unsaved") : undefined}
-          onClick={picker.open}
-        >
-          {photo ? t("website.team.change") : t("website.team.addPhoto")}
-        </button>
-        {photo && (
-          <button type="button" className={link} disabled={!canPhoto} onClick={() => store.adjust(photo)}>
-            {t("website.adjust")}
-          </button>
-        )}
-        {photo && (
-          <button
-            type="button"
-            className={cn(link, "text-muted-foreground hover:text-destructive")}
-            disabled={Boolean(busy)}
-            onClick={async () => {
-              const ok = await confirm({
-                title: t("website.team.removeTitle"),
-                body: t("website.team.removeBody"),
-                confirmLabel: t("website.team.removePhoto"),
-                destructive: true,
-              });
-              if (ok) await store.remove(photo);
-            }}
-          >
-            {t("website.team.remove")}
-          </button>
-        )}
-      </span>
+          onPick={picker.open}
+          onAdjust={() => photo && store.adjust(photo)}
+          onRemove={() => photo && void askRemove(photo)}
+          className="-right-2 -bottom-2"
+        />
+      )}
     </div>
   );
 
   const notes = (
     <>
       <PhotosNotice store={store} />
-      <PhotoSpec kind="team" />
+      {!photo && !busy && <PhotoSpec kind="team" />}
       {!id && store.photos?.ready && <p className="text-xs text-muted-foreground">{t("website.team.unsaved")}</p>}
       {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} />}
     </>

@@ -1029,11 +1029,10 @@
     "days": "Ngày làm việc",
     "closedDay": "Tiệm đóng cửa ngày này",
     "anyDay": "Chưa chọn: làm mọi ngày tiệm mở cửa.",
-    "services": "Dịch vụ người này làm",
+    "services": "Dịch vụ",
     "struck": "Ngày bị gạch là ngày tiệm đóng cửa. Đổi trong Giờ mở cửa.",
     "add": "Thêm {staff}",
     "takesBookings": "Nhận lịch hẹn",
-    "takesBookingsOn": "Có cột trong lịch hẹn, và có thể đặt qua điện thoại, tin nhắn và trực tuyến.",
     "takesBookingsOff": "Trong nhóm nhưng không nhận lịch: không có cột trong lịch, Kikai sẽ không đề xuất người này.",
     "anyOpenDay": "Mọi ngày mở cửa",
     "notBooked": "Trong nhóm, không nhận lịch",
@@ -1052,7 +1051,6 @@
       "noLoginShort": "Chưa có tài khoản",
       "owner": "Đăng nhập bằng {email} · chủ tiệm",
       "signedIn": "Đăng nhập bằng {email}",
-      "addEmail": "Chưa có tài khoản. Thêm email và lưu để gửi lời mời.",
       "newHelp": "Khi bạn lưu, chúng tôi sẽ gửi email kèm liên kết để họ tạo tài khoản.",
       "newAddress": "Lưu để gửi lời mời đến địa chỉ này.",
       "invited": "Đã gửi lời mời {date}. Đang chờ họ tham gia.",
@@ -1075,7 +1073,6 @@
       "ownerWord": "Chủ tiệm",
       "staffWord": "Nhân viên",
       "ownerMeans": "Mọi thứ, kể cả Cài đặt, gói dịch vụ và thanh toán.",
-      "staffMeans": "Lịch hẹn, khách hàng, tin nhắn và thông tin của chính họ. Không có Cài đặt hay thanh toán.",
       "ownerSets": "Chỉ chủ tiệm mới đổi được mục này.",
       "ownEmail": "Bạn đăng nhập bằng email này. Hãy nhờ chủ tiệm đổi."
     },
@@ -1120,7 +1117,6 @@
     },
     "mobile": "Số di động",
     "optional": "Không bắt buộc",
-    "mobileHelp": "Chỉ nhóm của bạn thấy số này.",
     "takesBookingsOffShort": "Tắt: {name} không có trong lịch hẹn và không thể đặt lịch.",
     "web": {
       "notShown": "Không hiển thị. Chỉ người nhận lịch mới có trên website.",
@@ -2078,18 +2074,15 @@
       "add": "Thêm banner",
       "remove": "Xóa",
       "removeTitle": "Xóa banner?",
-      "removeBody": "Trang sẽ lại bắt đầu bằng tên tiệm trên nền màu của tiệm. Bạn có thể thêm banner khác bất cứ lúc nào.",
-      "change": "Đổi"
+      "removeBody": "Trang sẽ lại bắt đầu bằng tên tiệm trên nền màu của tiệm. Bạn có thể thêm banner khác bất cứ lúc nào."
     },
     "profile": {
       "title": "Ảnh đại diện",
       "alt": "Ảnh đại diện của tiệm",
-      "add": "Thêm ảnh đại diện",
       "hint": "Dùng ảnh giống trên mạng xã hội. Ảnh nằm cạnh tên tiệm.",
       "remove": "Xóa",
       "removeTitle": "Xóa ảnh đại diện?",
-      "removeBody": "Chữ viết tắt tên tiệm sẽ hiện cạnh tên thay cho ảnh. Bạn có thể thêm ảnh khác bất cứ lúc nào.",
-      "change": "Đổi"
+      "removeBody": "Chữ viết tắt tên tiệm sẽ hiện cạnh tên thay cho ảnh. Bạn có thể thêm ảnh khác bất cứ lúc nào."
     },
     "work": {
       "title": "Ảnh tác phẩm",
@@ -2119,16 +2112,13 @@
       "description": "Hiển thị trên website, và là ảnh của {name} ở đây trong Kikai.",
       "about": "Giới thiệu {name}",
       "placeholder": "Một dòng về {name} cho khách của bạn.",
-      "addPhoto": "Thêm ảnh",
       "changePhoto": "Đổi ảnh",
       "removePhoto": "Xóa ảnh",
       "unsaved": "Lưu trước rồi mới thêm ảnh",
       "photoOf": "Ảnh của {name}",
       "removeTitle": "Xóa ảnh này?",
       "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay.",
-      "savesNow": "Lưu ngay khi tải lên.",
-      "change": "Đổi",
-      "remove": "Xoá"
+      "savesNow": "Lưu ngay khi tải lên."
     },
     "chars": "{n}/{max} ký tự",
     "adjust": "Căn chỉnh",
@@ -2153,7 +2143,30 @@
       "use": "Dùng ảnh",
       "saving": "Đang lưu…"
     },
-    "spec": "Nên dùng: {w} × {h} pixel. JPEG, PNG hoặc WebP, tối đa {mb} MB."
+    "spec": {
+      "size": "Nên dùng: {w} × {h} pixel.",
+      "formats": "JPEG, PNG hoặc WebP, tối đa {mb} MB."
+    },
+    "camera": {
+      "cover": {
+        "add": "Thêm banner",
+        "change": "Đổi banner",
+        "adjust": "Căn chỉnh banner",
+        "remove": "Xóa banner"
+      },
+      "profile": {
+        "add": "Thêm ảnh đại diện",
+        "change": "Đổi ảnh đại diện",
+        "adjust": "Căn chỉnh ảnh đại diện",
+        "remove": "Xóa ảnh đại diện"
+      },
+      "team": {
+        "add": "Thêm ảnh",
+        "change": "Đổi ảnh",
+        "adjust": "Căn chỉnh ảnh",
+        "remove": "Xóa ảnh"
+      }
+    }
   },
   "gs": {
     "title": "Các bước đầu tiên",
