@@ -81,8 +81,8 @@ describe("the CRM's languages", () => {
 
   it("writes a number in a plain blank as it is, and counts with one in a plural", () => {
     expect(translate("en", "sheet.bookingNumber", { n: 1043 })).toBe("Booking #1043");
-    expect(translate("en", "client.days", { n: 1 })).toBe("1 day");
-    expect(translate("en", "client.days", { n: 3 })).toBe("3 days");
+    expect(translate("en", "online.days", { n: 1 })).toBe("1 day");
+    expect(translate("en", "online.days", { n: 3 })).toBe("3 days");
   });
 
   it("gives a language without a phrase the English one", () => {

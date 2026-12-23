@@ -37,8 +37,11 @@ function field(value: unknown): string | null | undefined {
 /** Long enough for years of a regular's notes; short enough to refuse a paste of a file. */
 const NOTES_MAX = 10_000;
 
-/** How many bookings the page shows, newest first. */
-const HISTORY_MAX = 100;
+/**
+ * How many bookings, and messages left, the page shows, newest first: more
+ * than any one client has, so their history and what it adds up to are whole.
+ */
+const HISTORY_MAX = 1000;
 
 export async function GET(req: NextRequest, { params }: Params) {
   const ctx = await requireTenant(req, { members: true });
@@ -90,18 +93,12 @@ export async function GET(req: NextRequest, { params }: Params) {
       getSalonConfig(ctx.organizationId),
     ]);
 
-    // For the profile: their visits summed up, the rebooking text they were
-    // last sent, the messages they left, and their chats.
-    const [rebookText, callbacks, wa, social] = await Promise.all([
-      prisma.rebookText.findFirst({
-        where: { organizationId: ctx.organizationId, leadId: id, sendError: null },
-        orderBy: { sentAt: "desc" },
-        select: { sentAt: true, service: true, openedAt: true },
-      }),
+    // For the profile: the messages they left, and their chats.
+    const [callbacks, wa, social] = await Promise.all([
       prisma.callback.findMany({
         where: { organizationId: ctx.organizationId, leadId: id },
         orderBy: { createdAt: "desc" },
-        take: 20,
+        take: HISTORY_MAX,
         select: { id: true, createdAt: true, notes: true, status: true, outcome: true, handledBy: true, channel: true },
       }),
       prisma.whatsAppConversation.findMany({
@@ -121,10 +118,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       client: { ...client, patchTestAt: patchTestDay(client.patchTestAt) },
       appointments,
       timeZone: cfg.timeZone,
-      // Something on the price list needs a patch test (the profile shows the card then).
-      patchTests: cfg.services.some((s) => s.requiresPatchTest),
       summary: summaryJson(summariseVisits(appointments, new Date(), cfg.services, cfg.timeZone)),
-      rebookText,
       callbacks: callbacks.map((c) => {
         const cnb = readCouldNotBook(c.notes);
         return { ...c, notes: cnb ? cnb.rest ?? `${cnb.service ?? ""}`.trim() : c.notes, couldNotBook: Boolean(cnb) };

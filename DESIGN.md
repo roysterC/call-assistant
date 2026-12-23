@@ -241,6 +241,7 @@ Rounded and soft, from one token: `--radius` is 16px, and the scale steps from i
 - **Shape:** rounded from the radius token (16px, nearly a pill at 32px tall).
 - **Primary:** Sage Deep with near-white text, a faint sage shadow; hover 90%.
 - **Outline:** white with a Sage Field border; hover Sage Wash. **Ghost:** no fill until hover. **Destructive:** the red.
+- **Icon alone:** a client's actions (Book, Call, message, email, Edit), beside their name or along the bottom of a phone; each has its name for a screen reader, and on hover where there is one. Anything that can't be undone keeps its words.
 - **Pressed:** moves down 1px. **Focus:** a 3px Sage Mid ring at 50%.
 
 ### Cards / Containers
@@ -252,6 +253,7 @@ Rounded and soft, from one token: `--radius` is 16px, and the scale steps from i
 - **Focus:** the border turns Sage Mid with a 3px ring. **Error:** red border and a red ring at 20%. **Disabled:** Sage Wash, 50%.
 
 - **Either-or choices** (`src/components/ui/segmented.tsx`): two or three options in a Sage Wash track, the chosen one raised on white with the Surface shadow; 44px tall on a phone. For a choice that changes what shows under it (Owner or Staff; the salon's hours or their own; all services or only some).
+- **Lines that open:** what would grow a page for ever or is seldom needed (a client's history, their patch test) is a line in a hairline card with its latest and a chevron, opening in a popup (a sheet from the bottom on a phone). Red when it wants doing.
 - **Edit windows stay short:** one column, and anything with a row per day or per service (a team member's hours, their services) is a line with its summary that opens its own popup over the window, with Cancel and Done. Nothing in the popup changes until Done.
 
 ### Navigation

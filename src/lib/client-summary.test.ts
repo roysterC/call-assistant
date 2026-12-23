@@ -39,7 +39,6 @@ describe("a client's visits, summed up", () => {
       spentMinor: 3800 * 3 + 3500,
       noShows: 1,
       usual: { service: "BIAB infill", stylist: "Lan" },
-      gapDays: 21,
       next: null,
       due: { on: "2026-11-14", service: "BIAB infill" },
     });
@@ -55,7 +54,6 @@ describe("a client's visits, summed up", () => {
     );
     expect(s.due).toBeNull();
     expect(s.next).toMatchObject({ service: "BIAB infill", stylist: "Lan" });
-    expect(s.gapDays).toBeNull();
   });
 
   it("has no due date for a service with no rebook time, and nothing at all for a new client", () => {

@@ -648,7 +648,6 @@
     "email": "Email",
     "lastVisit": "Last visit",
     "nextBooking": "Next booking",
-    "via": "via {name}",
     "anotherClient": "another client",
     "searchLabel": "Search clients",
     "searchPlaceholder": "Search by name, number or email",
@@ -669,16 +668,14 @@
     },
     "groupHint": {
       "duplicates": "Made from a number or email typed on your website, Instagram or Messenger that another client already has. Typing someone's details never opens their card, so check whether it is them.",
-      "due": "Their usual gap has passed and nothing is booked. If rebooking texts are on, Kikai texts these each morning.",
+      "due": "Time for their next visit, and nothing is booked. If rebooking texts are on, Kikai texts these each morning.",
       "new": "First on your books in the last 60 days.",
       "lapsed": "Not in, or booked in, for three months or more.",
       "patch": "Booked for something that needs a patch test, with none on record."
     },
     "tag": {
       "possibly": "Possibly {name}",
-      "dueNow": "Due back now",
-      "dueSoon": "Due {date}",
-      "notSeen": "Not seen in {n} months",
+      "due": "Due back",
       "testNeeded": "Patch test needed"
     },
     "notInYet": "Not been in yet",
@@ -689,7 +686,8 @@
     "tryAgain": "Try again",
     "loading": "Loading clients",
     "moreFailed": "More clients couldn't be loaded.",
-    "lastIn": "Last in {date}"
+    "lastIn": "Last in {date}",
+    "bookedFor": "Booked {when}"
   },
   "client": {
     "back": "Clients",
@@ -700,19 +698,8 @@
     "stat": {
       "visits": "{n, plural, one {# visit} other {# visits}}",
       "spent": "{amount} spent",
-      "gap": "every {gap}",
       "noShows": "{n, plural, one {# no-show} other {# no-shows}}"
     },
-    "weeks": "{n, plural, one {# wk} other {# wks}}",
-    "days": "{n, plural, one {# day} other {# days}}",
-    "usually": "Usually",
-    "usualWith": "{service} with {stylist}",
-    "noUsual": "Nothing yet: no visits so far.",
-    "dueBackNow": "Due back now ({date}).",
-    "dueBackOn": "Due back {date}.",
-    "rebookSent": "Rebooking text sent {date}.",
-    "rebookOpened": "They opened it.",
-    "bookedIn": "Booked in: {when}.",
     "leftMessage": "Left a message",
     "couldNotBookMsg": "Kikai couldn't book it",
     "waitingCallback": "Waiting for a call back",
@@ -738,8 +725,9 @@
     "someone": "someone",
     "editDetails": "Edit details",
     "patchTest": "Patch test",
-    "lastDone": "Last done on {day}.",
-    "noneOnRecord": "None on record.",
+    "lastDone": "Last done on {day}",
+    "noneOnRecord": "None on record",
+    "testNeededBefore": "Needed before {service} on {day}",
     "testNeededFor": "Their {service} on {when} was booked as needing a patch test first.",
     "testDoneOn": "Test done on",
     "recordTest": "Record test",
@@ -747,9 +735,9 @@
     "notes": "Notes",
     "notesPlaceholder": "Allergies, what they like, anything to remember…",
     "saveNotes": "Save notes",
-    "noBookings": "No bookings yet.",
     "comingUp": "Coming up",
     "history": "History",
+    "lastInFor": "Last in {date} · {service} with {stylist}",
     "testNeeded": "Patch test needed",
     "textFailed": "Confirmation text didn't send",
     "deleteHeading": "Delete client",
@@ -760,7 +748,6 @@
     "deleteConfirmBody": "This can't be undone. Their details and notes are wiped; their past bookings and takings stay, under “Deleted client”.",
     "deleted": "{name} deleted",
     "deleteFailed": "Couldn't delete this client. Try again.",
-    "addPatchTest": "Patch test",
     "notCheckedOut": "Not checked out"
   },
   "textFail": {
