@@ -12,11 +12,13 @@
  *
  * The previous implementation (`src/app/api/website-chat/message/route.ts`)
  * never evicted buckets — each new sessionId leaked a Map entry forever.
- * This module sweeps every 5 minutes and drops any bucket not touched in
- * the last 15 minutes.
+ * This module sweeps every 5 minutes and drops any bucket that has filled up
+ * again: a new one would start just as full, so nothing is forgotten. (It
+ * used to drop any left alone for 15 minutes, which reset a limit of "one
+ * every half hour" to a full bucket each time.)
  */
 
-import { clientIp } from "@/lib/client-ip";
+import { clientIp, networkOf } from "@/lib/client-ip";
 
 interface RateLimitResult {
   allowed: boolean;
@@ -33,7 +35,8 @@ interface RateLimitOptions {
 interface Bucket {
   tokens: number;
   lastRefill: number;
-  lastTouched: number;
+  /** When it will be full again if left alone. */
+  fullAt: number;
 }
 
 // Single global Map keyed by namespace+key so different endpoints don't
@@ -41,16 +44,15 @@ interface Bucket {
 const buckets = new Map<string, Bucket>();
 
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
-const BUCKET_TTL_MS = 15 * 60 * 1000; // 15 minutes idle → evict
 
 // Guarded so tests / hot-reload don't set multiple intervals.
 let sweepTimer: ReturnType<typeof setInterval> | null = null;
 function ensureSweep(): void {
   if (sweepTimer !== null) return;
   sweepTimer = setInterval(() => {
-    const cutoff = Date.now() - BUCKET_TTL_MS;
+    const now = Date.now();
     for (const [key, bucket] of buckets) {
-      if (bucket.lastTouched < cutoff) buckets.delete(key);
+      if (bucket.fullAt <= now) buckets.delete(key);
     }
   }, CLEANUP_INTERVAL_MS);
   // Don't block the Node event loop from exiting (tests, graceful shutdown).
@@ -77,7 +79,7 @@ export function rateLimit(
   const bucket = buckets.get(compositeKey) || {
     tokens,
     lastRefill: now,
-    lastTouched: now,
+    fullAt: now,
   };
 
   // Refill
@@ -87,9 +89,11 @@ export function rateLimit(
     bucket.tokens + elapsedSeconds * refillPerSecond
   );
   bucket.lastRefill = now;
-  bucket.lastTouched = now;
+  const allowed = bucket.tokens >= 1;
+  if (allowed) bucket.tokens -= 1;
+  bucket.fullAt = now + ((tokens - bucket.tokens) / refillPerSecond) * 1000;
 
-  if (bucket.tokens < 1) {
+  if (!allowed) {
     buckets.set(compositeKey, bucket);
     // Time until we have 1 token: (1 - current) / refillPerSecond seconds
     const retryAfterMs = Math.ceil(
@@ -98,15 +102,18 @@ export function rateLimit(
     return { allowed: false, retryAfterMs };
   }
 
-  bucket.tokens -= 1;
   buckets.set(compositeKey, bucket);
   return { allowed: true };
 }
 
 /**
- * The client's address for rate-limit keys (see client-ip.ts). Requests the
- * proxy says nothing about share one "unknown" key.
+ * The client's address for rate-limit keys (see client-ip.ts): on IPv6 their
+ * network, which is what one person has. Requests the proxy says nothing
+ * about share one "unknown" key.
  */
 export function clientIpFromHeaders(headers: Headers): string {
-  return clientIp(headers) ?? "unknown";
+  const ip = clientIp(headers);
+  return ip ? networkOf(ip) : UNKNOWN_CLIENT;
 }
+
+export const UNKNOWN_CLIENT = "unknown";

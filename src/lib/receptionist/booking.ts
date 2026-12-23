@@ -2,7 +2,8 @@ import { formatMoneyShort } from "@/lib/money";
 import { noticeNewCallback } from "@/lib/callback-notices";
 import { prisma } from "@/lib/prisma";
 import { technicianFields } from "@/lib/technicians";
-import { bookAppointment } from "@/lib/booking/diary";
+import { bookAppointment, type LimitReached } from "@/lib/booking/diary";
+import type { Tx } from "@/lib/booking-number";
 import {
   canCreateBooking,
   canReadAvailability,
@@ -248,6 +249,8 @@ export async function handleBookAppointment(
      * Its length comes as params.minutes, checked like any quoted length.
      */
     quote?: { priceMinor: number };
+    /** What only the online booking page asks for (src/lib/online-booking). */
+    online?: OnlineBookingOptions;
   } = {}
 ) {
   const checked = await checkBooking(organizationId, params);
@@ -255,7 +258,20 @@ export async function handleBookAppointment(
   checked.booking.quotedPriceMinor = opts.quote?.priceMinor ?? null;
   return opts.dryRun
     ? readBackDetails(checked.booking)
-    : writeBooking(organizationId, checked.booking, opts.source ?? "voice");
+    : writeBooking(organizationId, checked.booking, opts.source ?? "voice", opts.online);
+}
+
+interface OnlineBookingOptions {
+  /** This checkout's own key: confirming again with it books nothing more. */
+  key: string | null;
+  /** Whether there have been too many, asked as the booking is written (online-booking/limits.ts). */
+  limit: (tx: Tx) => Promise<LimitReached | null>;
+  /**
+   * Runs work once the page has its answer. Nobody is on the line to be told
+   * whether the text went, and waiting for it could lose the answer that the
+   * booking was made.
+   */
+  later: (work: () => Promise<unknown>) => void;
 }
 
 /** Appointment.source for a booking made through handleBookAppointment. */
@@ -560,9 +576,13 @@ function readBackDetails(b: CheckedBooking) {
  * lock refuses a clash that crept in), the salon's notice, the confirmation
  * text, and the reply.
  */
-async function writeBooking(organizationId: string, b: CheckedBooking, source: BookingSource) {
+async function writeBooking(
+  organizationId: string,
+  b: CheckedBooking,
+  source: BookingSource,
+  online?: OnlineBookingOptions
+) {
   const { provider, cfg, service, stylist, startsAt, clientName, phone, clientType, needsSkinTest, onFile, notes, today, usedCallerId } = b;
-
 
   // One number, one client record, but not always one person: a mum books
   // herself and her daughter on her own phone. The daughter goes on a record
@@ -601,10 +621,23 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
       notes: bookingNotes ?? null,
       ...(b.quotedPriceMinor !== null ? { quotedPriceMinor: b.quotedPriceMinor } : {}),
       source,
-    }
+      ...(online?.key ? { onlineKey: online.key } : {}),
+    },
+    { limit: online?.limit }
   );
 
+  // Booked by this same checkout a moment ago, or not booked but the client is
+  // simply shown another time or asked to ring: the card just made for them
+  // (a typed number always makes one) has nothing on it and would only
+  // clutter the salon's list.
+  if (online && b.how.proof === "typed" && (written.ok ? written.repeat : written.conflict || written.limited)) {
+    await dropUnusedClient(organizationId, lead.id);
+  }
+  if (written.ok && written.repeat) return { success: false, today, repeat: true, message: "Already booked." };
+
   if (!written.ok) {
+    if (written.limited) return { success: false, today, limited: written.limited, message: written.reason };
+
     // No lying-true: the caller must not be told they are booked in.
     //
     // A slot taken by someone else is not a failure to hand to the salon:
@@ -673,50 +706,30 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
     cfg.timeZone
   );
 
-  // Confirmation text. Deliberately after the appointment is committed and
-  // deliberately not awaited into the booking's success: the appointment is
-  // real whether or not the text lands, and the agent has already been told
-  // it can confirm. A failure is recorded so staff can see it on the
-  // appointment rather than discovering it from an unhappy client.
-  const settings = await prisma.organizationSettings.findUnique({
-    where: { organizationId },
-    select: { businessName: true, contactPhone: true },
-  });
-
-  // To the number it was booked on; a parent booking for a child is greeted
-  // themselves and told whose booking it is.
-  const sms = await sendSms(
-    organizationId,
-    phone,
-    confirmationBody({
-      clientName: contact ? contact.name : clientName,
-      forName: contact ? (splitName(clientName).firstName ?? clientName) : null,
-      bookingNumber: appointment.bookingNumber,
-      serviceName: service.name,
-      stylistName: stylist.name,
-      whenText: describeAppointmentWhen(appointment.startsAt, cfg.timeZone),
-      businessName: settings?.businessName ?? "the salon",
-      contactPhone: settings?.contactPhone ?? null,
-    })
-  );
-
-  await prisma.appointment.update({
-    where: { id: appointment.id },
-    data: sms.ok
-      ? { confirmationSentAt: new Date(), confirmationError: null }
-      : { confirmationError: sms.reason },
-  });
-
-  if (!sms.ok) {
-    console.warn(
-      `[SMS] Confirmation not sent for appointment ${appointment.id}: ${sms.reason}`
-    );
-  }
-
-  await prisma.lead.update({
-    where: { id: lead.id },
-    data: { status: "resolved" },
-  });
+  // Confirmation text. Deliberately after the appointment is committed: the
+  // appointment is real whether or not the text lands.
+  const confirm = () =>
+    textConfirmation(organizationId, appointment.id, lead.id, phone, async () => {
+      const settings = await prisma.organizationSettings.findUnique({
+        where: { organizationId },
+        select: { businessName: true, contactPhone: true },
+      });
+      // To the number it was booked on; a parent booking for a child is
+      // greeted themselves and told whose booking it is.
+      return confirmationBody({
+        clientName: contact ? contact.name : clientName,
+        forName: contact ? (splitName(clientName).firstName ?? clientName) : null,
+        bookingNumber: appointment.bookingNumber,
+        serviceName: service.name,
+        stylistName: stylist.name,
+        whenText: describeAppointmentWhen(appointment.startsAt, cfg.timeZone),
+        businessName: settings?.businessName ?? "the salon",
+        contactPhone: settings?.contactPhone ?? null,
+      });
+    });
+  let textSent = false;
+  if (online) online.later(confirm);
+  else textSent = await confirm();
 
   // The day as well as the time, so the read-back is the tool's words rather
   // than the model's own calendar arithmetic.
@@ -735,13 +748,13 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
     clientName,
     // The record it went on: a chat is filed under it (chat-booking.ts).
     leadId: lead.id,
-    textSent: sms.ok,
+    textSent,
     usedCallerId: usedCallerId,
     patchTestRequired: needsSkinTest,
     ...(onFile ? { patchTestOnRecord: onFile } : {}),
     message:
       `Booked: ${service.name} for ${clientName} with ${stylist.name} ${bookedWhen}. Say only ` +
-      (sms.ok
+      (textSent
         ? `that it is booked and a text is on its way, then ask if there is anything else: "That's booked, and a text is on its way. Anything else?"`
         : // Why it failed is not the caller's business, and a guess ("a
           // landline?") is wrong whenever it was our side that failed.
@@ -759,4 +772,47 @@ async function writeBooking(organizationId: string, b: CheckedBooking, source: B
         ? " The skin test was in the read-back; if they ask again, it is separate, at the salon, and the salon will arrange it."
         : ""),
   };
+}
+
+/**
+ * Text a client that they are booked in, and record on the appointment
+ * whether it went, so staff see a failure there rather than hear of it from
+ * an unhappy client. True when it went. Never throws: the booking is made,
+ * and nothing about its text may come back as if it were not.
+ */
+async function textConfirmation(
+  organizationId: string,
+  appointmentId: string,
+  leadId: string,
+  phone: string,
+  body: () => Promise<string>
+): Promise<boolean> {
+  let sent = false;
+  try {
+    const sms = await sendSms(organizationId, phone, await body());
+    sent = sms.ok;
+    if (!sms.ok) console.warn(`[SMS] Confirmation not sent for appointment ${appointmentId}: ${sms.reason}`);
+    await prisma.appointment.update({
+      where: { id: appointmentId },
+      data: sms.ok
+        ? { confirmationSentAt: new Date(), confirmationError: null }
+        : { confirmationError: sms.reason },
+    });
+    await prisma.lead.update({ where: { id: leadId }, data: { status: "resolved" } });
+  } catch (err) {
+    console.error(`[SMS] Could not finish confirming appointment ${appointmentId}:`, err);
+  }
+  return sent;
+}
+
+/**
+ * Take away the client card an online booking made for itself and then did
+ * not use. Only one from the website with nothing on it. Never throws.
+ */
+async function dropUnusedClient(organizationId: string, leadId: string): Promise<void> {
+  await prisma.lead
+    .deleteMany({
+      where: { id: leadId, organizationId, source: "website", appointments: { none: {} }, callbacks: { none: {} } },
+    })
+    .catch((err) => console.error("[ONLINE BOOKING] Could not remove an unused client card:", err));
 }

@@ -3,12 +3,15 @@ import type { BookingProvider, TimeSlot } from "@/lib/booking/types";
 import { parseBusinessHours } from "@/lib/business-hours";
 
 const handleBookAppointment = vi.fn();
-vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+const findBooking = vi.fn();
+const canText = vi.fn();
+vi.mock("@/lib/prisma", () => ({ prisma: { appointment: { findUnique: (...args: unknown[]) => findBooking(...args) } } }));
+vi.mock("@/lib/sms", () => ({ canText: (...args: unknown[]) => canText(...args) }));
 vi.mock("@/lib/receptionist/booking", () => ({
   handleBookAppointment: (...args: unknown[]) => handleBookAppointment(...args),
 }));
 
-const { bookOnline, buildPublicSalon, onlineAvailability } = await import("./index");
+const { alreadyBooked, bookOnline, buildPublicSalon, onlineAvailability } = await import("./index");
 
 const TZ = "Europe/London";
 const NOW = new Date("2026-11-11T10:00:00Z"); // Wednesday
@@ -78,6 +81,8 @@ const request = {
 
 beforeEach(() => {
   handleBookAppointment.mockReset();
+  findBooking.mockReset().mockResolvedValue(null);
+  canText.mockReset().mockResolvedValue(true);
   getAvailability.mockClear();
   free = [];
 });
@@ -144,10 +149,9 @@ describe("bookOnline", () => {
       bookingNumber: 1043,
       service: "Cut",
       stylist: "Sam",
-      textSent: true,
     });
     const res = await bookOnline(online(), { ...request, notes: " Fringe only " }, NOW);
-    expect(res).toMatchObject({ ok: true, bookingNumber: 1043, stylist: "Sam", textSent: true });
+    expect(res).toMatchObject({ ok: true, bookingNumber: 1043, stylist: "Sam", texting: true });
     expect(handleBookAppointment).toHaveBeenCalledWith(
       "org1",
       {
@@ -158,8 +162,27 @@ describe("bookOnline", () => {
         customerName: "Sarah Jones",
         notes: "Fringe only",
       },
-      { source: "website" }
+      { source: "website", online: { key: null, limit: expect.any(Function), later: expect.any(Function) } }
     );
+  });
+
+  it("does not say a text is coming when none can go", async () => {
+    handleBookAppointment.mockResolvedValue({ success: true, bookingNumber: 1, service: "Cut", stylist: "Sam" });
+    canText.mockResolvedValue(false);
+    expect(await bookOnline(online(), request, NOW)).toMatchObject({ ok: true, texting: false });
+    // Nor turns a booking that was made into a failure for not knowing.
+    canText.mockRejectedValue(new Error("db"));
+    expect(await bookOnline(online(), request, NOW)).toMatchObject({ ok: true, texting: false });
+  });
+
+  it("asks to ring the salon once there have been too many", async () => {
+    for (const limited of ["number", "network", "salon"]) {
+      handleBookAppointment.mockResolvedValue({ success: false, limited, message: "" });
+      const res = await bookOnline(online(), request, NOW, { later: () => {} });
+      expect(res).toMatchObject({ ok: false, status: 429, code: "limit" });
+      expect(res.ok === false && res.error).toMatch(/01234 567890/);
+      expect(res.ok === false && res.alternatives).toBeUndefined();
+    }
   });
 
   it("says whether a colour client is new, so the skin-test rule is the phone's", async () => {
@@ -220,6 +243,60 @@ describe("bookOnline", () => {
   });
 });
 
+describe("confirming again when the first answer was lost", () => {
+  const KEY = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+  const made = {
+    bookingNumber: 1043,
+    startsAt: new Date(request.start),
+    serviceText: "Cut",
+    stylistName: "Sam",
+    status: "booked",
+    patchTestRequired: false,
+    confirmationSentAt: null as Date | null,
+    confirmationError: null as string | null,
+    lead: { name: "Sarah Jones", phone: "+447700900123" },
+  };
+
+  it("gives back the booking the first one made", async () => {
+    findBooking.mockResolvedValue(made);
+    const res = await alreadyBooked(online(), { ...request, key: KEY });
+    expect(findBooking.mock.calls[0][0].where).toEqual({
+      organizationId_onlineKey: { organizationId: "org1", onlineKey: KEY },
+    });
+    expect(res).toMatchObject({ ok: true, bookingNumber: 1043, start: request.start, stylist: "Sam", texting: true });
+    expect(res).not.toHaveProperty("earlier");
+  });
+
+  it("says so when it is not what is on their screen now", async () => {
+    findBooking.mockResolvedValue(made);
+    for (const other of [{ start: "2026-11-12T12:00:00.000Z" }, { phone: "07700 900999" }, { service: "Root colour" }]) {
+      expect(await alreadyBooked(online(), { ...request, ...other, key: KEY })).toMatchObject({
+        ok: true,
+        start: request.start,
+        earlier: true,
+      });
+    }
+  });
+
+  it("does not say they are booked in when the salon has cancelled it since", async () => {
+    findBooking.mockResolvedValue({ ...made, status: "cancelled" });
+    expect(await alreadyBooked(online(), { ...request, key: KEY })).toMatchObject({ ok: false, code: "failed" });
+  });
+
+  it("finds nothing without a proper key", async () => {
+    for (const key of [undefined, null, "", "short", 12, { a: 1 }, `${KEY}'--`, "x".repeat(65)]) {
+      expect(await alreadyBooked(online(), { ...request, key })).toBeNull();
+    }
+    expect(findBooking).not.toHaveBeenCalled();
+  });
+
+  it("answers a second press with the first one's booking, not that its time has gone", async () => {
+    handleBookAppointment.mockResolvedValue({ success: false, notAvailable: true, message: "" });
+    findBooking.mockResolvedValue(made);
+    expect(await bookOnline(online(), { ...request, key: KEY }, NOW)).toMatchObject({ ok: true, bookingNumber: 1043 });
+  });
+});
+
 describe("several treatments in one visit", () => {
   const rota = () =>
     online({
@@ -247,7 +324,7 @@ describe("several treatments in one visit", () => {
     expect(handleBookAppointment).toHaveBeenCalledWith(
       "org1",
       expect.objectContaining({ service: "Cut + Root colour", stylist: "Jo", clientType: "new" }),
-      { source: "website" }
+      expect.objectContaining({ source: "website" })
     );
   });
 

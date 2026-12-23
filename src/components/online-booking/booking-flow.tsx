@@ -42,8 +42,20 @@ interface Booked {
   service: string;
   stylist: string;
   name: string;
-  textSent: boolean;
+  texting: boolean;
   skinTest: boolean;
+  /** Made by an earlier press of Confirm, for something other than what is on screen now. */
+  earlier?: boolean;
+}
+
+/**
+ * A key for one checkout, sent with every press of Confirm in it. If the
+ * answer to the first is lost (a tunnel, a lift), the second is given the
+ * booking the first one made instead of being told its own time has gone.
+ * Not crypto.randomUUID, which a page embedding this over http has not got.
+ */
+function newCheckoutKey(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**
@@ -171,6 +183,9 @@ export function BookingFlow({
     presetSlot ? "details" : preset ? (preset.requiresPatchTest ? "colour" : "time") : "service"
   );
   const [booked, setBooked] = useState<Booked | null>(null);
+  // Kept here, not on the details step: going back for another time is still
+  // the same checkout. Made when first sent, as the page itself is cached.
+  const checkout = useRef<string | null>(null);
 
   // The browser's back button walks back through the steps. `depth` is how
   // many steps this flow has pushed, so "back" never leaves it by accident:
@@ -360,11 +375,13 @@ export function BookingFlow({
               slot={slot}
               stylist={stylist}
               newClient={newClient}
+              checkoutKey={() => (checkout.current ??= newCheckoutKey())}
               onSlot={setSlot}
               onChangeTime={back}
               onChangeService={() => setStep(chosen.length > 1 ? "time" : "service")}
               onBooked={(b) => {
                 isBooked.current = true;
+                checkout.current = null;
                 setBooked(b);
                 setStepState("done");
                 rootRef.current?.scrollTo?.({ top: 0 });
@@ -1152,6 +1169,7 @@ function DetailsStep({
   slot,
   stylist,
   newClient,
+  checkoutKey,
   onSlot,
   onChangeTime,
   onChangeService,
@@ -1162,6 +1180,8 @@ function DetailsStep({
   slot: PublicSlot;
   stylist: string | null;
   newClient: boolean;
+  /** This checkout's key (newCheckoutKey), the same each time it is asked for. */
+  checkoutKey: () => string;
   onSlot: (s: PublicSlot) => void;
   onChangeTime: () => void;
   onChangeService: () => void;
@@ -1200,6 +1220,7 @@ function DetailsStep({
           newClient,
           notes,
           company,
+          key: checkoutKey(),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -1214,7 +1235,11 @@ function DetailsStep({
         alternatives: body.alternatives,
       });
     } catch {
-      setProblem({ code: "failed", error: "Could not reach the salon. Check your connection and try again." });
+      // It may have been booked and only the answer lost: the key makes trying again safe.
+      setProblem({
+        code: "failed",
+        error: "We lost the connection before hearing back. Tap Confirm booking again: you won't be booked twice.",
+      });
     } finally {
       setSending(false);
     }
@@ -1417,8 +1442,14 @@ function DoneStep({
           You&rsquo;re booked{first ? `, ${first}` : ""}
         </h1>
         <p className="text-[#5A4F63]">
-          {booked.textSent ? "We've texted you the details." : "Keep a note of the details below."}
+          {booked.texting ? "We're texting you the details." : "Keep a note of the details below."}
         </p>
+        {booked.earlier && (
+          <p className="rounded-xl border border-orange-300 bg-orange-50 p-3 text-sm">
+            Your first try had already gone through, so this is the booking you have.
+            {salon.phone ? " Ring us if you want to change it." : ""}
+          </p>
+        )}
       </div>
 
       <div className="space-y-4 rounded-[22px] border-[1.5px] border-[#16121A] bg-white p-5">

@@ -73,6 +73,18 @@ describe("sending, with the sender from Admin", () => {
     expect(new URLSearchParams(fetchMock.mock.calls[0][1].body).get("From")).toBe("HOANG NAILS");
   });
 
+  it("gives up on a text service that does not answer, and says so", async () => {
+    db.salonSender = "HOANG NAILS";
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockImplementationOnce(async (_url, init) => {
+      expect((init as RequestInit).signal).toBeInstanceOf(AbortSignal);
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    });
+    const r = await sendSms("org", "07700 900123", "Hi");
+    expect(r.ok).toBe(false);
+    expect(textFailureKey(r.ok ? null : r.reason)).toBe("textFail.network");
+  });
+
   it("fails without one, with the reason the CRM explains", async () => {
     const r = await sendSms("org", "07700 900123", "Hi");
     expect(r).toMatchObject({ ok: false, reason: "No SMS sender configured for this organization" });

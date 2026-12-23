@@ -131,6 +131,12 @@ export interface BookingProvider {
   createBooking?(r: BookingWrite): Promise<BookingWriteResult>;
   /** Present only when `capabilities.createBooking`. */
   cancelBooking?(organizationId: string, ref: string, calendarId?: string): Promise<void>;
+  /**
+   * Whether a booking's calendar entry is still there: staff delete entries
+   * in the calendar itself. Throws when it cannot be asked. Present only on a
+   * diary that is somebody else's calendar.
+   */
+  hasBooking?(ref: string, calendarId: string): Promise<boolean>;
 }
 
 export type ReadableProvider = BookingProvider &

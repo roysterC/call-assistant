@@ -43,7 +43,8 @@ describe("who may double-book", () => {
     // The default must be the safe one: a caller that forgets the flag is
     // checked for clashes, never let through.
     const diary = readFileSync(join(ROOT, "lib/booking/diary.ts"), "utf8");
-    expect(diary).toMatch(/if \(!write\.allowOverlap\) \{\s*const clash = await findClash/);
-    expect(diary).toMatch(/if \(!move\.allowOverlap\)/);
+    expect(diary).toMatch(/if \(!write\.allowOverlap\) \{\s*await refuseIfBusy\(/);
+    expect(diary).toMatch(/if \(!move\.allowOverlap\) \{\s*await refuseIfBusy\(/);
+    expect(diary).toMatch(/if \(!allowOverlap\) \{\s*const taken = await findClash\(/);
   });
 });

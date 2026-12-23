@@ -16,6 +16,7 @@
  * must be "Make changes to events".
  */
 
+import { randomUUID } from "node:crypto";
 import { google, type calendar_v3 } from "googleapis";
 import { matchStylist, type Stylist } from "@/lib/salon-config";
 import type { BusyBlock } from "../availability";
@@ -40,6 +41,9 @@ export function googleCredentialsConfigured(): boolean {
   );
 }
 
+/** How long to wait for one answer from Google before giving up on it. */
+const GOOGLE_TIMEOUT_MS = 10_000;
+
 let cachedClient: calendar_v3.Calendar | null = null;
 
 function calendarClient(): calendar_v3.Calendar {
@@ -59,8 +63,21 @@ function calendarClient(): calendar_v3.Calendar {
   const key = rawKey.replace(/^"|"$/g, "").replace(/\\n/g, "\n");
 
   const auth = new google.auth.JWT({ email, key, scopes: SCOPES });
-  cachedClient = google.calendar({ version: "v3", auth });
+  // Bounded: a booking holds its stylist's lock while Google answers.
+  cachedClient = google.calendar({ version: "v3", auth, timeout: GOOGLE_TIMEOUT_MS });
   return cachedClient;
+}
+
+/** The HTTP status Google answered with, or null when it did not answer. */
+function errorStatus(err: unknown): number | null {
+  const e = err as { status?: unknown; response?: { status?: unknown } } | null;
+  const status = Number(e?.response?.status ?? e?.status);
+  return Number.isInteger(status) && status >= 400 ? status : null;
+}
+
+function isGone(err: unknown): boolean {
+  const status = errorStatus(err);
+  return status === 404 || status === 410;
 }
 
 // -------------------------------------------------------------------------
@@ -211,10 +228,14 @@ export function createGoogleProvider(
         }
       }
 
+      // Our own id for the event (Google takes letters a-v and digits), so one
+      // whose answer never came can still be found and taken off again.
+      const eventId = randomUUID().replace(/-/g, "");
       try {
         const res = await calendarClient().events.insert({
           calendarId: stylist.googleCalendarId,
           requestBody: {
+            id: eventId,
             summary: `${r.serviceName} — ${r.clientName}`,
             description: [
               `Client: ${r.clientName}`,
@@ -251,6 +272,15 @@ export function createGoogleProvider(
         };
       } catch (err) {
         console.error("[GOOGLE] events.insert failed:", err);
+        // No answer is not a no: it may have been written all the same, and
+        // would block the time with nobody booked in it.
+        if (!errorStatus(err)) {
+          await calendarClient()
+            .events.delete({ calendarId: stylist.googleCalendarId, eventId })
+            .catch((e) => {
+              if (!isGone(e)) console.error(`[GOOGLE] Could not check that event ${eventId} was not written:`, e);
+            });
+        }
         return {
           ok: false,
           reason: err instanceof Error ? err.message : "Calendar write failed.",
@@ -265,6 +295,17 @@ export function createGoogleProvider(
     ): Promise<void> {
       if (!calendarId) throw new Error("cancelBooking requires a calendarId");
       await calendarClient().events.delete({ calendarId, eventId: ref });
+    },
+
+    async hasBooking(ref: string, calendarId: string): Promise<boolean> {
+      try {
+        const res = await calendarClient().events.get({ calendarId, eventId: ref });
+        // A deleted event can still be read for a while, marked cancelled.
+        return res.data.status !== "cancelled";
+      } catch (err) {
+        if (isGone(err)) return false;
+        throw err;
+      }
     },
   };
 }

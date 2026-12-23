@@ -16,7 +16,7 @@ import {
   servicesPicked,
   type SalonService,
 } from "@/lib/salon-config";
-import { bookAppointment } from "@/lib/booking/diary";
+import { bookAppointment, changeAppointmentStatus } from "@/lib/booking/diary";
 import { normalisePhone } from "@/lib/phone";
 import { textRecipient } from "@/lib/client-link";
 import { cancellationBody, sendSms } from "@/lib/sms";
@@ -139,10 +139,8 @@ export async function PATCH(req: NextRequest) {
       select: {
         organizationId: true,
         stylistName: true,
-        technicianId: true,
         status: true,
         startsAt: true,
-        endsAt: true,
         serviceText: true,
         lead: { include: { contactLead: { select: { name: true, phone: true } } } },
       },
@@ -151,35 +149,13 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    // Undoing a cancellation puts the booking back in the diary, where its
-    // time may have gone to someone else since.
+    // Undoing a cancellation is a booking made: not while the plan is paused.
     if (status === "booked" && existing.status === "cancelled") {
-      // Back in the diary is a booking made: not while the plan is paused.
       const paused = await refuseIfRestricted(ctx.organizationId, ctx);
       if (paused) return paused;
-      const taken = await prisma.appointment.findFirst({
-        where: {
-          organizationId: ctx.organizationId,
-          id: { not: id },
-          status: { in: ["booked", "completed"] },
-          ...byTechnician(existing.technicianId, existing.stylistName),
-          startsAt: { lt: existing.endsAt },
-          endsAt: { gt: existing.startsAt },
-        },
-        select: { serviceText: true, lead: { select: { name: true } } },
-      });
-      if (taken) {
-        return NextResponse.json(
-          {
-            error: `That time has been booked since (${taken.lead.name ?? "another client"}, ${taken.serviceText}). Book them again at another time instead.`,
-          },
-          { status: 409 }
-        );
-      }
     }
 
-    const data: Record<string, unknown> = {};
-    if (status !== undefined) data.status = status;
+    const data: { notes?: string | null; amountMinor?: number | null } = {};
     if (notes !== undefined) data.notes = notes;
 
     // What was taken, in pence. Explicit null clears it — someone correcting
@@ -200,20 +176,40 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    if (Object.keys(data).length === 0) {
+    if (status === undefined && Object.keys(data).length === 0) {
       return NextResponse.json(
         { error: "at least one of status, notes, amountMinor is required" },
         { status: 400 }
       );
     }
 
-    const appointment = await prisma.appointment.update({ where: { id }, data });
+    let appointment;
+    let cancelledNow = false;
+    if (status === undefined) {
+      appointment = await prisma.appointment.update({ where: { id }, data });
+    } else {
+      // Checked and written in one step (diary.ts): what may follow what, and
+      // that a booking put back still has its time to itself.
+      const changed = await changeAppointmentStatus(
+        status === "booked" ? await getBookingProvider(ctx.organizationId) : null,
+        { organizationId: ctx.organizationId, id },
+        status,
+        data,
+        // "Put it back anyway": the desk has seen what has its time now, and may overbook.
+        { allowOverlap: body.anyway === true }
+      );
+      if (!changed.ok) {
+        return NextResponse.json({ error: changed.reason, overlap: changed.overlap === true }, { status: 409 });
+      }
+      appointment = changed.appointment;
+      cancelledNow = status === "cancelled" && changed.from !== "cancelled";
+    }
 
     // The client told it is cancelled, on their own number or the one they
     // are reached through.
     let textSent = false;
     let textError: string | null = null;
-    if (status === "cancelled" && existing.status !== "cancelled" && notifyClient) {
+    if (cancelledNow && notifyClient) {
       const to = textRecipient(existing.lead);
       if (!to) {
         textError = "There is no number to text.";

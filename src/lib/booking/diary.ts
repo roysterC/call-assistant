@@ -9,8 +9,13 @@
  * That step holds a transaction-scoped advisory lock on the stylist for the
  * length of check-and-write. Two bookings for different stylists never wait
  * on each other; two for the same stylist queue, and the second one sees the
- * first one's row. This is stricter than the Google path, whose free/busy
- * check and insert are separate requests.
+ * first one's row. A Google diary holds the same lock across its free/busy
+ * check, the event and our row, so its bookings queue the same way; an event
+ * we then fail to record is taken off the calendar again.
+ *
+ * A booking's status changes here too (changeAppointmentStatus): putting a
+ * cancelled booking or a no-show back takes the chair again, so it is held to
+ * the same lock and the same check as making one.
  *
  * Blocked time (lunch, holidays, closures) is checked in the same step, on
  * either diary: a phone booking into a block is refused exactly like one into
@@ -32,14 +37,18 @@ import {
   type BlockOccurrence,
 } from "@/lib/time-blocks";
 import type { BusyBlock } from "./availability";
-import type { BookingWrite, WritableProvider } from "./types";
+import { canCreateBooking, type BookingProvider, type BookingWrite, type WritableProvider } from "./types";
 
 /** Statuses that hold a chair. Cancelled and no-show time is free again. */
 const OCCUPYING_STATUSES = ["booked", "completed"];
 
-/** Serialise every check-and-write for one technician at one salon: by her id, so a rename cannot split the lock. */
-async function lockStylist(tx: Tx, organizationId: string, stylistName: string) {
-  const who = (await technicianIdFor(tx, organizationId, stylistName)) ?? stylistName.toLowerCase();
+/**
+ * Serialise every check-and-write for one technician at one salon: by her id,
+ * so a rename cannot split the lock. `technicianId` when the caller has it
+ * already (a booking's own, which still says who after she leaves the team).
+ */
+async function lockStylist(tx: Tx, organizationId: string, stylistName: string, technicianId?: string | null) {
+  const who = technicianId ?? (await technicianIdFor(tx, organizationId, stylistName)) ?? stylistName.toLowerCase();
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}), hashtext(${who}))`;
 }
 
@@ -50,10 +59,16 @@ export async function findClash(
   stylistName: string,
   start: Date,
   end: Date,
-  excludeId?: string
+  opts: {
+    excludeId?: string;
+    /** Only bookings written or changed since then. */
+    since?: Date;
+    /** Hers, when the caller has it: a booking's own. */
+    technicianId?: string | null;
+  } = {}
 ) {
   // Hers by id (src/lib/technicians.ts), so a rename cannot hide her bookings.
-  const technicianId = await technicianIdFor(db, organizationId, stylistName);
+  const technicianId = opts.technicianId ?? (await technicianIdFor(db, organizationId, stylistName));
   return db.appointment.findFirst({
     where: {
       organizationId,
@@ -61,9 +76,10 @@ export async function findClash(
       status: { in: OCCUPYING_STATUSES },
       startsAt: { lt: end },
       endsAt: { gt: start },
-      ...(excludeId ? { id: { not: excludeId } } : {}),
+      ...(opts.excludeId ? { id: { not: opts.excludeId } } : {}),
+      ...(opts.since ? { updatedAt: { gte: opts.since } } : {}),
     },
-    select: { id: true, startsAt: true, endsAt: true, serviceText: true },
+    select: { id: true, startsAt: true, endsAt: true, serviceText: true, lead: { select: { name: true } } },
   });
 }
 
@@ -142,9 +158,16 @@ export async function busyFromDiary(
   return out;
 }
 
-class SlotTaken extends Error {
-  constructor(readonly reason: string) {
-    super(reason);
+/** Not booked, and why: thrown inside a transaction so nothing in it is kept. */
+class NotBooked extends Error {
+  constructor(readonly refusal: DiaryRefusal) {
+    super(refusal.reason);
+  }
+}
+
+class SlotTaken extends NotBooked {
+  constructor(reason: string) {
+    super({ ok: false, conflict: true, reason });
   }
 }
 
@@ -167,84 +190,137 @@ type AppointmentRecord = Omit<
   "startsAt" | "endsAt" | "googleEventId" | "googleCalendarId"
 >;
 
-type DiaryResult<T> =
-  | { ok: true; appointment: T }
-  | { ok: false; reason: string; conflict?: boolean };
+/** Why an online booking was turned away for how many there have been (online-booking/limits.ts). */
+export type LimitReached = "number" | "network" | "salon";
+
+type DiaryRefusal = { ok: false; reason: string; conflict?: boolean; limited?: LimitReached };
+
+type DiaryResult<T> = { ok: true; appointment: T } | DiaryRefusal;
+
+/** Long enough for Google's two answers (its own calls give up at ten seconds each) inside the lock. */
+const GOOGLE_TRANSACTION = { timeout: 45_000, maxWait: 10_000 };
+
+/** Google may take a moment to call a time busy after an event goes in: ours from the last while are checked too. */
+const JUST_WRITTEN_MS = 2 * 60_000;
+
+/** What bookAppointment is told beyond the booking itself. */
+interface BookOptions {
+  /**
+   * A last question before the row is written, asked inside the same
+   * transaction: whether this salon, or this number, has had all the online
+   * bookings it may (online-booking/limits.ts).
+   */
+  limit?: (tx: Tx) => Promise<LimitReached | null>;
+}
+
+type Booked = Awaited<ReturnType<typeof insertNumberedAppointment>>;
 
 /**
  * Book `write` into the diary and record it as `record`.
  *
  * The result is the same whichever diary the salon is on, so callers do not
  * branch: ok means the chair is taken and the appointment is numbered.
+ *
+ * `record.onlineKey` makes it safe to ask twice: the second time gives back
+ * the booking the first one made (`repeat`), and writes nothing.
  */
 export async function bookAppointment(
   provider: WritableProvider,
   write: BookingWrite,
-  record: AppointmentRecord
-): Promise<DiaryResult<Awaited<ReturnType<typeof insertNumberedAppointment>>>> {
+  record: AppointmentRecord,
+  opts: BookOptions = {}
+): Promise<DiaryResult<Booked> & { repeat?: boolean }> {
+  const { organizationId, stylistName } = write;
   const startsAt = new Date(write.startsAt);
   const endsAt = new Date(startsAt.getTime() + write.durationMinutes * 60_000);
+  const native = provider.id === "native";
+  /** The calendar event, once there is one: to take off again if our row does not follow. */
+  let event = null as CalendarEvent | null;
 
-  if (provider.id === "native") {
-    try {
-      const appointment = await prisma.$transaction(async (tx) => {
-        await lockStylist(tx, write.organizationId, write.stylistName);
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        const before = record.onlineKey ? await bookedWithKey(tx, organizationId, record.onlineKey) : null;
+        if (before) return { ok: true as const, appointment: before, repeat: true };
+
+        await lockStylist(tx, organizationId, stylistName);
         // A desk overbook is a decision made looking at the diary; a caller
         // cannot see it, so the phone never gets one.
         if (!write.allowOverlap) {
-          const clash = await findClash(
-            tx,
-            write.organizationId,
-            write.stylistName,
-            startsAt,
-            endsAt
-          );
-          if (clash) throw new SlotTaken(TAKEN);
-          const block = await findBlockClash(
-            tx,
-            write.organizationId,
-            write.stylistName,
-            startsAt,
-            endsAt
-          );
-          if (block) throw new SlotTaken(blockedReason(write.stylistName, block));
+          await refuseIfBusy(tx, organizationId, stylistName, startsAt, endsAt, { native });
         }
-        return insertNumberedAppointment(tx, { ...record, startsAt, endsAt });
-      });
-      return { ok: true, appointment };
-    } catch (err) {
-      if (err instanceof SlotTaken) return { ok: false, conflict: true, reason: err.reason };
-      throw err;
-    }
-  }
+        const limited = await opts.limit?.(tx);
+        if (limited) throw new NotBooked({ ok: false, limited, reason: "Too many online bookings." });
+        if (native) {
+          return { ok: true as const, appointment: await insertNumberedAppointment(tx, { ...record, startsAt, endsAt }) };
+        }
 
-  // Google has no idea about our blocks, so they are checked before it is
-  // asked to write.
-  if (!write.allowOverlap) {
-    const block = await findBlockClash(
-      prisma,
-      write.organizationId,
-      write.stylistName,
-      startsAt,
-      endsAt
+        const written = await provider.createBooking(write);
+        if (!written.ok) throw new NotBooked(written);
+        event = { ref: written.ref, calendarId: written.calendarId };
+        const appointment = await insertNumberedAppointment(tx, {
+          ...record,
+          startsAt: new Date(written.startsAt),
+          endsAt: new Date(written.endsAt),
+          googleEventId: written.ref,
+          googleCalendarId: written.calendarId ?? null,
+        });
+        return { ok: true as const, appointment };
+      },
+      native ? undefined : GOOGLE_TRANSACTION
     );
-    if (block) {
-      return { ok: false, conflict: true, reason: blockedReason(write.stylistName, block) };
-    }
+  } catch (err) {
+    if (event) await takeOffCalendar(provider, organizationId, event);
+    if (err instanceof NotBooked) return err.refusal;
+    throw err;
   }
+}
 
-  const written = await provider.createBooking(write);
-  if (!written.ok) return written;
-  const appointment = await prisma.$transaction((tx) =>
-    insertNumberedAppointment(tx, {
-      ...record,
-      startsAt: new Date(written.startsAt),
-      endsAt: new Date(written.endsAt),
-      googleEventId: written.ref,
-      googleCalendarId: written.calendarId ?? null,
-    })
-  );
-  return { ok: true, appointment };
+/**
+ * The booking already made with this key, if there is one. Waits for another
+ * request with the same key to finish first, so two sent at once make one
+ * booking whoever each of them would have been with.
+ */
+async function bookedWithKey(tx: Tx, organizationId: string, onlineKey: string): Promise<Booked | null> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`online|${organizationId}`}), hashtext(${onlineKey}))`;
+  return tx.appointment.findFirst({ where: { organizationId, onlineKey }, include: { lead: true } });
+}
+
+/**
+ * Throws SlotTaken when the time is booked or blocked out. On a Google diary
+ * the calendar itself says what is booked (createBooking asks it), and staff
+ * move things there without telling us, so only our own latest writes are
+ * checked here: the ones Google may not be showing yet.
+ */
+async function refuseIfBusy(
+  tx: Tx,
+  organizationId: string,
+  stylistName: string,
+  start: Date,
+  end: Date,
+  opts: { native: boolean; excludeId?: string }
+) {
+  const since = opts.native ? undefined : new Date(Date.now() - JUST_WRITTEN_MS);
+  if (await findClash(tx, organizationId, stylistName, start, end, { excludeId: opts.excludeId, since })) {
+    throw new SlotTaken(TAKEN);
+  }
+  const block = await findBlockClash(tx, organizationId, stylistName, start, end);
+  if (block) throw new SlotTaken(blockedReason(stylistName, block));
+}
+
+interface CalendarEvent {
+  ref: string;
+  calendarId?: string;
+}
+
+/** Undo a calendar event whose booking was not kept. Never throws: what went wrong is already on its way back. */
+async function takeOffCalendar(provider: WritableProvider, organizationId: string, event: CalendarEvent): Promise<void> {
+  try {
+    if (!provider.cancelBooking) throw new Error(`${provider.id} bookings cannot be cancelled from here`);
+    await provider.cancelBooking(organizationId, event.ref, event.calendarId);
+  } catch (err) {
+    console.error(`[DIARY] Event ${event.ref} has no booking and could not be removed from ${event.calendarId}:`, err);
+  }
 }
 
 /** What is needed of an appointment to move it. */
@@ -280,8 +356,9 @@ interface AppointmentMove {
  *
  * On Google the new slot is booked BEFORE the old one is released: if the new
  * time turned out to be taken, releasing first would leave the client with no
- * appointment at all. If the old event cannot be removed the move still
- * stands, and a line in the notes says so.
+ * appointment at all. It is released once our record says the new time, so a
+ * move that fails leaves the old one as it was; if it then cannot be removed
+ * the move still stands, and a line in the notes says so.
  */
 export async function moveAppointment(
   provider: WritableProvider,
@@ -297,6 +374,7 @@ export async function moveAppointment(
 > {
   const { organizationId } = appt;
   const endsAt = new Date(move.startsAt.getTime() + move.durationMinutes * 60_000);
+  const native = provider.id === "native";
   const placed = {
     startsAt: move.startsAt,
     endsAt,
@@ -304,101 +382,234 @@ export async function moveAppointment(
     technicianId: await technicianIdFor(prisma, organizationId, move.stylistName),
     durationMinutes: move.durationMinutes,
   };
+  let event = null as CalendarEvent | null;
 
-  if (provider.id === "native") {
-    try {
-      const appointment = await prisma.$transaction(async (tx) => {
+  let appointment: { id: string; startsAt: Date; endsAt: Date };
+  try {
+    appointment = await prisma.$transaction(
+      async (tx) => {
         await lockStylist(tx, organizationId, move.stylistName);
         if (!move.allowOverlap) {
-          const clash = await findClash(
-            tx,
+          await refuseIfBusy(tx, organizationId, move.stylistName, move.startsAt, endsAt, { native, excludeId: appt.id });
+        }
+        let calendar: Prisma.AppointmentUncheckedUpdateInput = {};
+        if (!native) {
+          const written = await provider.createBooking({
             organizationId,
-            move.stylistName,
-            move.startsAt,
-            endsAt,
-            appt.id
-          );
-          if (clash) throw new SlotTaken(TAKEN);
-          const block = await findBlockClash(
-            tx,
-            organizationId,
-            move.stylistName,
-            move.startsAt,
-            endsAt
-          );
-          if (block) throw new SlotTaken(blockedReason(move.stylistName, block));
+            startsAt: move.startsAt.toISOString(),
+            durationMinutes: move.durationMinutes,
+            serviceName: move.serviceName,
+            stylistName: move.stylistName,
+            clientName: appt.lead.name || appt.lead.phone || "Client",
+            clientPhone: appt.lead.phone ?? "",
+            clientEmail: appt.lead.email ?? null,
+            leadId: appt.lead.id,
+            allowOverlap: move.allowOverlap,
+          });
+          if (!written.ok) throw new NotBooked(written);
+          event = { ref: written.ref, calendarId: written.calendarId };
+          calendar = {
+            startsAt: new Date(written.startsAt),
+            endsAt: new Date(written.endsAt),
+            googleEventId: written.ref,
+            googleCalendarId: written.calendarId ?? null,
+          };
         }
         return tx.appointment.update({
           where: { id: appt.id },
-          data: { ...data, ...placed },
+          data: { ...data, ...placed, ...calendar },
           select: { id: true, startsAt: true, endsAt: true },
         });
-      });
-      return { ok: true, appointment };
-    } catch (err) {
-      if (err instanceof SlotTaken) return { ok: false, conflict: true, reason: err.reason };
-      throw err;
-    }
-  }
-
-  if (!move.allowOverlap) {
-    const block = await findBlockClash(
-      prisma,
-      organizationId,
-      move.stylistName,
-      move.startsAt,
-      endsAt
+      },
+      native ? undefined : GOOGLE_TRANSACTION
     );
-    if (block) {
-      return { ok: false, conflict: true, reason: blockedReason(move.stylistName, block) };
-    }
+  } catch (err) {
+    if (event) await takeOffCalendar(provider, organizationId, event);
+    if (err instanceof NotBooked) return err.refusal;
+    throw err;
   }
+  if (native || !appt.googleEventId || !provider.cancelBooking) return { ok: true, appointment, oldCleared: true };
 
-  const written = await provider.createBooking({
-    organizationId,
-    startsAt: move.startsAt.toISOString(),
-    durationMinutes: move.durationMinutes,
-    serviceName: move.serviceName,
-    stylistName: move.stylistName,
-    clientName: appt.lead.name || appt.lead.phone || "Client",
-    clientPhone: appt.lead.phone ?? "",
-    clientEmail: appt.lead.email ?? null,
-    leadId: appt.lead.id,
-    allowOverlap: move.allowOverlap,
-  });
-  if (!written.ok) return written;
-
-  let oldCleared = true;
-  if (appt.googleEventId && provider.cancelBooking) {
-    try {
-      await provider.cancelBooking(
-        organizationId,
-        appt.googleEventId,
-        appt.googleCalendarId ?? undefined
-      );
-    } catch (err) {
-      oldCleared = false;
-      console.error("[DIARY] Releasing the old slot failed:", err);
-    }
+  try {
+    await provider.cancelBooking(organizationId, appt.googleEventId, appt.googleCalendarId ?? undefined);
+    return { ok: true, appointment, oldCleared: true };
+  } catch (err) {
+    console.error("[DIARY] Releasing the old slot failed:", err);
   }
+  // Moved all the same: the note asks the desk to take the old entry out.
+  if (typeof data.notes === "string") {
+    await prisma.appointment
+      .update({
+        where: { id: appt.id },
+        data: { notes: `${data.notes} — OLD CALENDAR ENTRY NOT REMOVED, delete it by hand` },
+      })
+      .catch((err) => console.error("[DIARY] Could not note the old calendar entry:", err));
+  }
+  return { ok: true, appointment, oldCleared: false };
+}
 
-  const notes =
-    !oldCleared && typeof data.notes === "string"
-      ? `${data.notes} — OLD CALENDAR ENTRY NOT REMOVED, delete it by hand`
-      : data.notes;
+// -------------------------------------------------------------------------
+// Status
+// -------------------------------------------------------------------------
 
-  const appointment = await prisma.appointment.update({
-    where: { id: appt.id },
-    data: {
-      ...data,
-      notes,
-      ...placed,
-      startsAt: new Date(written.startsAt),
-      endsAt: new Date(written.endsAt),
-      googleEventId: written.ref,
-      googleCalendarId: written.calendarId ?? null,
-    },
-    select: { id: true, startsAt: true, endsAt: true },
-  });
-  return { ok: true, appointment, oldCleared };
+export type AppointmentStatus = "booked" | "cancelled" | "completed" | "no_show";
+
+/**
+ * Where each status may go from the desk. A finished booking goes back to
+ * booked (Undo) before it becomes anything else, so nothing takes a chair
+ * again without passing the check that it is still free.
+ */
+const NEXT_STATUS: Record<AppointmentStatus, readonly AppointmentStatus[]> = {
+  booked: ["cancelled", "completed", "no_show"],
+  cancelled: ["booked"],
+  completed: ["booked"],
+  no_show: ["booked"],
+};
+
+/** Whether a booking may go from one status to another. To the same one is always fine: nothing changes. */
+export function statusCanGo(from: string, to: string): boolean {
+  return from === to || (NEXT_STATUS[from as AppointmentStatus] ?? []).some((s) => s === to);
+}
+
+/** Whether going from one status to another takes the stylist's time again. */
+export function takesChairAgain(from: string, to: string): boolean {
+  return !OCCUPYING_STATUSES.includes(from) && OCCUPYING_STATUSES.includes(to);
+}
+
+type StatusChange =
+  | { ok: true; from: string; appointment: Prisma.AppointmentGetPayload<object> }
+  | {
+      ok: false;
+      reason: string;
+      /**
+       * Its time has gone to someone else, or is blocked out: the desk may
+       * still put it back on top (`allowOverlap`), as it may overbook.
+       */
+      overlap?: boolean;
+    };
+
+/**
+ * Change a booking's status, and anything given with it (what was paid, a
+ * note), as one step under its stylist's lock.
+ *
+ * Read again once the lock is held, so two people changing the same booking
+ * take turns, and a booking put back (Undo) sees one made for the same time a
+ * moment earlier. On a Google diary, one put back whose calendar entry has
+ * since been deleted is given a new one, or its time would show as free.
+ */
+export async function changeAppointmentStatus(
+  /** The salon's diary, when putting a booking back; null when that is not what this does. */
+  provider: BookingProvider | null,
+  where: { organizationId: string; id: string },
+  to: AppointmentStatus,
+  data: Prisma.AppointmentUncheckedUpdateInput = {},
+  opts: { allowOverlap?: boolean } = {}
+): Promise<StatusChange> {
+  const { organizationId, id } = where;
+  const allowOverlap = opts.allowOverlap ?? false;
+  const google = provider?.id === "google" && canCreateBooking(provider) ? provider : null;
+  let event = null as CalendarEvent | null;
+
+  try {
+    return await prisma.$transaction(
+      async (tx): Promise<StatusChange> => {
+        const seen = await tx.appointment.findFirst({ where, select: { stylistName: true, technicianId: true } });
+        if (!seen) return { ok: false, reason: GONE };
+        await lockStylist(tx, organizationId, seen.stylistName, seen.technicianId);
+        // The row too: a move to another stylist holds her lock, not this one.
+        await tx.$executeRaw`SELECT 1 FROM ca_appointments WHERE id = ${id} FOR UPDATE`;
+        const a = await tx.appointment.findFirst({ where, include: { lead: true } });
+        if (!a) return { ok: false, reason: GONE };
+        if (a.technicianId !== seen.technicianId || a.stylistName !== seen.stylistName) {
+          return { ok: false, reason: "This booking has just been moved. Close it and open it again." };
+        }
+        if (!statusCanGo(a.status, to)) {
+          return { ok: false, reason: `This booking is already marked as ${STATUS_WORDS[a.status] ?? a.status}. Undo that first.` };
+        }
+
+        let calendar: Prisma.AppointmentUncheckedUpdateInput = {};
+        if (takesChairAgain(a.status, to)) {
+          if (!allowOverlap) {
+            const taken = await findClash(tx, organizationId, a.stylistName, a.startsAt, a.endsAt, {
+              excludeId: id,
+              technicianId: a.technicianId,
+            });
+            if (taken) {
+              return {
+                ok: false,
+                overlap: true,
+                reason: `That time has been booked since (${taken.lead.name ?? "another client"}, ${taken.serviceText}).`,
+              };
+            }
+            const block = await findBlockClash(tx, organizationId, a.stylistName, a.startsAt, a.endsAt);
+            if (block) {
+              return {
+                ok: false,
+                overlap: true,
+                reason:
+                  block.stylistName === null
+                    ? "The salon is now closed at that time."
+                    : `${a.stylistName} is blocked out at that time now.`,
+              };
+            }
+          }
+          const there = google ? await stillOnCalendar(google, a) : true;
+          if (there === null) {
+            return { ok: false, reason: "The Google calendar could not be reached, so nothing was changed. Please try again." };
+          }
+          if (google && !there) {
+            const written = await google.createBooking({
+              organizationId,
+              startsAt: a.startsAt.toISOString(),
+              durationMinutes: a.durationMinutes,
+              serviceName: a.serviceText,
+              stylistName: a.stylistName,
+              clientName: a.lead.name || a.lead.phone || "Client",
+              clientPhone: a.lead.phone ?? "",
+              clientEmail: a.lead.email,
+              leadId: a.leadId,
+              allowOverlap,
+            });
+            if (!written.ok) {
+              return written.conflict
+                ? { ok: false, overlap: true, reason: "Something else is in the Google calendar at that time now." }
+                : { ok: false, reason: `It could not be put back in the Google calendar: ${written.reason}` };
+            }
+            event = { ref: written.ref, calendarId: written.calendarId };
+            calendar = { googleEventId: written.ref, googleCalendarId: written.calendarId ?? null };
+          }
+        }
+
+        const appointment = await tx.appointment.update({ where: { id }, data: { ...data, ...calendar, status: to } });
+        return { ok: true, from: a.status, appointment };
+      },
+      google ? GOOGLE_TRANSACTION : undefined
+    );
+  } catch (err) {
+    if (event && google) await takeOffCalendar(google, organizationId, event);
+    throw err;
+  }
+}
+
+const GONE = "This booking could not be found.";
+
+const STATUS_WORDS: Record<string, string> = {
+  booked: "booked",
+  cancelled: "cancelled",
+  completed: "done",
+  no_show: "a no-show",
+};
+
+/** Whether a booking's calendar entry is still there (one never written is not), or null when the calendar cannot say. */
+async function stillOnCalendar(
+  provider: WritableProvider,
+  a: { googleEventId: string | null; googleCalendarId: string | null }
+): Promise<boolean | null> {
+  if (!a.googleEventId || !a.googleCalendarId || !provider.hasBooking) return false;
+  try {
+    return await provider.hasBooking(a.googleEventId, a.googleCalendarId);
+  } catch (err) {
+    console.error(`[DIARY] Could not look up calendar event ${a.googleEventId}:`, err);
+    return null;
+  }
 }

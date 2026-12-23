@@ -31,6 +31,8 @@ import { resolveBookedService, serviceIsStaffedOn, stylistWorksOn } from "@/lib/
 import { addCalendarDays, zonedDateString } from "@/lib/business-hours";
 import { normaliseCallerName } from "@/lib/caller-name";
 import { handleBookAppointment } from "@/lib/receptionist/booking";
+import { canText } from "@/lib/sms";
+import { onlineLimit, warnOfLimit } from "./limits";
 import { buildPublicSalon, pickPublicServices, type PublicSalon } from "./catalogue";
 import { groupSlotsByDay, nearestSlots, slotWindow, type DaySlots, type PublicSlot } from "./slots";
 
@@ -247,6 +249,20 @@ interface OnlineBookingRequest {
   /** For colour: a new client to the salon. */
   newClient?: unknown;
   notes?: unknown;
+  /**
+   * The page's own key for this checkout, the same each time Confirm is
+   * pressed: a booking whose answer was lost on the way back is given again,
+   * not made twice.
+   */
+  key?: unknown;
+}
+
+/** How the request came in, from the route. */
+interface OnlineRequestContext {
+  /** Where from, for the limit on one connection (rate-limit.ts); null when it cannot be told. */
+  network?: string | null;
+  /** Run once the answer has gone back: Next's `after`. */
+  later?: (work: () => Promise<unknown>) => void;
 }
 
 type OnlineBookingResult =
@@ -257,14 +273,21 @@ type OnlineBookingResult =
       service: string;
       stylist: string;
       name: string;
-      textSent: boolean;
+      /** A text with the details has gone, or is on its way. */
+      texting: boolean;
       skinTest: boolean;
+      /**
+       * An earlier press of Confirm had already made this booking, for
+       * something other than what was just asked (another time, say): it is
+       * this one that stands.
+       */
+      earlier?: boolean;
     }
   | {
       ok: false;
       status: number;
       /** What went wrong, for the page to choose what to show. */
-      code: "closed" | "service" | "name" | "phone" | "time" | "taken" | "too_soon" | "failed";
+      code: "closed" | "service" | "name" | "phone" | "time" | "taken" | "too_soon" | "limit" | "failed";
       error: string;
       /** For "taken" and "too_soon": the nearest times still free. */
       alternatives?: PublicSlot[];
@@ -272,13 +295,70 @@ type OnlineBookingResult =
 
 const NOTES_MAX = 500;
 
+/** " Please ring the salon on 01234 567890.", for the end of a refusal; nothing when it has no number up. */
+function ringThem(online: OnlineSalon): string {
+  return online.salon.phone ? ` Please ring the salon on ${online.salon.phone}.` : "";
+}
+
+/** A checkout key as the page makes it: long and random, so it can only be its own. Null for anything else. */
+export function checkoutKey(raw: unknown): string | null {
+  return typeof raw === "string" && /^[A-Za-z0-9_-]{20,64}$/.test(raw) ? raw : null;
+}
+
+/**
+ * The booking this checkout has already made, as it was first answered, or
+ * null when it has made none.
+ */
+export async function alreadyBooked(
+  online: OnlineSalon,
+  req: OnlineBookingRequest
+): Promise<OnlineBookingResult | null> {
+  const key = checkoutKey(req.key);
+  if (!key) return null;
+  const a = await prisma.appointment.findUnique({
+    where: { organizationId_onlineKey: { organizationId: online.organizationId, onlineKey: key } },
+    include: { lead: { select: { name: true, phone: true } } },
+  });
+  if (!a) return null;
+  if (a.status === "cancelled") {
+    return { ok: false, status: 409, code: "failed", error: `The salon has cancelled that booking.${ringThem(online)}` };
+  }
+  const phone = normalisePhone(typeof req.phone === "string" ? req.phone : "");
+  const visit = visitOf(online, req.service);
+  const start = typeof req.start === "string" ? new Date(req.start).getTime() : NaN;
+  const same =
+    start === a.startsAt.getTime() &&
+    visit.ok &&
+    visit.name === a.serviceText &&
+    phone.ok &&
+    phone.e164 === a.lead.phone;
+  return {
+    ok: true,
+    bookingNumber: a.bookingNumber,
+    start: a.startsAt.toISOString(),
+    service: a.serviceText,
+    stylist: a.stylistName,
+    name: a.lead.name ?? "",
+    texting: Boolean(a.confirmationSentAt) || (!a.confirmationError && (await willText(online, a.lead.phone))),
+    skinTest: a.patchTestRequired,
+    ...(same ? {} : { earlier: true }),
+  };
+}
+
+/** Whether a confirmation can be texted to this number. Not knowing is a no: the page then says to keep a note. */
+async function willText(online: OnlineSalon, phone: string | null): Promise<boolean> {
+  if (!phone) return false;
+  return canText(online.organizationId, phone).catch(() => false);
+}
+
 /** Book a slot chosen online, into the salon's diary. */
 export async function bookOnline(
   online: OnlineSalon,
   req: OnlineBookingRequest,
-  now: Date = new Date()
+  now: Date = new Date(),
+  from: OnlineRequestContext = {}
 ): Promise<OnlineBookingResult> {
-  const call = online.salon.phone ? ` Please ring the salon on ${online.salon.phone}.` : "";
+  const call = ringThem(online);
   if (!online.takesBookings) {
     return { ok: false, status: 409, code: "closed", error: `Online booking is not open just now.${call}` };
   }
@@ -304,6 +384,8 @@ export async function bookOnline(
   const newClient = visit.requiresPatchTest && req.newClient === true;
   const notes = typeof req.notes === "string" ? req.notes.trim().slice(0, NOTES_MAX) : "";
   const stylist = chosenStylist(online.salon, visit, req.stylist);
+  const team = online.cfg.stylists.length;
+  const later = from.later ?? ((work: () => Promise<unknown>) => void work());
 
   const result = (await handleBookAppointment(
     online.organizationId,
@@ -316,7 +398,20 @@ export async function bookOnline(
       ...(visit.requiresPatchTest ? { clientType: newClient ? "new" : "returning" } : {}),
       notes: notes || undefined,
     },
-    { source: "website" }
+    {
+      source: "website",
+      online: {
+        key: checkoutKey(req.key),
+        limit: (tx) =>
+          onlineLimit(tx, {
+            organizationId: online.organizationId,
+            phone: phone.e164,
+            network: from.network ?? null,
+            team,
+          }),
+        later,
+      },
+    }
   )) as Record<string, unknown>;
 
   if (result.success === true) {
@@ -327,8 +422,28 @@ export async function bookOnline(
       service: String(result.service ?? visit.name),
       stylist: String(result.stylist ?? stylist ?? ""),
       name: name.name,
-      textSent: result.textSent === true,
+      texting: await willText(online, phone.e164),
       skinTest: result.patchTestRequired === true,
+    };
+  }
+
+  // Confirm pressed twice, the first still going through: it is the first
+  // that has the time.
+  const before = await alreadyBooked(online, req);
+  if (before) return before;
+
+  if (result.limited) {
+    if (result.limited === "salon") later(() => warnOfLimit(online.organizationId, team));
+    return {
+      ok: false,
+      status: 429,
+      code: "limit",
+      error:
+        result.limited === "salon"
+          ? `Sorry, we can't take more bookings online just now.${call || " Please try again later."}`
+          : result.limited === "number"
+            ? `Sorry, we can't take more online bookings on this number.${call || " Please ring the salon."}`
+            : `Sorry, there have been a lot of bookings from your connection.${call || " Please try again later."}`,
     };
   }
 
