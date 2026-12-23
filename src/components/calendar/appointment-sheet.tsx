@@ -31,6 +31,7 @@ import { formatMoney, minorToInput, parseMoney } from "@/lib/money";
 import { speakablePhone } from "@/lib/phone";
 import { minutesTime } from "@/lib/i18n";
 import { minutesOfDay, salonDate } from "@/lib/calendar-layout";
+import { TeamFace } from "@/components/team-face";
 import { cn } from "@/lib/utils";
 import { toneFor, type ServiceTone } from "@/lib/service-colours";
 import { clientLabel, type CalendarAppointment } from "./day-grid";
@@ -295,7 +296,9 @@ export function AppointmentSheet({
               <span className="min-w-0 flex-1">
                 <strong className="font-semibold">{a.serviceText}</strong>{" "}
                 <span className="text-muted-foreground">
-                  · {t("form.minShort", { n: a.durationMinutes })} · {t("new.withStylist", { stylist: a.stylistName })}
+                  · {t("form.minShort", { n: a.durationMinutes })} ·{" "}
+                  <TeamFace id={a.technicianId} name={a.stylistName} className="inline-flex align-[-5px]" />{" "}
+                  {t("new.withStylist", { stylist: a.stylistName })}
                 </span>
               </span>
               {listPriceMinor != null && <span className="shrink-0 font-bold tabular-nums">{formatMoney(listPriceMinor)}</span>}

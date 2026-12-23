@@ -80,9 +80,9 @@ const ACCESS: Record<string, Partial<Record<string, Access>>> = {
   "voice-booking/speech": { GET: "members" },
   "settings/services/import": { POST: "owner" },
   // The salon's website photos (Settings › Website & booking, and Team): the owner's, as the rest of the site.
-  // Staff see them (they're on the website) and add or remove their own team photo; the route checks it is theirs.
+  // Staff see them (they're on the website) and add, frame or remove their own team photo; the route checks it is theirs.
   "settings/photos": { GET: "members", POST: "members" },
-  "settings/photos/[id]": { PATCH: "owner", DELETE: "members" },
+  "settings/photos/[id]": { PATCH: "members", DELETE: "members" },
   // Each person's own details on the team (Settings › Team): theirs to change, but not their access or email.
   "team/me": { GET: "members", PUT: "members" },
   "settings/photos/order": { PUT: "owner" },

@@ -5,8 +5,11 @@
  * the owner's, apart from a team member's own photo: the parts of Settings
  * that add them.
  *
- * - Banner (Settings › Website & booking): across the top of the page, at its
- *   own shape. Stored as the "cover". Replacing it stores the new one before
+ * Each kind has one shape (src/lib/photos/shape.ts). A photo chosen opens in
+ * a window to frame it (photo-framer.tsx) before it uploads, and Adjust opens
+ * one already up to frame it again.
+ *
+ * - Banner (Settings › Website & booking): across the top of the page, 3:1. Stored as the "cover". Replacing it stores the new one before
  *   the old one goes.
  * - Photos of their work (Settings › Website & booking): the "Our work"
  *   gallery, in order, each tagged with a service category if they like.
@@ -23,7 +26,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, GripVertical, ImagePlus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Crop as CropIcon, GripVertical, ImagePlus, Trash2, TriangleAlert } from "lucide-react";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,6 +34,9 @@ import { useDialogs } from "@/components/providers/dialogs-provider";
 import { useT } from "@/components/providers/language-provider";
 import { apiFetch, toLogin, withAsOrg } from "@/lib/api-fetch";
 import { BIO_MAX, type Stylist } from "@/lib/salon-config";
+import { ME_CHANGED } from "@/components/providers/me-provider";
+import { PhotoFramer } from "@/components/settings/photo-framer";
+import { FACE_POSITION, PHOTO_SHAPES, type Crop } from "@/lib/photos/shape";
 import { cn } from "@/lib/utils";
 
 /** A photo as /api/settings/photos gives it (ShownPhoto, src/lib/photos). */
@@ -44,6 +50,19 @@ export interface SitePhoto {
   height: number;
   src: string;
   srcSet: string;
+  /** The uncut copy and the part of it that shows: given to whoever may frame it again. */
+  original?: string;
+  crop?: Crop | null;
+}
+
+/** A photo in the framing window: files just chosen, one after another, or one already up. */
+interface Framing {
+  kind: SitePhoto["kind"];
+  technicianId?: string;
+  files: { file: File; url: string }[];
+  total: number;
+  photo?: SitePhoto;
+  saving?: boolean;
 }
 
 interface Photos {
@@ -55,10 +74,10 @@ interface Photos {
   team: Record<string, SitePhoto>;
 }
 
-/** Changes whenever a photo the page shows does: one added, removed, moved or tagged. */
+/** Changes whenever a photo the page shows does: one added, removed, framed again, moved or tagged. */
 export function photosKeyOf(p: Photos): string {
-  const team = Object.entries(p.team).map(([who, x]) => `${who}:${x.id}`).sort();
-  return [p.cover?.id ?? "", p.profile?.id ?? "", ...p.work.map((w) => `${w.id}:${w.serviceGroup ?? ""}`), ...team].join("|");
+  const team = Object.entries(p.team).map(([who, x]) => `${who}:${x.src}`).sort();
+  return [p.cover?.src ?? "", p.profile?.src ?? "", ...p.work.map((w) => `${w.src}:${w.serviceGroup ?? ""}`), ...team].join("|");
 }
 
 /** An upload under way, or one that failed and says why. */
@@ -71,7 +90,8 @@ interface Upload {
   error?: string;
 }
 
-const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_MB = 20;
+const MAX_BYTES = MAX_MB * 1024 * 1024;
 /** What a phone's photo picker offers: iPhones send their HEIC photos as JPEG for this. */
 const ACCEPT = "image/jpeg,image/png,image/webp";
 
@@ -114,9 +134,22 @@ export interface SitePhotosStore {
   setPhotos: React.Dispatch<React.SetStateAction<Photos | null>>;
   failed: boolean;
   uploads: Upload[];
-  upload: (files: File[], kind: SitePhoto["kind"], technicianId?: string) => Promise<void>;
+  /** Files chosen: framed one after another, each uploading once it is. */
+  upload: (files: File[], kind: SitePhoto["kind"], technicianId?: string) => void;
+  /** Frame one already up again. */
+  adjust: (photo: SitePhoto) => void;
+  framing: Framing | null;
+  /** The framing window's answers. */
+  framed: (crop: Crop | null) => void;
+  centreAll: () => void;
+  stopFraming: () => void;
   remove: (photo: SitePhoto) => Promise<boolean>;
   dropUpload: (key: string) => void;
+}
+
+/** A person's photo changed: their picture across the app is read again. */
+function facesChanged(kind: SitePhoto["kind"]) {
+  if (kind === "team") window.dispatchEvent(new Event(ME_CHANGED));
 }
 
 /** Loads the salon's photos once, for whichever tab is open. */
@@ -142,38 +175,99 @@ export function useSitePhotos(): SitePhotosStore {
     setUploads((list) => list.map((u) => (u.key === key ? { ...u, ...patch } : u)));
   const dropUpload = useCallback((key: string) => setUploads((list) => list.filter((u) => u.key !== key)), []);
 
-  /** Upload files one after another, each placed as it lands. */
-  const upload = useCallback(
-    async (files: File[], kind: SitePhoto["kind"], technicianId?: string) => {
-      const queued = files.map((file) => ({
-        file,
-        up: { key: crypto.randomUUID(), kind, technicianId, name: file.name, progress: 0 } as Upload,
-      }));
-      setUploads((list) => [...list, ...queued.map((q) => q.up)]);
-      for (const { file, up } of queued) {
-        if (file.size > MAX_BYTES) {
-          patchUpload(up.key, { error: t("website.work.tooBig") });
-          continue;
-        }
+  /** A photo as stored, put where it goes: a new one, or one framed again in its old one's place. */
+  const place = useCallback((photo: SitePhoto) => {
+    const { kind, technicianId } = photo;
+    setPhotos((p) => {
+      if (!p) return p;
+      if (kind === "cover") return { ...p, cover: photo };
+      if (kind === "profile") return { ...p, profile: photo };
+      if (kind === "team") return technicianId ? { ...p, team: { ...p.team, [technicianId]: photo } } : p;
+      const again = p.work.some((w) => w.id === photo.id);
+      return { ...p, work: again ? p.work.map((w) => (w.id === photo.id ? photo : w)) : [...p.work, photo] };
+    });
+    facesChanged(kind);
+  }, []);
+
+  // Uploads go one after another, in the order they were framed, so the
+  // gallery keeps that order: each waits for the one before.
+  const line = useRef<Promise<void>>(Promise.resolve());
+  const send = useCallback(
+    (file: File, kind: SitePhoto["kind"], technicianId: string | undefined, crop: Crop | null) => {
+      const up: Upload = { key: crypto.randomUUID(), kind, technicianId, name: file.name, progress: 0 };
+      if (file.size > MAX_BYTES) {
+        setUploads((list) => [...list, { ...up, error: t("website.work.tooBig") }]);
+        return;
+      }
+      setUploads((list) => [...list, up]);
+      line.current = line.current.then(async () => {
         try {
-          const photo = await sendPhoto(file, { kind, ...(technicianId ? { technicianId } : {}) }, (progress) =>
-            patchUpload(up.key, { progress })
-          );
-          setPhotos((p) => {
-            if (!p) return p;
-            if (kind === "cover") return { ...p, cover: photo };
-            if (kind === "profile") return { ...p, profile: photo };
-            if (kind === "team" && technicianId) return { ...p, team: { ...p.team, [technicianId]: photo } };
-            return { ...p, work: [...p.work, photo] };
-          });
+          const fields = { kind, ...(technicianId ? { technicianId } : {}), ...(crop ? { crop: JSON.stringify(crop) } : {}) };
+          place(await sendPhoto(file, fields, (progress) => patchUpload(up.key, { progress })));
           dropUpload(up.key);
         } catch (e) {
           patchUpload(up.key, { error: (e as Error).message || t("website.work.saveFailed") });
         }
-      }
+      });
     },
-    [t, dropUpload]
+    [t, dropUpload, place]
   );
+
+  const [framing, setFraming] = useState<Framing | null>(null);
+
+  const upload = (files: File[], kind: SitePhoto["kind"], technicianId?: string) => {
+    // One over the limit is not worth framing: it goes straight to saying so.
+    const fits = files.filter((f) => f.size <= MAX_BYTES);
+    for (const f of files) if (!fits.includes(f)) send(f, kind, technicianId, null);
+    if (fits.length) {
+      setFraming({ kind, technicianId, total: fits.length, files: fits.map((file) => ({ file, url: URL.createObjectURL(file) })) });
+    }
+  };
+
+  const adjust = (photo: SitePhoto) => setFraming({ kind: photo.kind, technicianId: photo.technicianId ?? undefined, files: [], total: 1, photo });
+
+  const stopFraming = () => {
+    framing?.files.forEach((f) => URL.revokeObjectURL(f.url));
+    setFraming(null);
+  };
+
+  /** The one in the window is framed (or, with null, can't be shown here): on with it, and to the next. */
+  const framed = async (crop: Crop | null) => {
+    if (!framing) return;
+    if (framing.photo) {
+      if (!crop) {
+        setFraming(null);
+        notify(t("website.loadFailed"));
+        return;
+      }
+      setFraming({ ...framing, saving: true });
+      const res = await apiFetch(`/api/settings/photos/${framing.photo.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ crop }),
+      }).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as (SitePhoto & { error?: string }) | null;
+      if (res?.ok && body?.id) {
+        place(body);
+        setFraming(null);
+      } else {
+        // Still open, as they framed it, to try again.
+        setFraming({ ...framing, saving: false });
+        notify(body?.error || t("website.work.saveFailed"));
+      }
+      return;
+    }
+    const [now, ...rest] = framing.files;
+    URL.revokeObjectURL(now.url);
+    setFraming(rest.length ? { ...framing, files: rest } : null);
+    send(now.file, framing.kind, framing.technicianId, crop);
+  };
+
+  const centreAll = () => {
+    if (!framing) return;
+    for (const f of framing.files) send(f.file, framing.kind, framing.technicianId, null);
+    stopFraming();
+  };
 
   const remove = async (photo: SitePhoto) => {
     const res = await apiFetch(`/api/settings/photos/${photo.id}`, { method: "DELETE" }).catch(() => null);
@@ -192,10 +286,36 @@ export function useSitePhotos(): SitePhotosStore {
       }
       return { ...p, work: p.work.filter((w) => w.id !== photo.id) };
     });
+    facesChanged(photo.kind);
     return true;
   };
 
-  return { photos, setPhotos, failed, uploads, upload, remove, dropUpload };
+  return { photos, setPhotos, failed, uploads, upload, adjust, framing, framed, centreAll, stopFraming, remove, dropUpload };
+}
+
+/**
+ * The framing window, for the field whose photo is in it. Inside that field,
+ * not beside them all: someone's edit is itself a window, and this opens over it.
+ */
+function Framer({ store, kind, technicianId }: { store: SitePhotosStore; kind: SitePhoto["kind"]; technicianId?: string }) {
+  const f = store.framing;
+  if (!f || f.kind !== kind || f.technicianId !== technicianId) return null;
+  const src = f.photo ? (f.photo.original ?? f.photo.src) : f.files[0].url;
+  return (
+    <PhotoFramer
+      key={src}
+      kind={kind}
+      src={src}
+      start={f.photo?.crop ?? null}
+      place={f.total > 1 ? { n: f.total - f.files.length + 1, total: f.total } : null}
+      rest={f.files.length}
+      saving={f.saving}
+      onUse={store.framed}
+      onUnreadable={() => store.framed(null)}
+      onCentreAll={store.centreAll}
+      onCancel={store.stopFraming}
+    />
+  );
 }
 
 /** Loads the photos for whatever is rendered with them (a hook, for a tab only the owner gets them on). */
@@ -218,9 +338,11 @@ export function BannerField({ store }: { store: SitePhotosStore }) {
   const { confirm } = useDialogs();
   return (
     <CoverField
+      framer={<Framer store={store} kind="cover" />}
+      onAdjust={store.adjust}
       photos={store.photos}
       uploads={store.uploads.filter((u) => u.kind === "cover")}
-      onUpload={(f) => void store.upload(f, "cover")}
+      onUpload={(f) => store.upload(f, "cover")}
       onDismiss={store.dropUpload}
       onRemove={async (p) => {
         const ok = await confirm({
@@ -242,7 +364,7 @@ export function BannerField({ store }: { store: SitePhotosStore }) {
 export function ProfileField({ store }: { store: SitePhotosStore }) {
   const { t } = useT();
   const { confirm } = useDialogs();
-  const picker = usePicker((files) => void store.upload(files.slice(0, 1), "profile"));
+  const picker = usePicker((files) => store.upload(files.slice(0, 1), "profile"));
   const uploads = store.uploads.filter((u) => u.kind === "profile");
   const profile = store.photos?.profile ?? null;
   const busy = uploads.find((u) => !u.error);
@@ -262,6 +384,7 @@ export function ProfileField({ store }: { store: SitePhotosStore }) {
   return (
     <div id="profile-picture" className="space-y-1.5">
       {picker.input}
+      <Framer store={store} kind="profile" />
       <span className="block text-xs font-medium text-muted-foreground">{t("website.profile.title")}</span>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border bg-card p-2.5">
         <div className="relative size-14 shrink-0 overflow-hidden rounded-full bg-muted">
@@ -283,7 +406,10 @@ export function ProfileField({ store }: { store: SitePhotosStore }) {
             <Progress value={busy.progress} label={t("website.work.uploading", { name: busy.name })} />
           </div>
         ) : profile ? (
-          <div className="ml-auto flex gap-1">
+          <div className="ml-auto flex flex-wrap gap-1">
+            <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={() => store.adjust(profile)}>
+              {t("website.adjust")}
+            </Button>
             <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
               {t("website.profile.change")}
             </Button>
@@ -304,6 +430,7 @@ export function ProfileField({ store }: { store: SitePhotosStore }) {
           </div>
         )}
       </div>
+      <PhotoSpec kind="profile" />
       {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} className="w-full" />}
     </div>
   );
@@ -322,11 +449,13 @@ export function WorkPhotosSection({
   const { confirm } = useDialogs();
   return (
     <WorkSection
+      framer={<Framer store={store} kind="work" />}
+      onAdjust={store.adjust}
       photos={store.photos}
       setPhotos={store.setPhotos}
       groups={categories}
       uploads={store.uploads.filter((u) => u.kind === "work")}
-      onUpload={(f) => void store.upload(f, "work")}
+      onUpload={(f) => store.upload(f, "work")}
       onDismiss={store.dropUpload}
       onRemove={async (p) => {
         const ok = await confirm({
@@ -338,6 +467,18 @@ export function WorkPhotosSection({
         return ok ? store.remove(p) : false;
       }}
     />
+  );
+}
+
+/** The size to use for this kind of photo, and the formats it can be (ACCEPT). */
+function PhotoSpec({ kind }: { kind: SitePhoto["kind"] }) {
+  const { t } = useT();
+  const { w, h, idealWidth } = PHOTO_SHAPES[kind];
+  // As text: a pixel size is written without a thousands separator.
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t("website.spec", { w: String(idealWidth), h: String((idealWidth * h) / w), mb: MAX_MB })}
+    </p>
   );
 }
 
@@ -407,12 +548,16 @@ function UploadError({ upload, onDismiss, className }: { upload: Upload; onDismi
  * size.
  */
 function CoverField({
+  framer,
+  onAdjust,
   photos,
   uploads,
   onUpload,
   onDismiss,
   onRemove,
 }: {
+  framer: React.ReactNode;
+  onAdjust: (p: SitePhoto) => void;
   photos: Photos | null;
   uploads: Upload[];
   onUpload: (files: File[]) => void;
@@ -429,10 +574,11 @@ function CoverField({
   return (
     <div id="banner" className="space-y-1.5">
       {picker.input}
+      {framer}
       <span className="block text-xs font-medium text-muted-foreground">{t("website.cover.title")}</span>
       {cover || busy ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border bg-card p-2.5">
-          <div className="relative h-14 w-40 shrink-0 overflow-hidden rounded-lg bg-muted phone:h-16 phone:w-full">
+          <div className="relative aspect-[3/1] w-40 shrink-0 overflow-hidden rounded-lg bg-muted phone:w-full">
             {cover && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -450,7 +596,10 @@ function CoverField({
             </div>
           ) : (
             cover && (
-              <div className="ml-auto flex gap-1 phone:ml-0">
+              <div className="ml-auto flex flex-wrap gap-1 phone:ml-0">
+                <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={() => onAdjust(cover)}>
+                  {t("website.adjust")}
+                </Button>
                 <Button variant="ghost" className="min-h-11 px-3 font-semibold text-primary md:min-h-9" disabled={!canAdd} onClick={picker.open}>
                   {t("website.cover.change")}
                 </Button>
@@ -476,12 +625,15 @@ function CoverField({
           {t("website.cover.add")}
         </button>
       )}
+      <PhotoSpec kind="cover" />
       {error && <UploadError upload={error} onDismiss={() => onDismiss(error.key)} className="w-full" />}
     </div>
   );
 }
 
 function WorkSection({
+  framer,
+  onAdjust,
   photos,
   setPhotos,
   groups,
@@ -490,6 +642,8 @@ function WorkSection({
   onDismiss,
   onRemove,
 }: {
+  framer: React.ReactNode;
+  onAdjust: (p: SitePhoto) => void;
   photos: Photos | null;
   setPhotos: React.Dispatch<React.SetStateAction<Photos | null>>;
   groups: string[];
@@ -585,6 +739,7 @@ function WorkSection({
       }
     >
       {picker.input}
+      {framer}
       <div className="space-y-3">
         <ul
           className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6"
@@ -700,6 +855,7 @@ function WorkSection({
         </ul>
 
         {photos && work.length === 0 && uploads.length === 0 && <p className="text-muted-foreground">{t("website.work.empty")}</p>}
+        <PhotoSpec kind="work" />
         {photos?.ready && room <= 0 && <p className="text-muted-foreground">{t("website.work.full")}</p>}
 
         {/* The photo tapped: its group, its place, and removing it. */}
@@ -758,6 +914,10 @@ function WorkSection({
                 {t("website.work.later")}
                 <ArrowRight aria-hidden="true" />
               </Button>
+              <Button variant="outline" size="lg" className="min-h-11 rounded-xl md:min-h-9" onClick={() => onAdjust(picked)}>
+                <CropIcon aria-hidden="true" />
+                {t("website.adjust")}
+              </Button>
               <Button
                 variant="ghost"
                 size="lg"
@@ -804,7 +964,7 @@ export function usePersonPhoto(store: SitePhotosStore, person: Stylist, fallback
   const { t } = useT();
   const { confirm } = useDialogs();
   const id = person.id;
-  const picker = usePicker((files) => id && void store.upload(files.slice(0, 1), "team", id));
+  const picker = usePicker((files) => id && store.upload(files.slice(0, 1), "team", id));
   const photo = teamPhotoOf(store, id);
   const busy = store.uploads.find((u) => u.kind === "team" && u.technicianId === id && !u.error);
   const error = store.uploads.find((u) => u.kind === "team" && u.technicianId === id && u.error);
@@ -816,6 +976,7 @@ export function usePersonPhoto(store: SitePhotosStore, person: Stylist, fallback
   const picture = (
     <div className="flex w-24 shrink-0 flex-col items-center gap-0.5">
       {picker.input}
+      {id && <Framer store={store} kind="team" technicianId={id} />}
       <div className="relative size-20 overflow-hidden rounded-full bg-muted">
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -824,7 +985,7 @@ export function usePersonPhoto(store: SitePhotosStore, person: Stylist, fallback
             srcSet={photo.srcSet}
             sizes="80px"
             alt={t("website.team.photoOf", { name: first })}
-            className={cn("size-full object-cover object-[50%_30%]", busy && "opacity-50")}
+            className={cn("size-full object-cover", FACE_POSITION, busy && "opacity-50")}
           />
         ) : (
           fallback
@@ -845,6 +1006,11 @@ export function usePersonPhoto(store: SitePhotosStore, person: Stylist, fallback
         >
           {photo ? t("website.team.change") : t("website.team.addPhoto")}
         </button>
+        {photo && (
+          <button type="button" className={link} disabled={!canPhoto} onClick={() => store.adjust(photo)}>
+            {t("website.adjust")}
+          </button>
+        )}
         {photo && (
           <button
             type="button"
@@ -870,6 +1036,7 @@ export function usePersonPhoto(store: SitePhotosStore, person: Stylist, fallback
   const notes = (
     <>
       <PhotosNotice store={store} />
+      <PhotoSpec kind="team" />
       {!id && store.photos?.ready && <p className="text-xs text-muted-foreground">{t("website.team.unsaved")}</p>}
       {error && <UploadError upload={error} onDismiss={() => store.dropUpload(error.key)} />}
     </>

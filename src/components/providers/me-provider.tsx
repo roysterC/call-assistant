@@ -27,6 +27,10 @@ interface Me {
   staffWord?: string | null;
   /** False for a login made with Google, which has no password yet. */
   hasPassword?: boolean;
+  /** The photos of everyone on the team who has one (team-face.tsx). */
+  teamFaces?: { id: string; name: string; src: string; srcSet: string }[];
+  /** Their own, if they are on the team and have one. */
+  photo?: { src: string; srcSet: string } | null;
 }
 
 const MeContext = createContext<Me | null>(null);

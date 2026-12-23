@@ -2130,7 +2130,30 @@
       "change": "Đổi",
       "remove": "Xoá"
     },
-    "chars": "{n}/{max} ký tự"
+    "chars": "{n}/{max} ký tự",
+    "adjust": "Căn chỉnh",
+    "frame": {
+      "title": {
+        "cover": "Căn banner",
+        "profile": "Căn ảnh đại diện",
+        "work": "Căn ảnh",
+        "team": "Căn ảnh"
+      },
+      "hint": {
+        "cover": "Kéo và phóng to đến khi vừa ý. Banner có chiều rộng gấp ba chiều cao.",
+        "profile": "Kéo và phóng to đến khi vừa ý. Ảnh hiện trong hình tròn cạnh tên tiệm.",
+        "work": "Kéo và phóng to đến khi vừa ý. Ảnh tác phẩm là hình vuông.",
+        "team": "Kéo và phóng to đến khi vừa ý. Website hiện cả khung; Kikai hiện phần trong vòng tròn."
+      },
+      "place": "{n} / {total}",
+      "move": "Ảnh của bạn. Kéo ảnh hoặc dùng phím mũi tên để di chuyển.",
+      "zoom": "Phóng to",
+      "noZoom": "Ảnh này không đủ lớn để phóng to mà vẫn rõ nét.",
+      "centreAll": "Căn giữa cả {n} ảnh",
+      "use": "Dùng ảnh",
+      "saving": "Đang lưu…"
+    },
+    "spec": "Nên dùng: {w} × {h} pixel. JPEG, PNG hoặc WebP, tối đa {mb} MB."
   },
   "gs": {
     "title": "Các bước đầu tiên",

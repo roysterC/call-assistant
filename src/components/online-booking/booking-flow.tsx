@@ -1110,7 +1110,7 @@ function WhoWith({
                     width={64}
                     height={64}
                     decoding="async"
-                    className="block h-full w-full rounded-full bg-[#E9DCCB] object-cover"
+                    className="block h-full w-full rounded-full bg-[#E9DCCB] object-cover object-[50%_30%]"
                   />
                 ) : (
                   <span

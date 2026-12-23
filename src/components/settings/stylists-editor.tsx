@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { Check, ChevronRight, Copy, Plus, Trash2, CircleAlert } from "lucide-react";
+import { FACE_POSITION } from "@/lib/photos/shape";
 import { cn } from "@/lib/utils";
 import { doesEverything, type Stylist, type SalonService } from "@/lib/salon-config";
 import { avatarColorFor, initialsFor } from "@/lib/channels";
@@ -62,7 +63,7 @@ function Avatar({ person, colourKey, photos, size }: { person: Stylist; colourKe
         sizes={size === "row" ? "40px" : "80px"}
         alt=""
         aria-hidden="true"
-        className={cn("shrink-0 rounded-full bg-muted object-cover object-[50%_30%]", box)}
+        className={cn("shrink-0 rounded-full bg-muted object-cover", FACE_POSITION, box)}
       />
     );
   }

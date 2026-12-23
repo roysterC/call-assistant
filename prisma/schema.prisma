@@ -1364,6 +1364,12 @@ model SitePhoto {
   alt            String?
   folder         String
   widths         Int[]
+  /// The uncut copy it is framed again from ("<sourceFolder>/<sourceWidth>.webp"),
+  /// and the part of it that shows: { x, y, w }, fractions (src/lib/photos/shape.ts).
+  /// Null on photos added before December 2026. Never named on a public page.
+  sourceFolder   String?
+  sourceWidth    Int?
+  crop           Json?
   /// The largest size's pixels.
   width          Int
   height         Int

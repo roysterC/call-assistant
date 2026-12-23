@@ -241,7 +241,7 @@ export function EnquireForm({
                 </li>
               )}
             </ul>
-            <span className="text-[13px]" style={{ color: MUTED }}>Up to 3. A design you like, or your nails as they are now.</span>
+            <span className="text-[13px]" style={{ color: MUTED }}>Up to 3, as JPEG, PNG or WebP. A design you like, or your nails as they are now.</span>
           </div>
 
           {/* For bots: a person never sees it. */}

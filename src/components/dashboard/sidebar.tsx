@@ -50,7 +50,8 @@ import { callbacksChanged, usePendingCallbacks } from "@/lib/use-pending-callbac
 import { useNotifications } from "@/lib/use-notifications";
 import { NotificationsBell } from "@/components/notifications/notifications-panel";
 import { stylistInitials } from "@/lib/stylist-colours";
-import { toggleStylist, useDiaryTeam, useHiddenStylists } from "@/lib/diary-team";
+import { FaceImage, MyFace, useTeamFace } from "@/components/team-face";
+import { toggleStylist, useDiaryTeam, useHiddenStylists, type DiaryTeamMember } from "@/lib/diary-team";
 import { apiFetch } from "@/lib/api-fetch";
 import { useMe } from "@/components/providers/me-provider";
 import { OPEN_ASSISTANT } from "@/components/voice-booking/assistant";
@@ -428,9 +429,7 @@ function Sidebar({
               title={collapsed ? user.name || user.email || undefined : undefined}
               className="w-full flex h-[52px] items-center gap-2.5 px-3 rounded-[14px] transition-colors hover:bg-sidebar-hover"
             >
-              <div className="w-8 h-8 shrink-0 rounded-full bg-tea-green-200 text-cornsilk-500 flex items-center justify-center text-xs font-semibold">
-                {(user.name || user.email || "?")[0].toUpperCase()}
-              </div>
+              <MyFace name={user.name || user.email || ""} className="size-8" />
               <div className={cn("flex-1 min-w-0 text-left", wide)}>
                 <p className="text-sm font-medium truncate text-sidebar-strong">{user.name || user.email}</p>
                 <p className="text-[11px] text-sidebar-muted truncate">
@@ -501,16 +500,7 @@ function DiaryTeamList({ collapsed }: { collapsed: boolean }) {
                 last && "cursor-default hover:bg-transparent"
               )}
             >
-              <span
-                aria-hidden
-                className={cn(
-                  "flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[9px] font-semibold text-white transition-opacity",
-                  !shown && "opacity-35"
-                )}
-                style={{ background: m.colour }}
-              >
-                {stylistInitials(m.name)}
-              </span>
+              <DiaryTeamFace member={m} dimmed={!shown} />
               <span className={cn("min-w-0 flex-1 truncate text-left", collapsed && "hidden")}>{m.name}</span>
               <span
                 aria-hidden
@@ -527,6 +517,24 @@ function DiaryTeamList({ collapsed }: { collapsed: boolean }) {
         })}
       </div>
     </>
+  );
+}
+
+/** Their photo, or their initials on their colour. */
+function DiaryTeamFace({ member, dimmed }: { member: DiaryTeamMember; dimmed: boolean }) {
+  const photo = useTeamFace(member);
+  if (photo) return <FaceImage photo={photo} px={22} className={cn("size-[22px] transition-opacity", dimmed && "opacity-35")} />;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[9px] font-semibold text-white transition-opacity",
+        dimmed && "opacity-35"
+      )}
+      style={{ background: member.colour }}
+    >
+      {stylistInitials(member.name)}
+    </span>
   );
 }
 
@@ -722,9 +730,7 @@ function MobileTabs({ model }: { model: NavModel }) {
 
             {model.user && (
               <div className="mt-3 flex items-center gap-3 border-t border-border pt-3">
-                <div className="h-9 w-9 shrink-0 rounded-full bg-tea-green-200 text-cornsilk-500 flex items-center justify-center text-xs font-semibold">
-                  {(model.user.name || model.user.email || "?")[0].toUpperCase()}
-                </div>
+                <MyFace name={model.user.name || model.user.email || ""} className="size-9" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{model.user.name || model.user.email}</p>
                   <Link href="/settings/account" className="text-xs text-muted-foreground underline-offset-2 hover:underline">

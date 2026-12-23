@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api-fetch";
+import { TeamFace } from "@/components/team-face";
 import { cn } from "@/lib/utils";
 import type { TimeBlockForm } from "@/lib/time-blocks";
 import { dateClockTime, minutesTime, type MessageKey } from "@/lib/i18n";
@@ -352,8 +353,9 @@ export function BlockTimeDialog({
                     type="button"
                     aria-pressed={form.stylistName === value}
                     onClick={() => set({ stylistName: value })}
-                    className={cn("h-10 rounded-xl border-[1.5px] px-3.5 text-sm font-bold", pill(form.stylistName === value))}
+                    className={cn("inline-flex h-10 items-center gap-2 rounded-xl border-[1.5px] px-3.5 text-sm font-bold", pill(form.stylistName === value))}
                   >
+                    {value && <TeamFace name={value} />}
                     {name}
                   </button>
                 ))}
