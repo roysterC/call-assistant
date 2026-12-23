@@ -1763,8 +1763,8 @@
     "details": {
       "title": "Thông tin tiệm",
       "name": "Tên tiệm",
-      "phone": "Số điện thoại khách có thể gọi",
-      "staffWord": "Cách gọi nhân viên",
+      "phone": "Số điện thoại của tiệm",
+      "staffWord": "Nghề của nhân viên",
       "phonePlaceholder": "ví dụ 01234 567890"
     },
     "address": {

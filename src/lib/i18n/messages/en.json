@@ -1763,8 +1763,8 @@
     "details": {
       "title": "Salon details",
       "name": "Salon name",
-      "phone": "Phone number clients can call",
-      "staffWord": "What you call your team",
+      "phone": "Salon's phone number",
+      "staffWord": "Team profession",
       "phonePlaceholder": "e.g. 01234 567890"
     },
     "address": {
