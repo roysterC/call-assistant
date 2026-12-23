@@ -648,7 +648,6 @@
     "email": "Email",
     "lastVisit": "Lần đến gần nhất",
     "nextBooking": "Lịch hẹn tới",
-    "via": "qua {name}",
     "anotherClient": "khách khác",
     "searchLabel": "Tìm khách hàng",
     "searchPlaceholder": "Tìm theo tên, số điện thoại hoặc email",
@@ -676,9 +675,7 @@
     },
     "tag": {
       "possibly": "Có thể là {name}",
-      "dueNow": "Đã đến hẹn",
-      "dueSoon": "Hẹn {date}",
-      "notSeen": "{n} tháng chưa đến",
+      "due": "Đến hẹn quay lại",
       "testNeeded": "Cần thử dị ứng"
     },
     "notInYet": "Chưa đến lần nào",
@@ -689,7 +686,8 @@
     "tryAgain": "Thử lại",
     "loading": "Đang tải danh sách khách",
     "moreFailed": "Không tải thêm được khách.",
-    "lastIn": "Lần cuối {date}"
+    "lastIn": "Lần cuối {date}",
+    "bookedFor": "Đã đặt {when}"
   },
   "client": {
     "back": "Khách hàng",
@@ -702,14 +700,6 @@
       "spent": "đã chi {amount}",
       "noShows": "{n} lần không đến"
     },
-    "usually": "Thường làm",
-    "usualWith": "{service} với {stylist}",
-    "noUsual": "Chưa có: khách chưa đến lần nào.",
-    "dueBackNow": "Đã đến hẹn quay lại ({date}).",
-    "dueBackOn": "Hẹn quay lại {date}.",
-    "rebookSent": "Đã gửi tin nhắn mời đặt lại {date}.",
-    "rebookOpened": "Khách đã mở tin.",
-    "bookedIn": "Đã có lịch: {when}.",
     "leftMessage": "Để lại lời nhắn",
     "couldNotBookMsg": "Kikai chưa đặt được",
     "waitingCallback": "Đang chờ gọi lại",
@@ -735,8 +725,9 @@
     "someone": "một người",
     "editDetails": "Sửa thông tin",
     "patchTest": "Thử dị ứng",
-    "lastDone": "Lần gần nhất: {day}.",
-    "noneOnRecord": "Chưa có ghi nhận.",
+    "lastDone": "Lần gần nhất: {day}",
+    "noneOnRecord": "Chưa có ghi nhận",
+    "testNeededBefore": "Cần thử trước {service} vào {day}",
     "testNeededFor": "Lịch {service} vào {when} được đặt với yêu cầu thử dị ứng trước.",
     "testDoneOn": "Ngày thử",
     "recordTest": "Ghi nhận lần thử",
@@ -744,9 +735,9 @@
     "notes": "Ghi chú",
     "notesPlaceholder": "Dị ứng, sở thích, điều cần nhớ…",
     "saveNotes": "Lưu ghi chú",
-    "noBookings": "Chưa có lịch hẹn nào.",
     "comingUp": "Sắp tới",
     "history": "Lịch sử",
+    "lastInFor": "Lần cuối {date} · {service} với {stylist}",
     "testNeeded": "Cần thử dị ứng",
     "textFailed": "Tin nhắn xác nhận không gửi được",
     "deleteHeading": "Xóa khách hàng",
@@ -757,7 +748,6 @@
     "deleteConfirmBody": "Không thể hoàn tác. Thông tin và ghi chú của khách sẽ bị xóa; các lịch hẹn và doanh thu trước đây vẫn được giữ dưới tên “Khách đã xóa”.",
     "deleted": "Đã xóa {name}",
     "deleteFailed": "Không xóa được khách hàng này. Vui lòng thử lại.",
-    "addPatchTest": "Thử dị ứng",
     "notCheckedOut": "Chưa chốt lịch"
   },
   "textFail": {

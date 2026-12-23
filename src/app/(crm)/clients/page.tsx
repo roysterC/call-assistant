@@ -2,10 +2,10 @@
 
 /**
  * The salon's clients: searchable, and grouped by who needs attention (due
- * back, new, not seen for a while, a patch test needed), each row saying
- * what they usually have, when they were last in and what is next. Picking
- * one opens their profile beside the list (in its place on a phone or an
- * upright tablet).
+ * back, new, not seen for a while, a patch test needed). Each row is a name
+ * and one date, their next booking or else when they were last in, with a tag
+ * only when there is something to do; the rest is on their profile. Picking
+ * one opens it beside the list (in its place on a phone or an upright tablet).
  */
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
@@ -18,7 +18,7 @@ import { ClientProfile } from "@/components/clients/client-profile";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
 import { useT } from "@/components/providers/language-provider";
 import { avatarColorFor, initialsFor } from "@/lib/channels";
-import { INTL_LOCALE, type Clock, type Lang, type Translate } from "@/lib/i18n";
+import { INTL_LOCALE, clockTime, type Clock, type Lang, type Translate } from "@/lib/i18n";
 import type { VisitSummaryJson } from "@/lib/client-summary";
 import { cn } from "@/lib/utils";
 import { Loading, SkeletonRows } from "@/components/ui/skeleton";
@@ -51,43 +51,30 @@ function todayLocal(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** The tag at the end of a row: the thing to know about them now. */
-function rowTag(c: ClientRow, group: Group, t: Translate, lang: Lang, clock: Clock, timeZone: string | undefined): { text: string; tone: keyof typeof TAG_TONE } | null {
-  const s = c.summary;
-  if (c.possibleDuplicateOf) return { text: t("clients.tag.possibly", { name: c.possibleDuplicateOf.name ?? t("clients.anotherClient") }), tone: "check" };
-  if (group === "patch") return { text: t("clients.tag.testNeeded"), tone: "test" };
-  if (c.nextBooking) {
-    const d = new Date(c.nextBooking);
-    const text = d
-      .toLocaleString(INTL_LOCALE[lang], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: clock === "12h", timeZone })
-      .replace(/:00(?=\s?[ap]m)/i, "")
-      .replace(/\s?([AP])M$/, (_, x: string) => `${x.toLowerCase()}m`);
-    return { text, tone: "next" };
-  }
-  // Long gone first: "due back" months ago is better said as not seen.
-  if (c.lastVisit) {
-    const months = Math.floor((Date.now() - new Date(c.lastVisit).getTime()) / (30 * 86_400_000));
-    if (months >= 3) return { text: t("clients.tag.notSeen", { n: months }), tone: "quiet" };
-  }
-  if (s?.due) {
-    if (s.due.on <= todayLocal()) return { text: t("clients.tag.dueNow"), tone: "due" };
-    const soon = new Date(`${s.due.on}T12:00:00Z`).toLocaleDateString(INTL_LOCALE[lang], { day: "numeric", month: "short", timeZone: "UTC" });
-    return { text: t("clients.tag.dueSoon", { date: soon }), tone: "quiet" };
-  }
-  // Nothing to know: the row says enough.
-  return null;
+/** Their next booking, or when they were last in. */
+function rowDate(c: ClientRow, t: Translate, lang: Lang, clock: Clock, timeZone: string | undefined): string {
+  if (!c.nextBooking) return c.lastVisit ? t("clients.lastIn", { date: shortDate(c.lastVisit, lang, timeZone) }) : t("clients.notInYet");
+  const at = new Date(c.nextBooking);
+  const day = at.toLocaleDateString(INTL_LOCALE[lang], { weekday: "short", day: "numeric", month: "short", timeZone });
+  const time = clockTime(at, clock, timeZone ?? "Europe/London");
+  return t("clients.bookedFor", { when: `${day}, ${clock === "12h" ? time.replace(":00", "") : time}` });
 }
 
-/**
- * A tint only on what wants doing (due back, a possible duplicate, a patch
- * test); a booking is good news in sage, the rest plain words.
- */
+/** The tag at the end of a row, only when there is something to do about them. */
+function rowTag(c: ClientRow, group: Group, t: Translate): { text: string; tone: keyof typeof TAG_TONE } | null {
+  if (c.possibleDuplicateOf) return { text: t("clients.tag.possibly", { name: c.possibleDuplicateOf.name ?? t("clients.anotherClient") }), tone: "check" };
+  if (group === "patch") return { text: t("clients.tag.testNeeded"), tone: "test" };
+  if (c.nextBooking) return null;
+  // Not one long gone: they are under "Haven't been in".
+  const longGone = c.lastVisit && Date.now() - new Date(c.lastVisit).getTime() >= 90 * 86_400_000;
+  const due = c.summary?.due;
+  return due && due.on <= todayLocal() && !longGone ? { text: t("clients.tag.due"), tone: "due" } : null;
+}
+
 const TAG_TONE = {
   due: "bg-cornsilk-500 text-cornsilk-100 ring-1 ring-inset ring-cornsilk-400",
   check: "bg-beige-500 text-beige-100",
   test: "bg-papaya-whip-500 text-papaya-whip-100",
-  next: "bg-tea-green-800 text-tea-green-100",
-  quiet: "px-0 text-muted-foreground",
 } as const;
 
 /** "14 Oct", or "14 Oct 2025" for another year. */
@@ -309,11 +296,7 @@ export default function ClientsPage() {
               <ul>
                 {clients.map((c, i) => {
                   const on = c.id === shownId;
-                  const tag = rowTag(c, group, t, lang, clock, timeZone);
-                  const usual = c.summary?.usual
-                    ? `${c.summary.usual.service} · ${c.summary.usual.stylist}`
-                    : c.phone ?? (c.contactLead ? t("clients.via", { name: c.contactLead.name ?? t("clients.anotherClient") }) : null);
-                  const visit = c.lastVisit ? t("clients.lastIn", { date: shortDate(c.lastVisit, lang, timeZone) }) : t("clients.notInYet");
+                  const tag = rowTag(c, group, t);
                   // In the A–Z list, a letter above the first name under it.
                   // (Only in a list long enough to need finding your way in.)
                   const letter = group === "all" && total >= AZ_FROM ? letterOf(c.firstName, lang) : null;
@@ -346,11 +329,7 @@ export default function ClientsPage() {
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[0.95rem] font-semibold">{c.name ?? c.phone ?? t("clients.rowLabel")}</span>
-                            {/* When they were last in first: it survives the truncation. */}
-                            <span className="block truncate text-[13px] text-muted-foreground tabular-nums">
-                              {visit}
-                              {usual && ` · ${usual}`}
-                            </span>
+                            <span className="block truncate text-[13px] text-muted-foreground tabular-nums">{rowDate(c, t, lang, clock, timeZone)}</span>
                           </span>
                           {tag && (
                             <span className={cn("max-w-[45%] shrink-0 truncate whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold tabular-nums", TAG_TONE[tag.tone])}>
