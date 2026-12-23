@@ -25,6 +25,7 @@ import { ServiceCard } from "./service-card";
 import { speakablePhone } from "@/lib/phone";
 import { wallTimeToUtc } from "@/lib/calendar-layout";
 import { minutesTime } from "@/lib/i18n";
+import { TeamFace } from "@/components/team-face";
 import { cn } from "@/lib/utils";
 import { DialogTitle } from "@/components/ui/dialog";
 import { ClientAvatar, ClientLink, CloseButton, DuplicateFlag, type ClientRow } from "./client-picker";
@@ -399,7 +400,10 @@ export function BookingDetails({
             <label className={fieldCard}>
               <span className="text-[11.5px] font-semibold text-muted-foreground">{t("form.stylist")}</span>
               <span className="flex items-center justify-between gap-2 text-[15px] font-bold">
-                <span className="truncate">{stylistName || t("form.choose")}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {stylistName && <TeamFace name={stylistName} />}
+                  <span className="truncate">{stylistName || t("form.choose")}</span>
+                </span>
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
               </span>
               <select

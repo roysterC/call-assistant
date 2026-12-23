@@ -11,10 +11,10 @@ import { useT } from "@/components/providers/language-provider";
 import { INTL_LOCALE, clockTime } from "@/lib/i18n";
 import { formatMoneyShort } from "@/lib/money";
 import { salonDate } from "@/lib/calendar-layout";
-import { initialsFor } from "@/lib/channels";
 import { clientLabel, type CalendarAppointment } from "@/components/calendar/day-grid";
 import type { ServiceTone } from "@/lib/service-colours";
 import { toneFor } from "@/lib/service-colours";
+import { TeamFace } from "@/components/team-face";
 import { cn } from "@/lib/utils";
 import { FilterChip } from "@/components/ui/filter-chip";
 
@@ -125,9 +125,7 @@ export function WeekView({
                         <span className="flex items-center gap-1.5">
                           <strong className="tabular-nums">{clockTime(new Date(a.startsAt), clock, timeZone)}</strong>
                           {who === ALL && stylists.length > 1 && (
-                            <span className="ml-auto text-[10.5px] font-bold text-muted-foreground">
-                              {initialsFor(a.stylistName, a.stylistName)}
-                            </span>
+                            <TeamFace id={a.technicianId} name={a.stylistName} className="ml-auto" />
                           )}
                         </span>
                         <span className="truncate">{clientLabel(a.lead, t)}</span>

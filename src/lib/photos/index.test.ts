@@ -12,6 +12,9 @@ type Row = {
   widths: number[];
   width: number;
   height: number;
+  sourceFolder: string | null;
+  sourceWidth: number | null;
+  crop: unknown;
   sortOrder: number;
   createdAt: Date;
 };
@@ -25,6 +28,10 @@ vi.mock("./storage", async (original) => ({
     if (store.files.size >= store.failAfter) throw new Error("R2 down");
     store.files.set(key, body.length);
     store.log.push(`put ${key}`);
+  },
+  getPhoto: async (key: string) => {
+    if (!store.files.has(key)) throw new Error("not there");
+    return jpg;
   },
   deletePhoto: async (key: string) => {
     store.files.delete(key);
@@ -43,7 +50,8 @@ vi.mock("@/lib/prisma", () => {
     findFirst: async ({ where, orderBy }: { where: Record<string, unknown>; orderBy?: { sortOrder: string } }) => {
       const rows = db.rows.filter((r) => match(r, where));
       if (orderBy) rows.sort((a, b) => b.sortOrder - a.sortOrder);
-      return rows[0] ?? null;
+      // A copy, as Prisma gives.
+      return rows[0] ? { ...rows[0] } : null;
     },
     count: async ({ where }: { where: Record<string, unknown> }) => db.rows.filter((r) => match(r, where)).length,
     create: async ({ data }: { data: Omit<Row, "id" | "alt" | "createdAt"> }) => {
@@ -81,7 +89,7 @@ vi.mock("@/lib/prisma", () => {
   };
 });
 
-import { addPhoto, MAX_WORK_PHOTOS, removePhoto, reorderWork, salonPhotos, updatePhoto } from "./index";
+import { addPhoto, MAX_WORK_PHOTOS, recropPhoto, removePhoto, reorderWork, salonPhotos, settingsPhotos, updatePhoto } from "./index";
 
 process.env.R2_ACCOUNT_ID = "acc";
 process.env.R2_ACCESS_KEY_ID = "id";
@@ -107,7 +115,8 @@ describe("website photos", () => {
     const p = await addPhoto("org1", { kind: "work" }, upload());
     expect(db.rows.map((r) => r.sortOrder)).toEqual([0, 1]);
     expect(db.rows[0].categoryId).toBe("cat-hair");
-    expect(store.files.size).toBe(4);
+    // Two sizes each, and the uncut copy.
+    expect(store.files.size).toBe(6);
     expect(p.src).toMatch(/^https:\/\/photos\.getkikai\.com\/salons\/org1\/[0-9a-f-]{36}\/1400\.webp$/);
     expect(p.srcSet).toMatch(/1400\.webp 1400w, .*600\.webp 600w$/);
   });
@@ -151,6 +160,38 @@ describe("website photos", () => {
     expect((await salonPhotos("org1")).work.map((p) => p.id)).toEqual([b.id, a.id]);
     expect(await removePhoto("org2", a.id)).toBe(false);
     expect(await removePhoto("org1", a.id)).toBe(true);
-    expect(store.files.size).toBe(2);
+    expect(store.files.size).toBe(3);
+  });
+
+  it("frames a photo again from its uncut copy, keeping its id, tag and place", async () => {
+    const a = await addPhoto("org1", { kind: "work", serviceGroup: "Hair" }, upload());
+    await addPhoto("org1", { kind: "work" }, upload());
+    const { folder, sourceFolder } = db.rows[0];
+    const again = await recropPhoto("org1", a.id, { x: 0.1, y: 0.2, w: 0.5 });
+    expect(again).toMatchObject({ id: a.id, original: a.original, crop: { x: 0.1, y: 0.2, w: 0.5 } });
+    expect(again!.src).not.toBe(a.src);
+    expect(db.rows[0]).toMatchObject({ categoryId: "cat-hair", sortOrder: 0, sourceFolder });
+    expect([...store.files.keys()].some((k) => k.startsWith(folder))).toBe(false);
+    expect(store.files.size).toBe(6);
+    expect(await recropPhoto("org2", a.id, { x: 0, y: 0, w: 1 })).toBeNull();
+  });
+
+  it("frames one from before uncut copies were kept, from its largest size", async () => {
+    const a = await addPhoto("org1", { kind: "cover" }, upload());
+    store.files.delete(`${db.rows[0].sourceFolder}/${db.rows[0].sourceWidth}.webp`);
+    Object.assign(db.rows[0], { sourceFolder: null, sourceWidth: null, crop: null });
+    const again = await recropPhoto("org1", a.id, { x: 0, y: 0, w: 1 });
+    expect(again!.original).not.toBe(again!.src);
+    expect(db.rows[0].sourceFolder).toBeTruthy();
+    expect(store.files.size).toBe(db.rows[0].widths.length + 1);
+  });
+
+  it("gives the uncut copy only to whoever may frame it, and never to the pages", async () => {
+    await addPhoto("org1", { kind: "cover" }, upload());
+    await addPhoto("org1", { kind: "team", technicianId: "tech-1" }, upload());
+    expect(JSON.stringify(await salonPhotos("org1"))).not.toMatch(/original|crop/);
+    const staff = await settingsPhotos("org1", (p) => p.technicianId === "tech-1");
+    expect(staff.cover).not.toHaveProperty("original");
+    expect(staff.team["tech-1"]).toHaveProperty("original");
   });
 });

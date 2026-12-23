@@ -138,8 +138,11 @@ On netcup:
   bucket, never on the box: they would fill its disk, and a move to a new
   box would lose them. Uploads come through the app, which checks each
   photo, turns it the right way up, strips its metadata (a phone writes
-  where it was taken) and saves WebP copies at two widths; the original is
-  never kept. Until this is set up, Settings says photos can't be added
+  where it was taken), cuts it to its kind's shape where the owner framed it
+  (`src/lib/photos/shape.ts`) and saves WebP copies at a few widths. An uncut
+  copy (at most 3000 px, metadata stripped too) is kept in a folder of its
+  own so the photo can be framed again; only Settings is given its address.
+  The original is never kept. Until this is set up, Settings says photos can't be added
   yet and the pages show none. Setting it up:
   1. Cloudflare dashboard → R2 → Create bucket, e.g. `kikai-photos`
      (location: Europe).

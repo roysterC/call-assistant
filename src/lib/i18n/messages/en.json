@@ -2079,7 +2079,8 @@
       "remove": "Remove",
       "removeTitle": "Remove your banner?",
       "removeBody": "Your page starts with your name on your colour again. You can add another any time.",
-      "change": "Change"
+      "change": "Change",
+      "hint": "Wide, 3 to 1. 2400 × 800 pixels is ideal."
     },
     "profile": {
       "title": "Profile picture",
@@ -2130,7 +2131,29 @@
       "change": "Change",
       "remove": "Remove"
     },
-    "chars": "{n} / {max}"
+    "chars": "{n} / {max}",
+    "adjust": "Adjust",
+    "frame": {
+      "title": {
+        "cover": "Frame your banner",
+        "profile": "Frame your profile picture",
+        "work": "Frame your photo",
+        "team": "Frame the photo"
+      },
+      "hint": {
+        "cover": "Drag and zoom until it looks right. Banners are three times as wide as they are tall: 2400 × 800 pixels is ideal.",
+        "profile": "Drag and zoom until it looks right. It shows in a circle by your name.",
+        "work": "Drag and zoom until it looks right. Photos of your work are square.",
+        "team": "Drag and zoom until it looks right. Your website shows the whole frame; Kikai shows what is inside the ring."
+      },
+      "place": "{n} of {total}",
+      "move": "Your photo. Drag it, or use the arrow keys, to move it.",
+      "zoom": "Zoom",
+      "noZoom": "This photo isn't big enough to zoom in on and stay sharp.",
+      "centreAll": "Centre all {n}",
+      "use": "Use photo",
+      "saving": "Saving…"
+    }
   },
   "gs": {
     "title": "Getting started",

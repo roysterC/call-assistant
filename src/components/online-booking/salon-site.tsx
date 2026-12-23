@@ -201,7 +201,7 @@ export function SalonSite({
         {/* Hero: the salon's own banner across the top, if it has one, then its words and how to find it, on its colour */}
         <section className={`${ON_BRAND} overflow-hidden`} style={{ background: "var(--brand)", color: "var(--brand-fg)" }}>
           {salon.cover && (
-            // The banner at its own shape (a logo or lettering in it stays whole), never taller than most of the screen.
+            // The banner, 3:1 at every width: what the owner framed is what shows (src/lib/photos/shape.ts).
             <div className="border-b-[1.5px]" style={{ borderColor: INK, background: "color-mix(in srgb, var(--brand-fg) 14%, var(--brand))" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -212,7 +212,7 @@ export function SalonSite({
                 height={salon.cover.height}
                 fetchPriority="high"
                 alt={salon.cover.alt ?? `${salon.name}`}
-                className="mx-auto block h-auto max-h-[min(68vh,620px)] w-full max-w-[2400px] object-cover"
+                className="mx-auto block aspect-[3/1] h-auto w-full max-w-[2400px] object-cover"
               />
             </div>
           )}
