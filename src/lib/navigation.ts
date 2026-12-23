@@ -61,12 +61,6 @@ export interface NavPage {
   labelKey: MessageKey;
   /** Shown when ANY of these is switched on for the organisation. */
   requires?: FeatureKey | FeatureKey[];
-  /**
-   * Owners (admin) and super-admins only, never members: the salon's
-   * websites and chatbot. The API refuses members too; this keeps the menu
-   * from offering them a page that would only show an error.
-   */
-  ownerOnly?: boolean;
   /** Kikai's own super-admins only: a tool for us, not for the salon. */
   superAdminOnly?: boolean;
 }
@@ -84,8 +78,6 @@ export const NAV_PAGES: NavPage[] = [
     label: "Conversations", labelKey: "nav.conversations",
     requires: ["chatbot", "whatsapp", "instagram", "facebook"],
   },
-  // The receptionist's figures for a salon, the chatbot's for a website.
-  { href: "/insights", label: "Insights", labelKey: "nav.insights", requires: ["voice", "chatbot"], ownerOnly: true },
   { href: DIARY, label: "Diary", labelKey: "nav.diary", requires: "diary" },
   { href: "/clients", label: "Clients", labelKey: "nav.clients", requires: "diary" },
   { href: "/sales", label: "Sales", labelKey: "nav.sales", requires: "diary" },
@@ -101,9 +93,7 @@ export const NAV_PAGES: NavPage[] = [
 
 /** Whether this login's role may see the page at all. */
 export function isNavAllowed(page: NavPage, role: string | null | undefined): boolean {
-  if (page.superAdminOnly) return role === "superAdmin";
-  if (page.ownerOnly) return role === "admin" || role === "superAdmin";
-  return true;
+  return !page.superAdminOnly || role === "superAdmin";
 }
 
 /** Whether the organisation's switched-on features show this page. */

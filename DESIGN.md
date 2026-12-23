@@ -211,7 +211,7 @@ One sage family from ink to ground, a single warm bronze for "something is waiti
 
 ## Layout
 
-The app is a menu and a panel. On a laptop or larger the menu is a 248px column (a 76px icon rail when folded, and folded by default below 1280px) on the Sage Ground, and the page is a panel inset 12px from the window's edges with a 28px radius and the raised shadow. Pages either pad themselves to a max-width of 1280px (settings, sales, insights) or take the whole panel and scroll inside (diary, conversations, callbacks, clients).
+The app is a menu and a panel. On a laptop or larger the menu is a 248px column (a 76px icon rail when folded, and folded by default below 1280px) on the Sage Ground, and the page is a panel inset 12px from the window's edges with a 28px radius and the raised shadow. Pages either pad themselves to a max-width of 1280px (settings, sales) or take the whole panel and scroll inside (diary, conversations, callbacks, clients).
 
 On a phone (below 768px wide, or any screen under 500px tall) the menu becomes a light header (logo, notifications, language) and a floating tab bar along the bottom: a 68px pill, 16px in from the edges and clear of the home indicator, with the current tab as a dark bubble. Pages leave room for it at the bottom.
 

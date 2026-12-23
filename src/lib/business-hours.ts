@@ -315,16 +315,6 @@ export function openWeekdays(hours: BusinessHours): number[] {
     .sort((a, b) => a - b);
 }
 
-export function isOpenAt(
-  hours: BusinessHours,
-  timeZone: string,
-  at: Date
-): boolean {
-  const win = openWindowFor(hours, timeZone, zonedDateString(at, timeZone));
-  if (!win) return false;
-  return at >= win.start && at < win.end;
-}
-
 /**
  * The next time the salon is open, at or after `from`.
  *

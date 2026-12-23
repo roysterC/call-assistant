@@ -41,8 +41,6 @@ const ACCESS: Record<string, Partial<Record<string, Access>>> = {
   "conversations/[id]": { GET: "members" },
   "conversations/[id]/star": { PATCH: "members" },
   conversations: { GET: "members" },
-  // The owner's question of the receptionist: is it earning its keep?
-  "insights/booked": { GET: "owner" },
   me: { GET: "members", PUT: "members" },
   // What the salon pays: the owner's alone (Settings → Plan & billing).
   billing: { GET: "owner" },

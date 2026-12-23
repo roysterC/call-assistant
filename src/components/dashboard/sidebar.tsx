@@ -26,7 +26,6 @@ import {
   LogOut,
   Building2,
   Shield,
-  TrendingUp,
   CalendarDays,
   Receipt,
   FlaskConical,
@@ -68,7 +67,6 @@ import {
 /** Each page's icon; the pages themselves are in src/lib/navigation.ts. */
 const ICONS: Record<string, typeof LayoutDashboard> = {
   "/conversations": MessageCircle,
-  "/insights": TrendingUp,
   "/calendar": CalendarDays,
   "/clients": Contact,
   "/sales": Receipt,
