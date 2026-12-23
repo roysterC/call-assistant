@@ -146,7 +146,6 @@ export function StylistsEditor({
   access,
   onInviteAgain,
   onChange,
-  keptNote,
   photos,
   selfId,
   onSaveSelf,
@@ -176,8 +175,6 @@ export function StylistsEditor({
   /** Send their invitation again ("email"), or make a link to pass on ("link"): the link, or null when it went by email, or false when it failed. */
   onInviteAgain?: (id: string, delivery: "email" | "link") => Promise<string | null | false>;
   onChange: (next: Stylist[]) => void;
-  /** Under the window's Done: when what is typed is kept (default: the page's Save). */
-  keptNote?: string;
   /** The salon's website photos: each person's photo, their picture here and on the website. */
   photos?: SitePhotosStore | null;
   /** A member of staff's own place on the team: theirs to change, though the rest is read only. */
@@ -360,7 +357,7 @@ export function StylistsEditor({
     const typed = (p.email ?? "").trim();
     const a = p.id ? access?.[p.id] : undefined;
     if (a?.state === "signedIn") return t("sty.access.signsIn");
-    if (!typed) return p.id ? t("sty.access.addEmail") : t("sty.access.newHelp");
+    if (!typed) return p.id ? "" : t("sty.access.newHelp");
     if (!a) return t("sty.access.newHelp");
     // Changed here, not saved yet: the invitation follows the new address on Save.
     if ((a.state === "invited" || a.state === "expired") && a.email !== typed.toLowerCase()) return t("sty.access.newAddress");
@@ -374,6 +371,7 @@ export function StylistsEditor({
 
   const listed = open !== null ? value[open] ?? null : null;
   const person = ownWindow ? mine : listed;
+  const emailHelp = person && (ownWindow ? t("sty.access.ownEmail") : memberHelp(person));
   // Read only: a member of staff looking at someone else.
   const locked = readOnly && !ownWindow;
   const first = (p: Stylist) => p.name.trim().split(/\s+/)[0] || t("sty.newPerson");
@@ -520,24 +518,26 @@ export function StylistsEditor({
                         placeholder={t("sty.emailPlaceholder")}
                         autoComplete="off"
                         aria-invalid={emailError || undefined}
-                        aria-describedby="email-help"
+                        aria-describedby={emailError || emailHelp ? "email-help" : undefined}
                         className={cn(box, emailError && "border-destructive")}
                       />
-                      <span id="email-help" role={emailError ? "alert" : undefined} className={cn("text-xs", emailError ? "font-semibold text-destructive" : "text-muted-foreground")}>
-                        {emailError ? t("sty.access.needEmail", { name: person.name }) : ownWindow ? t("sty.access.ownEmail") : memberHelp(person)}
-                        {!emailError && access && person.id && access[person.id] && access[person.id].state !== "signedIn" && (person.email ?? "").trim() && (
-                          <>
-                            {" "}
-                            <button type="button" disabled={sending} onClick={() => void again(person.id!, "email")} className="font-semibold text-tea-green-200 underline underline-offset-2 hover:text-foreground">
-                              {access[person.id].state === "none" ? t("sty.access.send") : t("sty.access.sendAgain")}
-                            </button>
-                            {" · "}
-                            <button type="button" disabled={sending} onClick={() => void again(person.id!, "link")} className="font-semibold text-tea-green-200 underline underline-offset-2 hover:text-foreground">
-                              {t("sty.access.copyLink")}
-                            </button>
-                          </>
-                        )}
-                      </span>
+                      {(emailError || emailHelp) && (
+                        <span id="email-help" role={emailError ? "alert" : undefined} className={cn("text-xs", emailError ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                          {emailError ? t("sty.access.needEmail", { name: person.name }) : emailHelp}
+                          {!emailError && access && person.id && access[person.id] && access[person.id].state !== "signedIn" && (person.email ?? "").trim() && (
+                            <>
+                              {" "}
+                              <button type="button" disabled={sending} onClick={() => void again(person.id!, "email")} className="font-semibold text-tea-green-200 underline underline-offset-2 hover:text-foreground">
+                                {access[person.id].state === "none" ? t("sty.access.send") : t("sty.access.sendAgain")}
+                              </button>
+                              {" · "}
+                              <button type="button" disabled={sending} onClick={() => void again(person.id!, "link")} className="font-semibold text-tea-green-200 underline underline-offset-2 hover:text-foreground">
+                                {t("sty.access.copyLink")}
+                              </button>
+                            </>
+                          )}
+                        </span>
+                      )}
                     </label>
                   )}
                   <label className="flex flex-col gap-1.5">
@@ -551,7 +551,6 @@ export function StylistsEditor({
                       placeholder={t("sty.optional")}
                       className={cn(box, "tabular-nums")}
                     />
-                    <span className="text-xs text-muted-foreground">{t("sty.mobileHelp")}</span>
                   </label>
                 </div>
 
@@ -588,10 +587,11 @@ export function StylistsEditor({
                         { value: "staff", label: t("sty.access.staffWord") },
                       ]}
                     />
-                    <span className="text-xs text-muted-foreground">
-                      {person.access === "owner" ? t("sty.access.ownerMeans") : t("sty.access.staffMeans")}
-                      {ownWindow && ` ${t("sty.access.ownerSets")}`}
-                    </span>
+                    {(person.access === "owner" || ownWindow) && (
+                      <span className="text-xs text-muted-foreground">
+                        {[person.access === "owner" && t("sty.access.ownerMeans"), ownWindow && t("sty.access.ownerSets")].filter(Boolean).join(" ")}
+                      </span>
+                    )}
                   </div>
                 )}
               </section>
@@ -605,9 +605,9 @@ export function StylistsEditor({
                       <p id="takes-bookings" className="text-sm font-semibold">
                         {t("sty.takesBookings")}
                       </p>
-                      <p className="text-[13px] text-muted-foreground">
-                        {person.takesBookings !== false ? t("sty.takesBookingsOn") : t("sty.takesBookingsOffShort", { name: first(person) })}
-                      </p>
+                      {person.takesBookings === false && (
+                        <p className="text-[13px] text-muted-foreground">{t("sty.takesBookingsOffShort", { name: first(person) })}</p>
+                      )}
                     </div>
                     <Switch
                       labelledBy="takes-bookings"
@@ -698,7 +698,7 @@ export function StylistsEditor({
 
               {/* Done kept in sight at the bottom, however long it is. On a
                   wide screen one row: Remove on the left, Done on the right. */}
-              <div className="sticky bottom-0 z-10 mt-auto flex flex-col gap-1 border-t bg-popover px-5 pb-5 pt-2.5 md:flex-row-reverse md:items-center md:gap-4 md:px-8 md:py-4">
+              <div className="sticky bottom-0 z-10 mt-auto flex flex-col gap-1 border-t bg-popover px-5 pb-5 pt-2.5 md:flex-row-reverse md:items-center md:justify-between md:gap-4 md:px-8 md:py-4">
                 {locked ? (
                   <p className="text-center text-xs text-muted-foreground">{t("settings.ownerOnly")}</p>
                 ) : (
@@ -711,9 +711,9 @@ export function StylistsEditor({
                     >
                       {ownWindow ? t("sty.saveMine") : t("svc.done")}
                     </button>
-                    <p className="text-center text-xs text-muted-foreground md:flex-1 md:text-right">
-                      {ownWindow ? t("sty.saveMineNote") : keptNote ?? t("menu.saveAfter")}
-                    </p>
+                    {ownWindow && (
+                      <p className="text-center text-xs text-muted-foreground md:flex-1 md:text-right">{t("sty.saveMineNote")}</p>
+                    )}
                     {!ownWindow && (
                       <button
                         type="button"
