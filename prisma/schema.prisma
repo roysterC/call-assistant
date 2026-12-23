@@ -788,6 +788,11 @@ model Appointment {
   source String  @default("voice") // voice | manual | website
   notes  String?
 
+  // The online booking page's own key for one checkout. Confirming again with
+  // the same key (the answer was lost on the way back) gives back this
+  // booking instead of making a second. Null for every other source.
+  onlineKey String?
+
   // SMS state. Columns rather than a message table: the only question staff
   // ask is "did the text go?", and a delivery-audit story can come later.
   confirmationSentAt DateTime?
@@ -808,6 +813,7 @@ model Appointment {
   photos ChatPhoto[]
 
   @@unique([organizationId, bookingNumber])
+  @@unique([organizationId, onlineKey])
   @@index([organizationId, startsAt])
   @@index([organizationId, status])
   @@index([leadId])

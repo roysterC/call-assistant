@@ -1264,9 +1264,32 @@ shows these as "booked online". Online-only settings: how far ahead
 (`onlineHiddenServices`).
 
 The public API (`/api/book/<slug>`, `/availability`, `/bookings`) needs no
-login. Bookings are rate-limited by address and by phone number, and the
+login. Tries are rate-limited by address and by phone number, and the
 form carries a hidden field that only bots fill in. No client account, no
 cookies on the salon's site.
+
+**How many online bookings a salon takes** (`src/lib/online-booking/limits.ts`),
+so nobody can fill a diary with made-up names. Bookings made by the chat on
+the salon's website count towards them too, being just as open to anyone. Past
+any of these they are asked to ring the salon:
+
+- one number: 4 bookings still to come;
+- one connection: 4 for a salon, then one every half hour (an IPv6 home
+  counts as one connection);
+- numbers the salon doesn't know, all together: 10 an hour and 25 a day, or
+  5 an hour and 12 a day for each person on the team if that is more. Cancelled
+  ones still count. When this is reached the salon gets a push alert and Kikai
+  an email (`NOTIFY_EMAIL`), once a day at most.
+
+A number is known when it is on a client who rang, messaged, was added at the
+desk, or has had a visit marked as done; those clients are held only to the
+first limit. One only typed on the website stays unknown until then, even once
+its booking's time has passed.
+
+**Confirming twice.** The page sends a key of its own with each checkout
+(`Appointment.onlineKey`, unique per salon). If the answer is lost and they
+press Confirm again, they are given the booking already made. The confirmation
+text goes after the page has its answer.
 
 Not built yet: clients changing or cancelling online (they ring the salon,
 whose number is on the confirmation), deposits, and booking several

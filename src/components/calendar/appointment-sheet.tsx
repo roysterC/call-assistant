@@ -72,6 +72,8 @@ export function AppointmentSheet({
 }: AppointmentSheetProps) {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** It could not simply be put back (its time has gone to something else, say): offer to do it all the same. */
+  const [canOverride, setCanOverride] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [menu, setMenu] = useState(false);
@@ -95,6 +97,7 @@ export function AppointmentSheet({
     if (!appointment) return;
     setAmount(minorToInput(appointment.amountMinor ?? listPriceMinor ?? null));
     setError(null);
+    setCanOverride(false);
     setNotice(null);
     setMenu(false);
     setConfirming(false);
@@ -132,6 +135,7 @@ export function AppointmentSheet({
     if (!a) return;
     setSaving(next);
     setError(null);
+    setCanOverride(false);
     setNotice(null);
     try {
       const body: Record<string, unknown> = { id: a.id, status: next, ...extra };
@@ -143,6 +147,7 @@ export function AppointmentSheet({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || t("sheet.couldNotUpdate"));
+        setCanOverride(next === "booked" && data.canOverride === true);
         return;
       }
       setChanged({ status: next, amountMinor: data.appointment?.amountMinor ?? amountMinor });
@@ -155,6 +160,7 @@ export function AppointmentSheet({
             : t("sheet.cancelTextFailed", { reason: data.textError ?? t("common.noServer") })
         );
       }
+      if (data.warning) setNotice(data.warning);
       onChanged();
     } catch {
       setError(t("common.noServer"));
@@ -404,6 +410,18 @@ export function AppointmentSheet({
           <p role="status" className={cn("mx-6 mt-3 text-[13px] phone:mx-4", error ? "text-red-600" : "text-muted-foreground")}>
             {error ?? notice}
           </p>
+        )}
+        {canOverride && (
+          <div className="mx-6 mt-2 phone:mx-4">
+            <button
+              type="button"
+              onClick={() => setStatus("booked", { anyway: true })}
+              disabled={busy}
+              className="h-[34px] rounded-[10px] border bg-card px-3 text-[13px] font-semibold hover:bg-tea-green-900 disabled:opacity-50 phone:h-10 phone:px-3.5"
+            >
+              {t("sheet.putBackAnyway")}
+            </button>
+          </div>
         )}
 
         <div className="relative mt-[18px] border-t border-tea-green-800 px-6 pb-[22px] pt-4 phone:px-4 phone:pb-[max(1.5rem,env(safe-area-inset-bottom))]">

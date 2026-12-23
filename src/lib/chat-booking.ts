@@ -40,6 +40,8 @@ import { toClaudeTools, withCallerContext } from "@/lib/receptionist/tools";
 import { receptionistApiKey, receptionistModel, receptionistRequestOptions } from "@/lib/receptionist/session";
 import { attachPhotosToBooking } from "@/lib/chat-photos";
 import { bookedByMessageNote } from "@/lib/booked-by";
+import { onlineLimit, warnOfLimit } from "@/lib/online-booking/limits";
+import type { CardSource, WebsiteLimit } from "@/lib/receptionist/booking";
 import { addonOn } from "@/lib/plan-access";
 
 /** After this long without a message, the conversation starts afresh from its messages. */
@@ -196,6 +198,8 @@ interface ChatTurn {
   text: string;
   /** Their number, where the channel gives one (WhatsApp). */
   phone: string | null;
+  /** The website chat: where they are writing from (rate-limit.ts), or null when it cannot be told. */
+  network?: string | null;
   /** The conversation was reset after a prompt change: nothing saved before it counts. */
   resetAt?: Date | null;
   client?: StreamingClient;
@@ -337,6 +341,15 @@ async function reply(turn: ChatTurn): Promise<string> {
       );
   const colleague = turn.earlier.some((r) => r.role === "agent");
 
+  // The website chat is as open to anyone as the booking page, and takes a
+  // number on trust the same way: its bookings count towards the same limits.
+  const onWebsite = channel === "website";
+  const fromHere: { cardSource?: CardSource } = onWebsite ? { cardSource: "website" } : {};
+  const team = cfg.stylists.length;
+  const limit: WebsiteLimit | undefined = onWebsite
+    ? (tx, who) => onlineLimit(tx, { organizationId, ...who, network: turn.network ?? null, team })
+    : undefined;
+
   const clientTypes = new ClientTypeMemory(state.clientTypes);
   const readBack = new ReadBackGate(
     {
@@ -359,9 +372,12 @@ async function reply(turn: ChatTurn): Promise<string> {
           phone,
           clientId
         );
-        const result = quoted
-          ? await runAction("book_appointment", organizationId, bookParams, { quote: { priceMinor: quoted.priceMinor } })
-          : await runAction("book_appointment", organizationId, bookParams);
+        const result = await runAction("book_appointment", organizationId, bookParams, {
+          ...fromHere,
+          ...(limit ? { limit } : {}),
+          ...(quoted ? { quote: { priceMinor: quoted.priceMinor } } : {}),
+        });
+        if ((result as { limited?: unknown } | null)?.limited === "salon") void warnOfLimit(organizationId, team);
         const n = (result as {
           success?: boolean;
           leadId?: string;
@@ -456,7 +472,7 @@ async function reply(turn: ChatTurn): Promise<string> {
       if (!allowed.has(name) || !isActionName(name)) return { error: `There is no tool called ${name}.` };
       // A message left in a chat says which, so the Callbacks page can open it.
       const where = name === "take_message" ? { channel, conversationId } : {};
-      const result = await runAction(name, organizationId, withCallerContext(name, { ...input, ...where }, phone, clientId));
+      const result = await runAction(name, organizationId, withCallerContext(name, { ...input, ...where }, phone, clientId), fromHere);
       // Filed under a client (a message, a callback, their details): the
       // chat goes under them too.
       const filed = (result as { success?: boolean; leadId?: unknown } | null) ?? null;

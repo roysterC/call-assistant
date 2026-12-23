@@ -22,6 +22,9 @@ import { textsStatus, type TextsStatus } from "@/lib/sms-sender";
 
 const TWILIO_API = "https://api.twilio.com/2010-04-01";
 
+/** How long to wait for Twilio. It answers in well under a second; past this something is wrong. */
+const SEND_TIMEOUT_MS = 8_000;
+
 export type SmsResult =
   | { ok: true; sid: string; sender: string; segments: number }
   | { ok: false; reason: string; configured: boolean };
@@ -62,20 +65,12 @@ async function resolveSender(organizationId: string): Promise<string | null> {
   return (await smsStatus(organizationId)).sender;
 }
 
-export async function sendSms(
-  organizationId: string,
-  to: string,
-  body: string
-): Promise<SmsResult> {
-  const accountSid = process.env.TWILIO_ACCOUNT_SID;
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
+type SmsRoute = { ok: true; to: string; sender: string } | Extract<SmsResult, { ok: false }>;
 
-  if (!accountSid || !authToken) {
-    return {
-      ok: false,
-      configured: false,
-      reason: "Twilio credentials are not set",
-    };
+/** The number and sender a text would go with, or why it cannot go. */
+async function smsRoute(organizationId: string, to: string): Promise<SmsRoute> {
+  if (!smsConfigured()) {
+    return { ok: false, configured: false, reason: "Twilio credentials are not set" };
   }
 
   const recipient = normalisePhone(to);
@@ -100,6 +95,24 @@ export async function sendSms(
       reason: "No SMS sender configured for this organization",
     };
   }
+  return { ok: true, to: recipient.e164, sender };
+}
+
+/** Whether a text to this number can be sent at all: texts are set up, and it is a mobile. */
+export async function canText(organizationId: string, to: string): Promise<boolean> {
+  return (await smsRoute(organizationId, to)).ok;
+}
+
+export async function sendSms(
+  organizationId: string,
+  to: string,
+  body: string
+): Promise<SmsResult> {
+  const route = await smsRoute(organizationId, to);
+  if (!route.ok) return route;
+  const { sender } = route;
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
 
   // Plain characters only, where there is a plain equivalent: one curly
   // apostrophe or long dash would bill the whole text at 70 characters a
@@ -109,7 +122,7 @@ export async function sendSms(
 
   try {
     const params = new URLSearchParams({
-      To: recipient.e164,
+      To: route.to,
       From: sender,
       Body: text,
     });
@@ -121,6 +134,7 @@ export async function sendSms(
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: params.toString(),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
 
     const data = (await res.json()) as { sid?: string; message?: string };
@@ -136,7 +150,13 @@ export async function sendSms(
     );
     return { ok: true, sid: data.sid, sender, segments: size.segments };
   } catch (err) {
-    const reason = err instanceof Error ? err.message : "SMS request failed";
+    const reason =
+      err instanceof Error && err.name === "TimeoutError"
+        ? // Read by textFailureKey (text-failure.ts): keep the wording.
+          "The text service timed out"
+        : err instanceof Error
+          ? err.message
+          : "SMS request failed";
     console.error("[SMS] send threw:", reason);
     return { ok: false, configured: true, reason };
   }
