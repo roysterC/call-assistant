@@ -22,7 +22,7 @@ import { splitServiceText } from "@/lib/salon-config";
  * A service's list price, from the salon's price list, for what has not been
  * rung up yet. Null when it has no price.
  */
-export function listPriceLookup(cfg: Pick<SalonConfig, "services">): (serviceText: string) => number | null {
+function listPriceLookup(cfg: Pick<SalonConfig, "services">): (serviceText: string) => number | null {
   const listPrice = new Map<string, number | null>();
   for (const s of cfg.services) {
     listPrice.set(s.name.toLowerCase(), s.priceMinor);

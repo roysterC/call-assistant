@@ -11,7 +11,6 @@
   },
   "nav": {
     "conversations": "Conversations",
-    "insights": "Insights",
     "diary": "Diary",
     "clients": "Clients",
     "sales": "Sales",
@@ -1364,64 +1363,6 @@
       "heading": "Your code for Kikai",
       "line": "Type this code in to confirm your email and start your free trial. It lasts {minutes} minutes.",
       "footer": "If you didn't sign up for Kikai, ignore this email: nothing is set up without this code."
-    }
-  },
-  "insights": {
-    "title": "Insights",
-    "period": "Period",
-    "week": "This week",
-    "month": "This month",
-    "year": "This year",
-    "all": "All time",
-    "weekShort": "Week",
-    "monthShort": "Month",
-    "yearShort": "Year",
-    "allShort": "Ever",
-    "kicker": "Booked for you by Kikai",
-    "whenWeek": "this week",
-    "whenMonth": "in {month}",
-    "whenYear": "in {year}",
-    "whenAll": "since {date}",
-    "whenNever": "so far",
-    "fromOne": "{when}, from 1 booking",
-    "fromMany": "{when}, from {n} bookings",
-    "nothingYet": "{when}, nothing booked yet",
-    "joke": {
-      "noBreaks": "No tea breaks, no sick days, no “can I leave early on Friday”.",
-      "hold": "Kikai never put anyone on hold. Not once. It's quite smug about it."
-    },
-    "factFavourite": "{count} × {service}",
-    "factFavouriteSmall": "what it all comes to, at {price} each",
-    "factAfterSmall": "booked while the salon was closed",
-    "whereFrom": "Where it came from",
-    "bookingsOne": "1 booking",
-    "bookingsMany": "{n} bookings",
-    "channel": {
-      "phone": "Phone calls",
-      "website": "Website chat"
-    },
-    "footnote": "Bookings Kikai made on a call or in a chat, counted when they were made, at the price paid or the price list's until then. Bookings still to come count; cancelled ones don't.",
-    "unpricedOne": "1 more had no price yet, so it isn't in the total.",
-    "unpricedMany": "{n} more had no price yet, so they aren't in the total.",
-    "loadFailed": "The figures couldn't be loaded.",
-    "loading": "Loading the figures",
-    "lastWeek": "last week",
-    "lastYear": "last year",
-    "up": "{amount} more than {before} at this point",
-    "down": "{amount} less than {before} at this point",
-    "same": "The same as {before} at this point",
-    "factAverageSmall": "an average booking",
-    "theBookings": "The bookings",
-    "someone": "A client",
-    "bookedOn": "booked {date}",
-    "showAll": "Show all {n}",
-    "showFewer": "Show fewer",
-    "newestOnly": "The newest {n} are listed.",
-    "emptyHow": "Kikai books on calls and in chats once those are switched on and your diary can take bookings.",
-    "emptyGo": "Check Chats & texts",
-    "channelOne": {
-      "phone": "Phone call",
-      "website": "Website chat"
     }
   },
   "unsaved": {
