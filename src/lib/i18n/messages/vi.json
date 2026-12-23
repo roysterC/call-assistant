@@ -936,26 +936,10 @@
     "open": "Mở",
     "closed": "Đóng",
     "none": "Không nhận lịch hẹn",
-    "to": "đến",
     "dayOpen": "{day} mở cửa",
-    "opens": "Mở cửa",
-    "closes": "Đóng cửa",
-    "lengthH": "{h} giờ",
-    "lengthHM": "{h} giờ {m}",
-    "openFor": "Mở {length}",
-    "done": "Xong",
-    "fixOrder": "Chọn giờ đóng cửa sau giờ mở cửa",
     "openingTime": "Giờ mở cửa {day}",
     "closingTime": "Giờ đóng cửa {day}",
-    "order": "Giờ đóng cửa phải sau giờ mở cửa",
-    "lastSlot": "Lịch hẹn phải xong trước giờ đóng cửa, nên lượt cuối trong ngày tuỳ vào thời lượng dịch vụ.",
-    "copy": "Chép sang…",
-    "copyFrom": "Chép giờ {day} sang ngày khác",
-    "copyTitle": "Chép giờ {day} sang",
-    "copyTo": "Chép sang {n} ngày",
-    "tickAll": "Chọn tất cả",
-    "tickNone": "Bỏ chọn tất cả",
-    "close": "Đóng"
+    "order": "Giờ đóng cửa phải sau giờ mở cửa"
   },
   "svc": {
     "name": "Tên dịch vụ",
@@ -1778,17 +1762,23 @@
     },
     "details": {
       "title": "Thông tin tiệm",
-      "description": "Tên tiệm như khách thấy: qua điện thoại, trong chat và trong mọi tin nhắn.",
       "name": "Tên tiệm",
-      "phone": "Số liên hệ",
-      "phoneHint": "In trong tin nhắn xác nhận và nhắc lịch, khách không trả lời được các tin này.",
+      "phone": "Số điện thoại khách có thể gọi",
       "staffWord": "Cách gọi nhân viên",
-      "staffWordHint": "Từ khách nghe từ lễ tân và đọc trên trang web, và từ các màn hình này dùng.",
       "phonePlaceholder": "ví dụ 01234 567890"
     },
+    "address": {
+      "street": "Số nhà và tên đường",
+      "town": "Thành phố",
+      "postcode": "Mã bưu chính",
+      "problem": {
+        "town": "Thêm thành phố",
+        "postcodeMissing": "Thêm mã bưu chính",
+        "postcodeWrong": "Kiểm tra lại mã bưu chính"
+      }
+    },
     "hours": {
-      "title": "Giờ mở cửa",
-      "description": "Khi nào có thể đặt lịch, và lễ tân nói gì với người gọi."
+      "title": "Giờ mở cửa"
     },
     "prices": {
       "title": "Dịch vụ của bạn"
@@ -1901,8 +1891,6 @@
     "addService": "Thêm {service} vào một nút để mở đúng dịch vụ đó, hoặc {button} vào đoạn mã để có nút ở góc mọi trang. Dùng được với Wix, Squarespace, WordPress và trang tự làm.",
     "about": "Giới thiệu tiệm",
     "aboutExample": "ví dụ một vài câu về tiệm của bạn.",
-    "address": "Địa chỉ",
-    "addressExample": "ví dụ 47 Bridge Street\nThành phố, AB1 2CD",
     "brand": "Màu thương hiệu",
     "brandSwatch": "Màu thương hiệu {colour}",
     "chooseColour": "Chọn màu thương hiệu bất kỳ",

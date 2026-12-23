@@ -3,15 +3,16 @@
 import { PlanBilling } from "@/components/settings/plan-billing";
 import { bookingReadiness } from "@/lib/booking/readiness";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { SITE_ADDRESS_MAX } from "@/lib/online-booking/catalogue";
 import type { TextsStatus } from "@/lib/sms-sender";
 import { apiFetch } from "@/lib/api-fetch";
 import { PageHeader } from "@/components/ui/page-header";
 import { SaveBar, useLeaveGuard } from "@/components/ui/unsaved-changes";
 import { LoadError } from "@/components/ui/load-error";
 import { OpeningHoursEditor, hoursProblem, hoursSet } from "@/components/settings/opening-hours-editor";
+import { AddressFields } from "@/components/settings/address-fields";
+import { addressProblem, formatAddress, parseAddress, type SalonAddress } from "@/lib/salon-address";
 import { ServicesEditor } from "@/components/settings/services-editor";
 import { addImported, EMPTY_CATALOGUE, isNewId, servicesOf, withSiteModes, type Catalogue } from "@/lib/catalogue";
 import { nextGroupColour } from "@/lib/colour";
@@ -298,6 +299,19 @@ export default function SettingsPage() {
     fetchAll();
   }, [attempt]);
 
+  // The address as its boxes have it, while they are typed in: the settings
+  // hold it as the one line that is stored, which would drop a half-typed
+  // word's space. Used only while it still says the same as that line, so
+  // Discard and a save show what is stored.
+  const [typedAddress, setTypedAddress] = useState<SalonAddress | null>(null);
+  const storedAddress = settings?.online.siteAddress ?? "";
+  const address = typedAddress && formatAddress(typedAddress) === storedAddress ? typedAddress : parseAddress(storedAddress);
+  // Only an address they have changed can hold a save back: one stored
+  // before it was checked never stops them saving something else.
+  const addressWrong = saved && storedAddress !== saved.online.siteAddress ? addressProblem(address) : null;
+  // Whether they have moved on from its boxes: only then is it said.
+  const [addressLeft, setAddressLeft] = useState(false);
+
   // The settings on screen now: a save that ends with them changed since
   // (an Undo pressed while it ran) has not saved everything.
   const onScreen = useRef(settings);
@@ -312,6 +326,11 @@ export default function SettingsPage() {
     // the leave guard too: an impossible day is never stored.
     if (!settings.businessName.trim()) {
       notify(t("settings.problem.name"));
+      return false;
+    }
+    if (addressWrong) {
+      setAddressLeft(true);
+      notify(t(`settings.address.problem.${addressWrong}`));
       return false;
     }
     const wrongDay = settings.hasDiary ? hoursProblem(settings.businessHours) : null;
@@ -539,15 +558,17 @@ export default function SettingsPage() {
   const todo = canEdit && settings.hasDiary && !readiness.ready ? steps.filter((s) => !s.done) : [];
   const memberWaiting = !canEdit && settings.hasDiary && !readiness.ready;
 
-  // What stops a save: no name, or a day closing before it opens. Said in the
-  // save bar, which takes them to it.
+  // What stops a save: no name, half an address, or a day closing before it
+  // opens. Said in the save bar, which takes them to it.
   const badDay = settings.hasDiary ? hoursProblem(settings.businessHours) : null;
   const nameMissing = !settings.businessName.trim();
   const problem = nameMissing
     ? { text: t("settings.problem.name"), go: () => choose("salon", "details") }
-    : badDay !== null
-      ? { text: t("settings.problem.hours", { day: t(`day.${badDay}` as MessageKey) }), go: () => choose("salon", "hours") }
-      : null;
+    : addressWrong && addressLeft
+      ? { text: t(`settings.address.problem.${addressWrong}`), go: () => choose("salon", "details") }
+      : badDay !== null
+        ? { text: t("settings.problem.hours", { day: t(`day.${badDay}` as MessageKey) }), go: () => choose("salon", "hours") }
+        : null;
   const needs = (tb: SettingsTab) => todo.some((s) => s.tab === tb);
   const counts: Partial<Record<SettingsTab, number>> = settings.hasDiary
     ? { services: settings.services.length, team: settings.teamMembers.length }
@@ -643,95 +664,94 @@ export default function SettingsPage() {
       <fieldset disabled={!canEdit && tab !== "services" && tab !== "team"} className="min-w-0">
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-5">
           {tab === "salon" && (
-            <>
-              <SettingsSection
-                id="details"
-                title={t("settings.details.title")}
-                description={t("settings.details.description")}
-              >
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-medium">{t("settings.details.name")}</span>
-                    <Input
-                      value={settings.businessName}
-                      required
-                      aria-invalid={nameMissing || undefined}
-                      aria-describedby={nameMissing ? "name-missing" : undefined}
-                      className="phone:h-11"
-                      onChange={(e) => setSettings({ ...settings, businessName: e.target.value })}
-                    />
-                    {nameMissing && (
-                      <span id="name-missing" className="block text-xs font-semibold text-red-700">
-                        {t("settings.problem.name")}
-                      </span>
-                    )}
-                  </label>
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-medium">{t("settings.details.phone")}</span>
-                    <Input
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      value={settings.contactPhone ?? ""}
-                      placeholder={t("settings.details.phonePlaceholder")}
-                      className="phone:h-11"
-                      onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })}
+            // Side by side once each has room for a day's two times, whatever
+            // the menu beside the page leaves.
+            <div className="@container">
+              <div className="grid items-start gap-5 @[51rem]:grid-cols-2">
+                <SettingsSection
+                  id="details"
+                  title={t("settings.details.title")}
+                >
+                  <div className="space-y-4">
+                    <label className="block space-y-1.5">
+                      <span className="block text-sm font-medium">{t("settings.details.name")}</span>
+                      <Input
+                        value={settings.businessName}
+                        required
+                        aria-invalid={nameMissing || undefined}
+                        aria-describedby={nameMissing ? "name-missing" : undefined}
+                        className="phone:h-11"
+                        onChange={(e) => setSettings({ ...settings, businessName: e.target.value })}
+                      />
+                      {nameMissing && (
+                        <span id="name-missing" className="block text-xs font-semibold text-red-700">
+                          {t("settings.problem.name")}
+                        </span>
+                      )}
+                    </label>
+                    {/* On the salon's website (Website & booking), saved with its settings. */}
+                    <AddressFields
+                      value={address}
+                      problem={addressLeft ? addressWrong : null}
+                      onChange={(next) => {
+                        setTypedAddress(next);
+                        setAddressLeft(false);
+                        setSettings({ ...settings, online: { ...settings.online, siteAddress: formatAddress(next) } });
+                      }}
+                      onLeave={() => setAddressLeft(true)}
                     />
                     {/* Texts go out from a one-way sender, so without this a client
                         who cannot make their appointment has no way to tell you. */}
-                    <span className="block text-xs text-muted-foreground">
-                      {t("settings.details.phoneHint")}
-                    </span>
-                  </label>
-                  {/* On the salon's website (Website & booking), saved with its settings. */}
-                  <label className="block space-y-1.5 md:col-span-2">
-                    <span className="text-sm font-medium">{t("online.address")}</span>
-                    <Textarea
-                      value={settings.online.siteAddress}
-                      maxLength={SITE_ADDRESS_MAX}
-                      rows={2}
-                      autoComplete="street-address"
-                      placeholder={t("online.addressExample")}
-                      onChange={(e) => setSettings({ ...settings, online: { ...settings.online, siteAddress: e.target.value } })}
-                    />
-                  </label>
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-medium">{t("settings.details.staffWord")}</span>
-                    <select
-                      value={settings.staffWord}
-                      onChange={(e) => setSettings({ ...settings, staffWord: e.target.value })}
-                      className="h-9 w-full rounded-lg border bg-background px-2 text-sm phone:h-11 phone:text-base"
-                    >
-                      {STAFF_KINDS.map((k) => (
-                        <option key={k} value={k}>
-                          {lang === "vi" ? `${STAFF_WORDS[k].vi} (${STAFF_WORDS[k].one})` : STAFF_WORDS[k].one}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="block text-xs text-muted-foreground">{t("settings.details.staffWordHint")}</span>
-                  </label>
-                </div>
-              </SettingsSection>
-
-              {/* Hours, services and who can be booked all feed the same place:
-                  the availability rules enforce them, and the receptionist's
-                  instructions are written from them, so what it says and what
-                  it will do cannot drift apart. */}
-              {settings.hasDiary && (
-                <SettingsSection
-                  id="hours"
-                  title={t("settings.hours.title")}
-                  description={t("settings.hours.description")}
-                  attention={needs("salon")}
-                >
-                  <OpeningHoursEditor
-                    value={settings.businessHours}
-                    onChange={(businessHours) => setSettings({ ...settings, businessHours })}
-                  />
+                    <label className="block space-y-1.5">
+                      <span className="block text-sm font-medium">{t("settings.details.phone")}</span>
+                      <Input
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={settings.contactPhone ?? ""}
+                        placeholder={t("settings.details.phonePlaceholder")}
+                        className="phone:h-11"
+                        onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })}
+                      />
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className="block text-sm font-medium">{t("settings.details.staffWord")}</span>
+                      <span className="relative block">
+                        <select
+                          value={settings.staffWord}
+                          onChange={(e) => setSettings({ ...settings, staffWord: e.target.value })}
+                          className="h-8 w-full appearance-none rounded-lg border border-input bg-card pl-2.5 pr-8 text-sm shadow-[0_1px_2px_0_rgb(45_51_26/0.05)] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:bg-muted disabled:opacity-50 phone:h-11 phone:text-base"
+                        >
+                          {STAFF_KINDS.map((k) => (
+                            <option key={k} value={k}>
+                              {lang === "vi" ? `${STAFF_WORDS[k].vi} (${STAFF_WORDS[k].one})` : STAFF_WORDS[k].many[0].toUpperCase() + STAFF_WORDS[k].many.slice(1)}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                      </span>
+                    </label>
+                  </div>
                 </SettingsSection>
-              )}
 
-            </>
+                {/* Hours, services and who can be booked all feed the same place:
+                    the availability rules enforce them, and the receptionist's
+                    instructions are written from them, so what it says and what
+                    it will do cannot drift apart. */}
+                {settings.hasDiary && (
+                  <SettingsSection
+                    id="hours"
+                    title={t("settings.hours.title")}
+                    attention={needs("salon")}
+                  >
+                    <OpeningHoursEditor
+                      value={settings.businessHours}
+                      onChange={(businessHours) => setSettings({ ...settings, businessHours })}
+                    />
+                  </SettingsSection>
+                )}
+              </div>
+            </div>
           )}
 
           {tab === "services" && (

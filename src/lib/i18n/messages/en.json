@@ -936,26 +936,10 @@
     "open": "Open",
     "closed": "Closed",
     "none": "No appointments offered",
-    "to": "to",
     "dayOpen": "{day} open",
-    "opens": "Opens",
-    "closes": "Closes",
-    "lengthH": "{h}h",
-    "lengthHM": "{h}h {m}",
-    "openFor": "Open {length}",
-    "done": "Done",
-    "fixOrder": "Pick a closing time after opening",
     "openingTime": "{day} opening time",
     "closingTime": "{day} closing time",
-    "order": "Closing time must be after opening",
-    "lastSlot": "An appointment has to finish before closing time, so the last slot of the day depends on how long the service takes.",
-    "copy": "Copy to…",
-    "copyFrom": "Copy {day}'s hours to other days",
-    "copyTitle": "Copy {day}'s hours to",
-    "copyTo": "{n, plural, one {Copy to # day} other {Copy to # days}}",
-    "tickAll": "Tick all",
-    "tickNone": "Untick all",
-    "close": "Close"
+    "order": "Closing time must be after opening"
   },
   "svc": {
     "name": "Service name",
@@ -1778,17 +1762,23 @@
     },
     "details": {
       "title": "Salon details",
-      "description": "How the salon is named to clients: on the phone, in chats and in every text.",
       "name": "Salon name",
-      "phone": "Contact number",
-      "phoneHint": "Printed in confirmation and reminder texts, which clients cannot reply to.",
+      "phone": "Phone number clients can call",
       "staffWord": "What you call your team",
-      "staffWordHint": "As clients hear it from the receptionist and read it on your website, and as these screens say it.",
       "phonePlaceholder": "e.g. 01234 567890"
     },
+    "address": {
+      "street": "Building and street",
+      "town": "Town or city",
+      "postcode": "Postcode",
+      "problem": {
+        "town": "Add the town or city",
+        "postcodeMissing": "Add the postcode",
+        "postcodeWrong": "Check the postcode"
+      }
+    },
     "hours": {
-      "title": "Opening hours",
-      "description": "When appointments can be booked, and what the receptionist tells callers."
+      "title": "Opening hours"
     },
     "prices": {
       "title": "Your services"
@@ -1901,8 +1891,6 @@
     "addService": "Add {service} to a button to open on that service, or {button} to the script for a button in the corner of every page. Works with Wix, Squarespace, WordPress and hand-built sites.",
     "about": "About the salon",
     "aboutExample": "e.g. A sentence or two about you.",
-    "address": "Address",
-    "addressExample": "e.g. 47 Bridge Street\nTown, AB1 2CD",
     "brand": "Brand colour",
     "brandSwatch": "Brand colour {colour}",
     "chooseColour": "Choose any brand colour",
