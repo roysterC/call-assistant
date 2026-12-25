@@ -19,6 +19,7 @@ import { buildSystem, greetingFor } from "./prompt";
 import { toClaudeTools, withCallerContext } from "./tools";
 import { salonKeyterms } from "./voice/keyterms";
 import { tradeFor } from "@/lib/trade";
+import { faqWithDeposits } from "@/lib/deposits/say";
 import { designChatsFor, designRule } from "./design-chats";
 
 /**
@@ -117,10 +118,12 @@ export async function startReceptionist(
         normaliseParameters(withCallerContext("book_appointment", input, opts.callerNumber)) as Parameters<
           typeof handleBookAppointment
         >[1],
-        { dryRun: true }
+        { dryRun: true, deposit: { by: "text", acceptedMinor: null } }
       ),
-    book: (input) =>
-      runAction("book_appointment", organizationId, withCallerContext("book_appointment", input, opts.callerNumber)),
+    book: (input, agreed) =>
+      runAction("book_appointment", organizationId, withCallerContext("book_appointment", input, opts.callerNumber), {
+        deposit: { by: "text", acceptedMinor: agreed.depositMinor },
+      }),
   });
 
   const engine: ReceptionistEngine = new ReceptionistEngine({
@@ -133,7 +136,7 @@ export async function startReceptionist(
       settings?.voiceSystemPrompt ?? null,
       opts.now ?? new Date(),
       opts.callerNumber,
-      settings?.salonFaq ?? null,
+      await faqWithDeposits(organizationId, settings?.salonFaq ?? null),
       designRule(designChats)
     ),
     // Hanging up is the engine's own, not the salon's; it goes last so the

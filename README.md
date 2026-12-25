@@ -554,6 +554,73 @@ Locally, `VOICE_FAKES=1 npx tsx src/voice-server/index.ts` runs it with a
 stand-in model, recogniser and voice, so the audio path can be tried with no
 provider accounts.
 
+### Deposits
+
+A salon can ask for a deposit when a client books, so fewer don't turn up.
+It is part of the base plan and off until the owner turns it on in
+Settings › Deposits (`src/lib/deposits`, rules in `rules.ts`).
+
+- **Whose money**: each salon has its own Stripe account, linked to Kikai's
+  through Stripe Connect. Deposits are charged on the salon's account
+  (direct charges), so the money, Stripe's card fee, refunds and disputes
+  are the salon's. Kikai's share is 0% unless set for a salon in Admin.
+- **How a booking waits**: it goes in the diary at once and holds its time.
+  Its `Payment` is `awaiting`, and nobody is told the booking stands until
+  Stripe says it is paid. Unpaid in time, it is cancelled, the time is free
+  again and the client is texted. A payment that arrives after that is
+  refunded.
+- **By phone and message**: the receptionist reads the amount and terms out
+  with the booking and books only at the amount agreed. On a call the pay link
+  is texted (a number that can't be texted is not asked); in a chat it goes
+  under the reply. Card details are never taken in conversation.
+- **When the visit is off** (`after.ts`): the salon cancels, or the client does
+  in time, and it is refunded. Late, or a no-show, and it is kept (or marked
+  as credit, where the salon chose that). The receptionist says so before
+  cancelling; the desk can choose otherwise on the booking's card. A client who
+  moves a visit when it is already too late to cancel keeps the deposit on it
+  but can't have it refunded. A refund Stripe refuses goes on the callback list.
+- **A card instead** (`cards.ts`): a salon can ask clients to save a card
+  rather than pay. Stripe keeps it, on the salon's account, under a customer
+  made for that one booking, and nothing is taken. After a late cancellation
+  or a no-show the desk can charge it the amount the client agreed to, by
+  pressing a button: Kikai never charges one by itself. A client cancelling
+  late puts it on the callback list. If Stripe's answer to a charge is lost,
+  Stripe is asked what it took before the next try or before the card goes. The card is deleted
+  once charged, when the visit is called off in time, a day after one that
+  went ahead, and within a week of any other.
+- **Credit** (`credit.ts`): the payment moves to the client's next booking,
+  however it is made, and counts as its deposit. They are not asked for
+  another. A visit costing less than the credit leaves it for a later one.
+  Cancelled in time, it goes back to being credit, not money.
+- **At the desk** (`desk.ts`): a booking's card can ask for a deposit (the
+  client has a day to pay, or until an hour before the visit), text the link
+  again, note one paid in person, drop it or refund it.
+- **Sales**: a deposit counts in Taken once its visit is done. One kept from a
+  visit that didn't happen is shown apart, not in Taken.
+- **Terms**: copied onto the payment as the client saw them, so a later
+  change in Settings never reaches a booking already made.
+
+To switch it on (once, in Kikai's Stripe dashboard, in test mode first):
+
+1. **Connect**: turn on Stripe Connect and fill in the platform profile and
+   the branding salons see while they sign up.
+2. **Webhook**: Developers → Webhooks → add a second endpoint,
+   `https://app.getkikai.com/api/stripe/connect-webhook`, listening to
+   **events on connected accounts**: `checkout.session.completed`,
+   `account.updated`, `account.application.deauthorized`, `charge.refunded`,
+   `charge.dispute.created` and `charge.dispute.closed`. Put its signing
+   secret in `.env` as `STRIPE_CONNECT_WEBHOOK_SECRET=whsec_…` and restart.
+   Until it is there, no salon sees the Deposits tab.
+
+`call-assistant-deposits.timer` lets go of unpaid bookings, and removes saved
+cards no longer needed, every five minutes (`scripts/release-deposits.sh`, `/api/cron/deposit-expiry`,
+with the same `CRON_SECRET` as the reminders). The deploy installs it.
+
+```bash
+systemctl list-timers call-assistant-deposits.timer   # when it runs next
+journalctl -u call-assistant-deposits -n 20           # what the last runs did
+```
+
 ### Day-before reminders
 
 Clients booked for tomorrow get a reminder text at 10am UK time, with a

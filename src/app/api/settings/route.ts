@@ -47,6 +47,8 @@ import {
   SITE_ABOUT_MAX,
   SITE_ADDRESS_MAX,
 } from "@/lib/online-booking/catalogue";
+import { DEPOSIT_DEFAULTS, parseDepositSettings, type DepositSettings } from "@/lib/deposits/rules";
+import { depositsAvailable } from "@/lib/deposits/available";
 import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 
 const DEFAULT_SETTINGS = {
@@ -122,6 +124,8 @@ const WRITABLE_FIELDS = [
   "onlineStylistChoice",
   // The salon's chat on its page (src/lib/salon-chat.ts): checked in PUT.
   "siteChatSiteId",
+  // Deposits (src/lib/deposits/rules.ts): the salon's own choice.
+  ...(Object.keys(DEPOSIT_DEFAULTS) as (keyof DepositSettings)[]),
   // And the ones only a super-admin may set, above.
   ...SUPER_ADMIN_ONLY_FIELDS,
 ] as const;
@@ -164,6 +168,8 @@ function sanitiseSettingsPayload(
   if ("siteAddress" in out) out.siteAddress = parseSiteText(out.siteAddress, SITE_ADDRESS_MAX);
   if ("siteBrandColor" in out) out.siteBrandColor = parseBrandColor(out.siteBrandColor);
   if ("onlineMaxDaysAhead" in out) out.onlineMaxDaysAhead = parseDaysAhead(out.onlineMaxDaysAhead);
+  const deposits = parseDepositSettings(out);
+  for (const k of Object.keys(DEPOSIT_DEFAULTS) as (keyof DepositSettings)[]) if (k in out) out[k] = deposits[k];
   // As in ig.me/m/<username>: letters, digits, dots and underscores, no @.
   if ("instagramUsername" in out) {
     const u = typeof out.instagramUsername === "string" ? out.instagramUsername.trim().replace(/^@/, "") : "";
@@ -283,6 +289,8 @@ export async function GET(req: NextRequest) {
       salonSite: org?.slug ? salonOrigin(org.slug, salonDomain()) : null,
       // Whether the salon's texts can go, and from whom (sms-sender.ts).
       texts: await smsStatus(ctx.organizationId),
+      // Whether this server can take deposits (Settings › Deposits).
+      depositsAvailable: depositsAvailable(),
     });
   } catch (error) {
     console.error("[SETTINGS API] GET error:", error);

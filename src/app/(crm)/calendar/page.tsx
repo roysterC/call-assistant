@@ -229,6 +229,8 @@ export default function CalendarPage() {
 
   const [stylists, setStylists] = useState<Stylist[]>([]);
   const [services, setServices] = useState<SalonService[]>([]);
+  // Deposits are on (src/lib/deposits): a booking's card can ask for one.
+  const [takesDeposits, setTakesDeposits] = useState(false);
   const [categories, setCategories] = useState<CatalogueCategory[]>([]);
   const [hours, setHours] = useState<BusinessHour[]>([]);
   // On the salon's own diary everyone can be booked; on Google, only
@@ -299,7 +301,8 @@ export default function CalendarPage() {
     (async () => {
       try {
         const res = await apiFetch("/api/settings");
-        const { settings } = await res.json();
+        const { settings, depositsAvailable } = await res.json();
+        setTakesDeposits(Boolean(depositsAvailable && settings?.depositsEnabled));
         // Only those who take bookings have a column and can be booked.
         setStylists(((settings?.teamMembers ?? []) as Stylist[]).filter((s) => s.takesBookings !== false));
         // The price list from its tables, with ids (src/lib/catalogue.ts).
@@ -1204,6 +1207,7 @@ export default function CalendarPage() {
         timeZone={timeZone}
         tones={tones}
         listPriceMinor={listPriceFor(openAppointment?.serviceText, services)}
+        deposits={takesDeposits}
         onClose={() => setOpenAppointment(null)}
         onEdit={() => {
           setEditing(openAppointment);

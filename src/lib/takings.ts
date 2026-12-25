@@ -75,6 +75,20 @@ export async function computeTakings(
     take: 5000,
   });
 
+  // Deposits kept from visits that did not happen: money in, but not for work
+  // done, so beside Taken rather than in it. By the day the visit was for.
+  const keptDeposits = await prisma.payment.findMany({
+    where: {
+      organizationId,
+      status: "kept",
+      appointment: {
+        startsAt: { gte: new Date(period.from), lt: new Date(period.to) },
+        ...(stylistName ? byTechnician(await technicianIdFor(prisma, organizationId, stylistName), stylistName) : {}),
+      },
+    },
+    select: { amountMinor: true, refundedMinor: true },
+  });
+
   let takenMinor = 0;
   let expectedMinor = 0;
   let takenCount = 0;
@@ -153,6 +167,8 @@ export async function computeTakings(
       // salon did and what the report can prove.
       unpricedCount,
       bookedCount: rows.filter((r) => r.status === "booked").length,
+      depositsKeptMinor: keptDeposits.reduce((n, p) => n + p.amountMinor - p.refundedMinor, 0),
+      depositsKeptCount: keptDeposits.length,
       noShowCount: rows.filter((r) => r.status === "no_show").length,
       byStylist: [...byStylist.values()].sort((x, y) => y.minor - x.minor),
       byService: [...byService.values()].sort((x, y) => y.minor - x.minor),

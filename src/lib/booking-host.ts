@@ -22,7 +22,7 @@
  * site's icons. Exact rather than prefixes, so a salon called "iconic-hair"
  * is a salon, not an icon.
  */
-const PASS_DIRS = ["/_next/", "/api/book/", "/api/health/", "/embed/book/", "/api/website-chat/"];
+const PASS_DIRS = ["/_next/", "/api/book/", "/api/health/", "/embed/book/", "/api/website-chat/", "/pay/", "/api/pay/"];
 const PASS_EXACT = [
   // The script that puts booking in a salon's own website.
   "/book.js",

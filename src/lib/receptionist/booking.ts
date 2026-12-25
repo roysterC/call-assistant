@@ -18,12 +18,12 @@ import {
   matchStylist,
   resolveBookedService,
   withQuotedMinutes,
-  type SalonService,
+  type CombinedService,
   type Stylist,
 } from "@/lib/salon-config";
-import { speakablePhone } from "@/lib/phone";
+import { normalisePhone, speakablePhone } from "@/lib/phone";
 import { nameRequiredMessage, normaliseCallerName } from "@/lib/caller-name";
-import { confirmationBody, sendSms } from "@/lib/sms";
+import { confirmationBody, depositAskBody, sendSms, smsStatus } from "@/lib/sms";
 import {
   describeAppointmentWhen,
   parseDateOnly,
@@ -39,6 +39,10 @@ import { noticeNewBooking } from "@/lib/booking-notices";
 import { clientForBooking, clientForMessage, type NumberProof } from "@/lib/client-link";
 import { fillGaps, newClientFromTyped } from "@/lib/client-identity";
 import { spokenPatchTest } from "@/lib/patch-test";
+import { depositDue, paymentRow, type DepositDue } from "@/lib/deposits/ask";
+import { closeUnpaid, openCheckout, payUrl } from "@/lib/deposits/payments";
+import { spendCredit } from "@/lib/deposits/credit";
+import { askWords, spokenTerms } from "@/lib/deposits/rules";
 import {
   blankToUndefined,
   normaliseClientType,
@@ -208,7 +212,7 @@ type BookingParams = {
 interface CheckedBooking {
   provider: WritableProvider;
   cfg: SalonConfig;
-  service: SalonService;
+  service: CombinedService;
   stylist: Stylist;
   startsAt: Date;
   clientName: string;
@@ -226,6 +230,9 @@ interface CheckedBooking {
   today: string;
   /** A design quoted in the chat: its price, in pence. */
   quotedPriceMinor: number | null;
+  /** The deposit this client is asked for (src/lib/deposits), if any. */
+  deposit: DepositDue | null;
+  depositBy: DepositBy;
 }
 
 export async function handleBookAppointment(
@@ -250,6 +257,18 @@ export async function handleBookAppointment(
      * Its length comes as params.minutes, checked like any quoted length.
      */
     quote?: { priceMinor: number };
+    /**
+     * Ask for the salon's deposit, where one is due. `acceptedMinor` is the
+     * amount the client was shown and agreed to pay: when a different one is
+     * due (or they have been shown none), nothing is booked and the answer
+     * says what is (depositNeeded). A dry run says it with the rest.
+     *
+     * `by`: how they are sent to pay. "page", the booking page takes them
+     * there; "text", the link is texted in place of the confirmation;
+     * "chat", the link goes in the reply. Not given (the lab, tests): none
+     * is asked for.
+     */
+    deposit?: { acceptedMinor: number | null; by: DepositBy };
     /** Lead.source for a client card made by this (CardSource). */
     cardSource?: CardSource;
     /** Whether there have been too many made on the salon's website, asked as the booking is written. */
@@ -260,7 +279,28 @@ export async function handleBookAppointment(
 ) {
   const checked = await checkBooking(organizationId, params);
   if (checked.ok !== true) return checked;
-  checked.booking.quotedPriceMinor = opts.quote?.priceMinor ?? null;
+  const b = checked.booking;
+  b.quotedPriceMinor = opts.quote?.priceMinor ?? null;
+  if (opts.deposit && (opts.deposit.by !== "text" || (await canBeTexted(organizationId, b.phone)))) {
+    b.depositBy = opts.deposit.by;
+    b.deposit = await depositDue(organizationId, {
+      services: b.service.parts,
+      quotedPriceMinor: b.quotedPriceMinor,
+      startsAt: b.startsAt,
+      phone: b.phone,
+      clientName: b.clientName,
+      clientId: params.clientId,
+    });
+    if (!opts.dryRun && b.deposit && b.deposit.amountMinor !== opts.deposit.acceptedMinor) {
+      return {
+        success: false,
+        depositNeeded: b.deposit,
+        message:
+          `A ${b.deposit.terms.kind === "card" ? "saved card" : `${formatMoneyShort(b.deposit.amountMinor)} deposit`} is needed to book this, and they have not agreed to it. ` +
+          "Call prepare_booking again and read back what it gives you.",
+      };
+    }
+  }
   return opts.dryRun
     ? readBackDetails(checked.booking)
     : writeBooking(organizationId, checked.booking, opts);
@@ -278,6 +318,19 @@ interface OnlineBookingOptions {
    * booking was made.
    */
   later: (work: () => Promise<unknown>) => void;
+}
+
+/** How a client is sent to pay a deposit. */
+type DepositBy = "page" | "text" | "chat";
+
+/**
+ * Whether a link to pay can reach them by text. If not (a landline, or a
+ * salon whose texts are not set up) they are not asked for a deposit: they
+ * would have no way to pay it, and lose the booking for that.
+ */
+async function canBeTexted(organizationId: string, phone: string): Promise<boolean> {
+  const n = normalisePhone(phone);
+  return n.ok && n.isMobile && (await smsStatus(organizationId)).ready;
 }
 
 /** Appointment.source for a booking made through handleBookAppointment. */
@@ -552,8 +605,10 @@ async function checkBooking(organizationId: string, params: BookingParams) {
       onFile,
       notes,
       today,
-      quotedPriceMinor: null as number | null,
-    } satisfies CheckedBooking,
+      quotedPriceMinor: null,
+      deposit: null,
+      depositBy: "page",
+    } as CheckedBooking,
   };
 }
 
@@ -581,6 +636,14 @@ function readBackDetails(b: CheckedBooking) {
     patchTestRequired: b.needsSkinTest,
     ...(b.onFile ? { patchTestOnRecord: b.onFile } : {}),
     ...(b.quotedPriceMinor !== null ? { quotedPrice: formatMoneyShort(b.quotedPriceMinor) } : {}),
+    ...(b.deposit
+      ? {
+          deposit: {
+            amountMinor: b.deposit.amountMinor,
+            terms: spokenTerms(b.deposit.amountMinor, b.deposit.terms, startsAt, new Date(), b.depositBy === "text" ? "text" : "chat"),
+          },
+        }
+      : {}),
   };
 }
 
@@ -596,6 +659,7 @@ async function writeBooking(
 ) {
   const { source = "voice", cardSource = "phone", limit, online } = opts;
   const { provider, cfg, service, stylist, startsAt, clientName, phone, clientType, needsSkinTest, onFile, notes, today, usedCallerId } = b;
+  const payment = b.deposit ? paymentRow(organizationId, b.deposit) : null;
 
   // One number, one client record, but not always one person: a mum books
   // herself and her daughter on her own phone. The daughter goes on a record
@@ -633,6 +697,8 @@ async function writeBooking(
       patchTestRequired: needsSkinTest,
       notes: bookingNotes ?? null,
       ...(b.quotedPriceMinor !== null ? { quotedPriceMinor: b.quotedPriceMinor } : {}),
+      // With the booking, in one write: never one without the other.
+      ...(payment ? { payments: { create: payment } } : {}),
       source,
       ...(online?.key ? { onlineKey: online.key } : {}),
     },
@@ -713,6 +779,93 @@ async function writeBooking(
 
   const { appointment } = written;
 
+  // Who a text about it greets: a parent booking for a child is greeted
+  // themselves and told whose booking it is.
+  const about = async () => {
+    const settings = await prisma.organizationSettings.findUnique({
+      where: { organizationId },
+      select: { businessName: true, contactPhone: true },
+    });
+    return {
+      clientName: contact ? contact.name : clientName,
+      forName: contact ? (splitName(clientName).firstName ?? clientName) : null,
+      bookingNumber: appointment.bookingNumber,
+      serviceName: service.name,
+      stylistName: stylist.name,
+      whenText: describeAppointmentWhen(appointment.startsAt, cfg.timeZone),
+      businessName: settings?.businessName ?? "the salon",
+      contactPhone: settings?.contactPhone ?? null,
+    };
+  };
+
+  // A deposit first: the time is held, and nobody is told it is booked until
+  // it is paid (src/lib/deposits/payments.ts). If Stripe cannot open its
+  // page, the booking stands without one rather than being lost.
+  if (payment) {
+    const byText = describeAppointmentWhen(payment.expiresAt, cfg.timeZone);
+    const say = askWords(payment.kind, payment.amountMinor);
+    const row = await prisma.payment.findUniqueOrThrow({ where: { token: payment.token }, select: { id: true } });
+    const page = await openCheckout(row.id);
+    const texted =
+      page.ok && b.depositBy === "text"
+        ? await sendSms(
+            organizationId,
+            phone,
+            depositAskBody({ ...(await about()), kind: payment.kind, amountMinor: payment.amountMinor, byText, url: payUrl(payment.token) })
+          )
+        : null;
+    if (page.ok && (!texted || texted.ok)) {
+      await prisma.lead.update({ where: { id: lead.id }, data: { status: "resolved" } });
+      return {
+        success: true,
+        today,
+        startsAt: zonedIsoString(appointment.startsAt, cfg.timeZone),
+        bookingNumber: appointment.bookingNumber,
+        stylist: stylist.name,
+        service: service.name,
+        clientName,
+        leadId: lead.id,
+        textSent: Boolean(texted),
+        patchTestRequired: needsSkinTest,
+        // For the receptionist, who has no page to show them.
+        ...(b.depositBy === "page"
+          ? {}
+          : {
+              confirmed: false,
+              payBy: byText,
+              message:
+                `Held, NOT confirmed: ${service.name} for ${clientName} with ${stylist.name}, until ${say.until}. Say only ` +
+                `that the time is held, that ${say.link} is ` +
+                (texted ? "on its way by text" : "under your message (it is added for you: do not write a link or an address yourself)") +
+                `, that it needs ${say.doing} by ${byText} or the time is let go, and that a text confirms it once it is ${say.done}. ` +
+                "Do not say it is booked, and never take card details yourself. Then ask if there is anything else.",
+            }),
+        // The link, for whoever shows it. On the phone it has been texted.
+        ...(b.depositBy === "text"
+          ? {}
+          : {
+              depositPending: {
+                kind: payment.kind,
+                amountMinor: payment.amountMinor,
+                expiresAt: payment.expiresAt.toISOString(),
+                token: payment.token,
+                payUrl: payUrl(payment.token),
+                checkoutUrl: page.url,
+              },
+            }),
+      };
+    }
+    await closeUnpaid(appointment.id, "waived");
+    await prisma.payment.updateMany({
+      where: { id: row.id, status: "waived" },
+      data: {
+        error: page.ok
+          ? `The text with the link did not go${texted && !texted.ok ? `: ${texted.reason}` : "."}`
+          : (page.error ?? "Stripe's payment page could not be opened."),
+      },
+    });
+  }
+
   // Tell the salon: a pop-up on their screens, the diary's "new" colour, and
   // a push to the phones that asked for one. Not awaited: the caller is on
   // the line waiting to hear they are booked in.
@@ -729,27 +882,15 @@ async function writeBooking(
     cfg.timeZone
   );
 
+  // A deposit kept as credit from their last visit goes on this one.
+  const credit = await spendCredit(appointment.id);
+
   // Confirmation text. Deliberately after the appointment is committed: the
   // appointment is real whether or not the text lands.
   const confirm = () =>
-    textConfirmation(organizationId, appointment.id, lead.id, phone, async () => {
-      const settings = await prisma.organizationSettings.findUnique({
-        where: { organizationId },
-        select: { businessName: true, contactPhone: true },
-      });
-      // To the number it was booked on; a parent booking for a child is
-      // greeted themselves and told whose booking it is.
-      return confirmationBody({
-        clientName: contact ? contact.name : clientName,
-        forName: contact ? (splitName(clientName).firstName ?? clientName) : null,
-        bookingNumber: appointment.bookingNumber,
-        serviceName: service.name,
-        stylistName: stylist.name,
-        whenText: describeAppointmentWhen(appointment.startsAt, cfg.timeZone),
-        businessName: settings?.businessName ?? "the salon",
-        contactPhone: settings?.contactPhone ?? null,
-      });
-    });
+    textConfirmation(organizationId, appointment.id, lead.id, phone, async () =>
+      confirmationBody({ ...(await about()), depositPaidMinor: credit })
+    );
   let textSent = false;
   if (online) online.later(confirm);
   else textSent = await confirm();

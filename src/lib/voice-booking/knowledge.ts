@@ -250,6 +250,7 @@ export async function takings(asker: Asker, input: { period?: string; offset?: n
     stillBooked: totals.bookedCount,
     stillBookedAtListPrice: pounds(totals.expectedMinor),
     noShows: totals.noShowCount,
+    ...(totals.depositsKeptCount ? { depositsKeptNotInTaken: pounds(totals.depositsKeptMinor) } : {}),
     byStylist: totals.byStylist.map((s) => `${s.name} ${pounds(s.minor)} (${s.count})`),
     byService: totals.byService.slice(0, 8).map((s) => `${s.name} ${pounds(s.minor)} (${s.count})`),
   };

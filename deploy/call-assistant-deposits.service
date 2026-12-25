@@ -1,0 +1,17 @@
+# Lets go of bookings whose deposit was not paid in time. Started by
+# call-assistant-deposits.timer; the deploy installs and enables both.
+#
+# Run by hand:   systemctl start call-assistant-deposits
+# Last runs:     journalctl -u call-assistant-deposits -n 20
+[Unit]
+Description=Call assistant: let go of bookings with an unpaid deposit
+After=call-assistant.service
+Wants=call-assistant.service
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/home/deploy/call-assistant
+EnvironmentFile=-/home/deploy/call-assistant/.env
+EnvironmentFile=-/home/deploy/call-assistant/.env.local
+ExecStart=/bin/bash /home/deploy/call-assistant/scripts/release-deposits.sh

@@ -54,6 +54,10 @@ export interface SalonService {
   bookableOnline?: boolean;
   /** Not bookable online, but on the website with Enquire (a callback). */
   enquireOnline?: boolean;
+  /** Its deposit (src/lib/deposits/rules.ts). Missing: the salon's rule. */
+  depositRule?: string;
+  /** Its own deposit in pence, when depositRule is "fixed". */
+  depositFixedMinor?: number;
 }
 
 /** The weeks a rebooking text can be set to: a fortnight to six months. */
@@ -399,7 +403,7 @@ export function servicesLike(spoken: string | undefined, services: SalonService[
  * `durationMinutes` or `requiresPatchTest` keeps working unchanged — the
  * combination is just a service whose length is the sum of its parts.
  */
-interface CombinedService extends SalonService {
+export interface CombinedService extends SalonService {
   parts: SalonService[];
 }
 

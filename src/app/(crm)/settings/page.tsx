@@ -39,6 +39,8 @@ import {
   onlineSettingsFrom,
   type OnlineSettings,
 } from "@/components/settings/online-booking-settings";
+import { DepositsSettings } from "@/components/settings/deposits-settings";
+import { parseDepositSettings, type DepositSettings } from "@/lib/deposits/rules";
 import { Loading, Skeleton, SkeletonChips, SkeletonTitle } from "@/components/ui/skeleton";
 
 interface Settings {
@@ -78,6 +80,8 @@ interface Settings {
   instagramUsername: string | null;
   /** The salon's website and online booking (src/lib/online-booking). */
   online: OnlineSettings;
+  /** What it asks for ahead of a visit (src/lib/deposits). */
+  deposits: DepositSettings;
 }
 
 /** The fields this page edits and saves: what "unsaved changes" compares. */
@@ -93,6 +97,7 @@ type Editable = Pick<
   | "salonFaq"
   | "rebookTextsEnabled"
   | "online"
+  | "deposits"
 >;
 
 function editable(s: Settings): Editable {
@@ -107,6 +112,7 @@ function editable(s: Settings): Editable {
     salonFaq: s.salonFaq,
     rebookTextsEnabled: s.rebookTextsEnabled,
     online: s.online,
+    deposits: s.deposits,
   };
 }
 
@@ -223,6 +229,8 @@ export default function SettingsPage() {
   // Where salons' pages are given out, when that is not this app's address.
   const [bookingOrigin, setBookingOrigin] = useState<string | null>(null);
   const [salonSite, setSalonSite] = useState<string | null>(null);
+  // Whether this server can take deposits at all (src/lib/deposits/available.ts).
+  const [takesDeposits, setTakesDeposits] = useState(false);
   // Whether the salon's texts can go, and from whom (sms-sender.ts).
   const [texts, setTexts] = useState<TextsStatus | null>(null);
   // Which AI tools work now (src/lib/plan.ts): what the chats say they do.
@@ -259,7 +267,9 @@ export default function SettingsPage() {
           rebookTextsEnabled: !!data.settings?.rebookTextsEnabled,
           instagramUsername: data.settings?.instagramUsername ?? null,
           online: onlineSettingsFrom(data.settings),
+          deposits: parseDepositSettings(data.settings),
         };
+        setTakesDeposits(Boolean(data.depositsAvailable));
         setSlug(data.organizationSlug ?? null);
         setBookingOrigin(data.bookingOrigin ?? null);
         setSalonSite(data.salonSite ?? null);
@@ -360,6 +370,7 @@ export default function SettingsPage() {
           salonFaq: settings.salonFaq,
           rebookTextsEnabled: settings.rebookTextsEnabled,
           ...settings.online,
+          ...settings.deposits,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -387,6 +398,7 @@ export default function SettingsPage() {
         services: servicesOf((data.settings?.catalogue as Catalogue | undefined) ?? settings.catalogue),
         // As stored: blank text cleared, the colour checked.
         online: onlineSettingsFrom(data.settings),
+        deposits: parseDepositSettings(data.settings),
         // As stored, with ids for anyone new: their sign-in is shown by id.
         teamMembers: (data.settings?.teamMembers as Stylist[] | undefined) ?? settings.teamMembers,
       };
@@ -531,7 +543,7 @@ export default function SettingsPage() {
   );
 
   // The tabs, and the one open.
-  const tabs = settingsTabs({ hasDiary: settings.hasDiary, canEdit });
+  const tabs = settingsTabs({ hasDiary: settings.hasDiary, canEdit, deposits: takesDeposits });
   const tab = tabFromHash(hash, tabs);
   const choose = (next: SettingsTab, anchor?: string) => {
     setHash(`#${next}`);
@@ -767,6 +779,7 @@ export default function SettingsPage() {
                 onChange={(catalogue) => setSettings((cur) => (cur ? withCatalogue(cur, catalogue) : cur))}
                 update={(change) => setSettings((cur) => (cur ? withCatalogue(cur, change(cur.catalogue)) : cur))}
                 rebook={settings.rebookTextsEnabled}
+                deposits={takesDeposits && settings.deposits.depositsEnabled}
                 readOnly={!canEdit}
                 importer={
                   <ServicesImport
@@ -800,6 +813,25 @@ export default function SettingsPage() {
               owner's alone, and save as they upload. */}
           {tab === "online" &&
             (canEdit ? <WithSitePhotos>{(store) => onlineTab(store)}</WithSitePhotos> : onlineTab(null))}
+
+          {/* What it asks for ahead of a visit (src/lib/deposits). */}
+          {tab === "deposits" && (
+            <DepositsSettings
+              value={settings.deposits}
+              onChange={(deposits) => setSettings((cur) => (cur ? { ...cur, deposits } : cur))}
+              catalogue={settings.catalogue}
+              onServiceRule={(id, depositRule) =>
+                setSettings((cur) =>
+                  cur
+                    ? withCatalogue(cur, {
+                        ...cur.catalogue,
+                        services: cur.catalogue.services.map((s) => (s.id === id ? { ...s, depositRule, depositFixedMinor: null } : s)),
+                      })
+                    : cur
+                )
+              }
+            />
+          )}
 
           {/* What the salon pays, and its AI tools (src/lib/plan.ts). */}
           {tab === "plan" && <PlanBilling />}

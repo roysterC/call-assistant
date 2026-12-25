@@ -101,6 +101,8 @@ export async function runAction(
   opts: {
     /** book_appointment only: a design quoted in the chat, booked at its price. */
     quote?: { priceMinor: number };
+    /** book_appointment only: the deposit they agreed to. */
+    deposit?: NonNullable<Parameters<typeof handleBookAppointment>[2]>["deposit"];
     /** book_appointment only: how many the salon's website may make. */
     limit?: WebsiteLimit;
     /** Lead.source for a client card made by this. */

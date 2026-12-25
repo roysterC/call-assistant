@@ -5,22 +5,25 @@
  *
  * Grouped so each tab is one job: the salon's basics, its price list, its
  * people (with their photos and bios for the website), its website and
- * online booking, how it talks to clients, and what it pays.
+ * online booking, the deposits it asks for, how it talks to clients, and what it pays.
  */
 
-export type SettingsTab = "salon" | "services" | "team" | "online" | "chats" | "plan";
+export type SettingsTab = "salon" | "services" | "team" | "online" | "deposits" | "chats" | "plan";
 
 /**
  * The tabs a salon has, in order. Services and online booking only with a
  * diary, which is what they feed; Team also for an owner without one, for
  * the team's logins.
  */
-export function settingsTabs(s: { hasDiary: boolean; canEdit: boolean }): SettingsTab[] {
+export function settingsTabs(s: { hasDiary: boolean; canEdit: boolean; deposits?: boolean }): SettingsTab[] {
   const tabs: SettingsTab[] = ["salon"];
   if (s.hasDiary) tabs.push("services");
   if (s.hasDiary || s.canEdit) tabs.push("team");
   // The website and online booking; its photos are the owner's alone, inside it.
   if (s.hasDiary) tabs.push("online");
+  // Where this server can take them (src/lib/deposits/available.ts); the
+  // owner's, whose bank account it is.
+  if (s.hasDiary && s.canEdit && s.deposits) tabs.push("deposits");
   tabs.push("chats");
   // What the salon pays (src/lib/plan.ts): the owner's alone.
   if (s.canEdit) tabs.push("plan");

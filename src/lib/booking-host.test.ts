@@ -64,6 +64,8 @@ describe("routeOnBookingHost", () => {
     for (const p of [
       "/_next/static/chunks/x.js",
       "/api/book/maison-hair/availability",
+      "/pay/abc123",
+      "/api/pay/abc123",
       "/embed/book/maison-hair",
       "/book.js",
       // The salon's chat on its page.

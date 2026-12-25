@@ -1,0 +1,11 @@
+# Every five minutes, so a time nobody paid for is soon free again. After
+# downtime the first run catches up by itself.
+[Unit]
+Description=Call assistant: let go of bookings with an unpaid deposit, every five minutes
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=30
+
+[Install]
+WantedBy=timers.target

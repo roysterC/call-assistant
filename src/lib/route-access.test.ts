@@ -17,6 +17,7 @@ type Access = "members" | "owner";
 
 const ACCESS: Record<string, Partial<Record<string, Access>>> = {
   "appointments/[id]": { PATCH: "members" },
+  "appointments/[id]/deposit": { GET: "members", POST: "members" },
   appointments: { GET: "members", PATCH: "members", POST: "members" },
   // Each person's own pop-ups and "new" colours.
   "booking-notices": { GET: "members", POST: "members" },
@@ -53,6 +54,8 @@ const ACCESS: Record<string, Partial<Record<string, Access>>> = {
   "billing/state": { GET: "members" },
   // Staff see the salon is being set up; only the owner sets it up.
   onboarding: { GET: "members", PUT: "owner", POST: "owner" },
+  // The salon's own Stripe account, for deposits: the owner's bank.
+  "deposits/connect": { GET: "owner", POST: "owner" },
   // The salon's logins: the owner invites and removes staff (Settings).
   "team-logins": { GET: "owner", POST: "owner" },
   "team-logins/[id]": { DELETE: "owner" },

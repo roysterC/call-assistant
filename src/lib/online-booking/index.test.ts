@@ -7,6 +7,11 @@ const findBooking = vi.fn();
 const canText = vi.fn();
 vi.mock("@/lib/prisma", () => ({ prisma: { appointment: { findUnique: (...args: unknown[]) => findBooking(...args) } } }));
 vi.mock("@/lib/sms", () => ({ canText: (...args: unknown[]) => canText(...args) }));
+const openCheckout = vi.fn();
+vi.mock("@/lib/deposits/payments", () => ({
+  openCheckout: (...args: unknown[]) => openCheckout(...args),
+  payUrl: (token: string) => `https://pay/${token}`,
+}));
 vi.mock("@/lib/receptionist/booking", () => ({
   handleBookAppointment: (...args: unknown[]) => handleBookAppointment(...args),
 }));
@@ -83,6 +88,7 @@ beforeEach(() => {
   handleBookAppointment.mockReset();
   findBooking.mockReset().mockResolvedValue(null);
   canText.mockReset().mockResolvedValue(true);
+  openCheckout.mockReset().mockResolvedValue({ ok: true, url: "https://stripe/1" });
   getAvailability.mockClear();
   free = [];
 });
@@ -143,6 +149,30 @@ describe("onlineAvailability", () => {
 });
 
 describe("bookOnline", () => {
+  it("says what deposit is needed, and on what terms, before booking anything", async () => {
+    handleBookAppointment.mockResolvedValueOnce({
+      success: false,
+      depositNeeded: { amountMinor: 1000, terms: { refundHours: 24, lateAction: "keep", policyText: "Ring us if you're late." } },
+    });
+    const res = await bookOnline(online(), request, NOW);
+    expect(res).toMatchObject({ ok: false, status: 402, code: "deposit", deposit: { amountMinor: 1000 } });
+    if (res.ok || !res.deposit) throw new Error("no deposit");
+    expect(res.deposit.policy).toHaveLength(4);
+    expect(res.deposit.policy.at(-1)).toBe("Ring us if you're late.");
+  });
+
+  it("books with the deposit they agreed to, held until it is paid", async () => {
+    const depositPending = { amountMinor: 1000, expiresAt: "2026-11-11T12:00:00.000Z", token: "t", payUrl: "u", checkoutUrl: "c" };
+    handleBookAppointment.mockResolvedValueOnce({ success: true, bookingNumber: 5, service: "Cut", stylist: "Sam", textSent: false, depositPending });
+    const res = await bookOnline(online(), { ...request, acceptDeposit: 1000 }, NOW);
+    expect(handleBookAppointment).toHaveBeenLastCalledWith(
+      "org1",
+      expect.anything(),
+      expect.objectContaining({ source: "website", deposit: { by: "page", acceptedMinor: 1000 } })
+    );
+    expect(res).toMatchObject({ ok: true, deposit: depositPending });
+  });
+
   it("books through the receptionist's own path, as a website booking", async () => {
     handleBookAppointment.mockResolvedValue({
       success: true,
@@ -165,6 +195,7 @@ describe("bookOnline", () => {
       {
         source: "website",
         cardSource: "website",
+        deposit: { by: "page", acceptedMinor: null },
         limit: expect.any(Function),
         online: { key: null, later: expect.any(Function) },
       }
@@ -260,6 +291,7 @@ describe("confirming again when the first answer was lost", () => {
     confirmationSentAt: null as Date | null,
     confirmationError: null as string | null,
     lead: { name: "Sarah Jones", phone: "+447700900123" },
+    payments: [] as Record<string, unknown>[],
   };
 
   it("gives back the booking the first one made", async () => {
@@ -286,6 +318,45 @@ describe("confirming again when the first answer was lost", () => {
   it("does not say they are booked in when the salon has cancelled it since", async () => {
     findBooking.mockResolvedValue({ ...made, status: "cancelled" });
     expect(await alreadyBooked(online(), { ...request, key: KEY })).toMatchObject({ ok: false, code: "failed" });
+  });
+
+  describe("held for a deposit", () => {
+    const asked = { id: "p1", kind: "deposit", status: "awaiting", amountMinor: 1000, token: "tok", expiresAt: new Date(NOW.getTime() + 3_600_000) };
+    const again = (payment: Record<string, unknown>, status = "booked") => {
+      findBooking.mockResolvedValue({ ...made, status, payments: [{ ...asked, ...payment }] });
+      return alreadyBooked(online(), { ...request, key: KEY }, NOW);
+    };
+
+    it("gives the way to pay it again, never that they are booked in", async () => {
+      expect(await again({})).toMatchObject({
+        ok: true,
+        deposit: { kind: "deposit", amountMinor: 1000, expiresAt: "2026-11-11T11:00:00.000Z", token: "tok", payUrl: "https://pay/tok", checkoutUrl: "https://stripe/1" },
+      });
+      expect(openCheckout).toHaveBeenCalledWith("p1", NOW);
+      // Stripe not answering: our own page, which tries it again.
+      openCheckout.mockResolvedValueOnce({ ok: false, reason: "stripe" });
+      expect(await again({})).toMatchObject({ ok: true, deposit: { checkoutUrl: "https://pay/tok" } });
+    });
+
+    it("says they are booked in once it is paid, or let go by the salon", async () => {
+      for (const status of ["paid", "saved", "waived"]) {
+        const res = await again({ status });
+        expect(res).toMatchObject({ ok: true, bookingNumber: 1043 });
+        expect(res).not.toHaveProperty("deposit");
+      }
+      openCheckout.mockResolvedValueOnce({ ok: false, reason: "paid" });
+      expect(await again({})).not.toHaveProperty("deposit");
+    });
+
+    it("not paid in time: says so, and doesn't blame the salon", async () => {
+      const past = new Date(NOW.getTime() - 60_000);
+      for (const res of [await again({ expiresAt: past }), await again({ expiresAt: past, status: "expired" }, "cancelled")]) {
+        expect(res).toMatchObject({ ok: false, error: expect.stringMatching(/deposit wasn't paid in time.*let go/) });
+      }
+      expect(openCheckout).not.toHaveBeenCalled();
+      // Cancelled by the salon while there was still time to pay.
+      expect(await again({ status: "expired" }, "cancelled")).toMatchObject({ ok: false, error: expect.stringMatching(/salon has cancelled/) });
+    });
   });
 
   it("finds nothing without a proper key", async () => {
@@ -334,6 +405,7 @@ describe("several treatments in one visit", () => {
       confirmationSentAt: null,
       confirmationError: null,
       lead: { name: "Sarah Jones", phone: "+447700900123" },
+      payments: [],
     });
     for (const service of [["Cut", "Root colour"], ["Root colour", "Cut"]]) {
       const res = await alreadyBooked(rota(), { ...request, service, key: "a1b2c3d4e5f60718293a4b5c6d7e8f90" });
@@ -349,7 +421,7 @@ describe("several treatments in one visit", () => {
     expect(handleBookAppointment).toHaveBeenCalledWith(
       "org1",
       expect.objectContaining({ service: "Cut + Root colour", stylist: "Jo", clientType: "new" }),
-      expect.objectContaining({ source: "website" })
+      expect.objectContaining({ source: "website", deposit: { by: "page", acceptedMinor: null } })
     );
   });
 

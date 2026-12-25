@@ -16,11 +16,14 @@
  */
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, Info, LoaderCircle, MapPin, Plus, Search, X } from "lucide-react";
+import { ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, ExternalLink, Info, LoaderCircle, MapPin, Plus, Search, X } from "lucide-react";
 import { formatMoneyShort } from "@/lib/money";
 import { canDoTogether, MAX_PER_VISIT, type PublicSalon, type PublicService } from "@/lib/online-booking/catalogue";
 import type { DaySlots, PublicSlot } from "@/lib/online-booking/slots";
 import { CREAM, INK, TEXT, displayStyle, salonFontVars } from "./fonts";
+import type { DepositToPay } from "@/lib/online-booking";
+import { HeldUntil, PolicyList } from "./pay-page";
+import { usePayState, type HeardPay } from "./use-pay-state";
 import { brandStyle, durationText, periodOf, PERIODS, timeText, dayLabel, longDay, icsFor } from "./format";
 import styles from "./salon.module.css";
 
@@ -33,7 +36,7 @@ const ICON_BUTTON = `${styles.press} flex h-11 w-11 shrink-0 items-center justif
 /** "Change", "See other times": text buttons, still a thumb's width tall. */
 const TEXT_BUTTON = `${styles.press} inline-flex min-h-11 items-center px-1 text-sm font-semibold active:opacity-60`;
 
-type Step = "service" | "colour" | "time" | "details" | "done";
+type Step = "service" | "colour" | "time" | "details" | "pay" | "done";
 type FlowMode = "page" | "popup" | "inline";
 
 interface Booked {
@@ -44,6 +47,8 @@ interface Booked {
   name: string;
   texting: boolean;
   skinTest: boolean;
+  /** Set: the time is held, and booked once this is paid. */
+  deposit?: DepositToPay;
   /** Made by an earlier press of Confirm, for something other than what is on screen now. */
   earlier?: boolean;
 }
@@ -215,7 +220,7 @@ export function BookingFlow({
       // Once booked, going back must not bring the form up to book again.
       if (isBooked.current) return;
       const s = e.state?.kikaiStep as Step | undefined;
-      if (s && s !== "done") {
+      if (s && s !== "done" && s !== "pay") {
         setStepState(s);
         setAdding(Boolean(e.state?.kikaiAdding));
       }
@@ -276,6 +281,21 @@ export function BookingFlow({
     window.history.back();
   };
 
+  /** Booked: said here, and to the website around an embed. */
+  const finish = (b: Booked) => {
+    setBooked(b);
+    setStepState("done");
+    tellHost({ type: "booked", bookingNumber: b.bookingNumber, service: b.service, start: b.start });
+  };
+  const again = () => {
+    isBooked.current = false;
+    setBooked(null);
+    setSlot(null);
+    setChosen([]);
+    setTreatment(null);
+    setStep("service");
+  };
+
   const first = step === "service" && !adding;
   const stepNumber = first ? 1 : step === "service" || step === "colour" || step === "time" ? 2 : 3;
 
@@ -289,7 +309,7 @@ export function BookingFlow({
       style={{ ...brandStyle(salon.brandColor, CREAM), background: CREAM, color: INK, fontFamily: TEXT }}
     >
       <div className="mx-auto flex min-h-full max-w-xl flex-col">
-        {step !== "done" && (
+        {step !== "done" && step !== "pay" && (
           <header className="sticky top-0 z-10 border-b-[1.5px] border-[#16121A] bg-[#FFF4E8] px-2 pb-3 pt-2">
             <div className="flex items-center gap-1">
               {first && mode === "inline" ? (
@@ -383,29 +403,30 @@ export function BookingFlow({
                 isBooked.current = true;
                 checkout.current = null;
                 setBooked(b);
-                setStepState("done");
                 rootRef.current?.scrollTo?.({ top: 0 });
-                tellHost({
-                  type: "booked",
-                  bookingNumber: b.bookingNumber,
-                  service: b.service,
-                  start: b.start,
-                });
+                if (!b.deposit) return finish(b);
+                setStepState("pay");
+                // On the salon's own page Stripe's simply opens. Inside
+                // another website it cannot be shown, so that takes a tap.
+                // One an earlier press made is shown here first: its time may not be the one just chosen.
+                if (mode === "page" && !b.earlier) window.location.assign(b.deposit.checkoutUrl);
               }}
+            />
+          ) : step === "pay" && booked?.deposit ? (
+            <PayStep
+              salon={salon}
+              booked={booked}
+              deposit={booked.deposit}
+              newTab={mode !== "page"}
+              onPaid={(heard) => finish({ ...booked, texting: heard.textSent, deposit: heard.state === "paid" || heard.state === "saved" ? booked.deposit : undefined })}
+              onAgain={again}
             />
           ) : step === "done" && booked ? (
             <DoneStep
               salon={salon}
               booked={booked}
               minutes={service?.durationMinutes ?? 60}
-              onAgain={() => {
-                isBooked.current = false;
-                setBooked(null);
-                setSlot(null);
-                setChosen([]);
-                setTreatment(null);
-                setStep("service");
-              }}
+              onAgain={again}
               onClose={mode === "popup" ? () => tellHost({ type: "close" }) : undefined}
             />
           ) : (
@@ -1194,6 +1215,15 @@ function DetailsStep({
   const [company, setCompany] = useState("");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<{ code: string; error: string; alternatives?: PublicSlot[] } | null>(null);
+  // The salon asks for a deposit: how much, and the terms, before they agree.
+  // Asked of the server, which knows the client: who pays is the salon's choice.
+  const [deposit, setDeposit] = useState<{ kind: string; amountMinor: number; policy: string[] } | null>(null);
+  const terms = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (deposit) terms.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [deposit]);
+  // It was worked out for these details: with others, it is asked again.
+  useEffect(() => setDeposit(null), [name, phone, slot.start]);
 
   // Remembered from their last booking on this browser.
   useEffect(() => {
@@ -1220,6 +1250,7 @@ function DetailsStep({
           newClient,
           notes,
           company,
+          ...(deposit ? { acceptDeposit: deposit.amountMinor } : {}),
           key: checkoutKey(),
         }),
       });
@@ -1227,6 +1258,10 @@ function DetailsStep({
       if (res.ok && body.ok) {
         saveDetails({ name, phone });
         onBooked(body as Booked);
+        return;
+      }
+      if (body.code === "deposit" && body.deposit) {
+        setDeposit(body.deposit);
         return;
       }
       setProblem({
@@ -1238,7 +1273,7 @@ function DetailsStep({
       // It may have been booked and only the answer lost: the key makes trying again safe.
       setProblem({
         code: "failed",
-        error: "We lost the connection before hearing back. Tap Confirm booking again: you won't be booked twice.",
+        error: "We lost the connection before hearing back. Try again: you won't be booked twice.",
       });
     } finally {
       setSending(false);
@@ -1308,7 +1343,7 @@ function DetailsStep({
               </span>
               <span className="text-sm text-[#5A4F63]">
                 {durationText(service.durationMinutes)}
-                {service.priceMinor !== null ? ` · ${formatMoneyShort(service.priceMinor)}, paid at the salon` : ""}
+                {service.priceMinor !== null ? ` · ${formatMoneyShort(service.priceMinor)}, ${deposit && deposit.kind !== "card" ? `less the ${formatMoneyShort(deposit.amountMinor)} deposit, ` : ""}paid at the salon` : ""}
               </span>
             </span>
             <button type="button" onClick={onChangeService} className={`${TEXT_BUTTON} text-[var(--brand-ink)]`}>
@@ -1372,6 +1407,15 @@ function DetailsStep({
         </button>
       )}
 
+      {deposit && (
+        <div ref={terms} role="status" className="flex flex-col gap-3 rounded-2xl border-[1.5px] border-[#16121A] bg-white p-4">
+          <p className="m-0 text-lg font-bold">
+            {salon.name} asks {deposit.kind === "card" ? "you to save a card" : `for a ${formatMoneyShort(deposit.amountMinor)} deposit`}
+          </p>
+          <PolicyList lines={deposit.policy} />
+        </div>
+      )}
+
       <div className="sticky bottom-0 -mx-4 space-y-2 border-t-[1.5px] border-[#16121A] bg-[#FFF4E8] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
         {/* Next to the button, where the eye is: lower down the form, a phone would hide it under this bar. */}
         {problem && !timeGone && (
@@ -1389,9 +1433,15 @@ function DetailsStep({
           style={{ background: INK, color: CREAM }}
         >
           {sending && <LoaderCircle className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />}
-          {sending ? "Booking…" : "Confirm booking"}
+          {sending ? "Booking…" : deposit ? (deposit.kind === "card" ? "Save a card and book" : `Pay ${formatMoneyShort(deposit.amountMinor)} and book`) : "Confirm booking"}
         </button>
-        <p className="text-center text-xs text-[#5A4F63]">No account needed. You&rsquo;ll get a text to confirm.</p>
+        <p className="text-center text-xs text-[#5A4F63]">
+          {deposit
+            ? deposit.kind === "card"
+              ? "Nothing is taken now. On Stripe\u2019s secure page."
+              : "Card, Apple Pay or Google Pay, on Stripe\u2019s secure page."
+            : "No account needed. You\u2019ll get a text to confirm."}
+        </p>
       </div>
     </form>
   );
@@ -1408,6 +1458,99 @@ function shortDay(iso: string, wanted: string, timeZone: string): string {
   const d = dateIn(iso, timeZone);
   if (d === dateIn(wanted, timeZone)) return "Same day";
   return dayLabel(d, timeZone).dow + " " + dayLabel(d, timeZone).date;
+}
+
+/**
+ * Held, waiting for the deposit: a button to Stripe's page, then this page
+ * hears it is paid by itself. Also what "back" from Stripe's page shows.
+ */
+function PayStep({
+  salon,
+  booked,
+  deposit,
+  newTab,
+  onPaid,
+  onAgain,
+}: {
+  salon: PublicSalon;
+  booked: Booked;
+  deposit: DepositToPay;
+  /** Inside another website: Stripe's page opens beside it. */
+  newTab: boolean;
+  /** Paid, or let off ("booked") by the salon. */
+  onPaid: (heard: HeardPay) => void;
+  onAgain: () => void;
+}) {
+  const heard = usePayState(deposit.token, true);
+  const card = deposit.kind === "card";
+  const paid = heard?.state === "paid" || heard?.state === "saved" || heard?.state === "booked" ? heard : null;
+  const over = heard !== null && heard.state !== "awaiting" && !paid;
+  const done = useRef(onPaid);
+  useEffect(() => {
+    done.current = onPaid;
+  });
+  useEffect(() => {
+    if (paid) done.current(paid);
+  }, [paid]);
+  if (over) {
+    return (
+      <div className="flex flex-col gap-4 pt-6">
+        <h1 className="m-0 text-[40px]" style={displayStyle}>That time has gone</h1>
+        <p className="m-0 text-[#3D3447]">
+          {card
+            ? "A card wasn\u2019t saved in time, so nothing is booked and nothing has been taken."
+            : "The deposit wasn\u2019t paid in time, so nothing is booked. If you paid after that, you get it back in full."}
+        </p>
+        <button
+          type="button"
+          onClick={onAgain}
+          className={`${PRESS} h-14 rounded-full text-[1.05rem] font-semibold`}
+          style={{ background: INK, color: CREAM }}
+        >
+          Choose another time
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-6 pt-6">
+      <div className="flex flex-col gap-2">
+        <h1 className="m-0 text-[40px]" style={displayStyle}>{card ? "Save a card to book" : `Pay ${formatMoneyShort(deposit.amountMinor)} to book`}</h1>
+        <p className="m-0 text-[#3D3447]">
+          We&rsquo;re holding {timeText(booked.start, salon.timeZone)} on{" "}
+          {longDay(dateIn(booked.start, salon.timeZone), salon.timeZone, false)} for you until{" "}
+          <HeldUntil at={deposit.expiresAt} timeZone={salon.timeZone} />.
+        </p>
+        <EarlierTry booked={booked} salon={salon} />
+      </div>
+      <a
+        href={newTab ? deposit.checkoutUrl : deposit.payUrl}
+        {...(newTab ? { target: "_blank", rel: "noopener" } : {})}
+        className={`${PRESS} flex h-14 items-center justify-center gap-2.5 rounded-full text-[1.05rem] font-semibold`}
+        style={{ background: INK, color: CREAM }}
+      >
+        {card ? "Save my card" : "Pay the deposit"}
+        {newTab && <ExternalLink className="h-5 w-5" aria-label="(opens in a new tab)" />}
+      </a>
+      {newTab && (
+        <p className="m-0 flex items-center justify-center gap-2 text-sm text-[#5A4F63]" aria-live="polite">
+          <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+          Come back here once you&rsquo;ve {card ? "saved it" : "paid"}: this page will say you&rsquo;re booked.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What they have is what an earlier press of Confirm made, not what they last chose. */
+function EarlierTry({ booked, salon }: { booked: Booked; salon: PublicSalon }) {
+  if (!booked.earlier) return null;
+  return (
+    <p className="rounded-xl border border-orange-300 bg-orange-50 p-3 text-sm">
+      Your first try had already gone through, so this is the booking you have.
+      {salon.phone ? " Ring us if you want to change it." : ""}
+    </p>
+  );
 }
 
 function DoneStep({
@@ -1442,14 +1585,10 @@ function DoneStep({
           You&rsquo;re booked{first ? `, ${first}` : ""}
         </h1>
         <p className="text-[#5A4F63]">
+          {booked.deposit ? (booked.deposit.kind === "card" ? "Your card is saved, and nothing has been taken. " : `Your ${formatMoneyShort(booked.deposit.amountMinor)} deposit is paid. `) : ""}
           {booked.texting ? "We're texting you the details." : "Keep a note of the details below."}
         </p>
-        {booked.earlier && (
-          <p className="rounded-xl border border-orange-300 bg-orange-50 p-3 text-sm">
-            Your first try had already gone through, so this is the booking you have.
-            {salon.phone ? " Ring us if you want to change it." : ""}
-          </p>
-        )}
+        <EarlierTry booked={booked} salon={salon} />
       </div>
 
       <div className="space-y-4 rounded-[22px] border-[1.5px] border-[#16121A] bg-white p-5">

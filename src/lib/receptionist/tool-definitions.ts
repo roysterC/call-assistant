@@ -466,6 +466,12 @@ const CANCEL_APPOINTMENT: ToolDefinition = {
           type: "string",
           description: "Why, if they say. Recorded for the salon.",
         },
+        depositTold: {
+          type: "boolean",
+          description:
+            "Only when this tool said cancelling costs them something: true once you " +
+            "have told them and they still want to cancel.",
+        },
       },
       required: [],
     },

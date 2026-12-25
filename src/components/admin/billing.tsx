@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { useDialogs } from "@/components/providers/dialogs-provider";
 import { apiFetch } from "@/lib/api-fetch";
 import { ADDONS, changedAddons, formatPence, PRICE_KEYS, type Addon, type PriceKey, type PriceList } from "@/lib/plan";
+import { COMMISSION_MAX_BPS } from "@/lib/deposits/rules";
 import type { BillingSummary } from "@/lib/billing";
 
 /** Our copy of a Stripe invoice, as Admin lists it. */
@@ -42,7 +43,12 @@ interface EventRow {
   receivedAt: string;
 }
 
-type AdminBilling = BillingSummary & { invoices: InvoiceRow[]; events: EventRow[] };
+type AdminBilling = BillingSummary & {
+  invoices: InvoiceRow[];
+  events: EventRow[];
+  /** Kikai's share of the salon's deposits, and whether it takes any (src/lib/deposits). */
+  deposits: { commissionBps: number; connectStatus: string | null; on: boolean };
+};
 
 const INVOICE_STATUS: Record<string, string> = {
   draft: "Draft",
@@ -250,6 +256,40 @@ export function BillingPrices() {
   );
 }
 
+/** Kikai's share of each deposit the salon's clients pay: 0% unless set here. */
+function Commission({ deposits, busy, onSave }: { deposits: AdminBilling["deposits"]; busy: boolean; onSave: (bps: number) => void }) {
+  const { notify } = useDialogs();
+  const was = String(deposits.commissionBps / 100);
+  const [text, setText] = useState(was);
+  const save = () => {
+    const percent = Number(text.replace("%", ""));
+    if (!text.trim() || !Number.isFinite(percent) || percent < 0 || percent > COMMISSION_MAX_BPS / 100) {
+      return notify(`Type a percentage from 0 to ${COMMISSION_MAX_BPS / 100}.`);
+    }
+    onSave(Math.round(percent * 100));
+  };
+  return (
+    <div className="space-y-2">
+      <p className="text-xs uppercase tracking-wider text-muted-foreground">Deposits</p>
+      <p>
+        {deposits.connectStatus === "active"
+          ? `Stripe connected, deposits ${deposits.on ? "on" : "off"}`
+          : deposits.connectStatus
+            ? "Stripe set-up not finished"
+            : "Stripe not connected"}
+      </p>
+      <div className="flex items-center gap-2">
+        <label htmlFor="deposit-commission">Kikai&apos;s share</label>
+        <Input id="deposit-commission" className="h-8 w-20" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} />
+        <span className="text-muted-foreground">% of each deposit paid from now on</span>
+        <Button size="sm" variant="outline" disabled={busy || text === was} onClick={save}>
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** One salon's plan: its state, add-ons, people and bill. */
 export function OrgBilling({ orgId }: { orgId: string }) {
   const { notify, confirm } = useDialogs();
@@ -419,6 +459,8 @@ export function OrgBilling({ orgId }: { orgId: string }) {
             </Button>
           )}
         </div>
+
+        <Commission key={b.deposits.commissionBps} deposits={b.deposits} busy={busy} onSave={(commissionBps) => void put({ commissionBps })} />
 
         <div className="space-y-1">
           <p className="text-xs uppercase tracking-wider text-muted-foreground">Invoices</p>

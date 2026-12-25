@@ -15,6 +15,8 @@ const db = vi.hoisted(() => ({
   holder: vi.fn(),
   appointment: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), count: vi.fn() },
   organizationSettings: { findUnique: vi.fn() },
+  /** Deposits (src/lib/deposits/payments.ts, tested there): none unless a test says so. */
+  payment: { findMany: vi.fn(), updateMany: vi.fn() },
 }));
 
 // Look-ups by number go to db.holder; the lock a client is chosen under
@@ -128,6 +130,7 @@ beforeEach(() => {
   db.appointment.findMany.mockResolvedValue([sarahsBooking]);
   db.appointment.findFirst.mockImplementation(async ({ where }) => (where.bookingNumber === 1043 ? sarahsBooking : null));
   db.organizationSettings.findUnique.mockResolvedValue({ businessName: "Shogo", contactPhone: null });
+  db.payment.findMany.mockResolvedValue([]);
   // Nobody has been in before unless a test says so.
   db.appointment.count.mockResolvedValue(0);
 });
@@ -158,6 +161,13 @@ describe("a booking is managed only from its own number", () => {
   it("finds the client's own booking from her number, even when the model sends 'caller_id'", async () => {
     const r = await handleFindAppointment("org", { customerPhone: "caller_id", callerNumber: SARAH });
     expect(r).toMatchObject({ found: true, service: "Cut and finish", stylist: "Jo" });
+  });
+
+  it("says a booking still waiting for its deposit is only held", async () => {
+    db.payment.findMany.mockResolvedValue([{ id: "p1", amountMinor: 3000, expiresAt: new Date(Date.now() + 3_600_000), token: "t" }]);
+    const r = await handleFindAppointment("org", { callerNumber: SARAH });
+    expect(r).toMatchObject({ found: true, confirmed: false, depositUnpaid: { amount: "£30" } });
+    expect(String(r.message)).toContain("NOT confirmed");
   });
 
   it("cancels for the client ringing from her own number", async () => {

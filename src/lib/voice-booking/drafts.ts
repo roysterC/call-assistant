@@ -18,6 +18,9 @@
  * skin test has been done.
  */
 
+import { depositOnCancel, ifCancelled, type DepositFate } from "@/lib/deposits/after";
+import { spendCredit } from "@/lib/deposits/credit";
+import { movedUnpaid } from "@/lib/deposits/payments";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import {
@@ -104,6 +107,8 @@ interface MoveDraft extends DiaryDraft {
 interface CancelDraft extends DiaryDraft {
   kind: "cancel";
   appointmentId: string;
+  /** What becomes of a deposit already paid. */
+  deposit?: DepositFate | null;
 }
 
 /** A line added to a client's notes. */
@@ -710,6 +715,7 @@ export async function proposeCancel(
       kind: "cancel",
       text: text?.plan ?? null,
       appointmentId: appt.id,
+      deposit: await ifCancelled(appt, "salon"),
       clientName: appt.lead.name ?? "Client",
       service: appt.serviceText,
       stylist: appt.stylistName,
@@ -922,7 +928,9 @@ export async function commitDraft(asker: Asker, draft: Draft): Promise<Committed
       }
     );
     if (!booked.ok) return { ok: false, message: `Not booked: ${booked.reason}` };
-    const texted = await textAbout(asker, draft, (i) => confirmationBody({ ...i, bookingNumber: booked.appointment.bookingNumber }));
+    // A deposit kept as credit from their last visit goes on this one.
+    const credit = await spendCredit(booked.appointment.id);
+    const texted = await textAbout(asker, draft, (i) => confirmationBody({ ...i, bookingNumber: booked.appointment.bookingNumber, depositPaidMinor: credit }));
     return { ok: true, kind: "book", appointmentId: booked.appointment.id, startsAt: draft.startsAt, stylist: draft.stylist, texted };
   }
 
@@ -940,9 +948,11 @@ export async function commitDraft(asker: Asker, draft: Draft): Promise<Committed
     });
     if (!moved.ok) return { ok: false, message: `Not moved: ${moved.reason}` };
     const cfg = await getSalonConfig(asker.organizationId);
+    const unpaid = await movedUnpaid(appt.id, new Date(draft.startsAt));
     const texted = await textAbout(asker, draft, (i) =>
       rescheduleBody({
         ...i,
+        deposit: unpaid && { kind: unpaid.kind, amountMinor: unpaid.amountMinor, byText: describeAppointmentWhen(unpaid.payBy, cfg.timeZone), url: unpaid.url },
         bookingNumber: appt.bookingNumber,
         previousWhenText: describeAppointmentWhen(new Date(draft.from.startsAt), cfg.timeZone),
       })
@@ -960,7 +970,9 @@ export async function commitDraft(asker: Asker, draft: Draft): Promise<Committed
     }
   }
   await prisma.appointment.update({ where: { id: appt.id }, data: { status: "cancelled" } });
-  const texted = await textAbout(asker, draft, (i) => cancellationBody(i));
+  // Cancelled by the salon: a deposit goes back in full, as the card said.
+  const deposit = await depositOnCancel(appt, "salon");
+  const texted = await textAbout(asker, draft, (i) => cancellationBody({ ...i, deposit }));
   return { ok: true, kind: "cancel", appointmentId: appt.id, startsAt: draft.startsAt, stylist: draft.stylist, texted };
 }
 

@@ -40,6 +40,8 @@ import { toClaudeTools, withCallerContext } from "@/lib/receptionist/tools";
 import { receptionistApiKey, receptionistModel, receptionistRequestOptions } from "@/lib/receptionist/session";
 import { attachPhotosToBooking } from "@/lib/chat-photos";
 import { bookedByMessageNote } from "@/lib/booked-by";
+import { faqWithDeposits } from "@/lib/deposits/say";
+import { unpaidOn } from "@/lib/deposits/payments";
 import { onlineLimit, warnOfLimit } from "@/lib/online-booking/limits";
 import type { CardSource, WebsiteLimit } from "@/lib/receptionist/booking";
 import { addonOn } from "@/lib/plan-access";
@@ -222,7 +224,17 @@ interface ChatTurn {
 }
 
 interface ChatOutcome {
-  booked?: { service: string; stylist: string; startsAt: string; textSent: boolean; timeZone: string };
+  booked?: {
+    service: string;
+    stylist: string;
+    startsAt: string;
+    textSent: boolean;
+    timeZone: string;
+    /** Set: only held, until the deposit at this link is paid. */
+    payUrl?: string;
+    /** ...or a card is saved there. */
+    card?: boolean;
+  };
 }
 
 /**
@@ -264,7 +276,13 @@ export function bookedText(b: NonNullable<ChatOutcome["booked"]>): string {
     .replace(":00", "")
     .replace(/\s/g, "")
     .toLowerCase();
+  if (b.payUrl) return withPayLink(`We're holding ${b.service} with ${b.stylist} for you, ${day} at ${time}, until ${b.card ? "your card is saved" : "the deposit is paid"}.`, b.payUrl, b.card);
   return `You're booked: ${b.service} with ${b.stylist}, ${day} at ${time}.${b.textSent ? " A text is on its way." : ""}`;
+}
+
+/** A reply with the client's link to pay under it. Added here, never by the receptionist, who could get a letter of it wrong. */
+export function withPayLink(text: string, url: string, card = false): string {
+  return `${text}\n\n${card ? "Save your card" : "Pay your deposit"} here: ${url}`;
 }
 
 /** Said when no reply could be written: never an error message. */
@@ -341,6 +359,10 @@ async function reply(turn: ChatTurn): Promise<string> {
       );
   const colleague = turn.earlier.some((r) => r.role === "agent");
 
+  // A deposit's link to send with this reply (withPayLink): of one just
+  // booked, or of a booking found or moved, looked up as the reply goes.
+  let payLink: { url: string; card: boolean } | null = null;
+  let unpaidBooking: string | null = null;
   // The website chat is as open to anyone as the booking page, and takes a
   // number on trust the same way: its bookings count towards the same limits.
   const onWebsite = channel === "website";
@@ -361,10 +383,10 @@ async function reply(turn: ChatTurn): Promise<string> {
           normaliseParameters(withCallerContext("book_appointment", params, phone, clientId)) as Parameters<
             typeof handleBookAppointment
           >[1],
-          { dryRun: true, ...(quoted ? { quote: { priceMinor: quoted.priceMinor } } : {}) }
+          { dryRun: true, deposit: { by: "chat", acceptedMinor: null }, ...(quoted ? { quote: { priceMinor: quoted.priceMinor } } : {}) }
         );
       },
-      book: async (input) => {
+      book: async (input, agreed) => {
         const { params, quoted } = takeQuoted(input);
         const bookParams = withCallerContext(
           "book_appointment",
@@ -372,12 +394,15 @@ async function reply(turn: ChatTurn): Promise<string> {
           phone,
           clientId
         );
-        const result = await runAction("book_appointment", organizationId, bookParams, {
+        const answer = await runAction("book_appointment", organizationId, bookParams, {
           ...fromHere,
           ...(limit ? { limit } : {}),
+          deposit: { by: "chat", acceptedMinor: agreed.depositMinor },
           ...(quoted ? { quote: { priceMinor: quoted.priceMinor } } : {}),
         });
-        if ((result as { limited?: unknown } | null)?.limited === "salon") void warnOfLimit(organizationId, team);
+        const { depositPending, ...result } = answer as Record<string, unknown> & { depositPending?: { kind: string; payUrl: string } };
+        if (depositPending) payLink = { url: depositPending.payUrl, card: depositPending.kind === "card" };
+        if (result.limited === "salon") void warnOfLimit(organizationId, team);
         const n = (result as {
           success?: boolean;
           leadId?: string;
@@ -406,6 +431,7 @@ async function reply(turn: ChatTurn): Promise<string> {
             startsAt: n.startsAt,
             textSent: n.textSent === true,
             timeZone: cfg.timeZone,
+            ...(depositPending ? { payUrl: depositPending.payUrl, card: depositPending.kind === "card" } : {}),
           };
         }
         // Any photo they sent (the design they want) goes with the booking.
@@ -432,7 +458,7 @@ async function reply(turn: ChatTurn): Promise<string> {
       settings?.voiceSystemPrompt ?? null,
       now,
       phone,
-      settings?.salonFaq ?? null,
+      await faqWithDeposits(organizationId, settings?.salonFaq ?? null),
       {
         canBook,
         contactPhone: settings?.contactPhone ?? null,
@@ -473,6 +499,11 @@ async function reply(turn: ChatTurn): Promise<string> {
       // A message left in a chat says which, so the Callbacks page can open it.
       const where = name === "take_message" ? { channel, conversationId } : {};
       const result = await runAction(name, organizationId, withCallerContext(name, { ...input, ...where }, phone, clientId), fromHere);
+      // Found or moved while still unpaid: the link again, under the reply.
+      const held = (result as { depositUnpaid?: unknown; appointmentId?: unknown } | null) ?? null;
+      if (held?.depositUnpaid && typeof held.appointmentId === "string") {
+        unpaidBooking = held.appointmentId;
+      }
       // Filed under a client (a message, a callback, their details): the
       // chat goes under them too.
       const filed = (result as { success?: boolean; leadId?: unknown } | null) ?? null;
@@ -490,7 +521,13 @@ async function reply(turn: ChatTurn): Promise<string> {
   engine.turns = state.turns;
 
   const result = await engine.respond(turn.text);
-  const text = result.text.trim() || "Sorry, something went wrong there. Could you send that again?";
+  const said = result.text.trim() || "Sorry, something went wrong there. Could you send that again?";
+  // Now, not when it was found: they may have cancelled it since.
+  const still = unpaidBooking && !payLink ? await unpaidOn(unpaidBooking) : null;
+  if (still) payLink = { url: still.url, card: still.kind === "card" };
+  // (Set inside the booking's own callback, which TypeScript cannot see.)
+  const link = payLink as { url: string; card: boolean } | null;
+  const text = link ? withPayLink(said, link.url, link.card) : said;
 
   const keep: SavedState = { readBack: readBack.state(), clientTypes: clientTypes.entries(), turns: engine.turns };
   const data = {

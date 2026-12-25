@@ -15,6 +15,7 @@ import { planLines } from "./services-backfill";
 import type { SalonService, Stylist } from "./salon-config";
 import type { Tx } from "./booking-number";
 import type { Catalogue as EditorCatalogue } from "./catalogue";
+import { serviceDepositRule } from "./deposits/rules";
 
 type Db = Tx | typeof import("./prisma")["prisma"];
 
@@ -39,6 +40,12 @@ export async function servicesInTables(db: Db, organizationId: string): Promise<
     select: { servicesMigratedAt: true },
   });
   return Boolean(s?.servicesMigratedAt);
+}
+
+/** A service's own deposit rule, left off when it follows the salon's. */
+function depositOf(s: { depositRule: string; depositFixedMinor: number | null }): Pick<SalonService, "depositRule" | "depositFixedMinor"> {
+  if (s.depositRule === "salon") return {};
+  return { depositRule: s.depositRule, ...(s.depositFixedMinor !== null ? { depositFixedMinor: s.depositFixedMinor } : {}) };
 }
 
 /** The salon's live categories and services, in their order. */
@@ -75,6 +82,7 @@ export async function loadCatalogue(db: Db, organizationId: string): Promise<Cat
         ...(s.description ? { description: s.description } : {}),
         ...(s.bookableOnline ? {} : { bookableOnline: false }),
         ...(!s.bookableOnline && s.enquireOnline ? { enquireOnline: true } : {}),
+        ...depositOf(s),
       };
     }),
   };
@@ -178,6 +186,8 @@ export async function catalogueForEditor(db: Db, organizationId: string): Promis
       enquireOnline: s.enquireOnline,
       rebookWeeks: s.rebookWeeks,
       rebookServiceId: s.rebookWeeks && s.rebookServiceId && live.has(s.rebookServiceId) ? s.rebookServiceId : null,
+      depositRule: serviceDepositRule(s.depositRule),
+      depositFixedMinor: s.depositFixedMinor,
     })),
   };
 }
@@ -277,6 +287,8 @@ export async function saveCatalogue(
       bookableOnline: s.bookableOnline,
       enquireOnline: !s.bookableOnline && s.enquireOnline,
       rebookWeeks: s.rebookWeeks,
+      // Not sent (a page open since before there were deposits): left as it is.
+      ...(s.depositRule ? { depositRule: s.depositRule, depositFixedMinor: s.depositFixedMinor ?? null } : {}),
       sortOrder: i,
       archivedAt: null,
     };

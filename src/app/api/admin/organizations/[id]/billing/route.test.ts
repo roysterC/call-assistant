@@ -54,6 +54,20 @@ describe("add-ons in Admin", () => {
   });
 });
 
+describe("Kikai's share of deposits", () => {
+  it("is saved in hundredths of a percent", async () => {
+    expect((await put({ commissionBps: 150 })).status).toBe(200);
+    expect(db.org.paymentCommissionBps).toBe(150);
+    await put({ commissionBps: 0 });
+    expect(db.org.paymentCommissionBps).toBe(0);
+  });
+
+  it("is refused below nothing, above the cap or when it is not a number", async () => {
+    for (const bad of [-1, 2001, 1.5, "150", null]) expect((await put({ commissionBps: bad })).status).toBe(400);
+    expect(db.org.paymentCommissionBps).toBeUndefined();
+  });
+});
+
 describe("trials in Admin", () => {
   it("never makes one with no end", async () => {
     db.org = { stripeSubscriptionId: null, addons: [], addonRequests: [], trialEndsAt: null };
