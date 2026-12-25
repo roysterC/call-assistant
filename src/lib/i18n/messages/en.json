@@ -11,7 +11,6 @@
   },
   "nav": {
     "conversations": "Conversations",
-    "insights": "Insights",
     "diary": "Diary",
     "clients": "Clients",
     "sales": "Sales",
@@ -407,6 +406,7 @@
     "wasNoShow": "Marked as a no-show",
     "wasCancelled": "Cancelled",
     "undo": "Undo",
+    "putBackAnyway": "Put it back anyway",
     "bookAgain": "Book again",
     "today": "Today",
     "tomorrow": "Tomorrow",
@@ -650,7 +650,6 @@
     "email": "Email",
     "lastVisit": "Last visit",
     "nextBooking": "Next booking",
-    "via": "via {name}",
     "anotherClient": "another client",
     "searchLabel": "Search clients",
     "searchPlaceholder": "Search by name, number or email",
@@ -671,16 +670,14 @@
     },
     "groupHint": {
       "duplicates": "Made from a number or email typed on your website, Instagram or Messenger that another client already has. Typing someone's details never opens their card, so check whether it is them.",
-      "due": "Their usual gap has passed and nothing is booked. If rebooking texts are on, Kikai texts these each morning.",
+      "due": "Time for their next visit, and nothing is booked. If rebooking texts are on, Kikai texts these each morning.",
       "new": "First on your books in the last 60 days.",
       "lapsed": "Not in, or booked in, for three months or more.",
       "patch": "Booked for something that needs a patch test, with none on record."
     },
     "tag": {
       "possibly": "Possibly {name}",
-      "dueNow": "Due back now",
-      "dueSoon": "Due {date}",
-      "notSeen": "Not seen in {n} months",
+      "due": "Due back",
       "testNeeded": "Patch test needed"
     },
     "notInYet": "Not been in yet",
@@ -691,7 +688,8 @@
     "tryAgain": "Try again",
     "loading": "Loading clients",
     "moreFailed": "More clients couldn't be loaded.",
-    "lastIn": "Last in {date}"
+    "lastIn": "Last in {date}",
+    "bookedFor": "Booked {when}"
   },
   "client": {
     "back": "Clients",
@@ -702,19 +700,8 @@
     "stat": {
       "visits": "{n, plural, one {# visit} other {# visits}}",
       "spent": "{amount} spent",
-      "gap": "every {gap}",
       "noShows": "{n, plural, one {# no-show} other {# no-shows}}"
     },
-    "weeks": "{n, plural, one {# wk} other {# wks}}",
-    "days": "{n, plural, one {# day} other {# days}}",
-    "usually": "Usually",
-    "usualWith": "{service} with {stylist}",
-    "noUsual": "Nothing yet: no visits so far.",
-    "dueBackNow": "Due back now ({date}).",
-    "dueBackOn": "Due back {date}.",
-    "rebookSent": "Rebooking text sent {date}.",
-    "rebookOpened": "They opened it.",
-    "bookedIn": "Booked in: {when}.",
     "leftMessage": "Left a message",
     "couldNotBookMsg": "Kikai couldn't book it",
     "waitingCallback": "Waiting for a call back",
@@ -740,8 +727,9 @@
     "someone": "someone",
     "editDetails": "Edit details",
     "patchTest": "Patch test",
-    "lastDone": "Last done on {day}.",
-    "noneOnRecord": "None on record.",
+    "lastDone": "Last done on {day}",
+    "noneOnRecord": "None on record",
+    "testNeededBefore": "Needed before {service} on {day}",
     "testNeededFor": "Their {service} on {when} was booked as needing a patch test first.",
     "testDoneOn": "Test done on",
     "recordTest": "Record test",
@@ -749,9 +737,9 @@
     "notes": "Notes",
     "notesPlaceholder": "Allergies, what they like, anything to remember…",
     "saveNotes": "Save notes",
-    "noBookings": "No bookings yet.",
     "comingUp": "Coming up",
     "history": "History",
+    "lastInFor": "Last in {date} · {service} with {stylist}",
     "testNeeded": "Patch test needed",
     "textFailed": "Confirmation text didn't send",
     "deleteHeading": "Delete client",
@@ -762,7 +750,6 @@
     "deleteConfirmBody": "This can't be undone. Their details and notes are wiped; their past bookings and takings stay, under “Deleted client”.",
     "deleted": "{name} deleted",
     "deleteFailed": "Couldn't delete this client. Try again.",
-    "addPatchTest": "Patch test",
     "notCheckedOut": "Not checked out"
   },
   "textFail": {
@@ -938,26 +925,10 @@
     "open": "Open",
     "closed": "Closed",
     "none": "No appointments offered",
-    "to": "to",
     "dayOpen": "{day} open",
-    "opens": "Opens",
-    "closes": "Closes",
-    "lengthH": "{h}h",
-    "lengthHM": "{h}h {m}",
-    "openFor": "Open {length}",
-    "done": "Done",
-    "fixOrder": "Pick a closing time after opening",
     "openingTime": "{day} opening time",
     "closingTime": "{day} closing time",
-    "order": "Closing time must be after opening",
-    "lastSlot": "An appointment has to finish before closing time, so the last slot of the day depends on how long the service takes.",
-    "copy": "Copy to…",
-    "copyFrom": "Copy {day}'s hours to other days",
-    "copyTitle": "Copy {day}'s hours to",
-    "copyTo": "{n, plural, one {Copy to # day} other {Copy to # days}}",
-    "tickAll": "Tick all",
-    "tickNone": "Untick all",
-    "close": "Close"
+    "order": "Closing time must be after opening"
   },
   "svc": {
     "name": "Service name",
@@ -1031,11 +1002,10 @@
     "days": "Working days",
     "closedDay": "The salon is closed this day",
     "anyDay": "None selected: available any day the salon is open.",
-    "services": "Services they do",
+    "services": "Services",
     "struck": "Struck-through days are ones the salon is closed. Change them under Opening hours.",
     "add": "Add {staff}",
     "takesBookings": "Takes bookings",
-    "takesBookingsOn": "In the diary, and bookable by phone, chat and online.",
     "takesBookingsOff": "On the team, but never booked: no column in the diary, and Kikai will not offer them.",
     "anyOpenDay": "Any open day",
     "notBooked": "On the team, not booked",
@@ -1054,7 +1024,6 @@
       "noLoginShort": "No login",
       "owner": "Signs in as {email} · owner",
       "signedIn": "Signs in as {email}",
-      "addEmail": "No login yet. Add their email and save to send them one.",
       "newHelp": "When you save, we'll email them a link to make their login.",
       "newAddress": "Save to send their invite to this address instead.",
       "invited": "Invite sent {date}. Waiting for them to join.",
@@ -1077,7 +1046,6 @@
       "ownerWord": "Owner",
       "staffWord": "Staff",
       "ownerMeans": "Everything, including Settings, the plan and billing.",
-      "staffMeans": "The diary, clients and conversations, and their own details. No Settings or billing.",
       "ownerSets": "Only an owner can change this.",
       "ownEmail": "You sign in with this. Ask an owner to change it."
     },
@@ -1122,7 +1090,6 @@
     },
     "mobile": "Mobile",
     "optional": "Optional",
-    "mobileHelp": "Only your team sees this.",
     "takesBookingsOffShort": "Off: {name} isn't in the diary and can't be booked.",
     "web": {
       "notShown": "Not shown. Only people who take bookings are on your website.",
@@ -1399,64 +1366,6 @@
       "heading": "Your code for Kikai",
       "line": "Type this code in to confirm your email and start your free trial. It lasts {minutes} minutes.",
       "footer": "If you didn't sign up for Kikai, ignore this email: nothing is set up without this code."
-    }
-  },
-  "insights": {
-    "title": "Insights",
-    "period": "Period",
-    "week": "This week",
-    "month": "This month",
-    "year": "This year",
-    "all": "All time",
-    "weekShort": "Week",
-    "monthShort": "Month",
-    "yearShort": "Year",
-    "allShort": "Ever",
-    "kicker": "Booked for you by Kikai",
-    "whenWeek": "this week",
-    "whenMonth": "in {month}",
-    "whenYear": "in {year}",
-    "whenAll": "since {date}",
-    "whenNever": "so far",
-    "fromOne": "{when}, from 1 booking",
-    "fromMany": "{when}, from {n} bookings",
-    "nothingYet": "{when}, nothing booked yet",
-    "joke": {
-      "noBreaks": "No tea breaks, no sick days, no “can I leave early on Friday”.",
-      "hold": "Kikai never put anyone on hold. Not once. It's quite smug about it."
-    },
-    "factFavourite": "{count} × {service}",
-    "factFavouriteSmall": "what it all comes to, at {price} each",
-    "factAfterSmall": "booked while the salon was closed",
-    "whereFrom": "Where it came from",
-    "bookingsOne": "1 booking",
-    "bookingsMany": "{n} bookings",
-    "channel": {
-      "phone": "Phone calls",
-      "website": "Website chat"
-    },
-    "footnote": "Bookings Kikai made on a call or in a chat, counted when they were made, at the price paid or the price list's until then. Bookings still to come count; cancelled ones don't.",
-    "unpricedOne": "1 more had no price yet, so it isn't in the total.",
-    "unpricedMany": "{n} more had no price yet, so they aren't in the total.",
-    "loadFailed": "The figures couldn't be loaded.",
-    "loading": "Loading the figures",
-    "lastWeek": "last week",
-    "lastYear": "last year",
-    "up": "{amount} more than {before} at this point",
-    "down": "{amount} less than {before} at this point",
-    "same": "The same as {before} at this point",
-    "factAverageSmall": "an average booking",
-    "theBookings": "The bookings",
-    "someone": "A client",
-    "bookedOn": "booked {date}",
-    "showAll": "Show all {n}",
-    "showFewer": "Show fewer",
-    "newestOnly": "The newest {n} are listed.",
-    "emptyHow": "Kikai books on calls and in chats once those are switched on and your diary can take bookings.",
-    "emptyGo": "Check Chats & texts",
-    "channelOne": {
-      "phone": "Phone call",
-      "website": "Website chat"
     }
   },
   "unsaved": {
@@ -1782,17 +1691,23 @@
     },
     "details": {
       "title": "Salon details",
-      "description": "How the salon is named to clients: on the phone, in chats and in every text.",
       "name": "Salon name",
-      "phone": "Contact number",
-      "phoneHint": "Printed in confirmation and reminder texts, which clients cannot reply to.",
-      "staffWord": "What you call your team",
-      "staffWordHint": "As clients hear it from the receptionist and read it on your website, and as these screens say it.",
+      "phone": "Salon's phone number",
+      "staffWord": "Team profession",
       "phonePlaceholder": "e.g. 01234 567890"
     },
+    "address": {
+      "street": "Building and street",
+      "town": "Town or city",
+      "postcode": "Postcode",
+      "problem": {
+        "town": "Add the town or city",
+        "postcodeMissing": "Add the postcode",
+        "postcodeWrong": "Check the postcode"
+      }
+    },
     "hours": {
-      "title": "Opening hours",
-      "description": "When appointments can be booked, and what the receptionist tells callers."
+      "title": "Opening hours"
     },
     "prices": {
       "title": "Your services"
@@ -1905,8 +1820,6 @@
     "addService": "Add {service} to a button to open on that service, or {button} to the script for a button in the corner of every page. Works with Wix, Squarespace, WordPress and hand-built sites.",
     "about": "About the salon",
     "aboutExample": "e.g. A sentence or two about you.",
-    "address": "Address",
-    "addressExample": "e.g. 47 Bridge Street\nTown, AB1 2CD",
     "brand": "Brand colour",
     "brandSwatch": "Brand colour {colour}",
     "chooseColour": "Choose any brand colour",
@@ -2082,18 +1995,15 @@
       "add": "Add a banner",
       "remove": "Remove",
       "removeTitle": "Remove your banner?",
-      "removeBody": "Your page starts with your name on your colour again. You can add another any time.",
-      "change": "Change"
+      "removeBody": "Your page starts with your name on your colour again. You can add another any time."
     },
     "profile": {
       "title": "Profile picture",
       "alt": "Your profile picture",
-      "add": "Add your profile picture",
       "hint": "The same one as on your socials. It sits by your name.",
       "remove": "Remove",
       "removeTitle": "Remove your profile picture?",
-      "removeBody": "Your initials show by your name instead. You can add another any time.",
-      "change": "Change"
+      "removeBody": "Your initials show by your name instead. You can add another any time."
     },
     "work": {
       "title": "Photos of your work",
@@ -2123,18 +2033,61 @@
       "description": "Shown on your website, and as {name}'s picture here in Kikai.",
       "about": "About {name}",
       "placeholder": "A line about {name} for your clients.",
-      "addPhoto": "Add photo",
       "changePhoto": "Change photo",
       "removePhoto": "Remove photo",
       "unsaved": "Save first to add a photo",
       "photoOf": "{name}'s photo",
       "removeTitle": "Remove this photo?",
       "removeBody": "It comes off your website straight away.",
-      "savesNow": "Saves as it uploads.",
-      "change": "Change",
-      "remove": "Remove"
+      "savesNow": "Saves as it uploads."
     },
-    "chars": "{n} / {max}"
+    "chars": "{n} / {max}",
+    "adjust": "Adjust",
+    "frame": {
+      "title": {
+        "cover": "Frame your banner",
+        "profile": "Frame your profile picture",
+        "work": "Frame your photo",
+        "team": "Frame the photo"
+      },
+      "hint": {
+        "cover": "Drag and zoom until it looks right. Banners are three times as wide as they are tall.",
+        "profile": "Drag and zoom until it looks right. It shows in a circle by your name.",
+        "work": "Drag and zoom until it looks right. Photos of your work are square.",
+        "team": "Drag and zoom until it looks right. Your website shows the whole frame; Kikai shows what is inside the ring."
+      },
+      "place": "{n} of {total}",
+      "move": "Your photo. Drag it, or use the arrow keys, to move it.",
+      "zoom": "Zoom",
+      "noZoom": "This photo isn't big enough to zoom in on and stay sharp.",
+      "centreAll": "Centre all {n}",
+      "use": "Use photo",
+      "saving": "Saving…"
+    },
+    "spec": {
+      "size": "Recommended: {w} × {h} pixels.",
+      "formats": "JPEG, PNG or WebP, up to {mb} MB."
+    },
+    "camera": {
+      "cover": {
+        "add": "Add a banner",
+        "change": "Change banner",
+        "adjust": "Adjust banner",
+        "remove": "Remove banner"
+      },
+      "profile": {
+        "add": "Add your profile picture",
+        "change": "Change picture",
+        "adjust": "Adjust picture",
+        "remove": "Remove picture"
+      },
+      "team": {
+        "add": "Add photo",
+        "change": "Change photo",
+        "adjust": "Adjust photo",
+        "remove": "Remove photo"
+      }
+    }
   },
   "gs": {
     "title": "Getting started",

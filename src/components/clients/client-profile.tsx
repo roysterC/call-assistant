@@ -4,27 +4,27 @@
  * One client, on the Clients page: beside the list on a wide screen, the
  * whole screen on a phone.
  *
- * Book, Call and Message at the top, with what their visits add up to
- * (visits, spend, usual gap, no-shows) in one line under their name; then
- * the notes, what is coming up, what they usually have and when they are
- * due back, their patch test (at a salon that does them, or when one is on
- * record), and a history that runs their bookings, the messages they left
- * and their chats together. Their name, number and email can be changed
- * here, and the owner can delete them (lib/client-delete says what goes
- * with them).
+ * Who they are and what their visits add up to (visits, spend, no-shows),
+ * with Book, Call, Message, Email and Edit beside it as icons (along the
+ * bottom on a phone, bar Edit); then the notes and what is coming up. Their
+ * patch test and their history are a line each, opening in a popup, so the
+ * page stays as short for a client of ten years as for a new one. The history
+ * runs their bookings, the messages they left and their chats together. Their
+ * name, number and email can be changed here, and the owner can delete them
+ * (lib/client-delete says what goes with them).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
   CalendarPlus,
   ChevronLeft,
+  ChevronRight,
   Mail,
   MessageCircle,
   Pencil,
   Phone,
-  Plus,
   RotateCw,
   Trash2,
   TriangleAlert,
@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, PHONE_SHEET } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch, withAsOrg } from "@/lib/api-fetch";
@@ -106,9 +107,6 @@ interface Profile {
   appointments: Booking[];
   timeZone: string;
   summary: VisitSummaryJson;
-  /** Something on the salon's price list needs a patch test. */
-  patchTests: boolean;
-  rebookText: { sentAt: string; service: string; openedAt: string | null } | null;
   callbacks: CallbackItem[];
   chats: ChatItem[];
 }
@@ -128,6 +126,21 @@ function shortDay(iso: string, timeZone: string, lang: Lang): string {
   return d.toLocaleDateString(INTL_LOCALE[lang], { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone });
 }
 
+/** "14 Oct": under a heading that gives the year. */
+function dayMonth(iso: string, timeZone: string, lang: Lang): string {
+  return new Date(iso).toLocaleDateString(INTL_LOCALE[lang], { day: "numeric", month: "short", timeZone });
+}
+
+/** "Thu 7 Jan": a booking coming up, where the year goes without saying. */
+function weekdayDay(iso: string, timeZone: string, lang: Lang): string {
+  return new Date(iso).toLocaleDateString(INTL_LOCALE[lang], { weekday: "short", day: "numeric", month: "short", timeZone });
+}
+
+/** "2026", in the salon's time zone. */
+function yearOf(iso: string, timeZone: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { year: "numeric", timeZone });
+}
+
 /** A stored "YYYY-MM-DD" as "30 September 2026". */
 function longDay(day: string, locale: string): string {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -140,11 +153,6 @@ function todayLocal(): string {
 
 function chatHref(c: { channel: string; id: string }): string {
   return withAsOrg(`/conversations?c=${encodeURIComponent(c.id)}&ch=${encodeURIComponent(c.channel)}`);
-}
-
-function gapText(days: number | null, t: Translate): string {
-  if (days === null) return "–";
-  return days >= 10 ? t("client.weeks", { n: Math.round(days / 7) }) : t("client.days", { n: days });
 }
 
 export function ClientProfile({
@@ -167,8 +175,8 @@ export function ClientProfile({
   const [data, setData] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  // The patch test card, opened from "+ Patch test" where it is not shown anyway.
-  const [showTest, setShowTest] = useState(false);
+  // Which popup is open over the profile.
+  const [popup, setPopup] = useState<"test" | "history" | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const [notes, setNotes] = useState("");
   const [testDay, setTestDay] = useState("");
@@ -192,8 +200,6 @@ export function ClientProfile({
         if (!live) return;
         setData(d);
         setNotes(d.client.notes ?? "");
-        // Empty until they pick the day: a test is rarely recorded the day it is done.
-        setTestDay("");
       })
       .catch(() => {
         if (!live) return;
@@ -290,6 +296,7 @@ export function ClientProfile({
         setNotes((cur) => (cur === sent ? (d.client.notes ?? "") : cur));
       }
       if (kind === "details") setEditing(false);
+      if (kind === "test") setPopup(null);
       notify(kind === "notes" ? t("client.notesSaved") : kind === "test" ? t("client.testSaved") : t("client.detailsSaved"), "success");
       // The list shows no notes: it is not reloaded (and scrolled back) for them.
       if (kind !== "notes") onChanged();
@@ -361,7 +368,7 @@ export function ClientProfile({
     );
   }
 
-  const { appointments: bookings, timeZone, summary, rebookText } = data;
+  const { appointments: bookings, timeZone, summary } = data;
   const now = Date.now();
   const upcoming = bookings
     .filter((b) => b.status === "booked" && new Date(b.startsAt).getTime() >= now)
@@ -373,31 +380,20 @@ export function ClientProfile({
   const phone = client.phone ?? client.contactLead?.phone ?? null;
   const chat = data.chats[0] ?? null;
   const first = client.firstName ?? client.name?.split(/\s+/)[0] ?? t("client.client");
-  // The patch test card: where the salon does them, or one is on record or needed.
-  const testCard = data.patchTests || Boolean(client.patchTestAt) || Boolean(testNeededFor) || showTest;
   // What their visits add up to, in a line; nothing until they have been in.
   const stats =
     summary.visits > 0
       ? [
           t("client.stat.visits", { n: summary.visits }),
           summary.spentMinor > 0 ? t("client.stat.spent", { amount: formatMoneyShort(summary.spentMinor) }) : null,
-          summary.gapDays !== null ? t("client.stat.gap", { gap: gapText(summary.gapDays, t) }) : null,
           summary.noShows > 0 ? t("client.stat.noShows", { n: summary.noShows }) : null,
-        ].filter(Boolean)
+        ].filter((x) => x !== null)
       : [];
 
-  const today = todayLocal();
-  const dueLine = summary.due
-    ? summary.due.on <= today
-      ? t("client.dueBackNow", { date: longDay(summary.due.on, locale) })
-      : t("client.dueBackOn", { date: longDay(summary.due.on, locale) })
-    : summary.next
-      ? t("client.bookedIn", { when: when(summary.next.startsAt, timeZone, lang, clock) })
-      : null;
-  const rebookLine =
-    summary.due && rebookText && new Date(rebookText.sentAt).getTime() > now - 21 * 86_400_000
-      ? `${t("client.rebookSent", { date: shortDay(rebookText.sentAt, timeZone, lang) })}${rebookText.openedAt ? ` ${t("client.rebookOpened")}` : ""}`
-      : null;
+  // When they were last in: booked or completed, and past (as lib/client-summary counts a visit).
+  const lastIn = past.find((b) => b.status === "completed" || b.status === "booked");
+  const name = client.name ?? t("client.client");
+  const testOnRecord = client.patchTestAt ? t("client.lastDone", { day: longDay(client.patchTestAt, locale) }) : t("client.noneOnRecord");
 
   type HistoryItem = { key: string; at: string; node: React.ReactNode };
   const history: HistoryItem[] = [
@@ -425,44 +421,102 @@ export function ClientProfile({
       ),
     })),
   ].sort((a, b) => b.at.localeCompare(a.at));
+  // Newest first, under the year each was in.
+  const years: { year: string; items: HistoryItem[] }[] = [];
+  for (const h of history) {
+    const year = yearOf(h.at, timeZone);
+    if (years.at(-1)?.year !== year) years.push({ year, items: [] });
+    years.at(-1)!.items.push(h);
+  }
+
+  const messageLabel = chat ? (channelLabel(chat.channel, t) ?? t("client.text")) : t("client.text");
 
   return (
     <div ref={root} onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col">
       <BackBar onBack={onClose} t={t} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         {/* Who they are */}
-        <div className="flex items-center gap-3.5 px-4 pt-4 md:px-7 md:pt-6">
-          <span
-            className={cn(
-              "flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold",
-              avatarColorFor(client.id)
-            )}
-            aria-hidden="true"
-          >
-            {initialsFor(client.name, client.phone ?? "?")}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate font-heading text-[1.35rem] font-semibold leading-tight tracking-tight">{client.name ?? t("client.client")}</h2>
-            <p className="truncate text-[13px] text-muted-foreground">
-              {
-                client.phone ??
-                  (client.contactLead
-                    ? client.contactLead.phone
-                      ? t("client.throughOn", { name: client.contactLead.name ?? t("client.anotherClient"), phone: client.contactLead.phone })
-                      : t("client.through", { name: client.contactLead.name ?? t("client.anotherClient") })
-                    : null)
-              }
-            </p>
-            <p className="text-[13px] text-muted-foreground tabular-nums">
-              {[t("client.since", { date: format(new Date(client.createdAt), "MMM yyyy", { locale: DATE_FNS_LOCALE[lang] }) }), ...stats].join(" · ")}
-            </p>
+        <div className="flex items-center gap-x-3.5 gap-y-3 border-border px-4 pt-4 md:flex-wrap md:border-b md:px-7 md:pb-5 md:pt-6">
+          <div className="flex min-w-0 flex-1 items-center gap-3.5 md:basis-72">
+            <span
+              className={cn(
+                "flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold",
+                avatarColorFor(client.id)
+              )}
+              aria-hidden="true"
+            >
+              {initialsFor(client.name, client.phone ?? "?")}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate font-heading text-[1.35rem] font-semibold leading-tight tracking-tight">{name}</h2>
+              <p className="truncate text-[13px] text-muted-foreground">
+                {
+                  client.phone ??
+                    (client.contactLead
+                      ? client.contactLead.phone
+                        ? t("client.throughOn", { name: client.contactLead.name ?? t("client.anotherClient"), phone: client.contactLead.phone })
+                        : t("client.through", { name: client.contactLead.name ?? t("client.anotherClient") })
+                      : null)
+                }
+              </p>
+              <p className="text-[13px] text-muted-foreground tabular-nums">
+                {[t("client.since", { date: format(new Date(client.createdAt), "MMM yyyy", { locale: DATE_FNS_LOCALE[lang] }) }), ...stats].map((x, i) => (
+                  <Fragment key={x}>
+                    {i > 0 && " · "}
+                    <span className="whitespace-nowrap">{x}</span>
+                  </Fragment>
+                ))}
+              </p>
+            </div>
           </div>
-          {!editing && (
-            <Button size="sm" variant="outline" className="phone:h-11 phone:min-w-11" onClick={startEditing} aria-label={t("client.editDetails")}>
-              <Pencil />
-              <span className="max-sm:hidden">{t("client.editDetails")}</span>
-            </Button>
-          )}
+          <div className="flex shrink-0 gap-2">
+            {/* Reach them, book them. On a phone these sit along the bottom instead. */}
+            <Link
+              href={withAsOrg(`/calendar?bookFor=${encodeURIComponent(client.id)}`)}
+              className={cn(buttonVariants(), ICON_BUTTON)}
+              aria-label={t("client.book")}
+              title={t("client.book")}
+            >
+              <CalendarPlus />
+            </Link>
+            {phone && (
+              <a href={`tel:${phone}`} className={cn(buttonVariants({ variant: "outline" }), ICON_BUTTON)} aria-label={t("client.call")} title={t("client.call")}>
+                <Phone />
+              </a>
+            )}
+            {chat ? (
+              <Link href={chatHref(chat)} className={cn(buttonVariants({ variant: "outline" }), ICON_BUTTON)} aria-label={messageLabel} title={messageLabel}>
+                <MessageCircle />
+              </Link>
+            ) : (
+              phone && (
+                <a href={`sms:${phone}`} className={cn(buttonVariants({ variant: "outline" }), ICON_BUTTON)} aria-label={messageLabel} title={messageLabel}>
+                  <MessageCircle />
+                </a>
+              )
+            )}
+            {client.email && (
+              <a
+                href={`mailto:${client.email}`}
+                className={cn(buttonVariants({ variant: "outline" }), ICON_BUTTON)}
+                aria-label={`${t("client.email")}: ${client.email}`}
+                title={client.email}
+              >
+                <Mail />
+              </a>
+            )}
+            {!editing && (
+              <Button
+                variant="outline"
+                className="size-10 phone:size-11 [&_svg]:size-[18px]!"
+                onClick={startEditing}
+                aria-label={t("client.editDetails")}
+                title={t("client.editDetails")}
+              >
+                <Pencil />
+              </Button>
+            )}
+          </div>
         </div>
 
         {editing && (
@@ -495,34 +549,6 @@ export function ClientProfile({
             </div>
           </form>
         )}
-
-        {/* Reach them, book them. On a phone these sit along the bottom instead. */}
-        <div className="mt-4 hidden gap-2 border-b border-border px-7 pb-4 md:flex">
-          <Link href={withAsOrg(`/calendar?bookFor=${encodeURIComponent(client.id)}`)} className={buttonVariants({ className: "h-10 px-4 text-sm" })}>
-            <CalendarPlus /> {t("client.book")}
-          </Link>
-          {phone && (
-            <a href={`tel:${phone}`} className={buttonVariants({ variant: "outline", className: "h-10 px-3.5 text-sm" })}>
-              <Phone /> {t("client.call")}
-            </a>
-          )}
-          {chat ? (
-            <Link href={chatHref(chat)} className={buttonVariants({ variant: "outline", className: "h-10 px-3.5 text-sm" })}>
-              <MessageCircle /> {channelLabel(chat.channel, t) ?? t("client.text")}
-            </Link>
-          ) : (
-            phone && (
-              <a href={`sms:${phone}`} className={buttonVariants({ variant: "outline", className: "h-10 px-3.5 text-sm" })}>
-                <MessageCircle /> {t("client.text")}
-              </a>
-            )
-          )}
-          {client.email && (
-            <a href={`mailto:${client.email}`} className={buttonVariants({ variant: "ghost", className: "h-10 px-3 text-sm" })} title={client.email}>
-              <Mail /> <span className="max-w-40 truncate">{client.email}</span>
-            </a>
-          )}
-        </div>
 
         {error && (
           <div role="alert" className="mx-4 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-red-700 md:mx-7">
@@ -620,108 +646,34 @@ export function ClientProfile({
             )}
           </section>
 
-          {/* What they usually have, and when they are due back (once there is any). */}
-          {(summary.usual || dueLine) && (
-          <section
-            aria-labelledby="usual-heading"
-            className={cn(
-              "rounded-2xl border px-4 py-3",
-              summary.due && summary.due.on <= today ? "border-cornsilk-400 bg-cornsilk-500" : "border-border"
-            )}
-          >
-            <h3 id="usual-heading" className={HEADING}>
-              {t("client.usually")}
-            </h3>
-            <p className="mt-1 text-sm">
-              {summary.usual ? t("client.usualWith", { service: summary.usual.service, stylist: summary.usual.stylist }) : t("client.noUsual")}
-            </p>
-            {dueLine && <p className="mt-0.5 text-[13px] text-foreground/75 tabular-nums">{dueLine}</p>}
-            {rebookLine && <p className="mt-0.5 text-[13px] text-foreground/75 tabular-nums">{rebookLine}</p>}
-          </section>
-          )}
-
-          {/* Patch test: at a salon that does them, or with one on record. */}
-          {testCard ? (
-            <section
-              aria-labelledby="patch-test-heading"
-              className={cn("rounded-2xl border px-4 py-3", testNeededFor ? "border-red-200 bg-red-50" : "border-border")}
-            >
-              <h3 id="patch-test-heading" className={HEADING}>
-                {t("client.patchTest")}
-              </h3>
-              <p className={cn("mt-1 text-sm", testNeededFor && "text-red-800")}>
-                {client.patchTestAt ? t("client.lastDone", { day: longDay(client.patchTestAt, locale) }) : t("client.noneOnRecord")}
-              </p>
-              {testNeededFor && (
-                <p className="mt-1 flex items-start gap-1.5 text-[13px] text-red-900">
-                  <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {t("client.testNeededFor", { service: testNeededFor.serviceText, when: when(testNeededFor.startsAt, timeZone, lang, clock) })}
-                </p>
-              )}
-              <div className="mt-2.5 flex flex-wrap items-end gap-2">
-                <div>
-                  <label htmlFor="patch-test-day" className="block text-xs text-muted-foreground">
-                    {t("client.testDoneOn")}
-                  </label>
-                  <Input
-                    id="patch-test-day"
-                    type="date"
-                    value={testDay}
-                    max={todayLocal()}
-                    onChange={(e) => setTestDay(e.target.value)}
-                    className="mt-1 h-9 w-[10rem] bg-card tabular-nums phone:h-11"
-                    aria-describedby={testDay ? "patch-test-day-words" : undefined}
-                  />
-                </div>
-                <Button
-                  variant="outline"
-                  className="h-9 phone:h-11"
-                  disabled={!testDay || saving !== null || testDay === client.patchTestAt}
-                  onClick={() => save("test", { patchTestAt: testDay })}
-                >
-                  {saving === "test" ? t("common.saving") : t("client.recordTest")}
-                </Button>
-                {/* The browser's date box follows its own language; the day in the app's. */}
-                {testDay && (
-                  <p id="patch-test-day-words" className="basis-full text-xs text-muted-foreground">
-                    {longDay(testDay, locale)}
-                  </p>
-                )}
-                {client.patchTestAt && (
-                  <Button variant="ghost" className="h-9 phone:h-11" disabled={saving !== null} onClick={() => save("test", { patchTestAt: null })}>
-                    {t("client.clear")}
-                  </Button>
-                )}
-              </div>
-            </section>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowTest(true)}
-              className="-my-1 inline-flex items-center gap-1 self-start rounded-md px-1 py-1 text-[13px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring phone:min-h-11"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {t("client.addPatchTest")}
-            </button>
-          )}
-
-          {/* History */}
-          <section aria-labelledby="history-heading">
-            <h3 id="history-heading" className={cn(HEADING, "mb-1")}>
-              {t("client.history")}
-            </h3>
-            {history.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("client.noBookings")}</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {history.map((h) => (
-                  <li key={h.key} className="py-2.5">
-                    {h.node}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {/* A line each, opening in a popup: neither grows the page. */}
+          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
+            <PopupLine
+              title={t("client.patchTest")}
+              sub={
+                testNeededFor
+                  ? t("client.testNeededBefore", { service: testNeededFor.serviceText, day: weekdayDay(testNeededFor.startsAt, timeZone, lang) })
+                  : testOnRecord
+              }
+              alert={Boolean(testNeededFor)}
+              onClick={() => {
+                setTestDay(todayLocal());
+                setPopup("test");
+              }}
+            />
+            <PopupLine
+              title={t("client.history")}
+              sub={
+                lastIn
+                  ? t("client.lastInFor", { date: shortDay(lastIn.startsAt, timeZone, lang), service: lastIn.serviceText, stylist: lastIn.stylistName })
+                  : t("clients.notInYet")
+              }
+              count={history.length}
+              // Nothing to open.
+              disabled={history.length === 0}
+              onClick={() => setPopup("history")}
+            />
+          </div>
 
           {canDelete && (
             <section aria-labelledby="delete-heading" className="space-y-2 border-t pt-5">
@@ -751,39 +703,162 @@ export function ClientProfile({
       </div>
 
       {/* A phone's actions, along the bottom. */}
-      <div className="grid shrink-0 grid-cols-[1fr_1fr_1.3fr] gap-2 border-t border-border bg-card px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
+      <div className="grid shrink-0 grid-cols-3 gap-2 border-t border-border bg-card px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
         {phone ? (
-          <a href={`tel:${phone}`} className={buttonVariants({ variant: "outline", className: "h-12 rounded-[14px] text-[15px]" })}>
-            <Phone /> {t("client.call")}
+          <a href={`tel:${phone}`} className={cn(buttonVariants({ variant: "outline" }), BAR_BUTTON)} aria-label={t("client.call")}>
+            <Phone />
           </a>
         ) : (
           <span />
         )}
         {chat ? (
-          <Link href={chatHref(chat)} className={buttonVariants({ variant: "outline", className: "h-12 rounded-[14px] text-[15px]" })}>
-            <MessageCircle /> {channelLabel(chat.channel, t) ?? t("client.text")}
+          <Link href={chatHref(chat)} className={cn(buttonVariants({ variant: "outline" }), BAR_BUTTON)} aria-label={messageLabel}>
+            <MessageCircle />
           </Link>
         ) : phone ? (
-          <a href={`sms:${phone}`} className={buttonVariants({ variant: "outline", className: "h-12 rounded-[14px] text-[15px]" })}>
-            <MessageCircle /> {t("client.text")}
+          <a href={`sms:${phone}`} className={cn(buttonVariants({ variant: "outline" }), BAR_BUTTON)} aria-label={messageLabel}>
+            <MessageCircle />
           </a>
         ) : (
           <span />
         )}
         <Link
           href={withAsOrg(`/calendar?bookFor=${encodeURIComponent(client.id)}`)}
-          className={buttonVariants({ className: "h-12 rounded-[14px] text-base font-bold" })}
+          className={cn(buttonVariants(), BAR_BUTTON)}
           aria-label={`${t("client.book")} ${first}`}
         >
-          <CalendarPlus /> {t("client.book")}
+          <CalendarPlus />
         </Link>
       </div>
+
+      <Dialog open={popup === "test"} onOpenChange={(open) => !open && setPopup(null)}>
+        <DialogContent className={cn("sm:max-w-[25rem]", PHONE_SHEET)}>
+          <DialogHeader className="gap-1 pr-10">
+            <DialogTitle className="font-heading text-lg font-semibold">{t("client.patchTest")}</DialogTitle>
+            <p className="text-[13px] text-muted-foreground">
+              {name} · {testOnRecord}
+            </p>
+          </DialogHeader>
+          {testNeededFor && (
+            <p className="flex items-start gap-1.5 rounded-xl bg-red-50 px-3 py-2.5 text-[13px] text-red-900">
+              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {t("client.testNeededFor", { service: testNeededFor.serviceText, when: when(testNeededFor.startsAt, timeZone, lang, clock) })}
+            </p>
+          )}
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save("test", { patchTestAt: testDay });
+            }}
+          >
+            <div>
+              <label htmlFor="patch-test-day" className="block text-xs text-muted-foreground">
+                {t("client.testDoneOn")}
+              </label>
+              <Input
+                id="patch-test-day"
+                type="date"
+                value={testDay}
+                max={todayLocal()}
+                onChange={(e) => setTestDay(e.target.value)}
+                className="mt-1 h-10 tabular-nums phone:h-12"
+                aria-describedby={testDay ? "patch-test-day-words" : undefined}
+              />
+              {/* The browser's date box follows its own language; the day in the app's. */}
+              {testDay && (
+                <p id="patch-test-day-words" className="mt-1 text-xs text-muted-foreground">
+                  {longDay(testDay, locale)}
+                </p>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <Button type="submit" className="h-10 flex-1 phone:h-12" disabled={!testDay || saving !== null || testDay === client.patchTestAt}>
+                {saving === "test" ? t("common.saving") : t("client.recordTest")}
+              </Button>
+              {client.patchTestAt && (
+                <Button type="button" variant="ghost" className="h-10 px-4 phone:h-12" disabled={saving !== null} onClick={() => void save("test", { patchTestAt: null })}>
+                  {t("client.clear")}
+                </Button>
+              )}
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={popup === "history"} onOpenChange={(open) => !open && setPopup(null)}>
+        <DialogContent
+          className={cn("flex max-h-[min(43.75rem,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[32.5rem]", PHONE_SHEET, "phone:overflow-hidden")}
+        >
+          <DialogHeader className="shrink-0 gap-1 border-b border-border px-5 pb-3 pt-5 pr-14 md:px-6">
+            <DialogTitle className="font-heading text-lg font-semibold">{t("client.history")}</DialogTitle>
+            <p className="text-[13px] text-muted-foreground tabular-nums">{[name, ...stats].join(" · ")}</p>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {years.map((y) => (
+              <section key={y.year} aria-label={y.year}>
+                <h3 className="sticky top-0 z-10 border-b border-border bg-popover px-5 py-2 text-xs font-semibold text-muted-foreground tabular-nums md:px-6">{y.year}</h3>
+                <ul className="divide-y divide-border px-5 md:px-6">
+                  {y.items.map((h) => (
+                    <li key={h.key} className="py-2.5">
+                      {h.node}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
 /** A section's title: readable, in the words' own case. */
 const HEADING = "text-sm font-semibold";
+
+/** An action beside their name: an icon alone, its name on hover and read out. Not on a phone, which has the bar. */
+const ICON_BUTTON = "hidden size-10 md:inline-flex [&_svg]:size-[18px]!";
+/** The same along the bottom of a phone. */
+const BAR_BUTTON = "h-12 rounded-[14px] [&_svg]:size-5!";
+
+/** One line of the profile that opens in a popup: what it is, and the latest of it. */
+function PopupLine({
+  title,
+  sub,
+  count,
+  alert,
+  disabled,
+  onClick,
+}: {
+  title: string;
+  sub: string;
+  count?: number;
+  /** Something wants doing: in red. */
+  alert?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        alert ? "bg-red-50 hover:bg-red-100/70" : "enabled:hover:bg-muted"
+      )}
+    >
+      <span className="min-w-0 flex-1">
+        <span className={cn("block", HEADING)}>{title}</span>
+        <span className={cn("block text-[13px] tabular-nums", alert ? "text-red-800" : "text-muted-foreground")}>{sub}</span>
+      </span>
+      {Boolean(count) && <span className="text-[13px] font-semibold text-muted-foreground tabular-nums">{count}</span>}
+      {!disabled && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />}
+    </button>
+  );
+}
 
 function BackBar({ onBack, t }: { onBack: () => void; t: Translate }) {
   return (
@@ -898,7 +973,7 @@ function BookingRow({
         sub={sub}
         right={
           <>
-            {!upcoming && <p className="text-xs text-muted-foreground tabular-nums">{shortDay(b.startsAt, timeZone, lang)}</p>}
+            {!upcoming && <p className="text-xs text-muted-foreground tabular-nums">{dayMonth(b.startsAt, timeZone, lang)}</p>}
             {b.amountMinor !== null && <p className="text-[13px] font-semibold tabular-nums">{formatMoney(b.amountMinor)}</p>}
           </>
         }
@@ -931,7 +1006,7 @@ function CallbackRowView({ c, timeZone }: { c: CallbackItem; timeZone: string })
           </span>
         </>
       }
-      right={<p className="text-xs text-muted-foreground tabular-nums">{shortDay(c.createdAt, timeZone, lang)}</p>}
+      right={<p className="text-xs text-muted-foreground tabular-nums">{dayMonth(c.createdAt, timeZone, lang)}</p>}
     />
   );
 }

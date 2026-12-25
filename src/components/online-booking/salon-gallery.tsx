@@ -6,9 +6,8 @@
  * show one group's at a time; a group's "See our work" link on the menu
  * (salon-menu.tsx) opens the gallery on that group.
  *
- * Photos sit in rounded squares, cropped from the centre as Settings shows
- * them; a portrait photo takes two rows on a wide screen, so it isn't cut to
- * a sliver.
+ * Photos sit in rounded squares, cut where the owner framed them
+ * (src/lib/photos/shape.ts).
  */
 
 import { useEffect, useState } from "react";
@@ -62,14 +61,12 @@ export function SalonGallery({ photos, salonName }: { photos: Array<PublicPhoto 
         </div>
       )}
 
-      <ul className="m-0 grid list-none grid-flow-dense grid-cols-2 gap-2.5 p-0 md:grid-cols-4 md:gap-3.5" aria-live="polite">
+      <ul className="m-0 grid list-none grid-cols-2 gap-2.5 p-0 md:grid-cols-4 md:gap-3.5" aria-live="polite">
         {shown.map((p, i) => {
-          // Portrait photos take two rows on a wide screen, in the full gallery.
-          const tall = filter === ALL && p.height > p.width * 1.15;
           return (
             <li
               key={p.src}
-              className={`overflow-hidden rounded-[16px] md:rounded-[18px] ${tall ? "aspect-square md:row-span-2 md:aspect-auto" : "aspect-square"}`}
+              className="aspect-square overflow-hidden rounded-[16px] md:rounded-[18px]"
               style={{ background: "rgb(22 18 26 / 0.06)" }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}

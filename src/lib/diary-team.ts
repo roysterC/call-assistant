@@ -14,6 +14,8 @@
 import { useSyncExternalStore } from "react";
 
 export interface DiaryTeamMember {
+  /** Their permanent id, for their photo. */
+  id?: string;
   name: string;
   colour?: string;
   worksToday: boolean;
@@ -66,7 +68,7 @@ export function publishDiaryTeam(next: DiaryTeamMember[]) {
     next.length === team.length &&
     next.every((m, i) => {
       const o = team[i];
-      return o.name === m.name && o.colour === m.colour && o.worksToday === m.worksToday && o.former === m.former;
+      return o.id === m.id && o.name === m.name && o.colour === m.colour && o.worksToday === m.worksToday && o.former === m.former;
     });
   if (same) return;
   team = next;

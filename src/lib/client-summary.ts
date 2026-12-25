@@ -1,8 +1,7 @@
 /**
  * What the salon knows about a client from their bookings, in a line or a
- * tile: when they were last in, what they usually have and with whom, how
- * often they come, what they have spent, what they have next, and when they
- * are due back. Shown on the Clients list and profile, and beside a callback.
+ * tile: when they were last in, what they usually have and with whom, what
+ * they have spent, what they have next, and when they are due back. Shown on the Clients list and profile, and beside a callback.
  *
  * "Due back" is the rebooking texts' own rule (src/lib/rebook.ts): their
  * latest completed visit, for a service with a rebook time, that many weeks
@@ -33,8 +32,6 @@ interface VisitSummary {
   noShows: number;
   /** Their most common service lately, and who usually does it. */
   usual: { service: string; stylist: string } | null;
-  /** The middle of the gaps between their visits, in days; null under two visits. */
-  gapDays: number | null;
   next: { startsAt: Date; service: string; stylist: string } | null;
   /** When their last service says they are due back ("YYYY-MM-DD"), if it has a rebook time. */
   due: { on: string; service: string } | null;
@@ -79,16 +76,6 @@ export function summariseVisits(
   const service = mostCommon(recent.map((r) => r.serviceText));
   const stylist = service ? mostCommon(recent.filter((r) => r.serviceText === service).map((r) => r.stylistName)) : null;
 
-  let gapDays: number | null = null;
-  if (past.length >= 2) {
-    const gaps: number[] = [];
-    for (let i = 0; i + 1 < past.length && i < USUAL_FROM; i++) {
-      gaps.push((past[i].startsAt.getTime() - past[i + 1].startsAt.getTime()) / 86_400_000);
-    }
-    gaps.sort((a, b) => a - b);
-    gapDays = Math.round(gaps[Math.floor(gaps.length / 2)]);
-  }
-
   let due: VisitSummary["due"] = null;
   const latest = completed[0];
   if (latest && !upcoming.length) {
@@ -105,7 +92,6 @@ export function summariseVisits(
     spentMinor: completed.reduce((sum, r) => sum + (r.amountMinor ?? 0), 0),
     noShows: sorted.filter((r) => r.status === "no_show").length,
     usual: service && stylist ? { service, stylist } : null,
-    gapDays,
     next: next ? { startsAt: next.startsAt, service: next.serviceText, stylist: next.stylistName } : null,
     due,
   };
@@ -145,7 +131,6 @@ export function summaryJson(s: VisitSummary) {
     spentMinor: s.spentMinor,
     noShows: s.noShows,
     usual: s.usual,
-    gapDays: s.gapDays,
     next: s.next ? { ...s.next, startsAt: s.next.startsAt.toISOString() } : null,
     due: s.due,
   };

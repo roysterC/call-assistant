@@ -45,10 +45,22 @@ interface Booked {
   service: string;
   stylist: string;
   name: string;
-  textSent: boolean;
+  texting: boolean;
   skinTest: boolean;
   /** Set: the time is held, and booked once this is paid. */
   deposit?: DepositToPay;
+  /** Made by an earlier press of Confirm, for something other than what is on screen now. */
+  earlier?: boolean;
+}
+
+/**
+ * A key for one checkout, sent with every press of Confirm in it. If the
+ * answer to the first is lost (a tunnel, a lift), the second is given the
+ * booking the first one made instead of being told its own time has gone.
+ * Not crypto.randomUUID, which a page embedding this over http has not got.
+ */
+function newCheckoutKey(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**
@@ -176,6 +188,9 @@ export function BookingFlow({
     presetSlot ? "details" : preset ? (preset.requiresPatchTest ? "colour" : "time") : "service"
   );
   const [booked, setBooked] = useState<Booked | null>(null);
+  // Kept here, not on the details step: going back for another time is still
+  // the same checkout. Made when first sent, as the page itself is cached.
+  const checkout = useRef<string | null>(null);
 
   // The browser's back button walks back through the steps. `depth` is how
   // many steps this flow has pushed, so "back" never leaves it by accident:
@@ -380,18 +395,21 @@ export function BookingFlow({
               slot={slot}
               stylist={stylist}
               newClient={newClient}
+              checkoutKey={() => (checkout.current ??= newCheckoutKey())}
               onSlot={setSlot}
               onChangeTime={back}
               onChangeService={() => setStep(chosen.length > 1 ? "time" : "service")}
               onBooked={(b) => {
                 isBooked.current = true;
+                checkout.current = null;
                 setBooked(b);
                 rootRef.current?.scrollTo?.({ top: 0 });
                 if (!b.deposit) return finish(b);
                 setStepState("pay");
                 // On the salon's own page Stripe's simply opens. Inside
                 // another website it cannot be shown, so that takes a tap.
-                if (mode === "page") window.location.assign(b.deposit.checkoutUrl);
+                // One an earlier press made is shown here first: its time may not be the one just chosen.
+                if (mode === "page" && !b.earlier) window.location.assign(b.deposit.checkoutUrl);
               }}
             />
           ) : step === "pay" && booked?.deposit ? (
@@ -400,7 +418,7 @@ export function BookingFlow({
               booked={booked}
               deposit={booked.deposit}
               newTab={mode !== "page"}
-              onPaid={(heard) => finish({ ...booked, textSent: heard.textSent, deposit: heard.state === "paid" || heard.state === "saved" ? booked.deposit : undefined })}
+              onPaid={(heard) => finish({ ...booked, texting: heard.textSent, deposit: heard.state === "paid" || heard.state === "saved" ? booked.deposit : undefined })}
               onAgain={again}
             />
           ) : step === "done" && booked ? (
@@ -1130,7 +1148,7 @@ function WhoWith({
                     width={64}
                     height={64}
                     decoding="async"
-                    className="block h-full w-full rounded-full bg-[#E9DCCB] object-cover"
+                    className="block h-full w-full rounded-full bg-[#E9DCCB] object-cover object-[50%_30%]"
                   />
                 ) : (
                   <span
@@ -1172,6 +1190,7 @@ function DetailsStep({
   slot,
   stylist,
   newClient,
+  checkoutKey,
   onSlot,
   onChangeTime,
   onChangeService,
@@ -1182,6 +1201,8 @@ function DetailsStep({
   slot: PublicSlot;
   stylist: string | null;
   newClient: boolean;
+  /** This checkout's key (newCheckoutKey), the same each time it is asked for. */
+  checkoutKey: () => string;
   onSlot: (s: PublicSlot) => void;
   onChangeTime: () => void;
   onChangeService: () => void;
@@ -1230,6 +1251,7 @@ function DetailsStep({
           notes,
           company,
           ...(deposit ? { acceptDeposit: deposit.amountMinor } : {}),
+          key: checkoutKey(),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -1248,7 +1270,11 @@ function DetailsStep({
         alternatives: body.alternatives,
       });
     } catch {
-      setProblem({ code: "failed", error: "Could not reach the salon. Check your connection and try again." });
+      // It may have been booked and only the answer lost: the key makes trying again safe.
+      setProblem({
+        code: "failed",
+        error: "We lost the connection before hearing back. Try again: you won't be booked twice.",
+      });
     } finally {
       setSending(false);
     }
@@ -1495,6 +1521,7 @@ function PayStep({
           {longDay(dateIn(booked.start, salon.timeZone), salon.timeZone, false)} for you until{" "}
           <HeldUntil at={deposit.expiresAt} timeZone={salon.timeZone} />.
         </p>
+        <EarlierTry booked={booked} salon={salon} />
       </div>
       <a
         href={newTab ? deposit.checkoutUrl : deposit.payUrl}
@@ -1512,6 +1539,17 @@ function PayStep({
         </p>
       )}
     </div>
+  );
+}
+
+/** What they have is what an earlier press of Confirm made, not what they last chose. */
+function EarlierTry({ booked, salon }: { booked: Booked; salon: PublicSalon }) {
+  if (!booked.earlier) return null;
+  return (
+    <p className="rounded-xl border border-orange-300 bg-orange-50 p-3 text-sm">
+      Your first try had already gone through, so this is the booking you have.
+      {salon.phone ? " Ring us if you want to change it." : ""}
+    </p>
   );
 }
 
@@ -1548,8 +1586,9 @@ function DoneStep({
         </h1>
         <p className="text-[#5A4F63]">
           {booked.deposit ? (booked.deposit.kind === "card" ? "Your card is saved, and nothing has been taken. " : `Your ${formatMoneyShort(booked.deposit.amountMinor)} deposit is paid. `) : ""}
-          {booked.textSent ? "We've texted you the details." : "Keep a note of the details below."}
+          {booked.texting ? "We're texting you the details." : "Keep a note of the details below."}
         </p>
+        <EarlierTry booked={booked} salon={salon} />
       </div>
 
       <div className="space-y-4 rounded-[22px] border-[1.5px] border-[#16121A] bg-white p-5">

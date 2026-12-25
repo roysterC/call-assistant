@@ -16,7 +16,7 @@ import {
   servicesPicked,
   type SalonService,
 } from "@/lib/salon-config";
-import { bookAppointment } from "@/lib/booking/diary";
+import { bookAppointment, changeAppointmentStatus } from "@/lib/booking/diary";
 import { normalisePhone } from "@/lib/phone";
 import { textRecipient } from "@/lib/client-link";
 import { cancellationBody, sendSms } from "@/lib/sms";
@@ -151,10 +151,8 @@ export async function PATCH(req: NextRequest) {
       select: {
         organizationId: true,
         stylistName: true,
-        technicianId: true,
         status: true,
         startsAt: true,
-        endsAt: true,
         serviceText: true,
         lead: { include: { contactLead: { select: { name: true, phone: true } } } },
       },
@@ -163,35 +161,13 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    // Undoing a cancellation puts the booking back in the diary, where its
-    // time may have gone to someone else since.
+    // Undoing a cancellation is a booking made: not while the plan is paused.
     if (status === "booked" && existing.status === "cancelled") {
-      // Back in the diary is a booking made: not while the plan is paused.
       const paused = await refuseIfRestricted(ctx.organizationId, ctx);
       if (paused) return paused;
-      const taken = await prisma.appointment.findFirst({
-        where: {
-          organizationId: ctx.organizationId,
-          id: { not: id },
-          status: { in: ["booked", "completed"] },
-          ...byTechnician(existing.technicianId, existing.stylistName),
-          startsAt: { lt: existing.endsAt },
-          endsAt: { gt: existing.startsAt },
-        },
-        select: { serviceText: true, lead: { select: { name: true } } },
-      });
-      if (taken) {
-        return NextResponse.json(
-          {
-            error: `That time has been booked since (${taken.lead.name ?? "another client"}, ${taken.serviceText}). Book them again at another time instead.`,
-          },
-          { status: 409 }
-        );
-      }
     }
 
-    const data: Record<string, unknown> = {};
-    if (status !== undefined) data.status = status;
+    const data: { notes?: string | null; amountMinor?: number | null } = {};
     if (notes !== undefined) data.notes = notes;
 
     // What was taken, in pence. Explicit null clears it — someone correcting
@@ -212,24 +188,44 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    if (Object.keys(data).length === 0) {
+    if (status === undefined && Object.keys(data).length === 0) {
       return NextResponse.json(
         { error: "at least one of status, notes, amountMinor is required" },
         { status: 400 }
       );
     }
 
-    const appointment = await prisma.appointment.update({ where: { id }, data });
-    // Its deposit follows: given back or kept, no longer asked for if it is
-    // still unpaid, or back towards the visit when a cancellation or no-show
-    // is undone.
+    let appointment;
+    let warning: string | undefined;
+    let cancelledNow = false;
     let deposit: DepositFate | null = null;
-    if (status !== undefined && status !== existing.status) {
-      if (status === "cancelled") deposit = await depositOnCancel({ id, startsAt: existing.startsAt }, "salon", body.deposit ?? null);
-      else if (status === "no_show") await depositOnNoShow(id);
-      else {
-        await depositRestored(id);
-        if (status === "completed") await closeUnpaid(id, "waived");
+    if (status === undefined) {
+      appointment = await prisma.appointment.update({ where: { id }, data });
+    } else {
+      // Checked and written in one step (diary.ts): what may follow what, and
+      // that a booking put back still has its time to itself.
+      const changed = await changeAppointmentStatus(
+        status === "booked" ? await getBookingProvider(ctx.organizationId) : null,
+        { organizationId: ctx.organizationId, id },
+        status,
+        data,
+        // "Put it back anyway": the desk has been told what is in the way, and may overbook.
+        { anyway: body.anyway === true }
+      );
+      if (!changed.ok) {
+        return NextResponse.json({ error: changed.reason, canOverride: changed.canOverride === true }, { status: 409 });
+      }
+      appointment = changed.appointment;
+      warning = changed.warning;
+      cancelledNow = status === "cancelled" && changed.from !== "cancelled";
+      // Its deposit follows: given back or kept, no longer asked for if it is
+      // still unpaid, or back towards the visit when a cancellation or no-show
+      // is undone.
+      if (status !== changed.from) {
+        if (status === "cancelled") deposit = await depositOnCancel(appointment, "salon", body.deposit ?? null);
+        else if (status === "no_show") await depositOnNoShow(id);
+        else if (status === "completed") await closeUnpaid(id, "waived");
+        else await depositRestored(id);
       }
     }
 
@@ -237,7 +233,7 @@ export async function PATCH(req: NextRequest) {
     // are reached through.
     let textSent = false;
     let textError: string | null = null;
-    if (status === "cancelled" && existing.status !== "cancelled" && notifyClient) {
+    if (cancelledNow && notifyClient) {
       const to = textRecipient(existing.lead);
       if (!to) {
         textError = "There is no number to text.";
@@ -278,7 +274,7 @@ export async function PATCH(req: NextRequest) {
       select: PAYMENT_SUMMARY_SELECT,
       orderBy: { createdAt: "desc" },
     });
-    return NextResponse.json({ appointment: { ...appointment, payments }, textSent, textError });
+    return NextResponse.json({ appointment: { ...appointment, payments }, textSent, textError, warning });
   } catch (error) {
     console.error("[APPOINTMENTS API] PATCH error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

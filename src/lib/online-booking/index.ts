@@ -31,8 +31,12 @@ import { resolveBookedService, serviceIsStaffedOn, stylistWorksOn } from "@/lib/
 import { addCalendarDays, zonedDateString } from "@/lib/business-hours";
 import { normaliseCallerName } from "@/lib/caller-name";
 import { handleBookAppointment } from "@/lib/receptionist/booking";
+import type { Payment } from "@/generated/prisma/client";
 import type { DepositDue } from "@/lib/deposits/ask";
+import { openCheckout, payUrl } from "@/lib/deposits/payments";
 import { depositLabel, policyLines, type DepositType } from "@/lib/deposits/rules";
+import { canText } from "@/lib/sms";
+import { onlineLimit, warnOfLimit } from "./limits";
 import { buildPublicSalon, pickPublicServices, type PublicSalon } from "./catalogue";
 import { groupSlotsByDay, nearestSlots, slotWindow, type DaySlots, type PublicSlot } from "./slots";
 
@@ -251,6 +255,12 @@ interface OnlineBookingRequest {
   notes?: unknown;
   /** The deposit, in pence, they were shown and agreed to pay. */
   acceptDeposit?: unknown;
+  /**
+   * The page's own key for this checkout, the same each time Confirm is
+   * pressed: a booking whose answer was lost on the way back is given again,
+   * not made twice.
+   */
+  key?: unknown;
 }
 
 /** A deposit to pay before the booking stands (src/lib/deposits). */
@@ -266,6 +276,14 @@ export interface DepositToPay {
   checkoutUrl: string;
 }
 
+/** How the request came in, from the route. */
+interface OnlineRequestContext {
+  /** Where from, for the limit on one connection (rate-limit.ts); null when it cannot be told. */
+  network?: string | null;
+  /** Run once the answer has gone back: Next's `after`. */
+  later?: (work: () => Promise<unknown>) => void;
+}
+
 type OnlineBookingResult =
   | {
       ok: true;
@@ -274,16 +292,23 @@ type OnlineBookingResult =
       service: string;
       stylist: string;
       name: string;
-      textSent: boolean;
+      /** A text with the details has gone, or is on its way. */
+      texting: boolean;
       skinTest: boolean;
       /** Set: held, not booked, until this is paid. */
       deposit?: DepositToPay;
+      /**
+       * An earlier press of Confirm had already made this booking, for
+       * something other than what was just asked (another time, say): it is
+       * this one that stands.
+       */
+      earlier?: boolean;
     }
   | {
       ok: false;
       status: number;
       /** What went wrong, for the page to choose what to show. */
-      code: "closed" | "service" | "name" | "phone" | "time" | "taken" | "too_soon" | "deposit" | "failed";
+      code: "closed" | "service" | "name" | "phone" | "time" | "taken" | "too_soon" | "deposit" | "limit" | "failed";
       error: string;
       /** For "deposit": what is asked for, and on what terms. Sent again with acceptDeposit, it is booked. */
       deposit?: { kind: DepositType; amountMinor: number; policy: string[] };
@@ -293,13 +318,102 @@ type OnlineBookingResult =
 
 const NOTES_MAX = 500;
 
+/** " Please ring the salon on 01234 567890.", for the end of a refusal; nothing when it has no number up. */
+function ringThem(online: OnlineSalon): string {
+  return online.salon.phone ? ` Please ring the salon on ${online.salon.phone}.` : "";
+}
+
+/** A checkout key as the page makes it: long and random, so it can only be its own. Null for anything else. */
+export function checkoutKey(raw: unknown): string | null {
+  return typeof raw === "string" && /^[A-Za-z0-9_-]{20,64}$/.test(raw) ? raw : null;
+}
+
+/**
+ * The booking this checkout has already made, as it was first answered, or
+ * null when it has made none.
+ */
+export async function alreadyBooked(
+  online: OnlineSalon,
+  req: OnlineBookingRequest,
+  now: Date = new Date()
+): Promise<OnlineBookingResult | null> {
+  const key = checkoutKey(req.key);
+  if (!key) return null;
+  const a = await prisma.appointment.findUnique({
+    where: { organizationId_onlineKey: { organizationId: online.organizationId, onlineKey: key } },
+    include: { lead: { select: { name: true, phone: true } }, payments: { orderBy: { createdAt: "desc" }, take: 1 } },
+  });
+  if (!a) return null;
+  const [asked] = a.payments;
+  // Still to be paid: they never saw the way to pay it, so it is given again.
+  const deposit = a.status === "booked" && asked?.status === "awaiting" ? await stillToPay(asked, now) : null;
+  if (deposit === "over" || (a.status === "cancelled" && asked?.status === "expired" && asked.expiresAt && asked.expiresAt <= now)) {
+    return {
+      ok: false,
+      status: 409,
+      code: "failed",
+      error: `${asked.kind === "card" ? "A card wasn't saved" : "The deposit wasn't paid"} in time, so that booking was let go. Please refresh the page to book again.`,
+    };
+  }
+  if (a.status === "cancelled") {
+    return { ok: false, status: 409, code: "failed", error: `The salon has cancelled that booking.${ringThem(online)}` };
+  }
+  const phone = normalisePhone(typeof req.phone === "string" ? req.phone : "");
+  const visit = visitOf(online, req.service);
+  const start = typeof req.start === "string" ? new Date(req.start).getTime() : NaN;
+  const same =
+    start === a.startsAt.getTime() &&
+    visit.ok &&
+    // As it was written: the diary puts several treatments in its own order.
+    visit.diary.name === a.serviceText &&
+    phone.ok &&
+    phone.e164 === a.lead.phone;
+  return {
+    ok: true,
+    bookingNumber: a.bookingNumber,
+    start: a.startsAt.toISOString(),
+    service: a.serviceText,
+    stylist: a.stylistName,
+    name: a.lead.name ?? "",
+    texting: Boolean(a.confirmationSentAt) || (!a.confirmationError && (await willText(online, a.lead.phone))),
+    skinTest: a.patchTestRequired,
+    ...(same ? {} : { earlier: true }),
+    ...(deposit ? { deposit } : {}),
+  };
+}
+
+/** A deposit an earlier press of Confirm was asked for: where to pay it. "over" when its time has run out; null when it is no longer to be paid. */
+async function stillToPay(p: Payment, now: Date): Promise<DepositToPay | "over" | null> {
+  if (!p.expiresAt) return null;
+  if (p.expiresAt <= now) return "over";
+  const page = await openCheckout(p.id, now);
+  if (!page.ok && page.reason !== "stripe") return null;
+  const url = payUrl(p.token);
+  return {
+    kind: p.kind,
+    amountMinor: p.amountMinor,
+    expiresAt: p.expiresAt.toISOString(),
+    token: p.token,
+    payUrl: url,
+    // Our own page tries Stripe again.
+    checkoutUrl: page.ok ? page.url : url,
+  };
+}
+
+/** Whether a confirmation can be texted to this number. Not knowing is a no: the page then says to keep a note. */
+async function willText(online: OnlineSalon, phone: string | null): Promise<boolean> {
+  if (!phone) return false;
+  return canText(online.organizationId, phone).catch(() => false);
+}
+
 /** Book a slot chosen online, into the salon's diary. */
 export async function bookOnline(
   online: OnlineSalon,
   req: OnlineBookingRequest,
-  now: Date = new Date()
+  now: Date = new Date(),
+  from: OnlineRequestContext = {}
 ): Promise<OnlineBookingResult> {
-  const call = online.salon.phone ? ` Please ring the salon on ${online.salon.phone}.` : "";
+  const call = ringThem(online);
   if (!online.takesBookings) {
     return { ok: false, status: 409, code: "closed", error: `Online booking is not open just now.${call}` };
   }
@@ -325,6 +439,8 @@ export async function bookOnline(
   const newClient = visit.requiresPatchTest && req.newClient === true;
   const notes = typeof req.notes === "string" ? req.notes.trim().slice(0, NOTES_MAX) : "";
   const stylist = chosenStylist(online.salon, visit, req.stylist);
+  const team = online.cfg.stylists.length;
+  const later = from.later ?? ((work: () => Promise<unknown>) => void work());
 
   const result = (await handleBookAppointment(
     online.organizationId,
@@ -337,7 +453,14 @@ export async function bookOnline(
       ...(visit.requiresPatchTest ? { clientType: newClient ? "new" : "returning" } : {}),
       notes: notes || undefined,
     },
-    { source: "website", deposit: { by: "page", acceptedMinor: typeof req.acceptDeposit === "number" ? req.acceptDeposit : null } }
+    {
+      source: "website",
+      cardSource: "website",
+      deposit: { by: "page", acceptedMinor: typeof req.acceptDeposit === "number" ? req.acceptDeposit : null },
+      limit: (tx, who) =>
+        onlineLimit(tx, { organizationId: online.organizationId, ...who, network: from.network ?? null, team }),
+      online: { key: checkoutKey(req.key), later },
+    }
   )) as Record<string, unknown>;
 
   if (result.success === true) {
@@ -348,7 +471,7 @@ export async function bookOnline(
       service: String(result.service ?? visit.name),
       stylist: String(result.stylist ?? stylist ?? ""),
       name: name.name,
-      textSent: result.textSent === true,
+      texting: await willText(online, phone.e164),
       skinTest: result.patchTestRequired === true,
       ...(result.depositPending ? { deposit: result.depositPending as DepositToPay } : {}),
     };
@@ -362,6 +485,26 @@ export async function bookOnline(
       // Only ever read on a page open since before the salon took deposits.
       error: `This booking needs a ${terms.kind === "card" ? "card saved" : depositLabel(amountMinor)}. Please refresh the page and choose your time again.`,
       deposit: { kind: terms.kind, amountMinor, policy: [...policyLines(terms, start, now, amountMinor), ...(terms.policyText ? [terms.policyText] : [])] },
+    };
+  }
+
+  // Confirm pressed twice, the first still going through: it is the first
+  // that has the time.
+  const before = await alreadyBooked(online, req, now);
+  if (before) return before;
+
+  if (result.limited) {
+    if (result.limited === "salon") later(() => warnOfLimit(online.organizationId, team));
+    return {
+      ok: false,
+      status: 429,
+      code: "limit",
+      error:
+        result.limited === "salon"
+          ? `Sorry, we can't take more bookings online just now.${call || " Please try again later."}`
+          : result.limited === "number"
+            ? `Sorry, we can't take more online bookings on this number.${call || " Please ring the salon."}`
+            : `Sorry, there have been a lot of bookings from your connection.${call || " Please try again later."}`,
     };
   }
 

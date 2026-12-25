@@ -11,7 +11,6 @@
   },
   "nav": {
     "conversations": "Hội thoại",
-    "insights": "Phân tích",
     "diary": "Lịch hẹn",
     "clients": "Khách hàng",
     "sales": "Doanh thu",
@@ -407,6 +406,7 @@
     "wasNoShow": "Đã đánh dấu không đến",
     "wasCancelled": "Đã hủy",
     "undo": "Hoàn tác",
+    "putBackAnyway": "Vẫn khôi phục lịch này",
     "bookAgain": "Đặt lại",
     "today": "Hôm nay",
     "tomorrow": "Ngày mai",
@@ -650,7 +650,6 @@
     "email": "Email",
     "lastVisit": "Lần đến gần nhất",
     "nextBooking": "Lịch hẹn tới",
-    "via": "qua {name}",
     "anotherClient": "khách khác",
     "searchLabel": "Tìm khách hàng",
     "searchPlaceholder": "Tìm theo tên, số điện thoại hoặc email",
@@ -671,16 +670,14 @@
     },
     "groupHint": {
       "duplicates": "Tạo từ số điện thoại hoặc email nhập trên website, Instagram hoặc Messenger mà một khách khác đã có. Nhập thông tin của ai đó không mở được hồ sơ của họ, nên hãy kiểm tra xem có phải cùng một người không.",
-      "due": "Đã quá khoảng cách quen thuộc và chưa có lịch. Nếu bật tin nhắn mời đặt lại, Kikai sẽ nhắn cho những khách này mỗi sáng.",
+      "due": "Đã đến lúc quay lại và chưa có lịch. Nếu bật tin nhắn mời đặt lại, Kikai sẽ nhắn cho những khách này mỗi sáng.",
       "new": "Mới có trong danh sách trong 60 ngày qua.",
       "lapsed": "Ba tháng trở lên chưa đến và chưa đặt lịch.",
       "patch": "Đã đặt dịch vụ cần thử dị ứng nhưng chưa có lần thử nào được ghi lại."
     },
     "tag": {
       "possibly": "Có thể là {name}",
-      "dueNow": "Đã đến hẹn",
-      "dueSoon": "Hẹn {date}",
-      "notSeen": "{n} tháng chưa đến",
+      "due": "Đến hẹn quay lại",
       "testNeeded": "Cần thử dị ứng"
     },
     "notInYet": "Chưa đến lần nào",
@@ -691,7 +688,8 @@
     "tryAgain": "Thử lại",
     "loading": "Đang tải danh sách khách",
     "moreFailed": "Không tải thêm được khách.",
-    "lastIn": "Lần cuối {date}"
+    "lastIn": "Lần cuối {date}",
+    "bookedFor": "Đã đặt {when}"
   },
   "client": {
     "back": "Khách hàng",
@@ -702,19 +700,8 @@
     "stat": {
       "visits": "{n} lần đến",
       "spent": "đã chi {amount}",
-      "gap": "mỗi {gap}",
       "noShows": "{n} lần không đến"
     },
-    "weeks": "{n} tuần",
-    "days": "{n} ngày",
-    "usually": "Thường làm",
-    "usualWith": "{service} với {stylist}",
-    "noUsual": "Chưa có: khách chưa đến lần nào.",
-    "dueBackNow": "Đã đến hẹn quay lại ({date}).",
-    "dueBackOn": "Hẹn quay lại {date}.",
-    "rebookSent": "Đã gửi tin nhắn mời đặt lại {date}.",
-    "rebookOpened": "Khách đã mở tin.",
-    "bookedIn": "Đã có lịch: {when}.",
     "leftMessage": "Để lại lời nhắn",
     "couldNotBookMsg": "Kikai chưa đặt được",
     "waitingCallback": "Đang chờ gọi lại",
@@ -740,8 +727,9 @@
     "someone": "một người",
     "editDetails": "Sửa thông tin",
     "patchTest": "Thử dị ứng",
-    "lastDone": "Lần gần nhất: {day}.",
-    "noneOnRecord": "Chưa có ghi nhận.",
+    "lastDone": "Lần gần nhất: {day}",
+    "noneOnRecord": "Chưa có ghi nhận",
+    "testNeededBefore": "Cần thử trước {service} vào {day}",
     "testNeededFor": "Lịch {service} vào {when} được đặt với yêu cầu thử dị ứng trước.",
     "testDoneOn": "Ngày thử",
     "recordTest": "Ghi nhận lần thử",
@@ -749,9 +737,9 @@
     "notes": "Ghi chú",
     "notesPlaceholder": "Dị ứng, sở thích, điều cần nhớ…",
     "saveNotes": "Lưu ghi chú",
-    "noBookings": "Chưa có lịch hẹn nào.",
     "comingUp": "Sắp tới",
     "history": "Lịch sử",
+    "lastInFor": "Lần cuối {date} · {service} với {stylist}",
     "testNeeded": "Cần thử dị ứng",
     "textFailed": "Tin nhắn xác nhận không gửi được",
     "deleteHeading": "Xóa khách hàng",
@@ -762,7 +750,6 @@
     "deleteConfirmBody": "Không thể hoàn tác. Thông tin và ghi chú của khách sẽ bị xóa; các lịch hẹn và doanh thu trước đây vẫn được giữ dưới tên “Khách đã xóa”.",
     "deleted": "Đã xóa {name}",
     "deleteFailed": "Không xóa được khách hàng này. Vui lòng thử lại.",
-    "addPatchTest": "Thử dị ứng",
     "notCheckedOut": "Chưa chốt lịch"
   },
   "textFail": {
@@ -938,26 +925,10 @@
     "open": "Mở",
     "closed": "Đóng",
     "none": "Không nhận lịch hẹn",
-    "to": "đến",
     "dayOpen": "{day} mở cửa",
-    "opens": "Mở cửa",
-    "closes": "Đóng cửa",
-    "lengthH": "{h} giờ",
-    "lengthHM": "{h} giờ {m}",
-    "openFor": "Mở {length}",
-    "done": "Xong",
-    "fixOrder": "Chọn giờ đóng cửa sau giờ mở cửa",
     "openingTime": "Giờ mở cửa {day}",
     "closingTime": "Giờ đóng cửa {day}",
-    "order": "Giờ đóng cửa phải sau giờ mở cửa",
-    "lastSlot": "Lịch hẹn phải xong trước giờ đóng cửa, nên lượt cuối trong ngày tuỳ vào thời lượng dịch vụ.",
-    "copy": "Chép sang…",
-    "copyFrom": "Chép giờ {day} sang ngày khác",
-    "copyTitle": "Chép giờ {day} sang",
-    "copyTo": "Chép sang {n} ngày",
-    "tickAll": "Chọn tất cả",
-    "tickNone": "Bỏ chọn tất cả",
-    "close": "Đóng"
+    "order": "Giờ đóng cửa phải sau giờ mở cửa"
   },
   "svc": {
     "name": "Tên dịch vụ",
@@ -1031,11 +1002,10 @@
     "days": "Ngày làm việc",
     "closedDay": "Tiệm đóng cửa ngày này",
     "anyDay": "Chưa chọn: làm mọi ngày tiệm mở cửa.",
-    "services": "Dịch vụ người này làm",
+    "services": "Dịch vụ",
     "struck": "Ngày bị gạch là ngày tiệm đóng cửa. Đổi trong Giờ mở cửa.",
     "add": "Thêm {staff}",
     "takesBookings": "Nhận lịch hẹn",
-    "takesBookingsOn": "Có cột trong lịch hẹn, và có thể đặt qua điện thoại, tin nhắn và trực tuyến.",
     "takesBookingsOff": "Trong nhóm nhưng không nhận lịch: không có cột trong lịch, Kikai sẽ không đề xuất người này.",
     "anyOpenDay": "Mọi ngày mở cửa",
     "notBooked": "Trong nhóm, không nhận lịch",
@@ -1054,7 +1024,6 @@
       "noLoginShort": "Chưa có tài khoản",
       "owner": "Đăng nhập bằng {email} · chủ tiệm",
       "signedIn": "Đăng nhập bằng {email}",
-      "addEmail": "Chưa có tài khoản. Thêm email và lưu để gửi lời mời.",
       "newHelp": "Khi bạn lưu, chúng tôi sẽ gửi email kèm liên kết để họ tạo tài khoản.",
       "newAddress": "Lưu để gửi lời mời đến địa chỉ này.",
       "invited": "Đã gửi lời mời {date}. Đang chờ họ tham gia.",
@@ -1077,7 +1046,6 @@
       "ownerWord": "Chủ tiệm",
       "staffWord": "Nhân viên",
       "ownerMeans": "Mọi thứ, kể cả Cài đặt, gói dịch vụ và thanh toán.",
-      "staffMeans": "Lịch hẹn, khách hàng, tin nhắn và thông tin của chính họ. Không có Cài đặt hay thanh toán.",
       "ownerSets": "Chỉ chủ tiệm mới đổi được mục này.",
       "ownEmail": "Bạn đăng nhập bằng email này. Hãy nhờ chủ tiệm đổi."
     },
@@ -1122,7 +1090,6 @@
     },
     "mobile": "Số di động",
     "optional": "Không bắt buộc",
-    "mobileHelp": "Chỉ nhóm của bạn thấy số này.",
     "takesBookingsOffShort": "Tắt: {name} không có trong lịch hẹn và không thể đặt lịch.",
     "web": {
       "notShown": "Không hiển thị. Chỉ người nhận lịch mới có trên website.",
@@ -1399,64 +1366,6 @@
       "heading": "Mã của bạn cho Kikai",
       "line": "Nhập mã này để xác nhận email và bắt đầu dùng thử miễn phí. Mã dùng được trong {minutes} phút.",
       "footer": "Nếu bạn không đăng ký Kikai, hãy bỏ qua email này: không có gì được tạo nếu không có mã."
-    }
-  },
-  "insights": {
-    "title": "Phân tích",
-    "period": "Khoảng thời gian",
-    "week": "Tuần này",
-    "month": "Tháng này",
-    "year": "Năm nay",
-    "all": "Từ trước đến nay",
-    "weekShort": "Tuần",
-    "monthShort": "Tháng",
-    "yearShort": "Năm",
-    "allShort": "Tất cả",
-    "kicker": "Kikai đã đặt lịch cho bạn",
-    "whenWeek": "tuần này",
-    "whenMonth": "trong {month}",
-    "whenYear": "trong năm {year}",
-    "whenAll": "kể từ {date}",
-    "whenNever": "cho đến nay",
-    "fromOne": "{when}, từ 1 lịch hẹn",
-    "fromMany": "{when}, từ {n} lịch hẹn",
-    "nothingYet": "{when}, chưa có lịch hẹn nào",
-    "joke": {
-      "noBreaks": "Không nghỉ giải lao, không nghỉ ốm, không “thứ Sáu cho em về sớm nhé”.",
-      "hold": "Kikai chưa bắt ai phải chờ máy. Chưa lần nào. Nó khá tự hào về điều đó."
-    },
-    "factFavourite": "{count} lần {service}",
-    "factFavouriteSmall": "quy ra, với giá {price} mỗi lần",
-    "factAfterSmall": "đặt khi tiệm đã đóng cửa",
-    "whereFrom": "Đến từ đâu",
-    "bookingsOne": "1 lịch hẹn",
-    "bookingsMany": "{n} lịch hẹn",
-    "channel": {
-      "phone": "Cuộc gọi",
-      "website": "Chat trên website"
-    },
-    "footnote": "Các lịch hẹn Kikai đặt qua cuộc gọi hoặc tin nhắn, tính theo giá đã thu, hoặc giá niêm yết nếu chưa thu. Lịch đã hủy không được tính.",
-    "unpricedOne": "Còn 1 lịch hẹn chưa có giá nên chưa được tính.",
-    "unpricedMany": "Còn {n} lịch hẹn chưa có giá nên chưa được tính.",
-    "loadFailed": "Không tải được số liệu.",
-    "loading": "Đang tải số liệu",
-    "lastWeek": "tuần trước",
-    "lastYear": "năm trước",
-    "up": "nhiều hơn {before} {amount} vào thời điểm này",
-    "down": "ít hơn {before} {amount} vào thời điểm này",
-    "same": "Bằng {before} vào thời điểm này",
-    "factAverageSmall": "trung bình mỗi lịch",
-    "theBookings": "Các lịch hẹn",
-    "someone": "Một khách",
-    "bookedOn": "đặt {date}",
-    "showAll": "Xem cả {n}",
-    "showFewer": "Thu gọn",
-    "newestOnly": "Đang hiện {n} lịch mới nhất.",
-    "emptyHow": "Kikai đặt lịch qua cuộc gọi và tin nhắn khi các kênh đó được bật và sổ hẹn nhận được lịch.",
-    "emptyGo": "Xem Tin nhắn & SMS",
-    "channelOne": {
-      "phone": "Cuộc gọi",
-      "website": "Chat trên website"
     }
   },
   "unsaved": {
@@ -1782,17 +1691,23 @@
     },
     "details": {
       "title": "Thông tin tiệm",
-      "description": "Tên tiệm như khách thấy: qua điện thoại, trong chat và trong mọi tin nhắn.",
       "name": "Tên tiệm",
-      "phone": "Số liên hệ",
-      "phoneHint": "In trong tin nhắn xác nhận và nhắc lịch, khách không trả lời được các tin này.",
-      "staffWord": "Cách gọi nhân viên",
-      "staffWordHint": "Từ khách nghe từ lễ tân và đọc trên trang web, và từ các màn hình này dùng.",
+      "phone": "Số điện thoại của tiệm",
+      "staffWord": "Nghề của nhân viên",
       "phonePlaceholder": "ví dụ 01234 567890"
     },
+    "address": {
+      "street": "Số nhà và tên đường",
+      "town": "Thành phố",
+      "postcode": "Mã bưu chính",
+      "problem": {
+        "town": "Thêm thành phố",
+        "postcodeMissing": "Thêm mã bưu chính",
+        "postcodeWrong": "Kiểm tra lại mã bưu chính"
+      }
+    },
     "hours": {
-      "title": "Giờ mở cửa",
-      "description": "Khi nào có thể đặt lịch, và lễ tân nói gì với người gọi."
+      "title": "Giờ mở cửa"
     },
     "prices": {
       "title": "Dịch vụ của bạn"
@@ -1905,8 +1820,6 @@
     "addService": "Thêm {service} vào một nút để mở đúng dịch vụ đó, hoặc {button} vào đoạn mã để có nút ở góc mọi trang. Dùng được với Wix, Squarespace, WordPress và trang tự làm.",
     "about": "Giới thiệu tiệm",
     "aboutExample": "ví dụ một vài câu về tiệm của bạn.",
-    "address": "Địa chỉ",
-    "addressExample": "ví dụ 47 Bridge Street\nThành phố, AB1 2CD",
     "brand": "Màu thương hiệu",
     "brandSwatch": "Màu thương hiệu {colour}",
     "chooseColour": "Chọn màu thương hiệu bất kỳ",
@@ -2082,18 +1995,15 @@
       "add": "Thêm banner",
       "remove": "Xóa",
       "removeTitle": "Xóa banner?",
-      "removeBody": "Trang sẽ lại bắt đầu bằng tên tiệm trên nền màu của tiệm. Bạn có thể thêm banner khác bất cứ lúc nào.",
-      "change": "Đổi"
+      "removeBody": "Trang sẽ lại bắt đầu bằng tên tiệm trên nền màu của tiệm. Bạn có thể thêm banner khác bất cứ lúc nào."
     },
     "profile": {
       "title": "Ảnh đại diện",
       "alt": "Ảnh đại diện của tiệm",
-      "add": "Thêm ảnh đại diện",
       "hint": "Dùng ảnh giống trên mạng xã hội. Ảnh nằm cạnh tên tiệm.",
       "remove": "Xóa",
       "removeTitle": "Xóa ảnh đại diện?",
-      "removeBody": "Chữ viết tắt tên tiệm sẽ hiện cạnh tên thay cho ảnh. Bạn có thể thêm ảnh khác bất cứ lúc nào.",
-      "change": "Đổi"
+      "removeBody": "Chữ viết tắt tên tiệm sẽ hiện cạnh tên thay cho ảnh. Bạn có thể thêm ảnh khác bất cứ lúc nào."
     },
     "work": {
       "title": "Ảnh tác phẩm",
@@ -2123,18 +2033,61 @@
       "description": "Hiển thị trên website, và là ảnh của {name} ở đây trong Kikai.",
       "about": "Giới thiệu {name}",
       "placeholder": "Một dòng về {name} cho khách của bạn.",
-      "addPhoto": "Thêm ảnh",
       "changePhoto": "Đổi ảnh",
       "removePhoto": "Xóa ảnh",
       "unsaved": "Lưu trước rồi mới thêm ảnh",
       "photoOf": "Ảnh của {name}",
       "removeTitle": "Xóa ảnh này?",
       "removeBody": "Ảnh sẽ bị gỡ khỏi website ngay.",
-      "savesNow": "Lưu ngay khi tải lên.",
-      "change": "Đổi",
-      "remove": "Xoá"
+      "savesNow": "Lưu ngay khi tải lên."
     },
-    "chars": "{n}/{max} ký tự"
+    "chars": "{n}/{max} ký tự",
+    "adjust": "Căn chỉnh",
+    "frame": {
+      "title": {
+        "cover": "Căn banner",
+        "profile": "Căn ảnh đại diện",
+        "work": "Căn ảnh",
+        "team": "Căn ảnh"
+      },
+      "hint": {
+        "cover": "Kéo và phóng to đến khi vừa ý. Banner có chiều rộng gấp ba chiều cao.",
+        "profile": "Kéo và phóng to đến khi vừa ý. Ảnh hiện trong hình tròn cạnh tên tiệm.",
+        "work": "Kéo và phóng to đến khi vừa ý. Ảnh tác phẩm là hình vuông.",
+        "team": "Kéo và phóng to đến khi vừa ý. Website hiện cả khung; Kikai hiện phần trong vòng tròn."
+      },
+      "place": "{n} / {total}",
+      "move": "Ảnh của bạn. Kéo ảnh hoặc dùng phím mũi tên để di chuyển.",
+      "zoom": "Phóng to",
+      "noZoom": "Ảnh này không đủ lớn để phóng to mà vẫn rõ nét.",
+      "centreAll": "Căn giữa cả {n} ảnh",
+      "use": "Dùng ảnh",
+      "saving": "Đang lưu…"
+    },
+    "spec": {
+      "size": "Nên dùng: {w} × {h} pixel.",
+      "formats": "JPEG, PNG hoặc WebP, tối đa {mb} MB."
+    },
+    "camera": {
+      "cover": {
+        "add": "Thêm banner",
+        "change": "Đổi banner",
+        "adjust": "Căn chỉnh banner",
+        "remove": "Xóa banner"
+      },
+      "profile": {
+        "add": "Thêm ảnh đại diện",
+        "change": "Đổi ảnh đại diện",
+        "adjust": "Căn chỉnh ảnh đại diện",
+        "remove": "Xóa ảnh đại diện"
+      },
+      "team": {
+        "add": "Thêm ảnh",
+        "change": "Đổi ảnh",
+        "adjust": "Căn chỉnh ảnh",
+        "remove": "Xóa ảnh"
+      }
+    }
   },
   "gs": {
     "title": "Các bước đầu tiên",

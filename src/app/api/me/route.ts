@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { isClock, isLang } from "@/lib/i18n";
+import { teamFaces } from "@/lib/photos";
 import { staffKindOf } from "@/lib/staff-word";
 
 export async function GET(req: NextRequest) {
@@ -28,7 +29,16 @@ export async function GET(req: NextRequest) {
     select: { staffWord: true },
   });
 
+  // The team's photos, for their pictures across the app. Without them it shows initials.
+  const faces = await teamFaces(ctx.organizationId).catch((e) => {
+    console.error("[ME] team photos unavailable:", e);
+    return [];
+  });
+  const mine = faces.find((f) => f.userId === ctx.userId);
+
   return NextResponse.json({
+    teamFaces: faces.map(({ id, name, src, srcSet }) => ({ id, name, src, srcSet })),
+    photo: mine ? { src: mine.src, srcSet: mine.srcSet } : null,
     role: ctx.role,
     // What the salon calls its team (staff-word.ts): "therapist", "team"…
     staffWord: staffKindOf(settings?.staffWord),

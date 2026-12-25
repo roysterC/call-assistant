@@ -627,7 +627,7 @@ export default function CalendarPage() {
   const [teamOpen, setTeamOpen] = useState(false);
   useEffect(() => {
     publishDiaryTeam(
-      columns.filter((c) => !c.former).map((c) => ({ name: c.name, colour: c.colour, worksToday: c.worksToday }))
+      columns.filter((c) => !c.former).map((c) => ({ id: c.id, name: c.name, colour: c.colour, worksToday: c.worksToday }))
     );
   }, [columns]);
   useEffect(() => () => publishDiaryTeam([]), []);

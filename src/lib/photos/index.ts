@@ -5,13 +5,18 @@
  * Settings › Website & booking and Settings › Team add and arrange them; the salon's pages show them (src/lib/online-booking).
  *
  * Files are processed (process.ts) and kept in R2 (storage.ts); a SitePhoto
- * row says where. A new photo is stored before anything it replaces is
+ * row says where. Each kind has one shape (shape.ts), cut where the owner
+ * framed it. The uncut copy it is framed again from sits in a folder of its
+ * own: the public pages never name it, as it can show what was cut away.
+ * A new photo is stored before anything it replaces is
  * removed, so a failure part-way never leaves the salon without one.
  */
 
 import { prisma } from "@/lib/prisma";
-import { processPhoto, PhotoError, type PhotoKind } from "./process";
-import { deletePhoto, deleteSalonFolder, photoFileKey, photoFolder, photoUrl, putPhoto } from "./storage";
+import { Prisma } from "@/generated/prisma/client";
+import { processPhoto, PhotoError, type PhotoKind, type ProcessedPhoto } from "./process";
+import { parseCrop, type Crop } from "./shape";
+import { deletePhoto, deleteSalonFolder, getPhoto, photoFileKey, photoFolder, photoUrl, putPhoto } from "./storage";
 
 export { PhotoError, MAX_UPLOAD_BYTES, type PhotoKind } from "./process";
 export { photosReady } from "./storage";
@@ -33,6 +38,14 @@ export interface ShownPhoto {
   srcSet: string;
 }
 
+/** A photo for whoever may change it: with the uncut copy to frame it from. */
+export interface EditablePhoto extends ShownPhoto {
+  /** The uncut copy's address; a photo from before there was one, its largest size. */
+  original: string;
+  /** The part of it that shows; null when it was never framed. */
+  crop: Crop | null;
+}
+
 type Row = {
   id: string;
   kind: string;
@@ -44,6 +57,9 @@ type Row = {
   widths: number[];
   width: number;
   height: number;
+  sourceFolder: string | null;
+  sourceWidth: number | null;
+  crop: unknown;
 };
 
 /** A row as the pages and Settings show it; null when storage isn't set up. */
@@ -64,6 +80,14 @@ export function shown(row: Row): ShownPhoto | null {
   };
 }
 
+/** The same, with what framing it again needs. Never for the public pages. */
+export function editable(row: Row): EditablePhoto | null {
+  const photo = shown(row);
+  if (!photo) return null;
+  const original = row.sourceFolder && row.sourceWidth ? photoUrl(photoFileKey(row.sourceFolder, `${row.sourceWidth}.webp`)) : null;
+  return { ...photo, original: original ?? photo.src, crop: original ? parseCrop(row.crop) : null };
+}
+
 const SELECT = {
   id: true,
   kind: true,
@@ -74,7 +98,13 @@ const SELECT = {
   widths: true,
   width: true,
   height: true,
+  sourceFolder: true,
+  sourceWidth: true,
+  crop: true,
 } as const;
+
+/** Where a photo's files are, to remove them. */
+const FILES = { folder: true, widths: true, sourceFolder: true, sourceWidth: true } as const;
 
 /** The live category of this name on the salon's price list, by id, or null. */
 async function categoryIdFor(organizationId: string, name: string | null | undefined): Promise<string | null> {
@@ -87,14 +117,39 @@ async function categoryIdFor(organizationId: string, name: string | null | undef
   return row?.id ?? null;
 }
 
-/** All of a salon's photos, in gallery order. */
+/** All of a salon's photos, in gallery order, as its pages show them. */
 export async function salonPhotos(organizationId: string) {
+  return arrange((await photoRows(organizationId)).map(shown));
+}
+
+/** The same for Settings: each photo `mayEdit` allows comes with its uncut copy. */
+export async function settingsPhotos(organizationId: string, mayEdit: (p: { kind: string; technicianId: string | null }) => boolean) {
+  const rows = await photoRows(organizationId);
+  return arrange<ShownPhoto | EditablePhoto>(rows.map((r) => (mayEdit(r) ? editable(r) : shown(r))));
+}
+
+/** The team's faces, for the staff app: whose, and their photo. */
+export async function teamFaces(organizationId: string) {
   const rows = await prisma.sitePhoto.findMany({
+    where: { organizationId, kind: "team", technician: { archivedAt: null } },
+    select: { ...SELECT, technician: { select: { id: true, name: true, userId: true } } },
+  });
+  return rows.flatMap((r) => {
+    const photo = shown(r);
+    return photo && r.technician ? [{ ...r.technician, src: photo.src, srcSet: photo.srcSet }] : [];
+  });
+}
+
+function photoRows(organizationId: string) {
+  return prisma.sitePhoto.findMany({
     where: { organizationId },
     select: SELECT,
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
-  const all = rows.map(shown).filter((p): p is ShownPhoto => p !== null);
+}
+
+function arrange<P extends ShownPhoto>(photos: (P | null)[]) {
+  const all = photos.filter((p): p is P => p !== null);
   return {
     cover: all.find((p) => p.kind === "cover") ?? null,
     profile: all.find((p) => p.kind === "profile") ?? null,
@@ -103,8 +158,39 @@ export async function salonPhotos(organizationId: string) {
   };
 }
 
-async function removeFiles(row: { folder: string; widths: number[] }) {
-  await Promise.all(row.widths.map((w) => deletePhoto(photoFileKey(row.folder, `${w}.webp`))));
+type Files = { folder: string; widths: number[]; sourceFolder?: string | null; sourceWidth?: number | null };
+
+async function removeFiles(row: Files) {
+  const keys = row.widths.map((w) => photoFileKey(row.folder, `${w}.webp`));
+  if (row.sourceFolder && row.sourceWidth) keys.push(photoFileKey(row.sourceFolder, `${row.sourceWidth}.webp`));
+  await Promise.all(keys.map((k) => deletePhoto(k)));
+}
+
+/** Store a processed photo's files, all or none. `keepSource`: the uncut copy already stored stays. */
+async function storeFiles(organizationId: string, photo: ProcessedPhoto, keepSource?: { sourceFolder: string; sourceWidth: number }) {
+  const folder = photoFolder(organizationId);
+  const sourceFolder = keepSource?.sourceFolder ?? photoFolder(organizationId);
+  const files = photo.files.map((f) => ({ key: photoFileKey(folder, f.name), data: f.data }));
+  if (!keepSource) files.push({ key: photoFileKey(sourceFolder, photo.source.name), data: photo.source.data });
+  const stored: string[] = [];
+  try {
+    for (const f of files) {
+      await putPhoto(f.key, f.data, "image/webp");
+      stored.push(f.key);
+    }
+  } catch (e) {
+    await Promise.all(stored.map((k) => deletePhoto(k))).catch(() => {});
+    throw e;
+  }
+  return {
+    folder,
+    widths: photo.files.map((f) => f.width),
+    width: photo.width,
+    height: photo.height,
+    sourceFolder,
+    sourceWidth: keepSource?.sourceWidth ?? photo.source.width,
+    crop: { ...photo.crop } as Prisma.InputJsonObject,
+  };
 }
 
 /**
@@ -113,9 +199,9 @@ async function removeFiles(row: { folder: string; widths: number[] }) {
  */
 export async function addPhoto(
   organizationId: string,
-  input: { kind: PhotoKind; technicianId?: string | null; serviceGroup?: string | null },
+  input: { kind: PhotoKind; technicianId?: string | null; serviceGroup?: string | null; crop?: Crop | null },
   upload: { name: string; type: string; size: number; data: Buffer }
-): Promise<ShownPhoto> {
+): Promise<EditablePhoto> {
   if (input.kind === "team") {
     const person = input.technicianId
       ? await prisma.technician.findFirst({ where: { id: input.technicianId, organizationId, archivedAt: null }, select: { id: true } })
@@ -132,25 +218,15 @@ export async function addPhoto(
     sortOrder = (last?.sortOrder ?? -1) + 1;
   }
 
-  const photo = await processPhoto(input.kind, upload);
-  const folder = photoFolder(organizationId);
-  const stored: number[] = [];
-  try {
-    for (const f of photo.files) {
-      await putPhoto(photoFileKey(folder, f.name), f.data, "image/webp");
-      stored.push(f.width);
-    }
-  } catch (e) {
-    await removeFiles({ folder, widths: stored }).catch(() => {});
-    throw e;
-  }
+  const photo = await processPhoto(input.kind, upload, input.crop ?? null);
+  const files = await storeFiles(organizationId, photo);
 
   const replaced =
     input.kind === "work"
       ? []
       : await prisma.sitePhoto.findMany({
           where: { organizationId, kind: input.kind, ...(input.kind === "team" ? { technicianId: input.technicianId } : {}) },
-          select: { id: true, folder: true, widths: true },
+          select: { id: true, ...FILES },
         });
   const categoryId = input.kind === "work" ? await categoryIdFor(organizationId, input.serviceGroup) : null;
   const row = await prisma.$transaction(async (tx) => {
@@ -161,10 +237,7 @@ export async function addPhoto(
         kind: input.kind,
         technicianId: input.kind === "team" ? input.technicianId! : null,
         categoryId,
-        folder,
-        widths: photo.files.map((f) => f.width),
-        width: photo.width,
-        height: photo.height,
+        ...files,
         sortOrder,
       },
       select: SELECT,
@@ -172,12 +245,37 @@ export async function addPhoto(
   });
   // The old files last: a failure here only leaves unused files behind.
   for (const r of replaced) await removeFiles(r).catch(() => {});
-  return shown(row)!;
+  return editable(row)!;
+}
+
+/**
+ * Frame a stored photo again, from its uncut copy (or, for one from before
+ * those were kept, from its largest size, which then becomes its uncut copy).
+ * It keeps its id, place and tag; its files are new, so no cache shows the
+ * old framing. Null when the photo isn't there any more.
+ */
+export async function recropPhoto(organizationId: string, id: string, crop: Crop): Promise<EditablePhoto | null> {
+  const row = await prisma.sitePhoto.findFirst({ where: { id, organizationId }, select: SELECT });
+  if (!row) return null;
+  const kept = row.sourceFolder && row.sourceWidth ? { sourceFolder: row.sourceFolder, sourceWidth: row.sourceWidth } : undefined;
+  const data = await getPhoto(
+    kept ? photoFileKey(kept.sourceFolder, `${kept.sourceWidth}.webp`) : photoFileKey(row.folder, `${Math.max(...row.widths)}.webp`)
+  );
+  const photo = await processPhoto(row.kind as PhotoKind, { name: "This photo", type: "image/webp", size: data.length, data }, crop, { again: true });
+  const files = await storeFiles(organizationId, photo, kept);
+  // Only if it is still as it was read: removed or framed elsewhere meanwhile, what was just stored goes.
+  const res = await prisma.sitePhoto.updateMany({ where: { id, organizationId, folder: row.folder }, data: files });
+  if (res.count !== 1) {
+    await removeFiles(kept ? { folder: files.folder, widths: files.widths } : files).catch(() => {});
+    return null;
+  }
+  await removeFiles({ folder: row.folder, widths: row.widths }).catch(() => {});
+  return editable({ ...row, ...files });
 }
 
 /** Remove one of the salon's photos, and its files. */
 export async function removePhoto(organizationId: string, id: string): Promise<boolean> {
-  const row = await prisma.sitePhoto.findFirst({ where: { id, organizationId }, select: { id: true, folder: true, widths: true } });
+  const row = await prisma.sitePhoto.findFirst({ where: { id, organizationId }, select: { id: true, ...FILES } });
   if (!row) return false;
   await prisma.sitePhoto.delete({ where: { id: row.id } });
   await removeFiles(row).catch(() => {});

@@ -32,7 +32,7 @@ const nextConfig: NextConfig = {
   // past emails land on the start page instead of a 404 (and keep ?asOrg).
   async redirects() {
     return [
-      ...["/dashboard", "/calls", "/leads"].map((source) => ({
+      ...["/dashboard", "/calls", "/leads", "/insights"].map((source) => ({
         source,
         destination: "/start",
         permanent: false,

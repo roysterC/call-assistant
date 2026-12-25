@@ -825,6 +825,11 @@ model Appointment {
   source String  @default("voice") // voice | manual | website
   notes  String?
 
+  // The online booking page's own key for one checkout. Confirming again with
+  // the same key (the answer was lost on the way back) gives back this
+  // booking instead of making a second. Null for every other source.
+  onlineKey String?
+
   // SMS state. Columns rather than a message table: the only question staff
   // ask is "did the text go?", and a delivery-audit story can come later.
   confirmationSentAt DateTime?
@@ -848,6 +853,7 @@ model Appointment {
   photos ChatPhoto[]
 
   @@unique([organizationId, bookingNumber])
+  @@unique([organizationId, onlineKey])
   @@index([organizationId, startsAt])
   @@index([organizationId, status])
   @@index([leadId])
@@ -1474,6 +1480,12 @@ model SitePhoto {
   alt            String?
   folder         String
   widths         Int[]
+  /// The uncut copy it is framed again from ("<sourceFolder>/<sourceWidth>.webp"),
+  /// and the part of it that shows: { x, y, w }, fractions (src/lib/photos/shape.ts).
+  /// Null on photos added before December 2026. Never named on a public page.
+  sourceFolder   String?
+  sourceWidth    Int?
+  crop           Json?
   /// The largest size's pixels.
   width          Int
   height         Int

@@ -24,7 +24,7 @@ An all-in-one front desk owned by the salon, not a marketplace. Calls, chats, th
 
 - **Phone receptionist:** an AI answers the salon's own number, quotes services, checks the diary and books. Design quotes are passed to the salon's Instagram or WhatsApp, where photos can be sent.
 - **Chat assistant:** WhatsApp, Instagram and Facebook messages are answered and booked the same way, and design photos are attached to the booking.
-- **Staff side:** a diary of who is working, appointments, callbacks, clients, conversations, insights and settings, with push notifications for new callbacks and messages. Staff can use it in English or Vietnamese.
+- **Staff side:** a diary of who is working, appointments, callbacks, clients, conversations, sales and settings, with push notifications for new callbacks and messages. Staff can use it in English or Vietnamese.
 - **Client side:** a one-page site per salon, built from its settings (name, headline, about, treatments and prices, team, hours, address, phone, brand colour), and a booking flow that asks only for service, time, name and mobile. Clients pay at the salon.
 - **Texts:** booking confirmations, reminders and rebooking nudges, sent under the salon's own sender name.
 - **Billing:** salons subscribe through Stripe; plans can be paused or made free by an admin.

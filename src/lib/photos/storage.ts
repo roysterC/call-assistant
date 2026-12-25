@@ -96,6 +96,15 @@ export async function putPhoto(key: string, body: Uint8Array, contentType: strin
   if (!res.ok) throw new Error(`Photo storage refused the upload (${res.status}${await refusalOf(res)}).`);
 }
 
+/** A stored file's bytes. */
+export async function getPhoto(key: string): Promise<Buffer> {
+  const cfg = r2Config();
+  if (!cfg) throw new Error("Photo storage isn't set up (R2_* and PHOTOS_PUBLIC_URL).");
+  const res = await client(cfg).fetch(objectUrl(cfg, key));
+  if (!res.ok) throw new Error(`Photo storage refused the read (${res.status}${await refusalOf(res)}).`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
 /** Remove a file. Already gone counts as done. */
 export async function deletePhoto(key: string): Promise<void> {
   const cfg = r2Config();

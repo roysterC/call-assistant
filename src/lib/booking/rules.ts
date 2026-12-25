@@ -162,7 +162,7 @@ export async function staffSlotProblem(
   const hours = await slotProblem(provider, organizationId, cfg, startsAt, service, stylist, { offeredOnly: false });
   if (hours) return hours.replace(/ (Offer|Call) .*$/, "");
   const endsAt = new Date(startsAt.getTime() + service.durationMinutes * 60_000);
-  const clash = await findClash(prisma, organizationId, stylist.name, startsAt, endsAt, excludeAppointmentId);
+  const clash = await findClash(prisma, organizationId, stylist.name, startsAt, endsAt, { excludeId: excludeAppointmentId });
   if (clash) {
     return `${stylist.name} already has ${clash.serviceText.toLowerCase()} at ${clockTime(clash.startsAt, cfg.timeZone)}.`;
   }

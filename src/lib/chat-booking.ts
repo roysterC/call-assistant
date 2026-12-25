@@ -42,6 +42,8 @@ import { attachPhotosToBooking } from "@/lib/chat-photos";
 import { bookedByMessageNote } from "@/lib/booked-by";
 import { faqWithDeposits } from "@/lib/deposits/say";
 import { unpaidOn } from "@/lib/deposits/payments";
+import { onlineLimit, warnOfLimit } from "@/lib/online-booking/limits";
+import type { CardSource, WebsiteLimit } from "@/lib/receptionist/booking";
 import { addonOn } from "@/lib/plan-access";
 
 /** After this long without a message, the conversation starts afresh from its messages. */
@@ -198,6 +200,8 @@ interface ChatTurn {
   text: string;
   /** Their number, where the channel gives one (WhatsApp). */
   phone: string | null;
+  /** The website chat: where they are writing from (rate-limit.ts), or null when it cannot be told. */
+  network?: string | null;
   /** The conversation was reset after a prompt change: nothing saved before it counts. */
   resetAt?: Date | null;
   client?: StreamingClient;
@@ -359,6 +363,15 @@ async function reply(turn: ChatTurn): Promise<string> {
   // booked, or of a booking found or moved, looked up as the reply goes.
   let payLink: { url: string; card: boolean } | null = null;
   let unpaidBooking: string | null = null;
+  // The website chat is as open to anyone as the booking page, and takes a
+  // number on trust the same way: its bookings count towards the same limits.
+  const onWebsite = channel === "website";
+  const fromHere: { cardSource?: CardSource } = onWebsite ? { cardSource: "website" } : {};
+  const team = cfg.stylists.length;
+  const limit: WebsiteLimit | undefined = onWebsite
+    ? (tx, who) => onlineLimit(tx, { organizationId, ...who, network: turn.network ?? null, team })
+    : undefined;
+
   const clientTypes = new ClientTypeMemory(state.clientTypes);
   const readBack = new ReadBackGate(
     {
@@ -382,11 +395,14 @@ async function reply(turn: ChatTurn): Promise<string> {
           clientId
         );
         const answer = await runAction("book_appointment", organizationId, bookParams, {
+          ...fromHere,
+          ...(limit ? { limit } : {}),
           deposit: { by: "chat", acceptedMinor: agreed.depositMinor },
           ...(quoted ? { quote: { priceMinor: quoted.priceMinor } } : {}),
         });
         const { depositPending, ...result } = answer as Record<string, unknown> & { depositPending?: { kind: string; payUrl: string } };
         if (depositPending) payLink = { url: depositPending.payUrl, card: depositPending.kind === "card" };
+        if (result.limited === "salon") void warnOfLimit(organizationId, team);
         const n = (result as {
           success?: boolean;
           leadId?: string;
@@ -482,7 +498,7 @@ async function reply(turn: ChatTurn): Promise<string> {
       if (!allowed.has(name) || !isActionName(name)) return { error: `There is no tool called ${name}.` };
       // A message left in a chat says which, so the Callbacks page can open it.
       const where = name === "take_message" ? { channel, conversationId } : {};
-      const result = await runAction(name, organizationId, withCallerContext(name, { ...input, ...where }, phone, clientId));
+      const result = await runAction(name, organizationId, withCallerContext(name, { ...input, ...where }, phone, clientId), fromHere);
       // Found or moved while still unpaid: the link again, under the reply.
       const held = (result as { depositUnpaid?: unknown; appointmentId?: unknown } | null) ?? null;
       if (held?.depositUnpaid && typeof held.appointmentId === "string") {

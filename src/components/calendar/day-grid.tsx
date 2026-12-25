@@ -33,6 +33,7 @@ import {
 import { NEW_BOOKING, toneFor, type ServiceTone } from "@/lib/service-colours";
 import { DepositBadge, depositWords } from "@/components/calendar/deposit-badge";
 import type { PaymentSummary } from "@/lib/deposits/summary";
+import { FaceImage, useTeamFace } from "@/components/team-face";
 import { FORMER_STYLIST_COLOUR, stylistInitials } from "@/lib/stylist-colours";
 import { useT } from "@/components/providers/language-provider";
 import { useDialogs } from "@/components/providers/dialogs-provider";
@@ -179,7 +180,7 @@ export interface CalendarStylist {
   colour?: string;
 }
 
-/** A stylist's initials on their colour: who a column, or a tab, belongs to. */
+/** A stylist's photo, or without one their initials on their colour: who a column, or a tab, belongs to. */
 export function StylistBadge({
   stylist,
   size = "md",
@@ -187,13 +188,18 @@ export function StylistBadge({
   stylist: CalendarStylist;
   size?: "sm" | "md";
 }) {
+  const photo = useTeamFace(stylist);
+  const off = !stylist.worksToday && !stylist.former && "opacity-60";
+  if (photo) {
+    return <FaceImage photo={photo} px={size === "md" ? 28 : 20} className={cn("ring-2 ring-card", size === "md" ? "size-7" : "size-5", off)} />;
+  }
   return (
     <span
       aria-hidden="true"
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-card",
         size === "md" ? "h-7 w-7 text-[11px]" : "h-5 w-5 text-[9px]",
-        !stylist.worksToday && !stylist.former && "opacity-60"
+        off
       )}
       style={{ background: stylist.former ? FORMER_STYLIST_COLOUR : (stylist.colour ?? FORMER_STYLIST_COLOUR) }}
     >

@@ -3,7 +3,9 @@
  *
  *   GET                       → { ready, cover, profile, work, team, maxWork }
  *   POST multipart: file, kind ("cover" | "profile" | "work" | "team"),
- *        technicianId (team), serviceGroup (work, optional)
+ *        technicianId (team), serviceGroup (work, optional),
+ *        crop (the part to show, as JSON { x, y, w }: src/lib/photos/shape.ts;
+ *        left out, the middle)
  *                             → the photo as stored
  *
  * The owner's (owners and admins). A member of staff sees them all (they are
@@ -13,21 +15,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenant, isErrorResponse } from "@/lib/tenant";
 import { refuseIfRestricted } from "@/lib/plan-access";
-import { addPhoto, MAX_UPLOAD_BYTES, MAX_WORK_PHOTOS, PhotoError, photosReady, salonPhotos, type PhotoKind } from "@/lib/photos";
+import { addPhoto, MAX_UPLOAD_BYTES, MAX_WORK_PHOTOS, PhotoError, photosReady, settingsPhotos, type PhotoKind } from "@/lib/photos";
+import { parseCrop } from "@/lib/photos/shape";
+import { takePhotoTurn } from "@/lib/photos/upload-limit";
 import { refreshSalonPages } from "@/lib/online-booking/page-cache";
 import { ownTechnicianId } from "@/lib/team-access";
 
 const KINDS: readonly PhotoKind[] = ["cover", "work", "team", "profile"];
 
-/** Plenty for an owner adding a gallery; more is a loop or a misuse. */
-const PER_HOUR = 120;
-const g = globalThis as unknown as { __photoUploads?: Map<string, number[]> };
-const recent: Map<string, number[]> = (g.__photoUploads ??= new Map());
-
 export async function GET(req: NextRequest) {
   const ctx = await requireTenant(req, { members: true });
   if (isErrorResponse(ctx)) return ctx;
-  return NextResponse.json({ ready: photosReady(), maxWork: MAX_WORK_PHOTOS, ...(await salonPhotos(ctx.organizationId)) });
+  // The uncut copies only to whoever may frame them: staff, their own.
+  const own = ctx.role === "member" ? await ownTechnicianId(ctx.organizationId, ctx.userId) : null;
+  const photos = await settingsPhotos(
+    ctx.organizationId,
+    (p) => ctx.role !== "member" || (p.kind === "team" && own !== null && p.technicianId === own)
+  );
+  return NextResponse.json({ ready: photosReady(), maxWork: MAX_WORK_PHOTOS, ...photos });
 }
 
 export async function POST(req: NextRequest) {
@@ -37,12 +42,6 @@ export async function POST(req: NextRequest) {
   if (paused) return paused;
   if (!photosReady()) {
     return NextResponse.json({ error: "Photos can't be added yet: Kikai is still setting up where they're kept." }, { status: 503 });
-  }
-
-  const now = Date.now();
-  const times = (recent.get(ctx.organizationId) ?? []).filter((t) => now - t < 60 * 60_000);
-  if (times.length >= PER_HOUR) {
-    return NextResponse.json({ error: "That's a lot of photos in an hour. Try again a little later." }, { status: 429 });
   }
 
   // Refused before reading a body far bigger than any photo.
@@ -69,15 +68,24 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  let crop: unknown = null;
   try {
-    times.push(now);
-    recent.set(ctx.organizationId, times);
+    crop = JSON.parse(String(form.get("crop") ?? "null"));
+  } catch {
+    // Not one we can read: the middle of the photo.
+  }
+  if (!takePhotoTurn(ctx.organizationId)) {
+    return NextResponse.json({ error: "That's a lot of photos in an hour. Try again a little later." }, { status: 429 });
+  }
+
+  try {
     const photo = await addPhoto(
       ctx.organizationId,
       {
         kind,
         technicianId: typeof form.get("technicianId") === "string" ? String(form.get("technicianId")) : null,
         serviceGroup: typeof form.get("serviceGroup") === "string" ? String(form.get("serviceGroup")) : null,
+        crop: parseCrop(crop),
       },
       { name: file.name, type: file.type, size: file.size, data: Buffer.from(await file.arrayBuffer()) }
     );

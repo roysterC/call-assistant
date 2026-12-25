@@ -57,7 +57,7 @@ describe("the diary", () => {
     for (const href of [DIARY, "/clients", "/sales", "/callbacks"]) {
       expect(isNavVisible(NAV_PAGES.find((p) => p.href === href)!, instagramOnly)).toBe(true);
     }
-    expect(isNavVisible(NAV_PAGES.find((p) => p.href === "/insights")!, instagramOnly)).toBe(false);
+    expect(isNavVisible(NAV_PAGES.find((p) => p.href === "/receptionist")!, instagramOnly)).toBe(false);
   });
 
   it("and to a salon that only wants the diary", () => {
@@ -66,8 +66,8 @@ describe("the diary", () => {
 });
 
 describe("removed pages", () => {
-  it("are gone from the menu: Dashboard, Call history, Leads and Appointments", () => {
-    for (const href of ["/dashboard", "/calls", "/leads", "/appointments"]) {
+  it("are gone from the menu: Dashboard, Call history, Leads, Appointments, Websites and Insights", () => {
+    for (const href of ["/dashboard", "/calls", "/leads", "/appointments", "/websites", "/insights"]) {
       expect(NAV_PAGES.some((p) => p.href === href)).toBe(false);
     }
   });
@@ -97,45 +97,30 @@ describe("resolveStartPage", () => {
   });
 });
 
-describe("owner-only pages", () => {
-  const insights = NAV_PAGES.find((p) => p.href === "/insights")!;
-  const diary = NAV_PAGES.find((p) => p.href === DIARY)!;
-
-  it("keep Insights from members", () => {
-    expect(isNavAllowed(insights, "member")).toBe(false);
-    expect(isNavAllowed(insights, "admin")).toBe(true);
-    expect(isNavAllowed(insights, "superAdmin")).toBe(true);
-    expect(isNavAllowed(diary, "member")).toBe(true);
-  });
-
-  it("no longer include Websites: a salon sets its chat up in Settings", () => {
-    expect(NAV_PAGES.some((p) => p.href === "/websites")).toBe(false);
-  });
-
-  it("show Insights to a salon with the receptionist but no chatbot", () => {
-    expect(isNavVisible(insights, { ...salon, chatbotEnabled: false })).toBe(true);
-    expect(isNavVisible(insights, chatOnly)).toBe(true);
-    expect(
-      isNavVisible(insights, { ...salon, voiceEnabled: false, chatbotEnabled: false })
-    ).toBe(false);
+describe("the receptionist lab", () => {
+  it("is for Kikai's own super-admins only", () => {
+    const lab = NAV_PAGES.find((p) => p.href === "/receptionist")!;
+    expect(isNavAllowed(lab, "member")).toBe(false);
+    expect(isNavAllowed(lab, "admin")).toBe(false);
+    expect(isNavAllowed(lab, "superAdmin")).toBe(true);
   });
 });
 
 describe("the menu's three parts", () => {
   const page = (href: string) => ({ href });
-  const salon = ["/conversations", "/insights", "/calendar", "/clients", "/sales", "/callbacks", "/settings"].map(page);
+  const salon = ["/conversations", "/calendar", "/clients", "/sales", "/callbacks", "/settings"].map(page);
   const hrefs = (ps: { href: string }[]) => ps.map((p) => p.href);
 
   it("puts Diary and Conversations up front, Settings apart, the rest under More in order", () => {
     const { primary, more, settings } = splitNav(salon);
     expect(hrefs(primary)).toEqual([DIARY, "/conversations"]);
-    expect(hrefs(more)).toEqual(["/insights", "/clients", "/sales", "/callbacks"]);
+    expect(hrefs(more)).toEqual(["/clients", "/sales", "/callbacks"]);
     expect(settings?.href).toBe("/settings");
   });
 
   it("never leaves an organisation with nothing up front", () => {
-    const chatless = ["/insights", "/clients", "/settings"].map(page);
-    expect(hrefs(splitNav(chatless).primary)).toEqual(["/insights"]);
-    expect(hrefs(splitNav(chatless).more)).toEqual(["/clients"]);
+    const chatless = ["/clients", "/sales", "/settings"].map(page);
+    expect(hrefs(splitNav(chatless).primary)).toEqual(["/clients"]);
+    expect(hrefs(splitNav(chatless).more)).toEqual(["/sales"]);
   });
 });

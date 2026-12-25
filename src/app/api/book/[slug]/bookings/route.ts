@@ -1,14 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
-import { bookOnline, loadOnlineSalon } from "@/lib/online-booking";
+import { after, NextRequest, NextResponse } from "next/server";
+import { alreadyBooked, bookOnline, loadOnlineSalon } from "@/lib/online-booking";
 import { normalisePhone } from "@/lib/phone";
-import { clientIpFromHeaders, rateLimit } from "@/lib/rate-limit";
+import { clientIpFromHeaders, rateLimit, UNKNOWN_CLIENT } from "@/lib/rate-limit";
 
 /**
  * Book a time chosen on the online booking page into the salon's diary.
  *
  * Through the phone receptionist's own booking path (bookOnline), so the
  * same rules, the same locked write and the same confirmation text. Public by
- * design, so it is rate-limited by address and by number, and carries a
+ * design, so tries are rate-limited by address and by number, the bookings
+ * made are limited too (online-booking/limits.ts), and the form carries a
  * field no person fills in to catch form-filling bots.
  */
 export const dynamic = "force-dynamic";
@@ -31,17 +32,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const phone = normalisePhone(typeof body.phone === "string" ? body.phone : "");
-  if (phone.ok && !rateLimit("book-write-phone", phone.e164, { tokens: 7, refillPerSecond: 1 / 300 }).allowed) {
-    return NextResponse.json({ error: "Too many bookings on this number. Please ring the salon." }, { status: 429 });
-  }
-
   const { slug } = await params;
   const online = await loadOnlineSalon(slug, { photos: false });
   if (!online) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   try {
-    const result = await bookOnline(online, {
+    const asked = {
       service: body.service,
       start: body.start,
       stylist: body.stylist,
@@ -50,7 +46,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       newClient: body.newClient,
       notes: body.notes,
       acceptDeposit: body.acceptDeposit,
-    });
+      key: body.key,
+    };
+    // Before the limit on the number: pressing Confirm again because the
+    // first answer never came is not another booking.
+    const before = await alreadyBooked(online, asked);
+
+    // A booking with a deposit takes two: the terms, then the booking.
+    const phone = normalisePhone(typeof body.phone === "string" ? body.phone : "");
+    if (!before && phone.ok && !rateLimit("book-write-phone", phone.e164, { tokens: 7, refillPerSecond: 1 / 300 }).allowed) {
+      return NextResponse.json({ error: "Too many bookings on this number. Please ring the salon." }, { status: 429 });
+    }
+
+    const result =
+      before ??
+      (await bookOnline(online, asked, new Date(), {
+        network: ip === UNKNOWN_CLIENT ? null : ip,
+        later: after,
+      }));
     if (!result.ok) {
       const { status, ...rest } = result;
       return NextResponse.json(rest, { status });
